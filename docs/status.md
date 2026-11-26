@@ -20,6 +20,7 @@ Last updated: 2026-11-26
 ## Compact snapshot
 
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
+- Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is `admin`; do not delete it.
 - The desktop ships Welcome, Forge Console, Admin, Settings, and RTL Test. Files is intentionally absent.
 - RTL Test uses a real WebUSB driver and passed a sample read against the attached RTL-SDR Blog V4 (`0bda:2838`, R828D) in headed Chromium.
@@ -281,6 +282,13 @@ Web       http://127.0.0.1:5173
 - Added a hardware-gated Playwright test.
 - Published release marker `rtl-test`; the shell shows a restart notification and never reloads automatically.
 - Recorded the driver licensing and provenance in `THIRD_PARTY_NOTICES.md`, `docs/licensing.md`, and D-037.
+
+### 2026-11-26 - Private GitHub repository
+
+- Committed the initial implementation as `2e81973`.
+- Created the private GitHub repo `SarahRoseLives/ForgeDesktop` under `sarahroselives@protonmail.com`.
+- Pushed `main`; the working tree is clean and tracks `origin/main`.
+- `.env`, local data, runtime deploy state, build output, and dependencies remain ignored.
 
 ## Handoff notes
 
