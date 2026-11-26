@@ -19,7 +19,7 @@ ForgeDesktop is a premium, subscription-based, web desktop environment. Users lo
 | Windowed mode | Global toggle floats all windows; toggling back restores the tiling tree |
 | Workspaces | 1-9 virtual workspaces with independent layout trees |
 | SDR | WebUSB/WebSerial only; Firefox support must be verified and feature-detected |
-| SDR drivers | RTL-SDR uses the adapted Apache-2.0 WebUSB baseline; HackRF later; legal review before launch |
+| SDR drivers | RTL-SDR uses the adapted Apache-2.0 WebUSB baseline; HackRF uses the adapted MIT baseline; legal review before launch |
 | Storage | Local disk only; VPS-provider backups |
 | Auth | Email/password now; email backend later |
 | Guest | 15-minute server-enforced demo |
@@ -106,6 +106,7 @@ Rules:
 | `docs/licensing.md` | GPL, contributor rights, clean-room process, notices |
 | `docs/operations.md` | Local dev, deployment, zero-downtime, backups, runbooks |
 | `docs/testing.md` | Test strategy, golden data, hardware tests, CI gates |
+| `docs/dect.md` | DeDECTive licensing, architecture, performance findings, next steps |
 
 ## Architecture guardrails
 
@@ -140,7 +141,7 @@ Rules:
 - Record provenance for clean-room work in `docs/licensing.md`.
 - `InmarScope` and IridiumScope are Sarah's software, but contributor copyright and third-party dependencies still require review.
 - CHIRP-like and gpredict-like software must be clean-room implementations.
-- `librtlsdr` and `libhackrf` are GPL. The RTL browser driver is adapted Apache-2.0 code; do not link GPL driver code. HackRF remains a future decision. A GPL source-download model requires an explicit decision.
+- `librtlsdr` and `libhackrf` are GPL. The RTL browser driver is adapted Apache-2.0 code and the HackRF browser driver is adapted MIT code; do not link GPL driver code. A GPL source-download model requires an explicit decision.
 - `iridium-sniffer` uses FFTW, which is GPL. Replace it with a permissive FFT or comply with GPL before shipping.
 - Add third-party notices when dependencies are introduced.
 
@@ -200,4 +201,4 @@ A task is done when:
 
 ## Current state
 
-ForgeDesktop is in Phase 0 (`in progress`) with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. The local stack uses Postgres-backed accounts, Argon2id passwords, opaque session cookies, 15-minute guest sessions, a real Forge Console, an admin app, account-scoped desktop layout persistence, blue/green deployment scripts, a hot-publishing app catalog, and a real RTL-SDR WebUSB diagnostic. New apps publish admin-only by default, then promote to all users. The fake SDR, files, and terminal apps have been removed. Phase 0 iframe, content, and restore spikes are still open. See `docs/status.md` for the exact next actions.
+ForgeDesktop is in Phase 0 (`in progress`) with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. The local stack uses Postgres-backed accounts, Argon2id passwords, opaque session cookies, 15-minute guest sessions, a real Forge Console, an admin app, account-scoped desktop layout persistence, blue/green deployment scripts, a hot-publishing app catalog, real RTL-SDR/HackRF WebUSB diagnostics, a shell DeviceBroker, and an admin-only MIT DeDECTive narrowband probe. New apps publish admin-only by default, then promote to all users. The fake SDR, files, and terminal apps have been removed. Phase 0 iframe, content, and restore spikes are still open. See `docs/status.md` for the exact next actions.

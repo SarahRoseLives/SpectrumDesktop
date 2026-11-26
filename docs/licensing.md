@@ -12,9 +12,12 @@ This document records licensing constraints and clean-room provenance. It is not
 | CHIRP-like programmer | GPLv3 upstream | Must be a clean-room implementation. |
 | gpredict-like tracker | GPLv3 upstream | Must be a clean-room implementation. |
 | rtlsdr.js (adapted) | Apache-2.0 | Browser WebUSB driver in `apps/web/src/lib/sdr/rtl-sdr.ts`; retain license and notices. |
+| hackrf.js (adapted) | MIT | Browser WebUSB driver in `apps/web/src/lib/sdr/hackrf.ts`; retain license and notices. |
 | librtlsdr | GPLv2+ | Do not copy into the proprietary platform without a decision. Not used by the current browser driver. |
-| libhackrf | GPLv2 | Same constraint as librtlsdr. Verify the exact version in the source used. |
+| libhackrf | GPLv2 | Not used by the current browser driver. Verify the exact version before any future use. |
 | FFTW | GPLv2+ | GPL or commercial license. Replace with a permissive FFT or comply before shipping. |
+| DeDECTive | MIT | Sarah's original clean-room DECT implementation. Web core in `apps/dect-core/`; no GPL driver or decoder code. |
+| gr-dect2 | GPLv3 | Pavel Yazev. Protocol reference only; no source incorporated into DeDECTive. |
 
 ## InmarScope third-party review
 
@@ -60,13 +63,15 @@ The Phase 0/1 scaffold uses permissive tooling:
 | PostgreSQL | PostgreSQL License |
 | Go standard library | BSD-3-Clause |
 
-No GPL dependency has been introduced into the web scaffold. The RTL browser driver is adapted from Apache-2.0 `rtlsdr.js`; its license is retained at `apps/web/src/lib/sdr/rtlsdrjs.LICENSE` and its provenance is in `THIRD_PARTY_NOTICES.md`.
+The DeDECTive WASM core is MIT clean-room work. Its source wrapper is in
+`apps/dect-core/`; gr-dect2 is a protocol reference only. No GPL dependency has
+been introduced into the web scaffold. The RTL browser driver is adapted from Apache-2.0 `rtlsdr.js`; the HackRF driver is adapted from MIT `hackrf.js`. Their licenses are retained under `apps/web/src/lib/sdr/` and provenance is in `THIRD_PARTY_NOTICES.md`.
 
 ## Clean-room policy
 
 Clean-room work is required for:
 
-- HackRF WebUSB driver until a separate decision is recorded
+- HackRF TX and any future GPL/HackRF firmware work until a separate decision is recorded
 - CHIRP-like radio programmer
 - gpredict-like satellite tracker
 

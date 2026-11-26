@@ -41,7 +41,7 @@ Single modular monolith with internal packages:
 - `billing`, `entitlements`
 - `content`, `catalog`, `apps`, `publisher`
 - `files`, `settings`, `admin`, `audit`
-- `sdr` browser driver in the trusted shell; DeviceBroker is still pending
+- `sdr` browser drivers and DeviceBroker in the trusted shell; cross-origin capability bridge is pending
 - `realtime` for catalog/content SSE
 - `jobs` for cleanup, webhooks, and usage rollups
 - `store` for Postgres; `objectstore` abstraction only if a later decision adds object storage
@@ -79,7 +79,7 @@ The live desktop contains only real apps:
 - Settings, with real account, session, and hardware capability data
 - RTL Test, a trusted built-in WebUSB diagnostic for R820T/R828D RTL-SDR dongles
 
-Files is intentionally absent until a real VFS exists. RTL Test uses a real WebUSB driver; dynamic apps do not receive direct hardware access until DeviceBroker lands. Do not reintroduce mock versions.
+Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker; dynamic apps still need the cross-origin stream/capability bridge. Do not reintroduce mock versions.
 
 ### Caddy
 
@@ -142,15 +142,23 @@ Current auth behavior:
 4. Shell loads the app iframe from the app origin.
 5. App posts `forge:ready`; the shell sends `forge:init` with app and session identity.
 6. Future capability RPC will mediate shell services; current dynamic apps have their own origin storage only.
-7. Device requests will go through the DeviceBroker once it lands.
+7. Device requests currently go through DeviceBroker leases for trusted apps; the dynamic-app bridge is still pending.
 
 ### Hardware data
 
-1. App requests a device capability through the shell.
-2. DeviceBroker shows the chooser and calls WebUSB/WebSerial.
-3. Shell holds the device lock and creates a stream.
-4. IQ or serial data is transferred over `MessagePort`/`SharedArrayBuffer`.
-5. App performs DSP or device control without direct hardware access.
+Current trusted apps:
+
+1. Built-in app requests a device through DeviceBroker.
+2. DeviceBroker shows the chooser and calls WebUSB.
+3. Broker enforces a cross-tab Web Lock and one lease per device.
+4. App receives a broker-owned driver handle and releases it on close.
+
+Planned catalog-app path:
+
+1. App requests a capability through the shell.
+2. Shell checks the manifest grant and leases the device.
+3. IQ or serial data is transferred over `MessagePort`/`SharedArrayBuffer`.
+4. App performs DSP without direct hardware access.
 
 ## Data model sketch
 

@@ -1,4 +1,5 @@
-export type AppId = 'welcome' | 'console' | 'admin' | 'settings' | 'rtltest';
+export type AppId =
+	'welcome' | 'console' | 'admin' | 'settings' | 'rtltest' | 'hackrftest' | 'decttest';
 
 export type IconName =
 	'hammer' | 'radio' | 'terminal' | 'folder' | 'sliders' | 'wave' | 'satellite' | 'cpu' | 'shield';
@@ -84,6 +85,33 @@ export const APPS: Record<AppId, AppDefinition> = {
 		minHeight: 460,
 		singleInstance: true,
 		preferredMode: 'tile'
+	},
+	hackrftest: {
+		id: 'hackrftest',
+		name: 'HackRF Test',
+		shortName: 'HackRF Test',
+		icon: 'radio',
+		accent: 'var(--forge-pink)',
+		defaultWidth: 920,
+		defaultHeight: 660,
+		minWidth: 640,
+		minHeight: 460,
+		singleInstance: true,
+		preferredMode: 'tile'
+	},
+	decttest: {
+		id: 'decttest',
+		name: 'DeDECTive',
+		shortName: 'DeDECTive',
+		icon: 'radio',
+		accent: 'var(--forge-violet)',
+		defaultWidth: 980,
+		defaultHeight: 680,
+		minWidth: 680,
+		minHeight: 480,
+		singleInstance: true,
+		preferredMode: 'tile',
+		adminOnly: true
 	}
 };
 

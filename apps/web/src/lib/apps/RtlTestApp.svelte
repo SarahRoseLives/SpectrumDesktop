@@ -1,13 +1,12 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { getContext, onDestroy, onMount } from 'svelte';
 	import {
-		RtlSdr,
-		describeRtlDevice,
-		requestRtlDevice,
-		webUsbSupported,
-		type RtlSdrInfo,
-		type UsbDeviceLike
-	} from '../sdr/rtl-sdr';
+		DeviceBroker,
+		DEVICE_BROKER_CONTEXT,
+		type BrokerDeviceInfo,
+		type RtlLease
+	} from '../devices/device-broker';
+	import type { RtlSdrInfo } from '../sdr/rtl-sdr';
 	import Icon from '../components/Icon.svelte';
 
 	interface LogLine {
@@ -32,8 +31,9 @@
 		nonZero: number;
 	}
 
-	let usbSupported = webUsbSupported();
-	let device = $state<UsbDeviceLike | null>(null);
+	const broker = getContext<DeviceBroker>(DEVICE_BROKER_CONTEXT);
+	let usbSupported = broker.available;
+	let device = $state<BrokerDeviceInfo | null>(null);
 	let info = $state<RtlSdrInfo | null>(null);
 	let busy = $state(false);
 	let status = $state<'idle' | 'running' | 'passed' | 'failed'>('idle');
@@ -45,7 +45,7 @@
 	let centerMHz = $state('100.000');
 	let progress = $state('');
 	let logId = 0;
-	let sdr: RtlSdr | null = null;
+	let lease: RtlLease | null = null;
 
 	onMount(() => {
 		append(
@@ -74,9 +74,9 @@
 	}
 
 	async function closeDevice() {
-		if (!sdr) return;
-		await sdr.close().catch(() => undefined);
-		sdr = null;
+		if (!lease) return;
+		await lease.close().catch(() => undefined);
+		lease = null;
 	}
 
 	async function selectDevice() {
@@ -84,9 +84,9 @@
 		error = '';
 		try {
 			append('opening the WebUSB device picker');
-			const selected = await requestRtlDevice();
+			const selected = await broker.requestDevice('rtl');
 			device = selected;
-			info = describeRtlDevice(selected);
+			info = { ...selected };
 			result = null;
 			status = 'idle';
 			append(`selected ${info.name} (${hex(info.vendorId)}:${hex(info.productId)})`, 'ok');
@@ -106,17 +106,17 @@
 		try {
 			if (!device) {
 				append('no device selected; opening the WebUSB picker');
-				device = await requestRtlDevice();
-				info = describeRtlDevice(device);
+				device = await broker.requestDevice('rtl');
+				info = { ...device };
 				append(`selected ${info.name} (${hex(info.vendorId)}:${hex(info.productId)})`, 'ok');
 			}
 			await closeDevice();
 			const rate = clamp(Number(sampleRate), 225001, 3200000);
 			const center = clamp(Number(centerMHz), 24, 1766) * 1000000;
-			const test = new RtlSdr(device);
-			sdr = test;
+			lease = await broker.openRtl(device.key);
+			const test = lease.driver;
+			info = lease.info;
 			append('opening RTL2832U and claiming USB interface 0');
-			await test.open({ ppm: 0 });
 			append(
 				`demodulator initialized; tuner at I2C 0x${(test.tunerAddress ?? 0).toString(16)}`,
 				'ok'

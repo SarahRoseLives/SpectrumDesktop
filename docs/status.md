@@ -11,8 +11,9 @@ Last updated: 2026-11-26
 | Auth milestone | Phase 2 Postgres-backed accounts and guest sessions (`in progress`) |
 | App milestone | Phase 5 app catalog and hot publishing (`in progress`) |
 | Layout milestone | Phase 3b account layout persistence (`in progress`) |
-| SDR milestone | Phase 6 RTL-SDR WebUSB diagnostic (`in progress`) |
-| Implementation | Local stack plus blue/green deploy, release notices, hot app catalog, account layouts, and real RTL-SDR hardware test |
+| SDR milestone | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`) |
+| DECT milestone | Phase 7 DeDECTive narrowband probe (`in progress`) |
+| Implementation | Local stack plus blue/green deploy, release notices, hot app catalog, layouts, hardware tests, and a narrowband DECT probe |
 | Local URL | http://127.0.0.1:5173 |
 | API URL | http://127.0.0.1:8080 |
 | Database | Postgres at 127.0.0.1:5432 |
@@ -22,16 +23,16 @@ Last updated: 2026-11-26
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is `admin`; do not delete it.
-- The desktop ships Welcome, Forge Console, Admin, Settings, and RTL Test. Files is intentionally absent.
-- RTL Test uses a real WebUSB driver and passed a sample read against the attached RTL-SDR Blog V4 (`0bda:2838`, R828D) in headed Chromium.
+- The desktop ships Welcome, Forge Console, Admin, Settings, RTL Test, HackRF Test, and an admin-only DeDECTive probe. Files is intentionally absent.
+- RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Forge Notes` is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
 - The Admin app can promote Forge Notes to all users, restrict it, disable releases, and kill the app.
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
-- Release marker `rtl-test` is published. The shell shows a restart notification; it does not reload automatically. The user must click restart.
+- Release marker `dect-clean-ui` is published. The shell shows a restart notification; it does not reload automatically. The user must click restart.
 - Blue/green deploy and rollback scripts exist and validate as configuration; they still need a bridge-capable VPS run.
-- Playwright is 9 headless tests plus 1 hardware-gated RTL test; Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: open RTL Test in Sarah's desktop and run the hardware test; then promote Forge Notes and validate deploy/rollback on the VPS.
+- Playwright is 9 headless tests plus 3 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
+- Immediate next step: validate DeDECTive voice/audio on the test phones, then port the existing ImGui/SDL2 UI.
 
 ## What was completed
 
@@ -50,7 +51,7 @@ Last updated: 2026-11-26
   - Origin checks on mutations and per-IP in-memory rate limits
 - Reworked the login screen for real login and account creation; removed the local-storage demo fallback.
 - Added a real Forge Console backed by admin/account APIs; removed the fake terminal.
-- Removed the fake SDR, Files, and Terminal apps. Files will return only when backed by a real storage API; SDR returned with a real WebUSB driver and RTL Test.
+- Removed the fake SDR, Files, and Terminal apps. Files will return only when backed by a real storage API; SDR returned with real WebUSB drivers and RTL/HackRF Test.
 - Added the admin role, admin bootstrap, server-authorized admin APIs, and the Admin app:
   - overview counts
   - user promotion/demotion
@@ -89,6 +90,25 @@ Last updated: 2026-11-26
   - hardware test against the attached RTL-SDR Blog V4 (`0bda:2838`, R828D) in headed Chromium: actual sample capture passed
   - release notices remain manual; no automatic shell reload
   - hardware test is gated by `FORGE_RTL_HW=1` and runs headed because the WebUSB chooser cannot be driven in headless mode
+- Added the shell DeviceBroker:
+  - singleton shell service with RTL/HackRF filters and device discovery
+  - `navigator.locks` ownership across tabs and one lease per device
+  - hotplug/disconnect cleanup and typed busy/permission/open errors
+  - RTL Test and HackRF Test migrated from direct WebUSB to broker leases
+  - hardware tests still pass through the broker for both devices
+  - cross-origin IQ stream/capability bridge remains pending for dynamic apps
+- Added the HackRF diagnostic:
+  - built-in HackRF Test app with WebUSB selection, board/firmware/serial info, configurable center/rate/gains, live log, and RX sample statistics
+  - adapted MIT `hackrf.js` protocol layer to TypeScript/WebUSB
+  - hardware test against the attached HackRF One (`1d50:6089`) in headed Chromium: real RX sample capture passed
+  - MIT notice and license retained
+- Added the first DeDECTive slice:
+  - DeDECTive is MIT clean-room; gr-dect2 is a protocol reference only
+  - built a narrowband DeDECTive WASM core from the existing decoder
+  - added a live HackRF DECT probe with US/EU channels, packet/part/voice counters, G.721 PCM, and WebAudio
+  - verified live packet decode and recorded narrowband voice frames
+  - kept the probe admin-only pending source publication and the full app port
+  - full-band 18.432 MS/s is deferred because single-thread WASM is ~5× slower than real time
 - Added account desktop-layout persistence:
   - `desktop_layouts` table keyed by user with cascade delete
   - `GET`/`PUT /api/v1/account/desktop` with account-only authorization and a 256 KiB cap
@@ -109,6 +129,8 @@ Last updated: 2026-11-26
   - `pnpm check`, `pnpm lint`, `pnpm build`
   - `pnpm test:e2e` - 9 passed, RTL hardware test skipped by default
   - `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed` - 1/1 passing with the connected Blog V4
+  - `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` - 1/1 passing with the connected HackRF One
+  - `FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed` - 1/1 live DECT packet decode
   - `go test ./services/api/...` with `TEST_DATABASE_URL` - including auth, admin, catalog, and desktop-layout integration tests
   - `go vet ./services/api/...`
   - Docker image builds and Compose config validation
@@ -122,9 +144,10 @@ Last updated: 2026-11-26
 - The blue/green Compose stack has not been run end-to-end in this environment because Docker bridge networking is unavailable. Images build, Compose config validates, the Caddyfile validates, and the scripts pass syntax checks; validate deploy and rollback on the VPS or a bridge-capable host.
 - Rate limiting is in-memory and per-process. Move it to Postgres or Redis before running multiple API instances.
 - Account-scoped files and general settings sync are still Phase 4 work. Desktop layout persistence is implemented.
-- The DeviceBroker spike is not built. The app iframe and catalog are live.
-- The RTL driver is validated on one RTL-SDR Blog V4 / R828D unit. More tuner variants, long-run stability, hotplug, and multi-tab device ownership remain.
-- DeviceBroker is not built; the trusted built-in RTL Test owns WebUSB directly. Dynamic/third-party apps must not get direct hardware access before DeviceBroker.
+- DeviceBroker core is implemented for trusted shell apps. The cross-origin IQ stream and capability bridge for dynamic apps are not built.
+- RTL, HackRF, and DeDECTive are validated on one device/hardware setup each. More variants, disconnect handling, and long runs remain.
+- The DeDECTive app is still an admin-only built-in probe; the full catalog app and UI port are pending.
+- DeviceBroker owns WebUSB for trusted built-in apps. Dynamic/third-party apps still need the cross-origin stream/capability bridge before hardware access.
 - VFS and Files are not built; the fake Files app was removed.
 - Marketing product/blog/page content admin is not built. App catalog publishing is live.
 - Local disk layout, CI, staging, and backup restore drills are still pending. Blue/green deploy and rollback scripts exist but need VPS validation.
@@ -133,18 +156,22 @@ Last updated: 2026-11-26
 
 ## Next actions
 
-1. Open RTL Test in Sarah's desktop and run the hardware test against the Blog V4.
-2. Rearrange Sarah's workspace, refresh, and confirm the floating windows and active workspace restore.
-3. Test Forge Notes in Sarah's admin session, then use the Admin app to promote it to all users.
-4. Run `pnpm deploy`, `pnpm deploy:status`, and `pnpm deploy:rollback` on the VPS or a bridge-capable host to validate the full switch, drain, rollback, cookies, and COOP/COEP end to end.
-5. Add plans, entitlements, email verification/reset, and a mail interface.
-6. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
-7. Add the dynamic content admin for products, blog, and pages.
-8. Move rate limiting to a shared store before adding more API instances.
-9. Add DeviceBroker, then extend the RTL driver to full tuning/DSP and a catalog SDR app.
-10. Build the real VFS/Files implementation and general settings sync.
-11. Add CI, staging, and the backup restore drill.
-12. Add visual regression, keyboard, hotplug, and more hardware variants.
+1. Validate DeDECTive live voice/audio with the two test phones.
+2. Port the existing DeDECTive ImGui/SDL2 UI to WASM.
+3. Add the cross-origin DeviceBroker IQ stream/capability bridge.
+4. Build the minimal VFS and Files app.
+5. Test Forge Notes in Sarah's admin session, then use the Admin app to promote it to all users.
+6. Run `pnpm deploy`, `pnpm deploy:status`, and `pnpm deploy:rollback` on the VPS or a bridge-capable host to validate the full switch, drain, rollback, cookies, and COOP/COEP end to end.
+7. Add plans, entitlements, email verification/reset, and a mail interface.
+8. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
+9. Add the dynamic content admin for products, blog, and pages.
+10. Move rate limiting to a shared store before adding more API instances.
+11. Extend the RTL/HackRF drivers to full tuning/DSP and a catalog SDR app.
+12. Build the real VFS/Files implementation and general settings sync.
+13. Add CI, staging, and the backup restore drill.
+14. Add visual regression, keyboard, hotplug, and more hardware variants.
+15. Move the DeDECTive app to the catalog and publish its MIT source/build notes.
+16. Optimize full-band DECT scanning with WASM threads/SIMD.
 
 ## Blockers and risks
 
@@ -155,8 +182,10 @@ Last updated: 2026-11-26
 | In-memory rate limits | Constraint | Per-process only; not suitable for blue/green or multiple instances. |
 | Firefox WebUSB | Confirmed gap | Firefox `160.0.1` lacks WebUSB; Chromium/Edge is the SDR target per D-029. |
 | WebGPU | Risk | Headless Chromium returned no adapter; confirm in a normal browser session. |
-| RTL hardware coverage | Risk | First hardware pass is one Blog V4 / R828D. More tuners, disconnect handling, and long runs are unverified. |
-| DeviceBroker | Risk | RTL Test is trusted shell code with direct WebUSB. Dynamic apps still need the broker before hardware access. |
+| Hardware coverage | Risk | First passes are one Blog V4 / R828D, one HackRF One, and one DECT test setup. More variants, disconnect handling, and long runs are unverified. |
+| DeDECTive rollout | Risk | The probe is admin-only; full UI and live voice/audio quality validation remain. |
+| DeviceBroker bridge | Risk | Trusted shell apps use broker leases; dynamic apps still need the cross-origin stream/capability layer. |
+| DeDECTive wideband | Risk | 18.432 MS/s is ~5× slower than real time in single-thread WASM; narrowband/hopping is the first target. |
 | No domain yet | Constraint | Local origins only; Caddy production TLS waits for the domain. |
 | Provider backups | Risk | Restore drill still needs to be documented and tested. |
 | Password reset | Risk | Self-service password change exists; email-based reset is still pending. |
@@ -168,7 +197,7 @@ Last updated: 2026-11-26
 - Email provider.
 - Admin roles and publisher portal.
 - Phase 7 app priority.
-- HackRF driver legal review; RTL Apache notice/compliance review is recorded in D-037.
+- HackRF TX/firmware work and future driver licensing; RTL/HackRF browser notices are recorded in D-037/D-038.
 - Node production runtime for the SSR web tier (container or host).
 - Shared rate-limit store (Postgres or Redis).
 
@@ -180,16 +209,18 @@ pnpm lint
 pnpm build
 pnpm test:e2e
 FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed
+FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed
+FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
-go run ./services/api/cmd/forge-admin release rtl-test
+go run ./services/api/cmd/forge-admin release dect-clean-ui
 FORGE_APPS_DIR=./data/apps go run ./services/api/cmd/forge-app publish examples/forge-notes --visibility admin --rollout 0
 docker compose -f deploy/compose.yml --profile blue config
 docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh
 ```
 
-Results: all checks and tests pass; Playwright is 9 headless tests plus the hardware-gated RTL test (1/1 on the attached Blog V4); the Go auth/admin/catalog/desktop-layout integration tests pass against Postgres; both Docker images rebuild successfully. Deploy scripts, Compose profiles, and the generated Caddyfile validate locally; the full switch/rollback still needs a bridge-capable host.
+Results: all checks and tests pass; Playwright is 9 headless tests plus three hardware-gated tests (RTL, HackRF, and DeDECTive); the Go auth/admin/catalog/desktop-layout integration tests pass against Postgres; both Docker images rebuild successfully. Deploy scripts, Compose profiles, and the generated Caddyfile validate locally; the full switch/rollback still needs a bridge-capable host.
 
 Local processes used during this session:
 
@@ -290,8 +321,40 @@ Web       http://127.0.0.1:5173
 - Pushed `main`; the working tree is clean and tracks `origin/main`.
 - `.env`, local data, runtime deploy state, build output, and dependencies remain ignored.
 
+### 2026-11-26 - HackRF WebUSB diagnostic
+
+- Added the built-in HackRF Test app and adapted the MIT `hackrf.js` USB protocol layer to WebUSB/TypeScript.
+- Added board/firmware/serial discovery, sample-rate/frequency/gain controls, and real RX IQ capture statistics.
+- Verified a live sample read from the attached HackRF One (`1d50:6089`) in headed Chromium.
+- Added a hardware-gated Playwright test and MIT notices.
+- Published release marker `hackrf-test`; restart remains manual.
+
+### 2026-11-26 - DeDECTive narrowband probe
+
+- Confirmed DeDECTive as MIT clean-room; gr-dect2 is a protocol reference only.
+- Built the narrowband DeDECTive WASM core and added it to a live HackRF probe.
+- Validated 299 packets / 186 voice frames / 14,880 PCM samples from a narrowband test capture.
+- Added WebAudio PCM playback, US/EU channels, and a live Playwright hardware test.
+- Deferred full-band DECT because single-thread WASM is ~5× slower than real time.
+- Published release marker `dect-clean-ui` after removing the audio test/enable controls.
+- Full ImGui/SDL2 UI, source notes, and catalog packaging remain.
+
+### 2026-11-26 - DeviceBroker
+
+- Added the shell DeviceBroker with RTL/HackRF filters, discovery, hotplug, disconnect cleanup, cross-tab Web Locks, and one lease per device.
+- Migrated RTL Test and HackRF Test from direct WebUSB to broker leases.
+- Hardware diagnostics still pass through the broker for both devices.
+- Cross-origin IQ stream/capability bridge for dynamic apps remains pending.
+
+### 2026-11-26 - DeDECTive license correction
+
+- Reverted DeDECTive and the web wrapper to MIT clean-room licensing per the author.
+- Removed GPLv3 source-offer requirements from the DECT app and docs.
+- Corrected stale "ported verbatim" comments to reference-only protocol notes.
+- DeDECTive remains admin-only as a product rollout decision, not a license gate.
+
 ## Handoff notes
 
 Read `AGENTS.md`, then this file, `roadmap.md`, `decisions.md`, and the domain document for the task.
 
-The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test is real hardware code. Admin, release, app-catalog, account-layout, and RTL diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Forge Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: confirm RTL Test and layout restore in Sarah's session, validate deploy/rollback on the VPS, then add DeviceBroker, full SDR/DSP, email/entitlements, marketing content admin, and VFS.
+The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test and HackRF Test are real hardware code behind DeviceBroker. Admin, release, app-catalog, account-layout, RTL, and HackRF diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Forge Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: validate DeDECTive live voice/audio quality, port the full DeDECTive UI, publish the MIT source/build notes, validate deploy/rollback on the VPS, then add the cross-origin DeviceBroker bridge, full SDR/DSP, email/entitlements, marketing content admin, and VFS.

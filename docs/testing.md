@@ -16,8 +16,10 @@ Run on 2026-11-26:
 | `pnpm check` | Pass, 0 errors and 0 warnings |
 | `pnpm lint` | Pass |
 | `pnpm build` | Pass |
-| `pnpm test:e2e` | Pass, 9 Chromium tests; RTL hardware test skipped without `FORGE_RTL_HW=1` |
+| `pnpm test:e2e` | Pass, 9 Chromium tests; both hardware tests skipped by default |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed` | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D |
+| `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One |
+| `FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed` | Pass, 1 live packet-decode test with HackRF + DECT signal |
 | `TEST_DATABASE_URL=... go test ./services/api/...` | Pass, including auth, catalog, and desktop-layout integration |
 | `go vet ./services/api/...` | Pass |
 | Docker image builds | API and web images build |
@@ -38,7 +40,8 @@ Playwright covers:
 - drag-to-swap
 - divider resize
 - capability probe API rows and COOP/COEP isolation
-- RTL Test WebUSB selection and real IQ sample capture (hardware-gated, headed)
+- RTL Test and HackRF Test WebUSB selection and real IQ sample capture through DeviceBroker (hardware-gated, headed)
+- DeDECTive narrowband live packet decode through DeviceBroker (hardware-gated, headed)
 
 Go integration coverage:
 
@@ -51,9 +54,10 @@ Go integration coverage:
 - admin authorization, overview, and release endpoints
 - catalog publishing, admin-only visibility, promotion, and kill switch
 - desktop layout save/load, tamper rejection, guest rejection, and user cascade cleanup
-- RTL driver helper logic is covered by the hardware end-to-end test; unit tests for register math are pending
+- DeviceBroker lease/open/close paths, exercised through both hardware diagnostics
+- RTL/HackRF driver helper logic is covered by hardware end-to-end tests; unit tests for protocol math are pending
 
-Not yet covered: visual regression, keyboard workspace switching, RTL tuner variants and hotplug, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host.
+Not yet covered: visual regression, keyboard workspace switching, RTL/HackRF variants, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host.
 
 Run local end-to-end tests with the dev stack available:
 
@@ -67,7 +71,7 @@ Playwright `globalSetup` starts the local Postgres helper and publishes `example
 
 Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 
-The RTL hardware test must run headed because the WebUSB chooser is not available in headless Chromium. It uses Chrome DevTools `DeviceAccess` to select the attached dongle. Run it only when an RTL-SDR is attached.
+The hardware tests must run headed because the WebUSB chooser is not available in headless Chromium. They use Chrome DevTools `DeviceAccess` to select the attached dongle. Run them only when the matching hardware is attached.
 
 ## Test pyramid
 
@@ -138,7 +142,7 @@ Run a smaller smoke suite in the verified Firefox build and Edge.
   - verified Firefox build
 - Hardware-in-the-loop:
   - RTL-SDR variants
-  - HackRF when implemented
+  - HackRF One RX diagnostics
   - serial radio and rotator when implemented
 - Failure tests:
   - permission denied

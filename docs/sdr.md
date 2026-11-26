@@ -55,32 +55,37 @@ Open items:
 
 - Confirm WebGPU in a normal, non-headless Chromium session.
 - Run the probe in Edge.
-- Attach an RTL-SDR or HackRF and exercise the USB request path with real hardware.
+- RTL-SDR Blog V4 and HackRF One USB request/sample paths are exercised; add more variants.
 - Decide the SDR scope if Firefox WebUSB remains unavailable.
 - The `/capabilities` page is the source of truth for future browser checks.
 
 ## Device architecture
 
-The shell owns hardware access through the DeviceBroker.
+The shell owns hardware access through the implemented DeviceBroker.
 
-DeviceBroker responsibilities:
+Implemented DeviceBroker responsibilities:
 
 - request device permission from a user gesture
-- filter supported USB/serial devices
+- filter supported RTL-SDR and HackRF devices
 - handle hotplug and disconnect
 - acquire an exclusive lock with Web Locks
 - elect a device owner across tabs
-- expose a stable stream to one app
-- show clear permission and error states
+- enforce one active lease per device
+- show clear permission, busy, disconnect, and open errors
 
-Apps receive:
+Current trusted-app lease API:
 
 - device metadata
-- a control channel through the SDK
+- an RTL-SDR or HackRF driver handle owned by the broker
+- explicit close and lock release
+
+Planned dynamic-app API:
+
+- a capability grant through the SDK
 - an IQ or serial data stream over `MessagePort`/`SharedArrayBuffer`
 - sample-rate and format metadata
 
-Apps never receive raw USB control transfers by default.
+Dynamic apps must never receive raw USB control transfers by default.
 
 ## Browser drivers
 
@@ -91,14 +96,15 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 - The current driver is adapted from the Apache-2.0 `rtlsdr.js` project, converted to TypeScript and WebUSB with explicit cleanup and R820T/R828D I2C probing.
 - The built-in RTL Test app requests the device, claims interface 0, initializes the demodulator and tuner, sets sample rate/frequency, and captures IQ statistics.
 - First hardware pass: RTL-SDR Blog V4 (`0bda:2838`, R828D) in headed Chromium.
-- The trusted shell app owns WebUSB directly for now. Dynamic apps must wait for DeviceBroker.
+- Trusted built-in apps use DeviceBroker leases. Dynamic apps still need the cross-origin stream/capability bridge.
 - More tuner variants, hotplug, long-run stability, and multi-device locks remain open.
 
-### HackRF later
+### HackRF diagnostic (implemented)
 
-- Treat HackRF as a separate feasibility gate.
-- The protocol and transceiver/firmware interaction are more complex than RTL-SDR.
-- Do not start HackRF implementation until RTL-SDR is stable and the legal process is reviewed.
+- The current browser driver is adapted from the MIT `hackrf.js` USB protocol layer, converted to TypeScript/WebUSB.
+- The built-in HackRF Test app reads board ID, firmware, serial, part ID, configures sample rate/frequency/LNA/VGA, and captures RX IQ.
+- First hardware pass: HackRF One (`1d50:6089`), firmware/API reported by the device.
+- TX, sweep, long-run stability, firmware variants, and the cross-origin DeviceBroker bridge remain open.
 
 ### Licensing rules
 
@@ -110,11 +116,13 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 
 ## DSP and rendering
 
-Data path:
+Planned data path for catalog apps:
 
 ```
 WebUSB/WebSerial -> DeviceBroker -> app worker -> DSP -> audio/waterfall
 ```
+
+The trusted-app path currently gives the built-in app a broker-managed driver lease.
 
 - DSP runs in Web Workers.
 - WASM SIMD handles FFT, filtering, decimation, and demodulation.
@@ -155,7 +163,7 @@ Guest demo assets should be small, cached, and served from local disk. They must
 
 ## Licensing notes
 
-- `librtlsdr` and `libhackrf` are GPL. The current RTL browser driver is Apache-2.0-derived; no GPL RTL code is linked.
+- `librtlsdr` and `libhackrf` are GPL. RTL uses an Apache-2.0-derived driver and HackRF uses an MIT-derived driver; no GPL driver code is linked.
 - `FFTW` used by iridium-sniffer is GPL. Replace it with a permissive FFT or comply with GPL before shipping.
 - InmarScope's vendored libraries are permissive, but contributor rights still need review before relicensing.
 - WebUSB/WebSerial drivers may touch patented or regulated technology; obtain legal review.

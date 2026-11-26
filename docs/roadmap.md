@@ -22,7 +22,7 @@ Do not mark a phase `done` based on partial implementation. Update the status an
 | 3b - Tiling window manager | `in progress` | L | Phase 3a | Split tree, master preset, mouse gestures, floating mode, persistence |
 | 4 - VFS and persistence | `planned` | M | Phase 3b | Files, settings, quotas, cross-device sync, guest purge |
 | 5 - App catalog and dynamic content | `in progress` | L | Phase 4 | Hot-publish apps and marketing content without deploy |
-| 6 - SDR and hardware | `in progress` | XL | Phase 5 | RTL-SDR WebUSB driver, DSP, WebGPU/WebGL2, demo IQ, Firefox matrix |
+| 6 - SDR and hardware | `in progress` | XL | Phase 5 | RTL/HackRF WebUSB diagnostics, DSP, WebGPU/WebGL2, demo IQ, Firefox matrix |
 | 7 - First software packages | `planned` | XL | Phase 6 | HackRF, first-party apps, ports, clean-room CHIRP/gpredict |
 | 8 - Monetization and pre-launch | `planned` | M | Phase 5, Phase 6 | Stripe, email, legal, security review, beta readiness |
 | 9 - Launch and iterate | `planned` | Ongoing | Phase 8 | Stable paid operation |
@@ -222,11 +222,12 @@ Exit criteria:
 
 Goal: real browser-based radio with browser WebUSB drivers.
 
-- [ ] Implement the shell DeviceBroker: chooser, permissions, hotplug, locks, multi-tab ownership.
+- [x] Implement the shell DeviceBroker: chooser, permissions, hotplug, locks, multi-tab ownership.
 - [x] Implement the RTL-SDR WebUSB driver from the Apache-2.0 `rtlsdr.js` baseline, including R820T/R828D probing.
 - [x] Add the built-in RTL Test hardware diagnostic and verify sample capture on an RTL-SDR Blog V4.
 - [ ] Validate the RTL driver across more dongles, tuner variants, long runs, and hotplug.
-- [ ] Replace the direct trusted-shell WebUSB path with DeviceBroker ownership before dynamic apps access hardware.
+- [x] Replace direct trusted-shell WebUSB with DeviceBroker ownership.
+- [ ] Add the cross-origin DeviceBroker IQ stream and capability bridge for dynamic apps.
 - [ ] Implement WebSerial device support for serial radios and rotators.
 - [ ] Implement DSP workers and WASM modules.
 - [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
@@ -254,10 +255,15 @@ Goal: prove the ecosystem with real apps.
 - [ ] Ship the first SDR app through the catalog.
 - [ ] Port IridiumScope core and UI integration.
 - [ ] Port InmarScope DSP/decoders and UI integration.
+- [x] Add the DeDECTive narrowband decoder core and live HackRF probe.
+- [ ] Port the full DeDECTive ImGui/SDL2 UI.
+- [ ] Add DeDECTive source/build notes to the catalog and package it as a catalog app.
+- [ ] Optimize full-band DECT scanning with WASM threads/SIMD.
 - [ ] Replace FFTW in iridium-sniffer with a permissive FFT or record GPL compliance.
 - [ ] Implement clean-room CHIRP-like radio programming.
 - [ ] Implement clean-room gpredict-like satellite tracking.
-- [ ] Add a HackRF driver after a separate feasibility/licensing review.
+- [x] Add a HackRF WebUSB diagnostic from the MIT `hackrf.js` baseline and verify RX on a HackRF One.
+- [ ] Validate HackRF across firmware/board variants, TX, and long-run stability.
 - [ ] Publish each app through the catalog with rollback and licensing review.
 
 Exit criteria:

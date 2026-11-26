@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, setContext } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { Session } from '../api';
 	import { getCatalog, getDesktopLayout, getSystemVersion, saveDesktopLayout } from '../api';
 	import { APP_LIST } from '../desktop/apps';
 	import { DesktopStore } from '../desktop/desktop.svelte';
+	import { DeviceBroker, DEVICE_BROKER_CONTEXT } from '../devices/device-broker';
 	import type { DesktopLayoutPayload, ResizeDirection } from '../desktop/window-types';
 	import {
 		dropEdge,
@@ -28,6 +29,8 @@
 	let { session, apiOnline, onLogout, onExpire }: Props = $props();
 
 	const store = new DesktopStore();
+	const deviceBroker = new DeviceBroker();
+	setContext(DEVICE_BROKER_CONTEXT, deviceBroker);
 	let width = $state(0);
 	let height = $state(0);
 	let contentEl = $state<HTMLDivElement | null>(null);
@@ -195,6 +198,7 @@
 	}
 
 	onMount(() => {
+		deviceBroker.start();
 		const hintTimer = setTimeout(() => (showHint = false), 9000);
 
 		const checkVersion = async () => {

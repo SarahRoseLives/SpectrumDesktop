@@ -19,3 +19,8 @@ playwright/.cache/
 deploy/runtime/
 
 data/apps/
+
+# DeDECTive web wrapper build output (generated into apps/web/static/dect)
+/apps/dect-core/dect_core.mjs
+/apps/dect-core/dect_core.wasm
+/apps/dect-core/g72x.o
