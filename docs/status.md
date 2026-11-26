@@ -29,7 +29,7 @@ Last updated: 2026-11-26
 - `Forge Notes` is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
 - The Admin app can promote Forge Notes to all users, restrict it, disable releases, and kill the app.
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
-- Release marker `dect-clean-ui` is published. The shell shows a restart notification; it does not reload automatically. The user must click restart.
+- Release marker `dect-mit-quality` is published. The shell shows a restart notification; it does not reload automatically. The user must click restart.
 - Blue/green deploy and rollback scripts exist and validate as configuration; they still need a bridge-capable VPS run.
 - Playwright is 9 headless tests plus 3 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
 - Immediate next step: validate DeDECTive voice/audio on the test phones, then port the existing ImGui/SDL2 UI.
@@ -213,7 +213,7 @@ FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed
 FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
-go run ./services/api/cmd/forge-admin release dect-clean-ui
+go run ./services/api/cmd/forge-admin release dect-mit-quality
 FORGE_APPS_DIR=./data/apps go run ./services/api/cmd/forge-app publish examples/forge-notes --visibility admin --rollout 0
 docker compose -f deploy/compose.yml --profile blue config
 docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -352,6 +352,13 @@ Web       http://127.0.0.1:5173
 - Removed GPLv3 source-offer requirements from the DECT app and docs.
 - Corrected stale "ported verbatim" comments to reference-only protocol notes.
 - DeDECTive remains admin-only as a product rollout decision, not a license gate.
+
+### 2026-11-26 - Hardware and DeDECTive push
+
+- DeDECTive provenance/README/comments corrected and pushed as `cac9b77`.
+- ForgeDesktop hardware diagnostics and DeDECTive probe pushed as `3f3ea31`.
+- Final local release marker set to `dect-mit-quality`.
+- DeDECTive is MIT clean-room; gr-dect2 is a protocol reference only.
 
 ## Handoff notes
 
