@@ -1,0 +1,826 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import type { Session } from '../api';
+	import type { DesktopStore } from '../desktop/desktop.svelte';
+	import Icon from './Icon.svelte';
+
+	interface Props {
+		store: DesktopStore;
+		session: Session;
+		apiOnline: boolean;
+		updateAvailable: boolean;
+		releaseVersion: string;
+		layoutStatus: 'loading' | 'saving' | 'saved' | 'error' | 'guest';
+		onRestart: () => void;
+		onLogout: () => void;
+		onExpire: () => void;
+	}
+
+	let {
+		store,
+		session,
+		apiOnline,
+		updateAvailable,
+		releaseVersion,
+		layoutStatus,
+		onRestart,
+		onLogout,
+		onExpire
+	}: Props = $props();
+
+	let now = $state(Date.now());
+	let launcherOpen = $state(false);
+	let userOpen = $state(false);
+	let notificationsOpen = $state(false);
+	let expired = false;
+
+	onMount(() => {
+		const timer = setInterval(() => {
+			now = Date.now();
+		}, 1000);
+		return () => clearInterval(timer);
+	});
+
+	let visibleApps = $derived(
+		store.allApps.filter((app) => !app.adminOnly || session.user.role === 'admin')
+	);
+
+	let layoutLabel = $derived(
+		layoutStatus === 'guest'
+			? 'ephemeral'
+			: layoutStatus === 'saving'
+				? 'saving'
+				: layoutStatus === 'error'
+					? 'offline'
+					: layoutStatus === 'loading'
+						? 'loading'
+						: 'saved'
+	);
+
+	let clock = $derived(
+		new Intl.DateTimeFormat(undefined, {
+			hour: '2-digit',
+			minute: '2-digit',
+			hour12: false
+		}).format(new Date(now))
+	);
+
+	let remaining = $derived(
+		session.mode === 'guest'
+			? Math.max(0, Date.parse(session.expiresAt) - now)
+			: Number.POSITIVE_INFINITY
+	);
+
+	let guestTimer = $derived(
+		session.mode === 'guest'
+			? `${String(Math.floor(remaining / 60000)).padStart(2, '0')}:${String(
+					Math.floor((remaining % 60000) / 1000)
+				).padStart(2, '0')}`
+			: ''
+	);
+
+	$effect(() => {
+		if (!expired && session.mode === 'guest' && remaining <= 0) {
+			expired = true;
+			onExpire();
+		}
+	});
+
+	function openApp(appId: string) {
+		store.openApp(appId);
+		launcherOpen = false;
+	}
+
+	function toggleLauncher() {
+		launcherOpen = !launcherOpen;
+		userOpen = false;
+		notificationsOpen = false;
+	}
+
+	function toggleUser() {
+		userOpen = !userOpen;
+		launcherOpen = false;
+		notificationsOpen = false;
+	}
+
+	function toggleNotifications() {
+		notificationsOpen = !notificationsOpen;
+		launcherOpen = false;
+		userOpen = false;
+	}
+
+	function closeMenus() {
+		launcherOpen = false;
+		userOpen = false;
+		notificationsOpen = false;
+	}
+</script>
+
+<header class="topbar mono">
+	<div class="topbar-left">
+		<button
+			class="forge-button"
+			onclick={toggleLauncher}
+			aria-expanded={launcherOpen}
+			aria-haspopup="menu"
+		>
+			<span class="forge-icon"><Icon name="hammer" size={14} /></span>
+			<span class="forge-name">FORGE</span>
+			<Icon name="chevron" size={12} />
+		</button>
+
+		<nav class="workspaces" aria-label="Workspaces">
+			{#each [1, 2, 3, 4, 5, 6, 7, 8, 9] as id (id)}
+				<button
+					class:active={store.activeWorkspace === id}
+					class:has-windows={store.workspaceWindowCount(id) > 0}
+					class="workspace"
+					onclick={() => store.setWorkspace(id)}
+					aria-current={store.activeWorkspace === id ? 'page' : undefined}
+					title={`Workspace ${id}`}
+				>
+					{id}
+					{#if store.workspaceWindowCount(id) > 0}
+						<span class="window-dot"></span>
+					{/if}
+				</button>
+			{/each}
+		</nav>
+	</div>
+
+	<div class="topbar-center">
+		{#if store.activeWindow}
+			<span class="active-app">
+				<Icon name={store.activeWindow.icon} size={12} />
+				{store.activeWindow.title}
+			</span>
+		{:else}
+			<span class="active-app dim">workspace {store.activeWorkspace} / empty</span>
+		{/if}
+	</div>
+
+	<div class="topbar-right">
+		<button
+			class:windowed={store.mode === 'windowed'}
+			class="mode-toggle"
+			onclick={() => store.toggleWorkspaceMode()}
+			title="Toggle tiling / windowed mode"
+		>
+			<span class="bracket">[</span>
+			{store.mode === 'tiling' ? 'TILING' : 'WINDOWED'}
+			<span class="bracket">]</span>
+		</button>
+
+		{#if session.mode === 'guest'}
+			<span class="guest-clock" title="Guest session remaining">{guestTimer}</span>
+		{/if}
+
+		<div class="status-icons">
+			<span
+				class:online={apiOnline}
+				class="status-dot"
+				title={apiOnline ? 'API online' : 'API offline'}
+			></span>
+			<Icon name="wifi" size={13} label="Network" />
+			<Icon name="volume" size={13} label="Volume" />
+		</div>
+
+		<button
+			class="icon-button"
+			onclick={toggleNotifications}
+			title="Notifications"
+			aria-expanded={notificationsOpen}
+		>
+			<Icon name="bell" size={14} />
+			{#if updateAvailable}<span class="notify-dot"></span>{/if}
+		</button>
+
+		<span class="clock">{clock}</span>
+
+		<button class="user-button" onclick={toggleUser} aria-expanded={userOpen} aria-haspopup="menu">
+			<span class="avatar">{session.user.name.slice(0, 1).toUpperCase()}</span>
+			<span class="user-name">{session.user.name}</span>
+			<Icon name="chevron" size={12} />
+		</button>
+	</div>
+</header>
+
+{#if launcherOpen}
+	<button class="menu-backdrop" onclick={closeMenus} aria-label="Close launcher"></button>
+	<section class="launcher-panel" aria-label="Application launcher">
+		<div class="panel-head mono">
+			<span>[ application catalog ]</span>
+			<span class="dim">workspace {store.activeWorkspace}</span>
+		</div>
+		<div class="app-grid">
+			{#each visibleApps as app (app.id)}
+				<button class="app-tile" onclick={() => openApp(app.id)}>
+					<span class="app-icon" style={`--accent:${app.accent}`}>
+						<Icon name={app.icon} size={18} />
+					</span>
+					<span class="app-meta">
+						<strong>{app.shortName}</strong>
+						<span>{app.name === app.shortName ? 'open application' : app.name}</span>
+					</span>
+					<span class="app-open mono">[ open ]</span>
+				</button>
+			{/each}
+		</div>
+		<div class="panel-foot mono">
+			<span>1-9 switch workspace</span>
+			<span>ctrl+alt+f float</span>
+		</div>
+	</section>
+{/if}
+
+{#if userOpen}
+	<button class="menu-backdrop" onclick={closeMenus} aria-label="Close account menu"></button>
+	<section class="user-panel" aria-label="Account">
+		<div class="user-head">
+			<span class="avatar large">{session.user.name.slice(0, 1).toUpperCase()}</span>
+			<div>
+				<strong>{session.user.name}</strong>
+				{#if session.user.email}
+					<span class="mono email">{session.user.email}</span>
+				{/if}
+				<span class="mono">{session.user.role} / {session.mode}</span>
+			</div>
+		</div>
+		<div class="user-row mono">
+			<span class="dim">session</span>
+			<span class:ok={session.mode === 'account'}>
+				{session.mode === 'account' ? 'persistent' : 'ephemeral'}
+			</span>
+		</div>
+		<div class="user-row mono">
+			<span class="dim">api</span>
+			<span class:ok={apiOnline}>{apiOnline ? 'connected' : 'offline'}</span>
+		</div>
+		<div class="user-row mono">
+			<span class="dim">layout</span>
+			<span class:ok={layoutStatus === 'saved'} class:bad={layoutStatus === 'error'}>
+				{layoutLabel}
+			</span>
+		</div>
+		<button
+			class="menu-item mono"
+			onclick={() => {
+				store.resetLayout();
+				closeMenus();
+			}}
+		>
+			<Icon name="grid" size={13} /> reset layout
+		</button>
+		<button class="menu-item danger mono" onclick={onLogout}>
+			<Icon name="power" size={13} /> sign out
+		</button>
+	</section>
+{/if}
+
+{#if notificationsOpen}
+	<button class="menu-backdrop" onclick={closeMenus} aria-label="Close notifications"></button>
+	<section class="notify-panel" aria-label="Notifications">
+		<div class="panel-head mono">
+			<span>[ notifications ]</span><span>{updateAvailable ? 1 : 0}</span>
+		</div>
+		{#if updateAvailable}
+			<div class="notify-item">
+				<span class="notify-mark pink"></span>
+				<div>
+					<strong>System update ready</strong>
+					<p>Release {releaseVersion} is available. Restart ForgeDesktop to load it.</p>
+				</div>
+			</div>
+			<button class="restart-button mono" onclick={onRestart}>[ restart now ]</button>
+		{:else}
+			<div class="notify-item">
+				<span class="notify-mark ok"></span>
+				<div>
+					<strong>System up to date</strong>
+					<p>No updates are waiting.</p>
+				</div>
+			</div>
+		{/if}
+		<div class="panel-foot mono">
+			<span>release {releaseVersion}</span><span>{apiOnline ? 'api online' : 'api offline'}</span>
+		</div>
+	</section>
+{/if}
+
+<style>
+	.topbar {
+		position: relative;
+		z-index: 30;
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		height: var(--forge-topbar);
+		padding: 0 8px;
+		border-bottom: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		font-size: 11px;
+		color: var(--forge-text-dim);
+		user-select: none;
+	}
+
+	.topbar-left,
+	.topbar-right {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+	}
+
+	.topbar-right {
+		justify-content: flex-end;
+	}
+
+	.topbar-center {
+		display: flex;
+		justify-content: center;
+		min-width: 0;
+		padding: 0 12px;
+	}
+
+	.active-app {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		max-width: 360px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--forge-text);
+	}
+
+	.forge-button,
+	.workspace,
+	.mode-toggle,
+	.icon-button,
+	.user-button,
+	.menu-item {
+		border: 1px solid transparent;
+		background: transparent;
+		color: inherit;
+		font-family: var(--forge-font-mono);
+	}
+
+	.forge-button {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		height: 24px;
+		padding: 0 6px;
+		color: var(--forge-white);
+	}
+
+	.forge-button:hover {
+		border-color: var(--forge-border);
+		background: var(--forge-pane);
+	}
+
+	.forge-icon {
+		display: grid;
+		place-items: center;
+		width: 19px;
+		height: 19px;
+		border: 1px solid rgba(236, 72, 153, 0.35);
+		color: var(--forge-pink);
+	}
+
+	.forge-name {
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		font-size: 10px;
+	}
+
+	.workspaces {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		margin-left: 6px;
+	}
+
+	.workspace {
+		position: relative;
+		width: 23px;
+		height: 23px;
+		padding: 0;
+		color: var(--forge-text-dim);
+		font-size: 10px;
+	}
+
+	.workspace:hover {
+		color: var(--forge-white);
+		background: var(--forge-pane);
+	}
+
+	.workspace.active {
+		background: var(--forge-pink);
+		color: #120b10;
+		font-weight: 700;
+	}
+
+	.window-dot {
+		position: absolute;
+		left: 50%;
+		bottom: 1px;
+		width: 3px;
+		height: 3px;
+		transform: translateX(-50%);
+		background: var(--forge-cyan);
+		border-radius: 50%;
+	}
+
+	.workspace.active .window-dot {
+		background: #120b10;
+	}
+
+	.mode-toggle {
+		height: 22px;
+		padding: 0 8px;
+		color: var(--forge-pink);
+		font-size: 10px;
+		letter-spacing: 0.08em;
+	}
+
+	.mode-toggle:hover {
+		background: rgba(236, 72, 153, 0.1);
+		border-color: rgba(236, 72, 153, 0.35);
+	}
+
+	.mode-toggle.windowed {
+		color: var(--forge-cyan);
+	}
+
+	.mode-toggle.windowed:hover {
+		background: rgba(6, 182, 212, 0.1);
+		border-color: rgba(6, 182, 212, 0.35);
+	}
+
+	.bracket {
+		opacity: 0.55;
+	}
+
+	.guest-clock {
+		padding: 2px 6px;
+		border: 1px solid rgba(245, 158, 11, 0.4);
+		color: var(--forge-amber);
+		font-size: 10px;
+	}
+
+	.status-icons {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 0 6px;
+		color: var(--forge-text-dim);
+	}
+
+	.status-dot {
+		width: 6px;
+		height: 6px;
+		background: var(--forge-amber);
+		box-shadow: 0 0 8px rgba(245, 158, 11, 0.45);
+	}
+
+	.status-dot.online {
+		background: var(--forge-green);
+		box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
+	}
+
+	.icon-button {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 24px;
+		height: 24px;
+		color: var(--forge-text-dim);
+	}
+
+	.icon-button:hover {
+		color: var(--forge-white);
+		background: var(--forge-pane);
+	}
+
+	.notify-dot {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 4px;
+		height: 4px;
+		background: var(--forge-pink);
+		border-radius: 50%;
+	}
+
+	.clock {
+		min-width: 38px;
+		text-align: center;
+		color: var(--forge-text);
+		font-size: 10px;
+	}
+
+	.user-button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		height: 24px;
+		padding: 0 5px;
+		color: var(--forge-text);
+	}
+
+	.user-button:hover {
+		border-color: var(--forge-border);
+		background: var(--forge-pane);
+	}
+
+	.avatar {
+		display: grid;
+		place-items: center;
+		width: 18px;
+		height: 18px;
+		background: rgba(236, 72, 153, 0.16);
+		border: 1px solid rgba(236, 72, 153, 0.4);
+		color: var(--forge-pink);
+		font-size: 10px;
+		font-weight: 700;
+	}
+
+	.avatar.large {
+		width: 34px;
+		height: 34px;
+		font-size: 16px;
+	}
+
+	.user-name {
+		max-width: 72px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.menu-backdrop {
+		position: fixed;
+		inset: var(--forge-topbar) 0 0;
+		z-index: 38;
+		border: 0;
+		background: rgba(0, 0, 0, 0.18);
+		cursor: default;
+	}
+
+	.launcher-panel,
+	.user-panel,
+	.notify-panel {
+		position: fixed;
+		top: calc(var(--forge-topbar) + 6px);
+		z-index: 40;
+		border: 1px solid var(--forge-border);
+		background: rgba(16, 19, 24, 0.98);
+		box-shadow: var(--forge-shadow);
+	}
+
+	.launcher-panel {
+		left: 8px;
+		width: min(440px, calc(100vw - 16px));
+	}
+
+	.user-panel {
+		right: 8px;
+		width: 260px;
+	}
+
+	.notify-panel {
+		right: 132px;
+		width: min(340px, calc(100vw - 16px));
+	}
+
+	.panel-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 28px;
+		padding: 0 10px;
+		border-bottom: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		font-size: 10px;
+		color: var(--forge-text-dim);
+	}
+
+	.app-grid {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		padding: 6px;
+	}
+
+	.app-tile {
+		display: grid;
+		grid-template-columns: 34px 1fr auto;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		padding: 9px;
+		border: 1px solid transparent;
+		background: transparent;
+		color: var(--forge-text);
+		text-align: left;
+	}
+
+	.app-tile:hover {
+		border-color: var(--forge-border);
+		background: var(--forge-pane-raised);
+	}
+
+	.app-icon {
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--accent, var(--forge-pink));
+	}
+
+	.app-meta {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		min-width: 0;
+	}
+
+	.app-meta strong {
+		font-size: 12px;
+		color: var(--forge-white);
+		font-weight: 500;
+	}
+
+	.app-meta span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+		color: var(--forge-text-dim);
+	}
+
+	.app-open {
+		font-size: 9px;
+		color: var(--forge-pink);
+		opacity: 0;
+	}
+
+	.app-tile:hover .app-open {
+		opacity: 1;
+	}
+
+	.panel-foot {
+		display: flex;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 7px 10px;
+		border-top: 1px solid var(--forge-border);
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.user-head {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 12px;
+		border-bottom: 1px solid var(--forge-border);
+	}
+
+	.user-head div {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.user-head strong {
+		color: var(--forge-white);
+		font-size: 13px;
+		font-weight: 500;
+	}
+
+	.user-head span {
+		font-size: 10px;
+		color: var(--forge-text-dim);
+	}
+
+	.user-row {
+		display: flex;
+		justify-content: space-between;
+		padding: 6px 12px;
+		font-size: 10px;
+	}
+
+	.user-row .ok {
+		color: var(--forge-green);
+	}
+
+	.user-row .bad {
+		color: var(--forge-red);
+	}
+
+	.menu-item {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		padding: 9px 12px;
+		border-top: 1px solid var(--forge-border-soft);
+		font-size: 11px;
+		text-align: left;
+	}
+
+	.menu-item:hover {
+		background: var(--forge-pane-raised);
+		color: var(--forge-white);
+	}
+
+	.menu-item.danger:hover {
+		color: var(--forge-red);
+		background: rgba(239, 68, 68, 0.08);
+	}
+
+	.notify-item {
+		display: flex;
+		gap: 10px;
+		padding: 11px 12px;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.notify-item div {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.notify-item strong {
+		color: var(--forge-white);
+		font-size: 11px;
+		font-weight: 500;
+	}
+
+	.notify-item p {
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		line-height: 1.5;
+		color: var(--forge-text-dim);
+	}
+
+	.notify-mark {
+		flex: 0 0 auto;
+		width: 6px;
+		height: 6px;
+		margin-top: 4px;
+		border-radius: 50%;
+	}
+
+	.notify-mark.pink {
+		background: var(--forge-pink);
+	}
+
+	.notify-mark.ok {
+		background: var(--forge-green);
+		box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);
+	}
+
+	.restart-button {
+		width: calc(100% - 24px);
+		margin: 10px 12px 12px;
+		padding: 8px;
+		border: 1px solid rgba(236, 72, 153, 0.4);
+		background: rgba(236, 72, 153, 0.08);
+		color: var(--forge-pink);
+		font-size: 9px;
+		letter-spacing: 0.08em;
+	}
+
+	@media (max-width: 900px) {
+		.topbar {
+			grid-template-columns: 1fr auto;
+		}
+
+		.topbar-center {
+			display: none;
+		}
+
+		.workspaces {
+			display: none;
+		}
+
+		.user-name {
+			display: none;
+		}
+
+		.status-icons {
+			display: none;
+		}
+
+		.notify-panel {
+			right: 8px;
+		}
+	}
+</style>

@@ -1,0 +1,882 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
+	import type { Session } from '../api';
+	import { getCatalog, getDesktopLayout, getSystemVersion, saveDesktopLayout } from '../api';
+	import { APP_LIST } from '../desktop/apps';
+	import { DesktopStore } from '../desktop/desktop.svelte';
+	import type { DesktopLayoutPayload, ResizeDirection } from '../desktop/window-types';
+	import {
+		dropEdge,
+		resizeRatioFromPointer,
+		type Divider,
+		type DropEdge,
+		type Rect
+	} from '@forge/wm';
+	import TopBar from './TopBar.svelte';
+	import WindowFrame from './WindowFrame.svelte';
+	import AppSurface from '../apps/AppSurface.svelte';
+	import Icon from './Icon.svelte';
+
+	interface Props {
+		session: Session;
+		apiOnline: boolean;
+		onLogout: () => void;
+		onExpire: () => void;
+	}
+
+	let { session, apiOnline, onLogout, onExpire }: Props = $props();
+
+	const store = new DesktopStore();
+	let width = $state(0);
+	let height = $state(0);
+	let contentEl = $state<HTMLDivElement | null>(null);
+	let showHint = $state(true);
+	let bootStarted = false;
+	let layoutReady = $state(false);
+	let layoutSync = $state(false);
+	let layoutStatus = $state<'loading' | 'saving' | 'saved' | 'error' | 'guest'>('loading');
+	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	let pendingLayout: string | null = null;
+	let lastSavedLayout = '';
+	let lastHiddenFlush = '';
+	let updateAvailable = $state(false);
+	let releaseVersion = $state('dev');
+	let initialVersion = '';
+
+	type DragState =
+		| {
+				kind: 'tile';
+				id: string;
+				startX: number;
+				startY: number;
+				x: number;
+				y: number;
+				moved: boolean;
+		  }
+		| {
+				kind: 'float';
+				id: string;
+				startX: number;
+				startY: number;
+				orig: Rect;
+		  }
+		| {
+				kind: 'resize';
+				id: string;
+				dir: ResizeDirection;
+				startX: number;
+				startY: number;
+				orig: Rect;
+		  }
+		| {
+				kind: 'divider';
+				divider: Divider;
+		  };
+
+	type Ghost = {
+		rect: Rect;
+		edge: DropEdge;
+		targetId: string;
+	};
+
+	let drag = $state<DragState | null>(null);
+	let ghost = $state<Ghost | null>(null);
+
+	let windowRects = $derived.by(() => {
+		const map = new SvelteMap<string, Rect>();
+		for (const win of store.windows) {
+			if (win.minimized) continue;
+			let rect: Rect | undefined;
+			if (win.maximized) {
+				rect = { x: 0, y: 0, w: width, h: height };
+			} else if (store.mode === 'windowed' || win.float) {
+				rect = win.floating;
+			} else {
+				rect = store.tiledRects.get(win.id) ?? win.floating;
+			}
+			if (rect) map.set(win.id, rect);
+		}
+		return map;
+	});
+
+	let draggingId = $derived(
+		drag && (drag.kind === 'tile' || drag.kind === 'float') ? drag.id : null
+	);
+
+	$effect(() => {
+		if (width > 0 && height > 0) {
+			store.setBounds(width, height);
+			if (!bootStarted) {
+				bootStarted = true;
+				void initializeLayout();
+			}
+		}
+	});
+
+	$effect(() => {
+		if (!layoutReady || !layoutSync) return;
+		const snapshot = JSON.stringify(store.serialize());
+		if (snapshot === lastSavedLayout) return;
+		queueLayoutSave(snapshot);
+	});
+
+	function initialApps(): string[] {
+		const apps = ['welcome', 'console'];
+		apps.push(session.user.role === 'admin' ? 'admin' : 'settings');
+		return apps;
+	}
+
+	async function initializeLayout() {
+		if (session.mode === 'guest') {
+			store.openInitialApps(initialApps());
+			layoutStatus = 'guest';
+			layoutReady = true;
+			return;
+		}
+		try {
+			const layout = await getDesktopLayout();
+			if (layout) {
+				store.restoreLayout(layout, store.bounds);
+				lastSavedLayout = JSON.stringify(store.serialize());
+				layoutStatus = 'saved';
+			} else {
+				store.openInitialApps(initialApps());
+				lastSavedLayout = '';
+				layoutStatus = 'saved';
+			}
+			layoutSync = true;
+			layoutReady = true;
+		} catch {
+			store.openInitialApps(initialApps());
+			layoutStatus = 'error';
+			layoutReady = true;
+		}
+	}
+
+	function queueLayoutSave(snapshot: string) {
+		pendingLayout = snapshot;
+		layoutStatus = 'saving';
+		if (saveTimer) clearTimeout(saveTimer);
+		saveTimer = setTimeout(() => void flushLayout(), 600);
+	}
+
+	async function flushLayout(keepalive = false) {
+		if (saveTimer) {
+			clearTimeout(saveTimer);
+			saveTimer = undefined;
+		}
+		const snapshot = pendingLayout;
+		if (!snapshot || !layoutSync) return;
+		pendingLayout = null;
+		try {
+			await saveDesktopLayout(JSON.parse(snapshot) as DesktopLayoutPayload, keepalive);
+			lastSavedLayout = snapshot;
+			if (!pendingLayout) layoutStatus = 'saved';
+		} catch {
+			layoutStatus = 'error';
+			pendingLayout = snapshot;
+		}
+	}
+
+	function flushLatestLayout() {
+		if (!layoutSync) return;
+		const snapshot = JSON.stringify(store.serialize());
+		if ((snapshot === lastSavedLayout && !pendingLayout) || snapshot === lastHiddenFlush) return;
+		lastHiddenFlush = snapshot;
+		pendingLayout = null;
+		if (saveTimer) {
+			clearTimeout(saveTimer);
+			saveTimer = undefined;
+		}
+		void saveDesktopLayout(JSON.parse(snapshot) as DesktopLayoutPayload, true).catch(
+			() => undefined
+		);
+	}
+
+	onMount(() => {
+		const hintTimer = setTimeout(() => (showHint = false), 9000);
+
+		const checkVersion = async () => {
+			try {
+				const current = await getSystemVersion();
+				releaseVersion = current.version;
+				if (!initialVersion) {
+					initialVersion = current.version;
+				} else {
+					updateAvailable = current.version !== initialVersion;
+				}
+			} catch {
+				return;
+			}
+		};
+
+		const loadCatalog = async () => {
+			try {
+				store.setCatalogApps(await getCatalog());
+			} catch {
+				return;
+			}
+		};
+
+		void checkVersion();
+		void loadCatalog();
+		const versionTimer = setInterval(() => void checkVersion(), 30000);
+		const catalogTimer = setInterval(() => void loadCatalog(), 60000);
+		const onVisibility = () => {
+			if (document.visibilityState === 'visible') {
+				void checkVersion();
+				void loadCatalog();
+			} else {
+				flushLatestLayout();
+			}
+		};
+		const onRelease = () => void checkVersion();
+		const onCatalog = () => void loadCatalog();
+		const onHide = () => flushLatestLayout();
+		document.addEventListener('visibilitychange', onVisibility);
+		window.addEventListener('forge:release-published', onRelease);
+		window.addEventListener('forge:catalog-updated', onCatalog);
+		window.addEventListener('pagehide', onHide);
+
+		return () => {
+			clearTimeout(hintTimer);
+			clearInterval(versionTimer);
+			clearInterval(catalogTimer);
+			document.removeEventListener('visibilitychange', onVisibility);
+			window.removeEventListener('forge:release-published', onRelease);
+			window.removeEventListener('forge:catalog-updated', onCatalog);
+			window.removeEventListener('pagehide', onHide);
+		};
+	});
+
+	function restart() {
+		location.reload();
+	}
+
+	function localPoint(event: PointerEvent | MouseEvent) {
+		const rect = contentEl?.getBoundingClientRect();
+		if (!rect) return { x: 0, y: 0 };
+		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+	}
+
+	function startTitleDrag(event: PointerEvent, id: string) {
+		const win = store.windows.find((item) => item.id === id);
+		if (!win || win.maximized) return;
+		event.preventDefault();
+		store.focusWindow(id);
+		if (store.mode === 'windowed' || win.float) {
+			drag = {
+				kind: 'float',
+				id,
+				startX: event.clientX,
+				startY: event.clientY,
+				orig: { ...win.floating }
+			};
+		} else {
+			drag = {
+				kind: 'tile',
+				id,
+				startX: event.clientX,
+				startY: event.clientY,
+				x: event.clientX,
+				y: event.clientY,
+				moved: false
+			};
+		}
+	}
+
+	function startResize(event: PointerEvent, id: string, dir: ResizeDirection) {
+		const win = store.windows.find((item) => item.id === id);
+		if (!win) return;
+		event.preventDefault();
+		store.focusWindow(id);
+		drag = {
+			kind: 'resize',
+			id,
+			dir,
+			startX: event.clientX,
+			startY: event.clientY,
+			orig: { ...win.floating }
+		};
+	}
+
+	function startDivider(event: PointerEvent, divider: Divider) {
+		event.preventDefault();
+		event.stopPropagation();
+		drag = { kind: 'divider', divider };
+	}
+
+	function dividerBox(divider: Divider) {
+		const gap = 8;
+		if (divider.orientation === 'horizontal') {
+			const x = divider.container.x + (divider.container.w - gap) * divider.ratio;
+			return `left:${x}px;top:${divider.container.y}px;width:${gap}px;height:${divider.container.h}px`;
+		}
+		const y = divider.container.y + (divider.container.h - gap) * divider.ratio;
+		return `left:${divider.container.x}px;top:${y}px;width:${divider.container.w}px;height:${gap}px`;
+	}
+
+	function findDropTarget(clientX: number, clientY: number, draggedId: string) {
+		if (store.mode !== 'tiling') return null;
+		const point = localPoint({ clientX, clientY } as MouseEvent);
+		if (point.x < 0 || point.y < 0 || point.x > width || point.y > height) return null;
+		for (const win of store.windows) {
+			if (win.id === draggedId || win.minimized || win.float || win.maximized) continue;
+			const rect = store.tiledRects.get(win.id);
+			if (!rect) continue;
+			if (
+				point.x >= rect.x &&
+				point.x <= rect.x + rect.w &&
+				point.y >= rect.y &&
+				point.y <= rect.y + rect.h
+			) {
+				return { id: win.id, rect, edge: dropEdge(rect, point.x, point.y) };
+			}
+		}
+		return null;
+	}
+
+	function ghostRect(rect: Rect, edge: DropEdge): Rect {
+		if (edge === 'left') return { x: rect.x, y: rect.y, w: rect.w / 2, h: rect.h };
+		if (edge === 'right') return { x: rect.x + rect.w / 2, y: rect.y, w: rect.w / 2, h: rect.h };
+		if (edge === 'top') return { x: rect.x, y: rect.y, w: rect.w, h: rect.h / 2 };
+		if (edge === 'bottom') return { x: rect.x, y: rect.y + rect.h / 2, w: rect.w, h: rect.h / 2 };
+		return rect;
+	}
+
+	function onPointerMove(event: PointerEvent) {
+		if (!drag) return;
+		if (drag.kind === 'float') {
+			const dx = event.clientX - drag.startX;
+			const dy = event.clientY - drag.startY;
+			store.setFloatingRect(drag.id, {
+				x: drag.orig.x + dx,
+				y: drag.orig.y + dy,
+				w: drag.orig.w,
+				h: drag.orig.h
+			});
+			return;
+		}
+
+		if (drag.kind === 'resize') {
+			const dx = event.clientX - drag.startX;
+			const dy = event.clientY - drag.startY;
+			let { x, y, w, h } = drag.orig;
+			if (drag.dir.includes('e')) w = drag.orig.w + dx;
+			if (drag.dir.includes('s')) h = drag.orig.h + dy;
+			if (drag.dir.includes('w')) {
+				w = drag.orig.w - dx;
+				x = drag.orig.x + dx;
+			}
+			if (drag.dir.includes('n')) {
+				h = drag.orig.h - dy;
+				y = drag.orig.y + dy;
+			}
+			w = Math.max(280, w);
+			h = Math.max(180, h);
+			if (drag.dir.includes('w')) x = drag.orig.x + drag.orig.w - w;
+			if (drag.dir.includes('n')) y = drag.orig.y + drag.orig.h - h;
+			store.setFloatingRect(drag.id, { x, y, w, h });
+			return;
+		}
+
+		if (drag.kind === 'divider') {
+			const bounds = contentEl?.getBoundingClientRect();
+			const ratio = resizeRatioFromPointer(
+				drag.divider,
+				event.clientX,
+				event.clientY,
+				bounds?.left ?? 0,
+				bounds?.top ?? 0,
+				8
+			);
+			store.resizeDivider(drag.divider.nodeId, ratio);
+			return;
+		}
+
+		if (drag.kind === 'tile') {
+			const dx = event.clientX - drag.startX;
+			const dy = event.clientY - drag.startY;
+			drag.x = event.clientX;
+			drag.y = event.clientY;
+			if (!drag.moved && Math.hypot(dx, dy) > 4) drag.moved = true;
+			if (!drag.moved) {
+				ghost = null;
+				return;
+			}
+			const target = findDropTarget(event.clientX, event.clientY, drag.id);
+			ghost = target
+				? { rect: ghostRect(target.rect, target.edge), edge: target.edge, targetId: target.id }
+				: null;
+		}
+	}
+
+	function onPointerUp() {
+		if (!drag) return;
+		const current = drag;
+		if (current.kind === 'tile' && current.moved) {
+			if (ghost) {
+				store.moveToEdge(current.id, ghost.targetId, ghost.edge);
+			} else {
+				const point = localPoint({ clientX: current.x, clientY: current.y } as MouseEvent);
+				store.floatWindow(current.id, point);
+			}
+		}
+		drag = null;
+		ghost = null;
+	}
+
+	function cancelDrag() {
+		drag = null;
+		ghost = null;
+	}
+
+	function openApp(appId: string) {
+		store.openApp(appId);
+	}
+</script>
+
+<svelte:window
+	onpointermove={onPointerMove}
+	onpointerup={onPointerUp}
+	onpointercancel={cancelDrag}
+/>
+
+<div class="desktop" class:dragging={drag !== null} data-layout-status={layoutStatus}>
+	<TopBar
+		{store}
+		{session}
+		{apiOnline}
+		{updateAvailable}
+		{releaseVersion}
+		{layoutStatus}
+		onRestart={restart}
+		{onLogout}
+		{onExpire}
+	/>
+
+	<div
+		class="desktop-stage"
+		bind:this={contentEl}
+		bind:clientWidth={width}
+		bind:clientHeight={height}
+	>
+		<div class="wallpaper" aria-hidden="true">
+			<div class="wallpaper-grid"></div>
+			<div class="wallpaper-glow"></div>
+			<div class="wallpaper-word">FORGE</div>
+		</div>
+
+		{#if store.windows.length === 0}
+			<div class="empty-workspace">
+				<div class="empty-mark"><Icon name="hammer" size={28} /></div>
+				<p class="mono empty-eyebrow">[ workspace {store.activeWorkspace} ]</p>
+				<h2>Nothing mounted here yet.</h2>
+				<p>Open an application, or press the FORGE menu in the top bar.</p>
+				<div class="empty-grid">
+					{#each APP_LIST as app (app.id)}
+						<button
+							class="empty-app"
+							style={`--accent:${app.accent}`}
+							onclick={() => openApp(app.id)}
+						>
+							<span><Icon name={app.icon} size={17} /></span>
+							<strong>{app.shortName}</strong>
+						</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
+
+		{#each store.windows as win (win.id)}
+			{@const rect = windowRects.get(win.id)}
+			{#if rect}
+				<WindowFrame
+					window={win}
+					{rect}
+					active={store.activeWindowId === win.id}
+					dragging={draggingId === win.id}
+					mode={store.mode}
+					onFocus={(id: string) => store.focusWindow(id)}
+					onClose={(id: string) => store.closeWindow(id)}
+					onMinimize={(id: string) => store.minimizeWindow(id)}
+					onMaximize={(id: string) => store.toggleMaximize(id)}
+					onFloat={(id: string) => store.toggleFloat(id)}
+					onTitlePointerDown={startTitleDrag}
+					onResizePointerDown={startResize}
+				>
+					<AppSurface appId={win.appId} {store} {session} onOpen={openApp} />
+				</WindowFrame>
+			{/if}
+		{/each}
+
+		{#if store.mode === 'tiling'}
+			{#each store.dividers as divider (divider.nodeId)}
+				<button
+					class={`divider ${divider.orientation}`}
+					style={dividerBox(divider)}
+					aria-label="Resize adjacent tiles"
+					onpointerdown={(event) => startDivider(event, divider)}
+				></button>
+			{/each}
+		{/if}
+
+		{#if ghost}
+			<div
+				class="drop-ghost"
+				class:swap={ghost.edge === 'center'}
+				style:left={`${ghost.rect.x}px`}
+				style:top={`${ghost.rect.y}px`}
+				style:width={`${ghost.rect.w}px`}
+				style:height={`${ghost.rect.h}px`}
+			>
+				<span class="mono">{ghost.edge === 'center' ? 'swap' : `split ${ghost.edge}`}</span>
+			</div>
+		{/if}
+
+		{#if drag}
+			<div class="drag-shield"></div>
+		{/if}
+
+		{#if showHint && store.windows.length > 0}
+			<div class="hint mono">
+				{#if store.mode === 'tiling'}
+					<span>drag titlebar</span>
+					<span class="sep">/</span>
+					<span>center = swap</span>
+					<span class="sep">/</span>
+					<span>edge = split</span>
+					<span class="sep">/</span>
+					<span>drag out = float</span>
+					<span class="sep">/</span>
+					<span>divider = resize</span>
+				{:else}
+					<span>drag titlebar = move</span>
+					<span class="sep">/</span>
+					<span>handles = resize</span>
+					<span class="sep">/</span>
+					<span>toggle tiling = restore tree</span>
+				{/if}
+			</div>
+		{/if}
+
+		{#if updateAvailable}
+			<div class="update-toast" role="status">
+				<div>
+					<span class="mono">[ update ready ]</span>
+					<strong>Release {releaseVersion} is available</strong>
+				</div>
+				<button class="mono" onclick={restart}>[ restart ]</button>
+			</div>
+		{/if}
+	</div>
+</div>
+
+<style>
+	.desktop {
+		position: fixed;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		background: var(--forge-bg);
+	}
+
+	.desktop.dragging {
+		cursor: grabbing;
+	}
+
+	.desktop-stage {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		overflow: hidden;
+		background: var(--forge-bg);
+	}
+
+	.wallpaper {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		pointer-events: none;
+		background:
+			radial-gradient(circle at 18% 12%, rgba(236, 72, 153, 0.08), transparent 28%),
+			radial-gradient(circle at 82% 80%, rgba(6, 182, 212, 0.06), transparent 32%),
+			linear-gradient(145deg, #0b0d11, var(--forge-bg) 48%, #0c0f14);
+	}
+
+	.wallpaper-grid {
+		position: absolute;
+		inset: 0;
+		background-image:
+			linear-gradient(rgba(44, 49, 60, 0.17) 1px, transparent 1px),
+			linear-gradient(90deg, rgba(44, 49, 60, 0.17) 1px, transparent 1px);
+		background-size: 56px 56px;
+		mask-image: radial-gradient(circle at 50% 45%, black, transparent 78%);
+	}
+
+	.wallpaper-glow {
+		position: absolute;
+		right: 6%;
+		bottom: 5%;
+		width: 260px;
+		height: 260px;
+		border-radius: 50%;
+		background: rgba(236, 72, 153, 0.05);
+		filter: blur(80px);
+		animation: forge-flicker 8s ease-in-out infinite;
+	}
+
+	.wallpaper-word {
+		position: absolute;
+		right: 3%;
+		bottom: 1%;
+		font-family: var(--forge-font-mono);
+		font-size: clamp(80px, 13vw, 210px);
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		color: rgba(243, 244, 246, 0.022);
+		user-select: none;
+	}
+
+	.empty-workspace {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 24px;
+		text-align: center;
+	}
+
+	.empty-mark {
+		display: grid;
+		place-items: center;
+		width: 62px;
+		height: 62px;
+		margin-bottom: 16px;
+		border: 1px solid rgba(236, 72, 153, 0.32);
+		background: rgba(236, 72, 153, 0.05);
+		color: var(--forge-pink);
+		transform: rotate(45deg);
+	}
+
+	.empty-mark :global(svg) {
+		transform: rotate(-45deg);
+	}
+
+	.empty-eyebrow {
+		margin-bottom: 8px;
+		font-size: 9px;
+		letter-spacing: 0.14em;
+		color: var(--forge-cyan);
+		text-transform: uppercase;
+	}
+
+	.empty-workspace h2 {
+		font-size: 24px;
+		font-weight: 600;
+		color: var(--forge-white);
+	}
+
+	.empty-workspace p {
+		max-width: 420px;
+		margin-top: 8px;
+		font-size: 12px;
+		color: var(--forge-text-dim);
+	}
+
+	.empty-grid {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 8px;
+		margin-top: 22px;
+	}
+
+	.empty-app {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		width: 86px;
+		padding: 12px 8px;
+		border: 1px solid var(--forge-border-soft);
+		background: rgba(22, 25, 31, 0.55);
+		color: var(--accent);
+	}
+
+	.empty-app:hover {
+		border-color: var(--accent);
+		background: var(--forge-pane-raised);
+	}
+
+	.empty-app span {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+	}
+
+	.empty-app strong {
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		font-weight: 500;
+		color: var(--forge-text);
+	}
+
+	.divider {
+		position: absolute;
+		z-index: 25;
+		display: block;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		touch-action: none;
+	}
+
+	.divider.horizontal {
+		cursor: ew-resize;
+	}
+
+	.divider.vertical {
+		cursor: ns-resize;
+	}
+
+	.divider::after {
+		content: '';
+		position: absolute;
+		inset: 2px;
+		background: transparent;
+		transition: background 120ms;
+	}
+
+	.divider:hover::after {
+		background: var(--forge-pink);
+		box-shadow: 0 0 12px rgba(236, 72, 153, 0.35);
+	}
+
+	.drop-ghost {
+		position: absolute;
+		z-index: 26;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--forge-cyan);
+		background: rgba(6, 182, 212, 0.12);
+		box-shadow: inset 0 0 24px rgba(6, 182, 212, 0.1);
+		pointer-events: none;
+	}
+
+	.drop-ghost.swap {
+		border-color: var(--forge-pink);
+		background: rgba(236, 72, 153, 0.12);
+		box-shadow: inset 0 0 24px rgba(236, 72, 153, 0.1);
+	}
+
+	.drop-ghost span {
+		padding: 3px 6px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		font-size: 9px;
+		color: var(--forge-cyan);
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+	}
+
+	.drag-shield {
+		position: absolute;
+		inset: 0;
+		z-index: 24;
+	}
+
+	.hint {
+		position: absolute;
+		left: 50%;
+		bottom: 10px;
+		z-index: 28;
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 5px 10px;
+		border: 1px solid var(--forge-border-soft);
+		background: rgba(10, 12, 15, 0.84);
+		color: var(--forge-text-dim);
+		font-size: 9px;
+		transform: translateX(-50%);
+		pointer-events: none;
+		animation: hint-in 240ms ease-out both;
+	}
+
+	.hint .sep {
+		color: var(--forge-border);
+	}
+
+	@keyframes hint-in {
+		from {
+			opacity: 0;
+			transform: translate(-50%, 4px);
+		}
+		to {
+			opacity: 1;
+			transform: translate(-50%, 0);
+		}
+	}
+
+	.update-toast {
+		position: absolute;
+		right: 12px;
+		bottom: 12px;
+		z-index: 29;
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 9px 10px;
+		border: 1px solid rgba(236, 72, 153, 0.42);
+		background: rgba(10, 12, 15, 0.94);
+		box-shadow: var(--forge-shadow);
+	}
+
+	.update-toast div {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.update-toast span {
+		font-size: 8px;
+		letter-spacing: 0.1em;
+		color: var(--forge-pink);
+		text-transform: uppercase;
+	}
+
+	.update-toast strong {
+		font-size: 10px;
+		font-weight: 500;
+		color: var(--forge-white);
+	}
+
+	.update-toast button {
+		padding: 5px 7px;
+		border: 1px solid rgba(236, 72, 153, 0.4);
+		background: rgba(236, 72, 153, 0.08);
+		color: var(--forge-pink);
+		font-size: 9px;
+	}
+
+	.update-toast button:hover {
+		color: var(--forge-white);
+		border-color: var(--forge-pink);
+	}
+
+	@media (max-width: 760px) {
+		.empty-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.hint {
+			display: none;
+		}
+	}
+</style>

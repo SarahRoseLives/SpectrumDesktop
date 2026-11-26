@@ -1,0 +1,99 @@
+import { execFileSync } from 'node:child_process';
+import { expect, test, type Page } from '@playwright/test';
+
+const container = process.env.FORGE_DB_CONTAINER ?? 'forge-postgres';
+
+function sql(statement: string) {
+	execFileSync(
+		'docker',
+		['exec', container, 'psql', '-U', 'forge', '-d', 'forge', '-c', statement],
+		{ stdio: 'ignore' }
+	);
+}
+
+async function signup(page: Page, email: string, password: string, name: string) {
+	await page.goto('/?boot=skip');
+	await page.getByRole('button', { name: /new here/i }).click();
+	await page.locator('input[name="name"]').fill(name);
+	await page.locator('input[name="email"]').fill(email);
+	await page.locator('input[name="password"]').fill(password);
+	await page.locator('button.primary-button').click();
+	await expect(page.locator('.topbar')).toBeVisible();
+}
+
+async function login(page: Page, email: string, password: string) {
+	await page.locator('input[name="email"]').fill(email);
+	await page.locator('input[name="password"]').fill(password);
+	await page.locator('button.primary-button').click();
+	await expect(page.locator('.topbar')).toBeVisible();
+}
+
+test('admin can manage users and publish a release notice', async ({ page }) => {
+	const email = `e2e-admin-${Date.now()}-${Math.random().toString(36).slice(2)}@forge.local`;
+	const password = 'forge-demo-password';
+	const version = `e2e-${Date.now()}`;
+
+	try {
+		await signup(page, email, password, 'E2E Admin');
+		sql(`UPDATE users SET role = 'admin' WHERE lower(email) = lower('${email}')`);
+
+		await page.locator('.user-button').click();
+		await page.getByRole('button', { name: /sign out/i }).click();
+		await expect(page.getByRole('heading', { name: /enter the forge/i })).toBeVisible();
+		await login(page, email, password);
+
+		const admin = page
+			.locator('.window')
+			.filter({ has: page.locator('.title', { hasText: 'Admin' }) });
+		if (!(await admin.isVisible())) {
+			await page.locator('.forge-button').click();
+			await page.locator('.app-tile', { hasText: 'Admin' }).click();
+		}
+		await expect(admin).toBeVisible();
+		await expect(admin.getByText('System control')).toBeVisible();
+		await expect(admin.locator('.user-list').getByText(email, { exact: true })).toBeVisible();
+
+		await admin.locator('.release-panel input').fill(version);
+		await admin.getByRole('button', { name: /publish update notice/i }).click();
+		await expect(page.locator('.update-toast')).toContainText(version);
+
+		await admin.locator('.release-panel input').fill('dev');
+		await admin.getByRole('button', { name: /publish update notice/i }).click();
+		await expect(page.locator('.update-toast')).toHaveCount(0);
+
+		await expect(admin.getByText('[ app catalog ]')).toBeVisible();
+		await expect(admin.getByText('Forge Notes')).toBeVisible();
+		await admin
+			.getByRole('button', { name: /publish to all/i })
+			.first()
+			.click();
+		await expect(admin.getByText(/is live for all users/)).toBeVisible();
+
+		await page.locator('.forge-button').click();
+		const notesTile = page.locator('.app-tile', { hasText: 'Forge Notes' });
+		await expect(notesTile).toBeVisible();
+		await notesTile.click();
+		const notesWindow = page
+			.locator('.window')
+			.filter({ has: page.locator('.title', { hasText: 'Forge Notes' }) });
+		await expect(notesWindow).toBeVisible();
+		const notesFrame = page.frameLocator('.window iframe');
+		await expect(notesFrame.getByRole('heading', { name: 'Forge Notes' })).toBeVisible();
+		await expect(notesFrame.locator('#session')).toContainText('E2E Admin');
+		await notesFrame.locator('#note').fill('catalog test note');
+		await notesFrame.locator('#save').click();
+		await expect(notesFrame.locator('#status')).toHaveText('saved locally');
+	} finally {
+		try {
+			sql(`DELETE FROM users WHERE lower(email) = lower('${email}')`);
+			sql(
+				`UPDATE system_settings SET value = 'dev', updated_at = now() WHERE key = 'release_version'`
+			);
+			sql(
+				`UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'forge.notes'`
+			);
+		} catch {
+			void 0;
+		}
+	}
+});

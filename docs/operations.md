@@ -1,0 +1,304 @@
+# ForgeDesktop Operations
+
+## Local development
+
+The local stack uses Postgres-backed auth, a Go API, and the SvelteKit dev server. Docker Compose is provided for the production-shaped stack; this local environment cannot create Docker bridge networks, so the dev script runs Postgres with host networking instead.
+
+Requirements:
+
+- Go `1.27.4`
+- Node `26.13.1`
+- pnpm `10.24.0`
+- Docker for the local Postgres container
+- Chromium and Firefox for browser checks
+
+The local Node toolchain is installed outside the repository at:
+
+```text
+/home/rose/.local/share/forge-toolchain/node/bin
+```
+
+`scripts/dev.sh` prepends that directory to `PATH` and starts the local Postgres helper. If the toolchain lives elsewhere, set `FORGE_NODE_BIN` to its `bin` directory.
+
+Commands:
+
+```text
+pnpm install
+pnpm db:up
+pnpm db:down
+pnpm db:logs
+pnpm dev:all
+pnpm dev
+pnpm dev:api
+pnpm check
+pnpm lint
+pnpm format
+pnpm build
+pnpm test:e2e
+
+pnpm stack:up
+pnpm stack:down
+pnpm stack:logs
+
+go test ./services/api/...
+TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
+go vet ./services/api/...
+go build ./services/api/...
+```
+
+Local topology:
+
+- `127.0.0.1:5173` - SvelteKit dev server
+- `127.0.0.1:8080` - Go API
+- `127.0.0.1:5432` - Postgres
+- `127.0.0.1:5173/capabilities` - browser and device capability probe
+- Vite proxies `/api` to the Go API
+- App iframe origin is not wired yet
+
+`pnpm dev:all` starts the database, the Go API, and the web tier. The database helper uses Docker host networking because this environment does not support bridge networks; the production-shaped Compose file uses normal service networking.
+
+The SvelteKit server hook sets `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` so SharedArrayBuffer is available during development. Caddy mirrors these headers in production.
+
+Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`. The current suite runs Chromium only; use the capability page for Firefox and Edge checks.
+
+No domain is required. All origins come from environment variables. Never hardcode a production hostname.
+
+Auth endpoints:
+
+- `GET /api/v1/health` - includes a database ping
+- `POST /api/v1/auth/signup` with `{ "email", "name", "password" }`
+- `POST /api/v1/auth/login` with `{ "email", "password" }`
+- `POST /api/v1/auth/guest`
+- `POST /api/v1/auth/guest/renew`
+- `GET /api/v1/session`
+- `POST /api/v1/logout`
+
+Accounts and sessions live in Postgres. Passwords use Argon2id. Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and rotate it deliberately. Email verification and password reset are not implemented yet.
+
+### Admin, passwords, and releases
+
+Bootstrap the first admin with `FORGE_BOOTSTRAP_ADMIN_EMAIL`. The API promotes that account on startup if it exists. Admin accounts can use the Admin app or the CLI:
+
+```text
+go run ./services/api/cmd/forge-admin list
+FORGE_NEW_PASSWORD='...' go run ./services/api/cmd/forge-admin passwd <email>
+go run ./services/api/cmd/forge-admin promote <email>
+go run ./services/api/cmd/forge-admin demote <email>
+go run ./services/api/cmd/forge-admin release [version]
+```
+
+`passwd` revokes existing sessions for that account. Users can change their own password from Settings > Account.
+
+Release workflow:
+
+1. `pnpm deploy [release]` builds the images, switches Caddy, drains the old color, and publishes the release notice automatically.
+2. For a manually deployed or content-only update, open the Admin app and publish a version, or run `forge-admin release <version>` after the assets are live.
+3. Connected clients poll `/api/v1/system/version` every 30 seconds, on visibility change, and immediately when an admin publishes.
+4. The client shows the update bell, notification panel, and restart toast. Restart reloads the shell and shows the boot sequence.
+
+Do not publish a release notice before the new assets are live. The version is stored in `system_settings` and starts at `dev`.
+
+### App publishing
+
+Apps are separate from shell deploys.
+
+Local development:
+
+```text
+go run ./services/api/cmd/forge-app publish examples/forge-notes --visibility admin --rollout 0
+```
+
+The API serves immutable bundles from `FORGE_APPS_DIR` at `/app-assets/...`. Local development uses `FORGE_APP_ORIGIN=http://127.0.0.1:8080`. The Compose stack exposes the app origin on port `8089` and uses `FORGE_PUBLIC_APP_ORIGIN` (default `http://127.0.0.1:8089`). In production, set it to the dedicated app domain.
+
+Deployed stack:
+
+```text
+pnpm app:publish examples/forge-notes --visibility admin --rollout 0
+```
+
+This copies the bundle into the active API container, publishes it as admin-only, and leaves promotion to the Admin app. The Admin app can promote the release to all users, restrict it back to admin-only, disable a release, or kill the app. Dynamic apps appear in the launcher after the client catalog poll.
+
+App bundles are public at the app origin; do not put secrets in them. Visibility and rollout gate the catalog entry, not file secrecy.
+
+### Production-shaped blue/green stack
+
+```text
+pnpm deploy [release]
+pnpm deploy:status
+pnpm deploy:rollback
+```
+
+`pnpm deploy` builds immutable release-tagged API and web images, starts the inactive color, waits for both health checks, rewrites the Caddy upstreams, reloads Caddy gracefully, drains the old color, and publishes the release notice. A release tag defaults to a UTC timestamp.
+
+On a VPS, provide `FORGE_PUBLIC_ORIGIN`, `FORGE_ALLOWED_ORIGINS`, `FORGE_SECURE_COOKIES=1`, a real `FORGE_SESSION_SECRET`, `FORGE_BOOTSTRAP_ADMIN_EMAIL`, and `POSTGRES_PASSWORD`. Caddy currently listens on `:80`; add the TLS/domain configuration when the domain is available.
+
+Deployment state lives in `deploy/runtime/`:
+
+- `active-color`
+- `previous-color`
+- `last-release`
+- `previous-release`
+- `last-deploy`
+- `Caddyfile`
+
+The runtime directory is local state, not committed. `deploy/rollback.sh` starts the previous color, waits for health, switches Caddy back, drains the current color, and publishes a rollback notice when possible.
+
+Set `DRAIN_SECONDS` to control the delay before the old color is stopped (default 30). Set `DOCKER_BUILD_NETWORK=host` if the host cannot use Docker's default build network.
+
+This environment can build both Docker images but cannot launch bridge networks. Validate the full deploy and rollback on the VPS or another bridge-capable host. The product UI intentionally contains no mock SDR, files, terminal, or placeholder settings.
+
+## Environments
+
+| Environment | Purpose | Data |
+|---|---|---|
+| Local | Development and spikes | Local Postgres, disposable demo data |
+| Staging | Production-like validation | Separate database and disk, test Stripe |
+| Production | Paid service | VPS, Postgres, local disk, provider backups |
+
+Staging should mirror production topology closely enough to test Caddy routing, cookies, app origin, publish, and restore.
+
+## Deployment topology
+
+Single VPS:
+
+- Caddy
+- SvelteKit SSR web tier
+- Go API (blue/green)
+- Postgres
+- Local disk under `/srv/forge`
+
+Docker Compose manages the services. Caddy terminates TLS and routes requests.
+
+## Local disk layout
+
+```
+/srv/forge/
+  shell/releases/<version>/
+  shell/current -> releases/<version>
+  apps/<app-id>/<version>/<sha256>/
+  media/<sha256>.<ext>
+  users/<user-id>/
+  backups/
+```
+
+Requirements:
+
+- The publish target and temp path are on the same filesystem for atomic rename.
+- Public asset directories are readable by Caddy.
+- User file directories are not directly web-served.
+- Disk usage is monitored and alerted.
+- Permissions follow least privilege.
+
+## Zero-downtime releases
+
+### Blue/green web and API
+
+1. Build new release-tagged API and web images.
+2. Start the inactive Compose profile (`blue` or `green`).
+3. Wait for API and web health checks to report healthy.
+4. Rewrite the runtime Caddyfile to point at the new color.
+5. Reload Caddy gracefully; in-flight requests finish on the old color.
+6. Drain for `DRAIN_SECONDS`, then stop the old containers. Keep them for rollback.
+7. Publish the release notice. Clients poll the version and show the restart prompt.
+
+Sessions are DB-backed and survive the upstream switch. The Caddy reload is graceful; it does not restart the Caddy container.
+
+### Database migrations
+
+Use expand/contract:
+
+1. Add columns/tables and deploy compatible code.
+2. Backfill.
+3. Switch reads.
+4. Remove old code and columns in a later release.
+
+A blue/green deploy may have old and new API code running briefly. Never run a destructive migration in the same release that removes the code depending on it.
+
+### Shell state
+
+The web tier is served by blue/green Node containers. Static assets are content-hashed by the build. The active color switch is handled by Caddy; there is no separate symlink step yet.
+
+### Rollback
+
+`pnpm deploy:rollback` restarts the previous color using its retained image tags, waits for health, switches Caddy back, drains the current color, and publishes a rollback notice if the previous image has the release CLI. Images must be retained; prune policies should keep at least the previous release.
+
+### Limits
+
+- Postgres is a single instance; this design provides zero-downtime application deploys, not database high availability.
+- The Caddyfile is generated for the active color. Keep the runtime directory writable by the deploy user.
+- The local development environment cannot validate the bridge-network stack; test deploy/rollback on the VPS.
+- Caddy TLS/domain configuration is still pending.
+
+### App and content publishing
+
+App and content publishing must not restart the API or deploy the shell.
+
+- Atomic local-disk rename plus Postgres transaction.
+- Cache invalidation and SSE notification.
+- Immutable app versions retained for rollback.
+- Kill switch available without a deploy.
+
+## Backup and restore
+
+Primary model: VPS-provider backups.
+
+In addition, maintain:
+
+- A logical Postgres backup before risky changes and on a schedule.
+- A documented restore drill.
+- A way to restore files and database to a consistent point.
+- Retention and RPO/RTO documented before launch.
+
+Restore drill outline:
+
+1. Provision a clean staging environment.
+2. Restore the database backup.
+3. Restore the local disk snapshot or file backup.
+4. Verify account login, file metadata, file content, catalog, and content pages.
+5. Record the elapsed time and any gaps.
+6. Update this document with the result.
+
+Provider snapshots alone are not proof of recoverability.
+
+## Monitoring and alerts
+
+- Caddy access and error logs.
+- Go API structured logs with request IDs.
+- Metrics: request latency, error rate, auth failures, guest creation, publish operations, disk usage, backup status.
+- Alerts: API down, elevated 5xx, disk above threshold, backup failure, webhook failure.
+- Frontend error reporting with source maps.
+- Uptime check for the public site, API health, and app origin.
+
+## CI/CD
+
+Phase 1 will define the pipeline. Planned gates:
+
+- Go format, vet, tests, race tests where practical.
+- Frontend typecheck, lint, unit tests, build.
+- Migration validation.
+- Docker image builds.
+- Staging deploy on main.
+- Manual production approval.
+- Dependency and container vulnerability scans.
+
+## Runbooks to write
+
+- Publish an app.
+- Roll back an app.
+- Kill-switch an app or release.
+- Publish or roll back content.
+- Deploy or roll back the shell.
+- Deploy or roll back the API.
+- Rotate sessions and secrets.
+- Restore from backup.
+- Disable a compromised admin or publisher token.
+- Investigate a security incident.
+
+## Open operations questions
+
+- Production hostname and DNS.
+- Backup retention and restore cadence.
+- Whether a CDN is added in front of Caddy.
+- Whether Postgres runs on the same VPS or a managed service.
+- Disk quota strategy for user files.
+- Job worker process when background work outgrows the API process.

@@ -1,0 +1,113 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"forgedesktop/api/internal/auth"
+	"forgedesktop/api/internal/catalog"
+	"forgedesktop/api/internal/config"
+	"forgedesktop/api/internal/desktop"
+	"forgedesktop/api/internal/httpapi"
+	"forgedesktop/api/internal/store"
+)
+
+func main() {
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	slog.SetDefault(logger)
+
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("load config", "error", err)
+		os.Exit(1)
+	}
+
+	startupCtx, startupCancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer startupCancel()
+
+	pool, err := store.Open(startupCtx, cfg.DatabaseURL)
+	if err != nil {
+		slog.Error("connect to database", "error", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+
+	if err := store.Migrate(startupCtx, pool); err != nil {
+		slog.Error("run database migrations", "error", err)
+		os.Exit(1)
+	}
+
+	authService := auth.New(pool, cfg.SessionSecret)
+	catalogService := catalog.New(pool, cfg.AppsDir, cfg.AppOrigin)
+	desktopService := desktop.New(pool)
+	if cfg.BootstrapAdminEmail != "" {
+		found, err := authService.EnsureAdmin(startupCtx, cfg.BootstrapAdminEmail)
+		switch {
+		case err != nil:
+			slog.Warn("bootstrap admin check failed", "error", err)
+		case !found:
+			slog.Warn("bootstrap admin email was not found", "email", cfg.BootstrapAdminEmail)
+		default:
+			slog.Info("bootstrap admin ensured", "email", cfg.BootstrapAdminEmail)
+		}
+	}
+	server := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           httpapi.New(cfg, authService, catalogService, desktopService).Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	cleanupCtx, cleanupCancel := context.WithCancel(context.Background())
+	defer cleanupCancel()
+	go cleanupSessions(cleanupCtx, authService)
+
+	errCh := make(chan error, 1)
+	go func() {
+		slog.Info("forge api listening", "addr", cfg.Addr)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+
+	select {
+	case err := <-errCh:
+		slog.Error("server failed", "error", err)
+		os.Exit(1)
+	case sig := <-stop:
+		slog.Info("shutting down", "signal", sig.String())
+	}
+
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer shutdownCancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		slog.Error("graceful shutdown failed", "error", err)
+		os.Exit(1)
+	}
+}
+
+func cleanupSessions(ctx context.Context, authService *auth.Service) {
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := authService.DeleteExpired(ctx); err != nil {
+				slog.Warn("expired session cleanup failed", "error", err)
+			}
+		}
+	}
+}

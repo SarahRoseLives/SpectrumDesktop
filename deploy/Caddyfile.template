@@ -1,0 +1,40 @@
+:80 {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy __API_UPSTREAM__
+	}
+
+	handle /app-assets/* {
+		reverse_proxy __API_UPSTREAM__
+	}
+
+	handle {
+		reverse_proxy __WEB_UPSTREAM__
+	}
+
+	header {
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "require-corp"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+:8089 {
+	encode zstd gzip
+
+	handle /app-assets/* {
+		reverse_proxy __API_UPSTREAM__
+	}
+
+	header {
+		Cross-Origin-Resource-Policy "cross-origin"
+		X-Content-Type-Options "nosniff"
+	}
+}

@@ -1,0 +1,211 @@
+# ForgeDesktop Testing
+
+## Principles
+
+- Test behavior that would break the desktop, account isolation, publishing, or hardware path.
+- Prefer automated tests for invariants; use hardware-in-the-loop where the browser cannot be simulated.
+- Golden data is required for DSP and publishing flows.
+- Every phase exit includes tests and a documented test run.
+
+## Current test state
+
+Run on 2026-11-26:
+
+| Check | Result |
+|---|---|
+| `pnpm check` | Pass, 0 errors and 0 warnings |
+| `pnpm lint` | Pass |
+| `pnpm build` | Pass |
+| `pnpm test:e2e` | Pass, 9 Chromium tests; RTL hardware test skipped without `FORGE_RTL_HW=1` |
+| `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed` | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D |
+| `TEST_DATABASE_URL=... go test ./services/api/...` | Pass, including auth, catalog, and desktop-layout integration |
+| `go vet ./services/api/...` | Pass |
+| Docker image builds | API and web images build |
+| Compose config | Valid for blue/green profiles |
+| Deploy scripts | `bash -n` pass |
+| Caddyfile | `caddy validate` pass |
+| Firefox capability probe | Run via geckodriver; WebUSB and WebGPU absent on `160.0.1`, WebSerial and isolation present |
+
+Playwright covers:
+
+- boot splash to login and guest desktop
+- guest entry and countdown
+- account signup, logout, and login
+- admin user list, role fixture, release notice, restart toast, and release reset
+- dynamic app launch from the catalog, iframe handshake, local note save, and app promotion
+- tiling/windowed mode with window restoration
+- account floating windows, per-workspace windows, active workspace, and geometry across reload
+- drag-to-swap
+- divider resize
+- capability probe API rows and COOP/COEP isolation
+- RTL Test WebUSB selection and real IQ sample capture (hardware-gated, headed)
+
+Go integration coverage:
+
+- Argon2id hash and verify
+- signup, duplicate email, login, wrong password
+- password change and old-password rejection
+- session lookup and deletion
+- guest creation, renewal, and renewal limit
+- API health, signup, login, guest, session, logout, CSRF, and auth errors through a fake service
+- admin authorization, overview, and release endpoints
+- catalog publishing, admin-only visibility, promotion, and kill switch
+- desktop layout save/load, tamper rejection, guest rejection, and user cascade cleanup
+- RTL driver helper logic is covered by the hardware end-to-end test; unit tests for register math are pending
+
+Not yet covered: visual regression, keyboard workspace switching, RTL tuner variants and hotplug, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host.
+
+Run local end-to-end tests with the dev stack available:
+
+```text
+pnpm test:e2e
+pnpm test:e2e:ui
+TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
+```
+
+Playwright `globalSetup` starts the local Postgres helper and publishes `examples/forge-notes` as admin-only unless `FORGE_SKIP_DB=1` is set. `globalTeardown` removes Playwright/e2e test accounts, guest sessions, test audit entries, dynamic test apps, and resets the release version and Forge Notes visibility. The admin test promotes a disposable account through the local Docker Postgres fixture.
+
+Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+
+The RTL hardware test must run headed because the WebUSB chooser is not available in headless Chromium. It uses Chrome DevTools `DeviceAccess` to select the attached dongle. Run it only when an RTL-SDR is attached.
+
+## Test pyramid
+
+### Unit tests
+
+- Go packages: auth, sessions, guest expiry, entitlements, content, catalog, files, publishing transactions.
+- Svelte components and stores.
+- TypeScript window-manager commands.
+- Manifest schema validation.
+- DSP math kernels.
+
+### Property and invariant tests
+
+Window manager:
+
+- no orphan windows
+- no overlap in tiling mode
+- valid split ratios
+- exactly one workspace owner per window
+- close/split/swap preserve a valid tree
+- toggle floating and back restores the tree
+
+Files and settings:
+
+- version conflict behavior
+- quota accounting
+- path traversal rejection
+- guest expiry cleanup
+
+### Integration tests
+
+- Go API with a real Postgres instance, preferably in Docker.
+- Login, session, guest, entitlement, and admin flows.
+- App publish, update, rollback, kill switch.
+- Content draft, preview, publish, and rollback.
+- Cache invalidation and SSE updates.
+- File upload, download, authorization, and quota enforcement.
+- Stripe webhook handling with signed test events.
+
+### End-to-end tests
+
+Playwright, primary browser Chromium:
+
+- login, logout, guest start, guest expiry
+- open, focus, move, resize, close windows
+- workspace switching and moving windows between workspaces
+- tiling swap, split, divider resize
+- global tiling/windowed toggle
+- file manager and editor basics
+- app store install, launch, update prompt
+- content publish reflected on the public page
+
+Run a smaller smoke suite in the verified Firefox build and Edge.
+
+### Visual regression
+
+- Boot, login, desktop, tiling layout, floating layout, settings, app store, product page.
+- Capture at defined viewport sizes.
+- Review changes intentionally; do not auto-accept.
+
+## DSP and SDR testing
+
+- Golden IQ vectors with expected demodulated output.
+- Deterministic tests for FFT, filtering, decimation, and demodulation.
+- Browser matrix:
+  - Chrome
+  - Edge
+  - verified Firefox build
+- Hardware-in-the-loop:
+  - RTL-SDR variants
+  - HackRF when implemented
+  - serial radio and rotator when implemented
+- Failure tests:
+  - permission denied
+  - device disconnect
+  - device busy in another tab
+  - dropped samples
+  - unsupported browser
+- Stability:
+  - 30-minute run with audio and waterfall
+  - memory and CPU measurement
+  - no UI thread blocking
+
+## App and content publishing tests
+
+- Publish a new app while a shell is active.
+- Verify catalog SSE updates without reload.
+- Verify no shell deploy and no API restart are required.
+- Verify entitlement gating.
+- Verify sandbox isolation and capability denial.
+- Verify rollback and kill switch.
+- Verify product, blog, and page publish/rollback without a deploy.
+- Verify SEO metadata in server-rendered HTML.
+- Verify media cache invalidation.
+
+## Security testing
+
+- Authorization tests for every account-scoped endpoint.
+- CSRF/origin tests.
+- Session fixation and rotation tests.
+- Rate-limit tests for login and guest creation.
+- Upload type, size, and path traversal tests.
+- CSP and header checks.
+- App iframe escape tests.
+- Dependency and container scans.
+- Backup restore test before launch.
+
+## Performance budgets
+
+- Shell boot to usable desktop.
+- Login to desktop.
+- Window drag/resize frame rate with 15-20 windows.
+- App iframe load time.
+- Publish-to-visible latency for catalog and content.
+- SDR sample-rate and memory benchmarks.
+
+## CI gates
+
+Planned:
+
+- Go format, vet, tests, and build.
+- Frontend typecheck, lint, unit tests, and build.
+- Migration validation.
+- Docker image builds.
+- Playwright smoke tests.
+- Dependency and vulnerability scans.
+- Documentation check: `status.md` updated for the session.
+
+## Test data
+
+- Synthetic accounts and content only.
+- No real customer data in staging or test fixtures.
+- Demo IQ recordings must be licensed for distribution.
+- Stripe test mode only outside production.
+
+## Open testing questions
+
+- Which hardware variants are available for the initial test matrix.
+- Whether browser automation can exercise WebUSB or requires manual hardware tests.
+- Whether to add a hosted device farm.
+- Which performance numbers become release blockers.

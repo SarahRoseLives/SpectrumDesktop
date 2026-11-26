@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "forge.notes",
+	"name": "Forge Notes",
+	"version": "1.0.0",
+	"entry": "index.html",
+	"icon": "note",
+	"accent": "var(--forge-amber)",
+	"summary": "Local operator notes saved on this device.",
+	"capabilities": [],
+	"window": {
+		"defaultWidth": 760,
+		"defaultHeight": 540,
+		"minWidth": 480,
+		"minHeight": 320,
+		"resizable": true,
+		"preferredMode": "float",
+		"singleInstance": true
+	}
+}

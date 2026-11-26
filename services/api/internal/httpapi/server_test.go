@@ -1,0 +1,428 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"forgedesktop/api/internal/auth"
+	"forgedesktop/api/internal/catalog"
+	"forgedesktop/api/internal/config"
+)
+
+type fakeAuth struct {
+	session  auth.Session
+	err      error
+	pingErr  error
+	deleted  string
+	lastIP   string
+	lastUser string
+}
+
+func newFakeAuth() *fakeAuth {
+	return &fakeAuth{
+		session: auth.Session{
+			ID:        "session-1",
+			UserID:    "user-1",
+			Email:     "sarah@forge.local",
+			Mode:      "account",
+			Name:      "sarah",
+			Role:      "owner",
+			ExpiresAt: time.Now().Add(time.Hour),
+		},
+	}
+}
+
+func (f *fakeAuth) Ping(context.Context) error { return f.pingErr }
+
+func (f *fakeAuth) Signup(_ context.Context, input auth.SignupInput, ip, _ string) (auth.Session, string, error) {
+	f.lastIP = ip
+	f.lastUser = input.Email
+	return f.session, "signup-token", f.err
+}
+
+func (f *fakeAuth) Login(_ context.Context, email, _, ip, _ string) (auth.Session, string, error) {
+	f.lastIP = ip
+	f.lastUser = email
+	return f.session, "login-token", f.err
+}
+
+func (f *fakeAuth) CreateGuest(_ context.Context, ip, _ string) (auth.Session, string, error) {
+	f.lastIP = ip
+	session := f.session
+	session.Mode = "guest"
+	session.Name = "guest"
+	session.Role = "guest"
+	session.Email = ""
+	return session, "guest-token", f.err
+}
+
+func (f *fakeAuth) RenewGuest(_ context.Context, token, _ string) (auth.Session, error) {
+	return f.session, f.err
+}
+
+func (f *fakeAuth) LookupSession(_ context.Context, _ string) (auth.Session, error) {
+	return f.session, f.err
+}
+
+func (f *fakeAuth) DeleteSession(_ context.Context, token string) error {
+	f.deleted = token
+	return f.err
+}
+
+func testServer(authService AuthService) *Server {
+	return New(config.Config{
+		AllowedOrigins: []string{"http://127.0.0.1:5173"},
+	}, authService, &fakeCatalog{}, &fakeDesktop{})
+}
+
+type fakeCatalog struct {
+	err error
+}
+
+func (f *fakeCatalog) ListCatalog(_ context.Context, _ auth.Session) ([]catalog.CatalogApp, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return []catalog.CatalogApp{{ID: "forge.notes", Name: "Forge Notes", Version: "1.0.0", Entry: "index.html"}}, nil
+}
+
+func (f *fakeCatalog) ListAdmin(context.Context) ([]catalog.AdminApp, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return []catalog.AdminApp{{ID: "forge.notes", Name: "Forge Notes", Enabled: true}}, nil
+}
+
+func (f *fakeCatalog) UpdateRelease(context.Context, string, string, string, string, int, string) error {
+	return f.err
+}
+
+func (f *fakeCatalog) SetAppEnabled(context.Context, string, string, bool) error {
+	return f.err
+}
+
+type fakeDesktop struct {
+	layout json.RawMessage
+	found  bool
+	saved  json.RawMessage
+	err    error
+}
+
+func (f *fakeDesktop) GetLayout(context.Context, string) (json.RawMessage, bool, error) {
+	return f.layout, f.found, f.err
+}
+
+func (f *fakeDesktop) SaveLayout(_ context.Context, _ string, layout json.RawMessage) error {
+	f.saved = layout
+	return f.err
+}
+
+func testLayout(active int) string {
+	workspaces := make([]string, 9)
+	for index := 1; index <= 9; index++ {
+		workspaces[index-1] = fmt.Sprintf(`{"id":%d,"mode":"tiling"}`, index)
+	}
+	return fmt.Sprintf(`{"version":1,"activeWorkspace":%d,"workspaces":[%s]}`, active, strings.Join(workspaces, ","))
+}
+
+func TestHealth(t *testing.T) {
+	fake := newFakeAuth()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body["status"] != "ok" {
+		t.Fatalf("unexpected body: %v", body)
+	}
+}
+
+func TestHealthFailsWhenDatabaseIsDown(t *testing.T) {
+	fake := newFakeAuth()
+	fake.pingErr = context.DeadlineExceeded
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d", rec.Code)
+	}
+}
+
+func TestSignupSetsCookie(t *testing.T) {
+	fake := newFakeAuth()
+	body := bytes.NewBufferString(`{"email":"sarah@forge.local","name":"sarah","password":"forge-demo-password"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/signup", body)
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) == 0 || cookies[0].Name != CookieName {
+		t.Fatalf("expected %s cookie, got %v", CookieName, cookies)
+	}
+	if !cookies[0].HttpOnly {
+		t.Fatal("expected HttpOnly cookie")
+	}
+	if fake.lastUser != "sarah@forge.local" {
+		t.Fatalf("unexpected signup email: %s", fake.lastUser)
+	}
+}
+
+func TestLoginRejectsInvalidCredentials(t *testing.T) {
+	fake := newFakeAuth()
+	fake.err = auth.ErrInvalidCredentials
+	body := bytes.NewBufferString(`{"email":"sarah@forge.local","password":"wrong"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", body)
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", rec.Code)
+	}
+}
+
+func TestGuestSession(t *testing.T) {
+	fake := newFakeAuth()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/guest", nil)
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) == 0 || cookies[0].Name != CookieName {
+		t.Fatalf("expected %s cookie, got %v", CookieName, cookies)
+	}
+}
+
+func TestSessionRequiresCookie(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/session", nil)
+	rec := httptest.NewRecorder()
+	testServer(newFakeAuth()).Handler().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", rec.Code)
+	}
+}
+
+func TestSessionWithCookie(t *testing.T) {
+	fake := newFakeAuth()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/session", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var response SessionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if response.User.Name != "sarah" || response.Mode != "account" {
+		t.Fatalf("unexpected response: %+v", response)
+	}
+}
+
+func TestLogoutDeletesSession(t *testing.T) {
+	fake := newFakeAuth()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/logout", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	if fake.deleted != "session-token" {
+		t.Fatalf("expected session to be deleted, got %q", fake.deleted)
+	}
+}
+
+func TestCSRFRejectsUnknownOrigin(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/guest", nil)
+	req.Header.Set("Origin", "https://evil.example")
+	rec := httptest.NewRecorder()
+	testServer(newFakeAuth()).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d", rec.Code)
+	}
+}
+
+func (f *fakeAuth) AdminOverview(context.Context) (auth.AdminOverview, error) {
+	return auth.AdminOverview{Users: 2, Admins: 1, Sessions: 3, Guests: 1, AuditEvents: 4}, f.err
+}
+
+func (f *fakeAuth) ListUsers(context.Context) ([]auth.AdminUser, error) {
+	return []auth.AdminUser{{ID: "user-1", Email: "sarah@forge.local", Name: "sarah", Role: "admin"}}, f.err
+}
+
+func (f *fakeAuth) UpdateUserRole(_ context.Context, _, userID, role string) (auth.AdminUser, error) {
+	return auth.AdminUser{ID: userID, Email: "member@forge.local", Name: "member", Role: role}, f.err
+}
+
+func (f *fakeAuth) RevokeUserSessions(context.Context, string, string) (int64, error) {
+	return 2, f.err
+}
+
+func (f *fakeAuth) ListAudit(_ context.Context, _ int) ([]auth.AuditEvent, error) {
+	return []auth.AuditEvent{{ID: 1, ActorEmail: "sarah@forge.local", Action: "admin.user.role", Subject: "member@forge.local"}}, f.err
+}
+
+func (f *fakeAuth) ReleaseVersion(context.Context) (string, time.Time, error) {
+	return "dev", time.Now(), f.err
+}
+
+func (f *fakeAuth) SetReleaseVersion(_ context.Context, _, version string) (string, time.Time, error) {
+	if version == "" {
+		version = "20260101-000000"
+	}
+	return version, time.Now(), f.err
+}
+
+func (f *fakeAuth) ChangePassword(context.Context, string, string, string) error {
+	return f.err
+}
+
+func TestAdminRequiresAdminRole(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Role = "member"
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/overview", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d", rec.Code)
+	}
+}
+
+func TestAdminOverviewAsAdmin(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Role = "admin"
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/overview", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestSystemVersionIsPublic(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/system/version", nil)
+	rec := httptest.NewRecorder()
+	testServer(newFakeAuth()).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var response SystemVersionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if response.Version != "dev" {
+		t.Fatalf("unexpected version: %+v", response)
+	}
+}
+
+func TestAdminReleaseAsAdmin(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Role = "admin"
+	body := bytes.NewBufferString(`{"version":"20261126-1"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/release", body)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var response SystemVersionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if response.Version != "20261126-1" {
+		t.Fatalf("unexpected version: %+v", response)
+	}
+}
+
+func TestDesktopLayoutDefaultsToNoContent(t *testing.T) {
+	fake := newFakeAuth()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/desktop", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestDesktopLayoutRoundTrip(t *testing.T) {
+	fake := newFakeAuth()
+	desktop := &fakeDesktop{}
+	server := New(config.Config{AllowedOrigins: []string{"http://127.0.0.1:5173"}}, fake, &fakeCatalog{}, desktop)
+	body := bytes.NewBufferString(testLayout(3))
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/account/desktop", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(desktop.saved) == 0 {
+		t.Fatal("expected layout to be saved")
+	}
+
+	desktop.layout = desktop.saved
+	desktop.found = true
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/account/desktop", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec = httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !json.Valid(rec.Body.Bytes()) {
+		t.Fatalf("expected JSON layout, got %s", rec.Body.String())
+	}
+}
+
+func TestDesktopLayoutRejectsInvalidBody(t *testing.T) {
+	fake := newFakeAuth()
+	body := bytes.NewBufferString(`{"version":1,"activeWorkspace":1,"workspaces":[]}`)
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/account/desktop", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", rec.Code)
+	}
+}
+
+func TestDesktopLayoutRejectsGuests(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Mode = "guest"
+	fake.session.UserID = ""
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/desktop", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d", rec.Code)
+	}
+}

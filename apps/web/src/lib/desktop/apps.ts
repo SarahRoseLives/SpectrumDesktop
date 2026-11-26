@@ -1,0 +1,90 @@
+export type AppId = 'welcome' | 'console' | 'admin' | 'settings' | 'rtltest';
+
+export type IconName =
+	'hammer' | 'radio' | 'terminal' | 'folder' | 'sliders' | 'wave' | 'satellite' | 'cpu' | 'shield';
+
+export interface AppDefinition {
+	id: string;
+	name: string;
+	shortName: string;
+	icon: IconName;
+	accent: string;
+	defaultWidth: number;
+	defaultHeight: number;
+	minWidth: number;
+	minHeight: number;
+	singleInstance: boolean;
+	preferredMode: 'tile' | 'float';
+	adminOnly?: boolean;
+}
+
+export const APPS: Record<AppId, AppDefinition> = {
+	welcome: {
+		id: 'welcome',
+		name: 'Welcome to ForgeDesktop',
+		shortName: 'Welcome',
+		icon: 'hammer',
+		accent: 'var(--forge-pink)',
+		defaultWidth: 820,
+		defaultHeight: 560,
+		minWidth: 520,
+		minHeight: 360,
+		singleInstance: true,
+		preferredMode: 'tile'
+	},
+	console: {
+		id: 'console',
+		name: 'Forge Console',
+		shortName: 'Console',
+		icon: 'terminal',
+		accent: 'var(--forge-green)',
+		defaultWidth: 980,
+		defaultHeight: 660,
+		minWidth: 520,
+		minHeight: 300,
+		singleInstance: true,
+		preferredMode: 'tile'
+	},
+	admin: {
+		id: 'admin',
+		name: 'Admin',
+		shortName: 'Admin',
+		icon: 'shield',
+		accent: 'var(--forge-violet)',
+		defaultWidth: 1040,
+		defaultHeight: 720,
+		minWidth: 760,
+		minHeight: 480,
+		singleInstance: true,
+		preferredMode: 'tile',
+		adminOnly: true
+	},
+	settings: {
+		id: 'settings',
+		name: 'Settings',
+		shortName: 'Settings',
+		icon: 'sliders',
+		accent: 'var(--forge-cyan)',
+		defaultWidth: 760,
+		defaultHeight: 540,
+		minWidth: 480,
+		minHeight: 340,
+		singleInstance: true,
+		preferredMode: 'float'
+	},
+	rtltest: {
+		id: 'rtltest',
+		name: 'RTL Test',
+		shortName: 'RTL Test',
+		icon: 'radio',
+		accent: 'var(--forge-amber)',
+		defaultWidth: 920,
+		defaultHeight: 660,
+		minWidth: 640,
+		minHeight: 460,
+		singleInstance: true,
+		preferredMode: 'tile'
+	}
+};
+
+export const APP_LIST = Object.values(APPS);

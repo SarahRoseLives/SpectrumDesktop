@@ -1,0 +1,222 @@
+# ForgeDesktop App Platform
+
+## Goals
+
+- Add, update, roll back, or remove software without a shell deploy or API restart.
+- Publish product pages, blog posts, and pages without a deploy.
+- Keep the shell stable while the catalog evolves.
+- Isolate app code from the shell and from other accounts.
+- Gate paid functionality with server-side entitlements.
+- Make first-party apps easy to build and future third-party apps possible.
+
+## Current implementation
+
+The first real app-catalog slice is live:
+
+- `apps` and `app_releases` tables; release visibility is `admin` or `all`, with an optional rollout percentage and a `published`/`disabled` status.
+- A publisher CLI validates `forge.app.json`, hashes the bundle, writes immutable files under `FORGE_APPS_DIR/<id>/<version>/<sha256>/`, and publishes as `admin` by default.
+- The Admin app lists catalog apps and releases, promotes `admin` releases to `all/100%`, restricts them back to admin-only, disables/enables releases, and disables an entire app.
+- `/api/v1/catalog` returns the latest eligible release per app. Admins see admin-only releases; other sessions see only `all` releases that pass the rollout hash.
+- The shell polls the catalog, merges dynamic apps into the launcher, and opens them in a sandboxed cross-origin iframe.
+- The example `examples/forge-notes` app is published admin-only by default so Sarah can test it, then promote it to everyone from the Admin app.
+- App bundles are immutable and served with long-lived cache headers from the app origin.
+
+Not yet implemented: signed manifests, install records, channels, entitlements, capability RPC beyond the session handshake, compatibility filtering, and catalog SSE.
+
+## App bundle format
+
+A bundle is a directory with a manifest, entry module, assets, and optional workers/WASM.
+
+```text
+my-app/
+  forge.app.json
+  index.html
+  assets/
+  workers/
+  wasm/
+```
+
+Example manifest shape:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "forge.notes",
+  "name": "Forge Notes",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "icon": "note",
+  "accent": "var(--forge-amber)",
+  "summary": "Local operator notes saved on this device.",
+  "capabilities": [],
+  "window": {
+    "defaultWidth": 760,
+    "defaultHeight": 540,
+    "minWidth": 480,
+    "minHeight": 320,
+    "resizable": true,
+    "preferredMode": "float",
+    "singleInstance": true
+  }
+}
+```
+
+Rules:
+
+- Content-addressed, immutable URLs.
+- Bundles are served from a separate app origin.
+- The manifest is validated against a JSON schema.
+- Signatures use Ed25519; the shell can verify the manifest with WebCrypto.
+- No absolute imports outside the app bundle except the SDK.
+- Bundles are treated as copyable; do not put secrets in them.
+
+## Catalog model
+
+Current tables:
+
+- `apps`: id, name, summary, icon, accent, enabled, timestamps.
+- `app_releases`: app id, version, manifest JSON, bundle path, bundle SHA-256, visibility (`admin`/`all`), rollout percent, status (`published`/`disabled`), published_at.
+- `audit_log`: publish, promote, restrict, enable/disable actions.
+
+Future tables:
+
+- `app_installs`: user id, app id, pinned version, auto-update flag, installed_at.
+- Compatibility metadata and signed manifests.
+
+Current controls:
+
+- Admin-only testing by default.
+- Promote to `all` with a rollout percentage (the Admin app uses 100%).
+- Stable rollout hash per session.
+- Per-release disable and per-app kill switch.
+- Catalog polling for live updates.
+- Previous releases remain on disk for rollback.
+
+Future controls:
+
+- Channels (stable/beta/canary).
+- Compatibility filtering by shell version.
+- Signed release metadata.
+- Catalog SSE.
+
+## Publishing flow
+
+Current flow:
+
+1. Author creates a directory with `forge.app.json` and an entry file.
+2. Run `go run ./services/api/cmd/forge-app publish <dir> --visibility admin --rollout 0` locally.
+3. On a deployed stack, run `pnpm app:publish <dir> [--visibility admin|all] [--rollout N]`; the script copies the bundle into the active API container and runs `forge-app`.
+4. The publisher validates the manifest, hashes the bundle, copies it to a temp path, and atomically renames it under `apps/<id>/<version>/<sha256>/`.
+5. A Postgres transaction upserts the app and release. New releases default to admin-only unless visibility is explicitly set.
+6. The Admin app can promote the release to all users, restrict it back to admin-only, disable it, or kill the app.
+7. Running shells poll the catalog and add the app to the launcher without a reload.
+
+Failure handling:
+
+- A failed copy or transaction leaves the previous release in place.
+- Disabling a release or app hides it from the next catalog response.
+- Previous immutable bundles remain on disk for rollback.
+
+## Runtime and sandbox
+
+Current runtime:
+
+- Each app runs in an iframe on a separate configurable app origin (`FORGE_APP_ORIGIN`).
+- The iframe uses `sandbox="allow-scripts allow-same-origin allow-forms"`. Because the app origin is separate, the app has its own storage but cannot access the shell origin.
+- The shell sends `forge:init` with the app id/version and session identity after `forge:ready`.
+- App assets are served with COOP, COEP, CORP, and immutable cache headers.
+- The shell owns window chrome and iframe sizing; a transparent overlay protects drag/resize gestures.
+
+Future runtime:
+
+- A signed launch token and explicit capability grants.
+- postMessage RPC for files, settings, notifications, clipboard, audio, devices, and window state.
+- Strict app CSP and crash recovery UI.
+- App install records and offline caching.
+
+Capabilities:
+
+- `usb`
+- `serial`
+- `files`
+- `settings`
+- `notifications`
+- `clipboard`
+- `audio`
+- `network` (only for declared origins; default deny)
+
+Capability prompts are stored per user and app. Denying a capability must degrade gracefully.
+
+## DeviceBroker contract
+
+- Apps never call `navigator.usb` or `navigator.serial` directly.
+- The shell opens the device chooser and holds the exclusive lock.
+- Apps receive a stream over `MessagePort` or `SharedArrayBuffer`.
+- Device ownership survives window focus changes but not app close unless explicitly transferred.
+- Multi-tab ownership is resolved with Web Locks and a leader election.
+- The DeviceBroker exposes device metadata and health, not raw control transfers by default.
+
+## Dynamic content publishing
+
+Fully dynamic marketing content uses the same no-deploy principle.
+
+Content types:
+
+- products
+- blog posts
+- pages (about, legal, support, etc.)
+
+Content model:
+
+- slug
+- title
+- summary
+- body (Markdown or structured blocks)
+- media references
+- SEO title, description, and social image
+- status: draft, scheduled, published, archived
+- version and audit metadata
+- optional link to an `app_id` for software products
+
+Admin flow:
+
+1. Create or edit content in the admin UI.
+2. Upload media to local disk with a content hash.
+3. Preview the rendered page.
+4. Publish; Postgres status changes in one transaction.
+5. Cache tags are invalidated; the next request renders the new content.
+6. Version history allows rollback without a deploy.
+
+Rendering:
+
+- SvelteKit SSR fetches published content from the Go API.
+- SEO metadata is rendered server-side.
+- Media is served by Caddy from immutable hashed paths.
+- Draft and preview content require admin authorization.
+
+## Entitlements
+
+- The catalog may show locked apps to drive upgrades, but launch is always checked server-side.
+- Entitlement checks happen on launch and on any protected API call.
+- App bundles are public by default. If private bundles become necessary, add short-lived signed URLs as a separate decision.
+- Do not hide secrets in bundles; do not rely on obfuscation.
+
+## Service worker and offline behavior
+
+- Cache the shell and installed app bundles by version.
+- Serve immutable assets from cache.
+- Network-first for navigation and catalog freshness.
+- New shell versions prompt for restart rather than forcing a reload.
+- App update checks happen on launch and while the desktop is open.
+- Old app versions remain available for rollback.
+
+## Testing
+
+- Manifest schema validation.
+- Publish/update/rollback integration tests.
+- Catalog SSE update test with an active shell.
+- Iframe sandbox and capability-denial tests.
+- Content draft/publish/preview/rollback tests.
+- SEO metadata and cache-invalidation tests.
+- Entitlement bypass tests.
+- Rollout and kill-switch tests.

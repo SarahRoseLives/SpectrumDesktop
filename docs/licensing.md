@@ -1,0 +1,128 @@
+# ForgeDesktop Licensing and Provenance
+
+This document records licensing constraints and clean-room provenance. It is not legal advice; obtain counsel before launch.
+
+## Current assets
+
+| Asset | License | Notes |
+|---|---|---|
+| InmarScope | GPLv3 | Sarah's project. Vendored dependencies are mostly permissive. Contributor copyright still needs review. |
+| IridiumScope / IridiScope | Sarah's project | Confirm the complete source history and dependency licenses before porting or relicensing. |
+| iridium-sniffer | GPLv3 | Uses FFTW, optional libacars, optional OpenCL/Vulkan. |
+| CHIRP-like programmer | GPLv3 upstream | Must be a clean-room implementation. |
+| gpredict-like tracker | GPLv3 upstream | Must be a clean-room implementation. |
+| rtlsdr.js (adapted) | Apache-2.0 | Browser WebUSB driver in `apps/web/src/lib/sdr/rtl-sdr.ts`; retain license and notices. |
+| librtlsdr | GPLv2+ | Do not copy into the proprietary platform without a decision. Not used by the current browser driver. |
+| libhackrf | GPLv2 | Same constraint as librtlsdr. Verify the exact version in the source used. |
+| FFTW | GPLv2+ | GPL or commercial license. Replace with a permissive FFT or comply before shipping. |
+
+## InmarScope third-party review
+
+The vendored dependencies observed in the local InmarScope tree:
+
+| Dependency | License |
+|---|---|
+| Dear ImGui | MIT |
+| ImPlot | MIT |
+| jaero_dsp | MIT |
+| libacars | MIT |
+| mbelib | ISC-style permission grant |
+| miniaudio | Public domain / MIT-0 |
+| WebView2 SDK | Microsoft license |
+
+This means InmarScope's GPLv3 is largely Sarah's own licensing choice, not forced by most vendored code. However:
+
+- External contributors may hold copyright in merged changes.
+- Some vendored files may have different or additional notices.
+- Relicensing requires owning or having permission for all copyright interests.
+- The safest path is a contributor audit and, if needed, a CLA or permission from contributors.
+
+## iridium-sniffer
+
+- The main project is GPLv3.
+- FFTW is GPLv2+ or commercially licensed. A permissive FFT replacement is required for a closed proprietary build, unless the product complies with GPL.
+- Optional libacars is MIT.
+- Optional OpenCL/Vulkan paths are not required for the browser build.
+- Audit contributor history before porting or relicensing.
+
+## Current web dependencies
+
+The Phase 0/1 scaffold uses permissive tooling:
+
+| Dependency | License |
+|---|---|
+| SvelteKit / Svelte | MIT |
+| Vite | MIT |
+| TypeScript / pnpm | Apache-2.0 / MIT |
+| Playwright | Apache-2.0 |
+| pgx | MIT |
+| Argon2 (golang.org/x/crypto) | BSD-3-Clause |
+| PostgreSQL | PostgreSQL License |
+| Go standard library | BSD-3-Clause |
+
+No GPL dependency has been introduced into the web scaffold. The RTL browser driver is adapted from Apache-2.0 `rtlsdr.js`; its license is retained at `apps/web/src/lib/sdr/rtlsdrjs.LICENSE` and its provenance is in `THIRD_PARTY_NOTICES.md`.
+
+## Clean-room policy
+
+Clean-room work is required for:
+
+- HackRF WebUSB driver until a separate decision is recorded
+- CHIRP-like radio programmer
+- gpredict-like satellite tracker
+
+RTL-SDR exception: the current driver is an adapted Apache-2.0 implementation (D-037), not a clean-room port. It must not incorporate GPL driver code.
+
+Rules:
+
+1. Write protocol specifications from public datasheets, vendor documentation, USB captures, and independently observed behavior.
+2. Do not copy, translate, paraphrase, or derive code from GPL implementations.
+3. Keep a provenance log for each specification and test vector.
+4. Keep specification work separate from implementation work where possible.
+5. Prefer an independent reviewer who has not studied the GPL source.
+6. Record the process in the repository, including dates and sources.
+7. Obtain legal review before shipping.
+8. If clean-room work is not viable, stop and record a fallback decision. For drivers, the fallback is publishing GPL driver sources and complying with the license.
+
+## Web distribution and GPL
+
+Serving a compiled WASM or JavaScript bundle to users is distribution. If a GPL component is included:
+
+- Provide the corresponding source.
+- Provide build and installation information sufficient to exercise the license rights.
+- Include required notices.
+- Do not impose additional restrictions that conflict with the license.
+- Keep the GPL component's source available for the life of the distributed version.
+
+Do not assume that running code on a server avoids distribution. Browser-delivered code is distributed to the user's machine.
+
+## Third-party notices
+
+Maintain a `NOTICE` or `THIRD_PARTY_NOTICES` file before launch. It should list:
+
+- dependency name
+- version
+- license
+- upstream URL
+- modifications, if any
+- whether the dependency is shipped in the browser, server, or both
+
+Update notices in the same change that introduces or upgrades a dependency.
+
+## Contributor rights
+
+Before relicensing or porting Sarah's GPL projects:
+
+- List all contributors from git history.
+- Identify commits with non-trivial copyrightable changes.
+- Confirm permission or CLA coverage.
+- Record the result.
+- If permission is missing, either keep the GPL license for that component or replace the contribution.
+
+## Open licensing questions
+
+- Exact contributor status for InmarScope and IridiumScope.
+- Whether FFTW will be replaced or GPL-complied.
+- RTL driver coverage across tuner variants and long-run hardware behavior.
+- Whether a GPL source-download section will be offered for future GPL components.
+- Whether any app bundles will include third-party GPL components.
+- Marketplace licensing model if third-party apps are added later.

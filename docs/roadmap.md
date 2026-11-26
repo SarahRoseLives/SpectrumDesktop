@@ -1,0 +1,309 @@
+# ForgeDesktop Roadmap
+
+This document is the phase plan and task checklist. `docs/status.md` is the short live-state view.
+
+## Status legend
+
+- `planned` - scoped, not started
+- `in progress` - active work
+- `blocked` - cannot proceed; blocker documented in `status.md`
+- `done` - all exit criteria met
+
+Do not mark a phase `done` based on partial implementation. Update the status and checkboxes as work lands.
+
+## Phase overview
+
+| Phase | Status | Effort | Depends on | Exit summary |
+|---|---|---|---|---|
+| 0 - Spikes and decisions | `in progress` | S | Planning | Browser, driver, iframe, content, and restore feasibility recorded |
+| 1 - Foundation and release plumbing | `in progress` | M | Phase 0 | Local stack, CI, atomic static deploy, API blue/green, backups |
+| 2 - Identity, guest, entitlements | `in progress` | M | Phase 1 | Signup/login, 15-minute guest, plans, account UI, audit |
+| 3a - Desktop shell | `in progress` | L | Phase 2 | Boot, login, top bar, workspaces, notifications, settings, PWA |
+| 3b - Tiling window manager | `in progress` | L | Phase 3a | Split tree, master preset, mouse gestures, floating mode, persistence |
+| 4 - VFS and persistence | `planned` | M | Phase 3b | Files, settings, quotas, cross-device sync, guest purge |
+| 5 - App catalog and dynamic content | `in progress` | L | Phase 4 | Hot-publish apps and marketing content without deploy |
+| 6 - SDR and hardware | `in progress` | XL | Phase 5 | RTL-SDR WebUSB driver, DSP, WebGPU/WebGL2, demo IQ, Firefox matrix |
+| 7 - First software packages | `planned` | XL | Phase 6 | HackRF, first-party apps, ports, clean-room CHIRP/gpredict |
+| 8 - Monetization and pre-launch | `planned` | M | Phase 5, Phase 6 | Stripe, email, legal, security review, beta readiness |
+| 9 - Launch and iterate | `planned` | Ongoing | Phase 8 | Stable paid operation |
+
+Effort is indicative for one experienced developer and is not a schedule commitment.
+
+## Phase 0 - Spikes and decisions
+
+Goal: prove the risky parts before committing to implementation.
+
+- [ ] Verify WebUSB on the stated Firefox build, Chrome, and Edge. Chromium and Firefox `160.0.1` measured; Edge and real hardware pending. Firefox does not expose WebUSB on this build.
+- [ ] Verify WebSerial on Firefox, Chrome, and Edge. Firefox and Chromium measured; Edge pending.
+- [ ] Verify WebGPU vs WebGL2/WASM fallback behavior on the target browsers. Firefox lacks it; Chromium headless returned no adapter; real-browser check pending.
+- [x] Prototype the tiling engine: split tree, master preset, drag-to-swap, drag-to-split, float-all mode. Split/swap/divider/float-all are inspected; split drop needs automated coverage.
+- [ ] Prototype a cross-origin app iframe with `postMessage`, SharedArrayBuffer, and a fake DeviceBroker.
+- [x] Spike SvelteKit SSR + Go API + Postgres locally without a domain.
+- [x] Produce initial design tokens from the `sarahsforge.dev` palette and typography.
+- [x] Add the `/capabilities` probe and Playwright smoke coverage for boot, login, tiling, windowed mode, drag, and divider resize.
+- [x] Assess RTL-SDR feasibility and document licensing. D-037 selects the adapted Apache-2.0 browser baseline; add a real hardware sample test.
+- [ ] Spike a dynamic product page rendered from Postgres through SvelteKit SSR.
+- [ ] Spike an atomic local-disk app publish, catalog update, and rollback.
+- [ ] Document the VPS-provider backup restore drill.
+- [ ] Record Phase 0 findings in `docs/decisions.md`; promote only validated spikes.
+
+Exit criteria:
+
+- Browser and hardware risks are measured, not assumed.
+- Clean-room driver feasibility and fallback are documented.
+- Tiling, app iframe, and dynamic content approaches are validated or rejected.
+- No legal blocker prevents Phase 1.
+- Phase 1 scope is updated from findings.
+
+## Phase 1 - Foundation and release plumbing
+
+Goal: a working local and staging platform with zero-downtime release mechanics.
+
+- [x] Create the monorepo: `apps/web`, `services/api`, `packages/*`, and `deploy/*`.
+- [x] Install and pin the toolchain: Go, Node LTS, pnpm, Docker.
+- [x] Scaffold the SvelteKit SSR shell and client-rendered desktop route.
+- [ ] Add marketing pages and content routes to the SSR tier.
+- [x] Scaffold the Go API with configuration, health checks, structured logging, and graceful shutdown.
+- [x] Add Docker Compose: Caddy, SvelteKit web tier, Go API, Postgres. Images build; end-to-end Compose needs a bridge-capable host.
+- [x] Add migration tooling and an initial schema baseline.
+- [ ] Define `/srv/forge` local-disk layout and permissions.
+- [ ] Implement atomic static release publishing with a `current` symlink. Superseded for now by blue/green web containers.
+- [x] Implement Go API blue/green release behind Caddy health checks.
+- [x] Add blue/green web deploys and rollback scripts.
+- [ ] Add CI for Go tests, frontend checks, builds, and migrations.
+- [ ] Add staging configuration and secret handling.
+- [ ] Add backup and restore scripts; document the provider-backed restore process.
+- [x] Create the initial design-token package.
+
+Exit criteria:
+
+- One command starts the local stack.
+- A staging deploy completes without dropping requests.
+- Static and API rollback are documented and tested.
+- CI is green.
+- `docs/operations.md` and `AGENTS.md` contain the real commands.
+
+## Phase 2 - Identity, guest, and entitlements
+
+Goal: account and trial foundations without the email backend.
+
+- [x] Add users, passwords (Argon2id), sessions, and secure cookies.
+- [x] Add signup, login, and logout.
+- [x] Add self-service password change.
+- [ ] Add session listing and email-based password reset.
+- [x] Add CSRF/origin checks and auth rate limiting. Rate limiting is currently in-memory.
+- [x] Add server-enforced 15-minute guest sessions with one renewal.
+- [x] Add guest IP/rate limits.
+- [ ] Add Turnstile and coarse device signals.
+- [ ] Add plans and entitlements data model.
+- [x] Add account settings and guest countdown UI.
+- [x] Add admin bootstrap via CLI/env, admin APIs, and audit events. Signup/login and admin actions are audited.
+- [ ] Add a real mail interface for verification and reset.
+- [ ] Ensure guest storage and layout are ephemeral.
+
+Exit criteria:
+
+- Signup, login, guest start, guest expiry, and logout are covered by end-to-end tests.
+- Account-scoped API requests cannot access another account's data.
+- Guest sessions are enforced server-side, not only in the client.
+- Email-dependent flows are explicitly deferred, not faked.
+
+## Phase 3a - Desktop shell
+
+Goal: the desktop exists and feels like the forge identity.
+
+- [x] Add boot sequence and login/guest entry.
+- [x] Add the top bar: workspace numbers, layout mode, clock, notifications, account.
+- [x] Add 1-9 workspaces with independent state.
+- [x] Add window chrome, launcher/start menu, and notifications.
+- [x] Remove mock apps and inert settings; ship only real console, admin, settings, and update notifications.
+- [ ] Add settings shell, themes, wallpaper, and lock/logout. Settings and wallpaper exist; lock is not implemented.
+- [ ] Add PWA installation and service-worker shell caching.
+- [ ] Add keyboard focus management, ARIA roles, and reduced-motion support.
+- [ ] Add responsive single-column fallback for narrow screens.
+- [x] Add Playwright smoke tests for boot, login, guest, and desktop.
+- [ ] Add a performance budget.
+
+Exit criteria:
+
+- A user can log in, open and focus windows, switch workspaces, and log out.
+- Reload restores the session and the shell state.
+- Guest countdown and expiry are visible and enforced.
+- Accessibility and performance budgets pass.
+
+## Phase 3b - Tiling window manager
+
+Goal: a mouse-driven tiling desktop with a global floating mode.
+
+- [x] Implement the pure TypeScript layout tree and commands.
+- [x] Implement dynamic split tree with a master-stack preset.
+- [x] Implement tiling titlebar drag for swap and drag-out-to-float.
+- [ ] Implement tiling titlebar drag for split drops and move-to-workspace drops.
+- [x] Implement divider drag with minimum-size clamping. Divider double-click reset is pending.
+- [x] Implement floating move, resize, z-order, maximize, and minimize.
+- [ ] Add floating edge snapping.
+- [x] Implement the global `[ TILING ]` / `[ WINDOWED ]` toggle that floats all windows.
+- [x] Implement per-window float overrides and drag-out-to-float.
+- [x] Implement drop ghosts and iframe-safe drag overlays.
+- [x] Persist layout, floating geometry, active workspace, and mode per account.
+- [ ] Add browser-safe keyboard equivalents.
+- [ ] Add property tests for layout invariants.
+- [x] Add Playwright pointer-drag tests for swap and divider resize.
+- [ ] Add visual regression and keyboard tests.
+- [x] Add Playwright coverage for floating windows, per-workspace windows, and active workspace across reload.
+
+Exit criteria:
+
+- Tiling has no overlap and no orphan windows under all tested operations.
+- Toggling windowed mode and back restores the tiling tree.
+- Layout survives reload and re-login for paid accounts.
+- Guest layout is ephemeral.
+- Interaction remains smooth with at least 15 windows.
+
+## Phase 4 - VFS and persistence
+
+Goal: files and settings feel like a real account-scoped operating system.
+
+- [ ] Define the virtual filesystem metadata model.
+- [ ] Add OPFS for large binaries and IndexedDB for metadata/settings.
+- [ ] Add server-side file and settings APIs with authorization and quotas.
+- [ ] Add local-first sync with version checks and conflict copies.
+- [ ] Add file manager and text editor.
+- [ ] Add upload, download, move, rename, delete, trash, and restore.
+- [ ] Add export/import.
+- [ ] Add general settings sync. Desktop-layout sync is implemented.
+- [ ] Add guest ephemeral storage and purge.
+- [ ] Add quota UI and server-side enforcement.
+- [ ] Add backup/restore tests for file metadata and blobs.
+
+Exit criteria:
+
+- Paid files and settings persist across reload and devices.
+- Quotas cannot be bypassed through the API.
+- Guest data expires and is removed.
+- Conflict behavior is documented and tested.
+
+## Phase 5 - App catalog and dynamic content
+
+Goal: add or update software and marketing content without downtime.
+
+- [x] Define `forge.app.json` manifest and validation rules. JSON Schema and signatures remain pending.
+- [ ] Add app SDK and capability RPC contract. The current handshake only passes app and session identity.
+- [ ] Add app bundle builder with deterministic output. The publisher hashes an existing directory.
+- [x] Add publisher CLI: validate, hash, atomically store, and publish. Signing and app-version rollback remain pending.
+- [ ] Add Ed25519 publisher signing and verification.
+- [x] Add `apps` and `app_releases` tables with admin/all visibility and rollout. Channels remain pending.
+- [x] Add per-release disable and app kill switch.
+- [ ] Add version compatibility filtering.
+- [ ] Add catalog SSE updates. The shell polls the catalog for now.
+- [ ] Add full app store UI. The launcher and Admin catalog panel are live.
+- [x] Add cross-origin sandboxed app iframes and session handshake.
+- [ ] Add capability prompts and RPC.
+- [ ] Add DeviceBroker contract for USB/serial requests.
+- [ ] Add app service-worker caching and offline launch behavior.
+- [ ] Add products, blog posts, and pages content models.
+- [ ] Add admin CRUD, drafts, preview, publish, version history, and audit.
+- [ ] Add media upload and local-disk public media serving.
+- [ ] Add SEO metadata and cache invalidation for dynamic content.
+- [x] Add catalog integration tests for admin visibility, promotion, and kill switch.
+- [x] Add Playwright coverage for launching a dynamic app.
+- [ ] Add rollback and live catalog refresh tests.
+
+Exit criteria:
+
+- A new app can be published while users are active; no shell deploy or API restart occurs.
+- An app update and rollback are visible without a page reload.
+- A product page, blog post, and static page can be published without a deploy.
+- App iframes cannot reach shell internals without capabilities.
+- Paid apps are entitlement-gated server-side.
+- Shell/API deployments are not required for catalog or content changes.
+
+## Phase 6 - SDR and hardware
+
+Goal: real browser-based radio with browser WebUSB drivers.
+
+- [ ] Implement the shell DeviceBroker: chooser, permissions, hotplug, locks, multi-tab ownership.
+- [x] Implement the RTL-SDR WebUSB driver from the Apache-2.0 `rtlsdr.js` baseline, including R820T/R828D probing.
+- [x] Add the built-in RTL Test hardware diagnostic and verify sample capture on an RTL-SDR Blog V4.
+- [ ] Validate the RTL driver across more dongles, tuner variants, long runs, and hotplug.
+- [ ] Replace the direct trusted-shell WebUSB path with DeviceBroker ownership before dynamic apps access hardware.
+- [ ] Implement WebSerial device support for serial radios and rotators.
+- [ ] Implement DSP workers and WASM modules.
+- [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
+- [ ] Implement WebGPU spectrum/waterfall with WebGL2/WASM fallback.
+- [ ] Implement WebAudio/AudioWorklet demod audio.
+- [ ] Implement IQ recording and playback to OPFS.
+- [ ] Add bundled demo IQ recordings and a synthetic signal generator for guests.
+- [ ] Add Firefox, Chrome, and Edge capability detection and UX.
+- [ ] Add hardware-in-the-loop tests and a 30-minute stability run.
+- [ ] Benchmark sample rates, CPU, memory, and dropped samples.
+
+Exit criteria:
+
+- Live spectrum, waterfall, and demod work in the supported browser matrix.
+- A guest can experience SDR with demo IQ without owning hardware.
+- Device permissions and multi-tab locking behave predictably.
+- Driver licensing and provenance are documented.
+
+## Phase 7 - First software packages
+
+Goal: prove the ecosystem with real apps.
+
+- [ ] Decide the app priority order from Phase 5/6 findings.
+- [ ] Add internal utility apps: terminal, file manager, text editor, system monitor.
+- [ ] Ship the first SDR app through the catalog.
+- [ ] Port IridiumScope core and UI integration.
+- [ ] Port InmarScope DSP/decoders and UI integration.
+- [ ] Replace FFTW in iridium-sniffer with a permissive FFT or record GPL compliance.
+- [ ] Implement clean-room CHIRP-like radio programming.
+- [ ] Implement clean-room gpredict-like satellite tracking.
+- [ ] Add a HackRF driver after a separate feasibility/licensing review.
+- [ ] Publish each app through the catalog with rollback and licensing review.
+
+Exit criteria:
+
+- Each shipped app has a product page, catalog release, tests, and licensing notes.
+- Ports do not require shell changes.
+- Clean-room provenance is recorded for CHIRP/gpredict and drivers.
+
+## Phase 8 - Monetization and pre-launch
+
+Goal: ready to charge and operate.
+
+- [ ] Add Stripe Checkout, Billing Portal, and webhook handling.
+- [ ] Map plans to entitlements and enforce them server-side.
+- [ ] Add grace periods, dunning states, and subscription status UI.
+- [ ] Add the email provider and verification/password reset flows.
+- [ ] Add terms, privacy, acceptable use, and refund pages.
+- [ ] Complete the security review and threat-model checklist.
+- [ ] Run load tests for login, catalog, content, and file traffic.
+- [ ] Run backup restore and disaster-recovery drills.
+- [ ] Add monitoring, alerts, and uptime checks.
+- [ ] Run a closed beta and record launch blockers.
+
+Exit criteria:
+
+- Subscription lifecycle works in Stripe test mode.
+- Entitlements match the active subscription.
+- Restore and incident runbooks are tested.
+- Beta feedback is triaged into launch or post-launch work.
+
+## Phase 9 - Launch and iterate
+
+Goal: stable paid operation.
+
+- [ ] Launch to paid users.
+- [ ] Monitor activation, guest-to-paid conversion, errors, and costs.
+- [ ] Maintain app/content publishing and rollback.
+- [ ] Expand the catalog based on demand.
+- [ ] Revisit marketplace, third-party apps, and remote SDR only with explicit decisions.
+
+## Cross-phase workstreams
+
+These are never "finished" in a single phase:
+
+- Documentation: every behavior change updates the relevant doc and `status.md`.
+- Security: review headers, auth, isolation, uploads, and guest controls each phase.
+- Licensing: record dependencies, provenance, and notices as they are introduced.
+- Testing: add tests with each feature; keep the CI gates current.
+- Operations: keep deployment, backup, and restore instructions current.

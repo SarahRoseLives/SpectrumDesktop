@@ -1,0 +1,246 @@
+# ForgeDesktop Architecture
+
+## System context
+
+```
+Browser
+  |-- forgedesktop.com (or localhost)
+  |     |-- SvelteKit SSR marketing/content
+  |     |-- SvelteKit client-rendered desktop shell
+  |     `-- /api/* -> Go API
+  |
+  |-- app origin (configurable)
+  |     `-- sandboxed app iframes
+  |
+  `-- WebUSB / WebSerial devices
+
+VPS
+  |-- Caddy (TLS, static assets, /api proxy, release routing)
+  |-- SvelteKit web tier (SSR)
+  |-- Go API (modular monolith, blue/green)
+  |-- Postgres
+  |-- Local disk under /srv/forge
+  `-- VPS-provider backups
+```
+
+## Runtime components
+
+### SvelteKit web tier
+
+- Server-rendered marketing, product, blog, and page content.
+- Client-rendered desktop routes under the same application.
+- Admin UI for content and catalog management.
+- Fetches content from the Go API over the internal network.
+- No business logic and no direct database access.
+
+### Go API
+
+Single modular monolith with internal packages:
+
+- `auth`, `session`, `guest`, `account`
+- `billing`, `entitlements`
+- `content`, `catalog`, `apps`, `publisher`
+- `files`, `settings`, `admin`, `audit`
+- `sdr` browser driver in the trusted shell; DeviceBroker is still pending
+- `realtime` for catalog/content SSE
+- `jobs` for cleanup, webhooks, and usage rollups
+- `store` for Postgres; `objectstore` abstraction only if a later decision adds object storage
+
+The Go process owns authorization, data access, publishing transactions, and all background work.
+
+### Postgres
+
+Source of truth for accounts, sessions, guest sessions, plans, entitlements, content, catalog, file metadata, settings, and audit logs. App bundles and media blobs live on local disk.
+
+### Local disk
+
+```
+/srv/forge/
+  shell/releases/<version>/
+  shell/current -> releases/<version>
+  apps/<app-id>/<version>/<sha256>/
+  media/<sha256>.<ext>
+  users/<user-id>/
+  backups/
+```
+
+- Public shell assets, app bundles, and content media are served by Caddy with immutable cache headers.
+- Private user files are streamed by Go after authorization.
+- Publishing uses temp path, `fsync`, atomic `rename`, then a Postgres transaction.
+- Rollback is a release-pointer change, not a file rewrite.
+
+### Current desktop app set
+
+The live desktop contains only real apps:
+
+- Welcome
+- Forge Console, backed by account and admin APIs
+- Admin, shown only to admin accounts
+- Settings, with real account, session, and hardware capability data
+- RTL Test, a trusted built-in WebUSB diagnostic for R820T/R828D RTL-SDR dongles
+
+Files is intentionally absent until a real VFS exists. RTL Test uses a real WebUSB driver; dynamic apps do not receive direct hardware access until DeviceBroker lands. Do not reintroduce mock versions.
+
+### Caddy
+
+- TLS termination.
+- Static release serving from `shell/current`.
+- Immutable caching for `/assets`, `/apps`, and `/media`.
+- `/api/*` proxy to the Go API.
+- App origin routing for sandboxed iframes.
+- Blue/green API upstream health checks.
+- Strict security headers, COOP/COEP where needed.
+
+## Repository layout
+
+```
+ForgeDesktop/
+  apps/web/                 # SvelteKit SSR + desktop shell
+  services/api/             # Go API and publisher CLI
+  packages/wm/              # tiling/window manager engine
+  packages/design-tokens/   # shared visual tokens
+  packages/app-sdk/         # manifest, capabilities, RPC client
+  packages/sdr-drivers/     # clean-room WebUSB/WebSerial drivers
+  packages/wasm/            # DSP and future C/C++ WASM builds
+  deploy/                   # Compose, Caddy, scripts
+  docs/
+```
+
+## Core request flows
+
+### Marketing content
+
+1. Browser requests a product, blog, or page route.
+2. Caddy routes to the SvelteKit SSR tier.
+3. SvelteKit fetches the published content from the Go API.
+4. Go reads Postgres and returns content plus media references.
+5. SvelteKit renders HTML and the response is cached with revalidation.
+6. Admin publishing writes Postgres and invalidates the relevant cache tags.
+
+### Desktop boot and session
+
+1. Browser loads the desktop shell.
+2. Shell calls `/api/v1/session` and `/api/v1/entitlements`.
+3. Shell loads layout, settings, file metadata, and catalog. Layout is currently `GET /api/v1/account/desktop`; paid layouts restore, guest layouts stay ephemeral.
+4. Catalog SSE subscription opens.
+5. Shell renders workspace and windows from the persisted layout.
+6. Guest sessions receive ephemeral state and a countdown.
+
+Current auth behavior:
+
+1. Signup or login creates a random session token and stores only its SHA-256 hash in Postgres.
+2. The cookie carries the opaque token with HttpOnly and SameSite=Lax.
+3. Session lookup joins the user record and rejects expired rows.
+4. Logout deletes the session row.
+5. Guest sessions expire in 15 minutes and can be renewed once.
+
+### App launch
+
+1. User selects an app in the store or launcher.
+2. Shell calls the launch endpoint with the app id and version.
+3. Go checks entitlement and compatibility, returns a short-lived launch token.
+4. Shell loads the app iframe from the app origin.
+5. App posts `forge:ready`; the shell sends `forge:init` with app and session identity.
+6. Future capability RPC will mediate shell services; current dynamic apps have their own origin storage only.
+7. Device requests will go through the DeviceBroker once it lands.
+
+### Hardware data
+
+1. App requests a device capability through the shell.
+2. DeviceBroker shows the chooser and calls WebUSB/WebSerial.
+3. Shell holds the device lock and creates a stream.
+4. IQ or serial data is transferred over `MessagePort`/`SharedArrayBuffer`.
+5. App performs DSP or device control without direct hardware access.
+
+## Data model sketch
+
+Core tables:
+
+- `users`, `sessions`, `guest_sessions`
+- `plans`, `subscriptions`, `entitlements`
+- `content_items` for products, blog posts, and pages
+- `content_media`
+- `apps`, `app_releases` (implemented); future `app_installs`
+- `files`, `file_versions`, `file_blobs`
+- `settings` with user and app namespaces
+- `desktop_layouts` keyed by user, storing the workspace/window JSON (implemented)
+- `publish_tokens`, `audit_log`, `feature_flags`
+- `usage_counters`
+
+Conventions:
+
+- UUID primary keys.
+- `created_at` and `updated_at` in UTC.
+- Soft-delete only where recovery matters.
+- JSONB for flexible content and settings payloads.
+- Optimistic concurrency with a version column for files and content.
+
+## Zero-downtime delivery
+
+### App or content publish
+
+- Upload to a temporary path.
+- Validate and hash.
+- Atomic rename into the immutable path.
+- Postgres transaction flips the active release or content status.
+- Cache invalidation and SSE notification.
+- No shell deploy and no API restart.
+
+### Shell and web release
+
+- Build a release-tagged SvelteKit web image with content-hashed assets.
+- Start the inactive blue/green web container and wait for health.
+- Rewrite the runtime Caddyfile and reload Caddy gracefully.
+- Drain the old web container, then stop it and retain it for rollback.
+- Publish the release version. Clients poll and show a restart prompt.
+- Previous web containers and images are retained for rollback.
+
+### API release
+
+- Build a release-tagged Go API image.
+- Start the inactive blue/green API container and wait for the database-backed health check.
+- Rewrite the runtime Caddyfile and reload Caddy gracefully; in-flight requests finish.
+- Run expand/contract migrations only.
+- Drain and stop the old API container after the configured drain window.
+- Sessions are DB-backed and survive the switch.
+- Retain the previous API container and image for rollback.
+
+## Local development
+
+- No domain is required.
+- `127.0.0.1:5173` for SvelteKit.
+- `127.0.0.1:8080` for Go.
+- `127.0.0.1:5432` for Postgres.
+- Vite proxies `/api` to Go.
+- `app.localhost:4173` is the planned sandboxed app origin.
+- All origins and API bases are environment-configured.
+- Local Postgres uses the host-network helper because this environment lacks Docker bridge networking.
+- The production-shaped Compose stack (Caddy, web, API, Postgres) is defined in `deploy/`.
+- Auth is Postgres-backed with Argon2id passwords and opaque hashed session tokens.
+
+## Security baseline
+
+- Strict CSP, Trusted Types where supported, and COOP/COEP for SharedArrayBuffer.
+- HttpOnly, Secure, SameSite cookies.
+- CSRF/origin checks on mutations.
+- Sandboxed app iframes on a separate origin.
+- Signed app bundles and immutable content hashes.
+- Server-side authorization for every account-scoped request.
+- Rate limits on auth, guest creation, publishing, and uploads.
+- See `security.md` for the full model.
+
+## Observability
+
+- Structured logs with request IDs.
+- Metrics for request latency, errors, auth failures, guest creation, publish operations, and disk usage.
+- Alerts for API health, backup status, webhook failures, and disk pressure.
+- Frontend error reporting with source maps.
+- Audit log for admin and publishing actions.
+
+## Open architecture questions
+
+- Production hostname and app-origin topology.
+- Whether the app origin is shared or per-publisher in a future marketplace.
+- Backup retention and restore cadence.
+- Whether a CDN is added in front of Caddy.
+- When a job queue needs a dedicated worker process.

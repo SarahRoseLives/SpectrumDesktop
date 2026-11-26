@@ -1,0 +1,103 @@
+name: forgedesktop
+
+x-api-environment: &api-environment
+  FORGE_API_ADDR: 0.0.0.0:8080
+  FORGE_DATABASE_URL: postgres://forge:${POSTGRES_PASSWORD:-forge}@postgres:5432/forge?sslmode=disable
+  FORGE_SESSION_SECRET: ${FORGE_SESSION_SECRET:-dev-only-change-me-0123456789abcdef}
+  FORGE_BOOTSTRAP_ADMIN_EMAIL: ${FORGE_BOOTSTRAP_ADMIN_EMAIL:-}
+  FORGE_SECURE_COOKIES: ${FORGE_SECURE_COOKIES:-0}
+  FORGE_TRUST_PROXY: "1"
+  FORGE_ALLOWED_ORIGINS: ${FORGE_ALLOWED_ORIGINS:-http://localhost:8088,http://127.0.0.1:8088}
+  FORGE_APPS_DIR: /srv/forge/apps
+  FORGE_APP_ORIGIN: ${FORGE_PUBLIC_APP_ORIGIN:-http://127.0.0.1:8089}
+
+x-web-environment: &web-environment
+  PORT: "3000"
+  ORIGIN: ${FORGE_PUBLIC_ORIGIN:-http://localhost:8088}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: forge
+      POSTGRES_USER: forge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forge}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - forge-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forge -d forge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api-blue:
+    profiles: ["blue"]
+    image: ${API_IMAGE:-forgedesktop-api:dev}
+    environment: *api-environment
+    volumes:
+      - ${FORGE_APPS_HOST_DIR:-../data/apps}:/srv/forge/apps
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api-green:
+    profiles: ["green"]
+    image: ${API_IMAGE:-forgedesktop-api:dev}
+    environment: *api-environment
+    volumes:
+      - ${FORGE_APPS_HOST_DIR:-../data/apps}:/srv/forge/apps
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web-blue:
+    profiles: ["blue"]
+    image: ${WEB_IMAGE:-forgedesktop-web:dev}
+    environment: *web-environment
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web-green:
+    profiles: ["green"]
+    image: ${WEB_IMAGE:-forgedesktop-web:dev}
+    environment: *web-environment
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "${FORGE_HTTP_PORT:-8088}:80"
+      - "${FORGE_APP_PORT:-8089}:8089"
+    volumes:
+      - ./runtime:/etc/caddy
+      - forge-caddy-data:/data
+      - forge-caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  forge-postgres:
+  forge-caddy-data:
+  forge-caddy-config:

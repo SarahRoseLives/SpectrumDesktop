@@ -1,0 +1,539 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { changePassword, type Session } from '../api';
+	import type { DesktopStore } from '../desktop/desktop.svelte';
+	import Icon from '../components/Icon.svelte';
+
+	interface Props {
+		store: DesktopStore;
+		session: Session;
+		onOpen: (appId: string) => void;
+	}
+
+	let { store, session, onOpen }: Props = $props();
+	const sections = ['desktop', 'devices', 'account'] as const;
+	let section = $state<(typeof sections)[number]>('desktop');
+	let webusb = $state(false);
+	let webserial = $state(false);
+	let webgpu = $state(false);
+	let currentPassword = $state('');
+	let newPassword = $state('');
+	let confirmPassword = $state('');
+	let passwordBusy = $state(false);
+	let passwordMessage = $state('');
+	let passwordError = $state('');
+
+	onMount(() => {
+		const nav = navigator as unknown as { usb?: unknown; serial?: unknown; gpu?: unknown };
+		webusb = Boolean(nav.usb);
+		webserial = Boolean(nav.serial);
+		webgpu = Boolean(nav.gpu);
+	});
+
+	async function updatePassword() {
+		passwordError = '';
+		passwordMessage = '';
+		if (newPassword.length < 8) {
+			passwordError = 'new password must be at least 8 characters';
+			return;
+		}
+		if (newPassword !== confirmPassword) {
+			passwordError = 'new password confirmation does not match';
+			return;
+		}
+		passwordBusy = true;
+		try {
+			await changePassword(currentPassword, newPassword);
+			currentPassword = '';
+			newPassword = '';
+			confirmPassword = '';
+			passwordMessage = 'password updated';
+		} catch (err) {
+			passwordError = err instanceof Error ? err.message : 'could not change password';
+		} finally {
+			passwordBusy = false;
+		}
+	}
+</script>
+
+<div class="settings-shell">
+	<div class="settings">
+		<aside class="settings-nav">
+			<div class="nav-head mono">[ settings ]</div>
+			{#each sections as item (item)}
+				<button
+					class:active={section === item}
+					class="nav-item mono"
+					onclick={() => (section = item)}
+				>
+					<span class="nav-bracket">[</span>{item}<span class="nav-bracket">]</span>
+				</button>
+			{/each}
+			<div class="nav-foot mono">forge 0.3.0</div>
+		</aside>
+
+		<section class="settings-body">
+			{#if section === 'desktop'}
+				<div class="section-head">
+					<p class="eyebrow mono">[ desktop ]</p>
+					<h2>Workspace behavior</h2>
+					<p>These controls change the live desktop state.</p>
+				</div>
+
+				<div class="setting-row">
+					<div>
+						<strong>Layout mode</strong>
+						<span>Global tiling or floating windows</span>
+					</div>
+					<button class="action mono" onclick={() => store.toggleWorkspaceMode()}>
+						{store.mode === 'tiling' ? '[ TILING ]' : '[ WINDOWED ]'}
+					</button>
+				</div>
+
+				<div class="setting-row">
+					<div>
+						<strong>Workspace</strong>
+						<span>{store.activeWorkspace} / 9 active</span>
+					</div>
+					<span class="value mono">{store.windows.length} windows</span>
+				</div>
+
+				<div class="setting-row">
+					<div>
+						<strong>Reset layout</strong>
+						<span>Restore the master-stack preset</span>
+					</div>
+					<button class="action mono" onclick={() => store.resetLayout()}>[ reset ]</button>
+				</div>
+
+				<div class="setting-row">
+					<div>
+						<strong>Forge Console</strong>
+						<span>Real account and admin commands</span>
+					</div>
+					<button class="action mono" onclick={() => onOpen('console')}>[ open ]</button>
+				</div>
+
+				{#if session.user.role === 'admin'}
+					<div class="setting-row">
+						<div>
+							<strong>Admin</strong>
+							<span>Users, sessions, audit, and release notices</span>
+						</div>
+						<button class="action mono" onclick={() => onOpen('admin')}>[ open ]</button>
+					</div>
+				{/if}
+			{:else if section === 'devices'}
+				<div class="section-head">
+					<p class="eyebrow mono">[ devices ]</p>
+					<h2>Browser hardware support</h2>
+					<p>Capabilities are detected from this browser. Hardware access is granted per device.</p>
+				</div>
+
+				<div class="device-card">
+					<Icon name="radio" size={20} />
+					<div>
+						<strong>WebUSB</strong>
+						<span>{webusb ? 'navigator.usb is available' : 'not exposed by this browser'}</span>
+					</div>
+					<span class:on={webusb} class="device-state mono">
+						{webusb ? 'available' : 'unavailable'}
+					</span>
+				</div>
+				<div class="device-card">
+					<Icon name="terminal" size={20} />
+					<div>
+						<strong>WebSerial</strong>
+						<span>
+							{webserial ? 'navigator.serial is available' : 'not exposed by this browser'}
+						</span>
+					</div>
+					<span class:on={webserial} class="device-state mono">
+						{webserial ? 'available' : 'unavailable'}
+					</span>
+				</div>
+				<div class="device-card">
+					<Icon name="cpu" size={20} />
+					<div>
+						<strong>WebGPU</strong>
+						<span>{webgpu ? 'navigator.gpu is available' : 'not exposed by this browser'}</span>
+					</div>
+					<span class:on={webgpu} class="device-state mono">
+						{webgpu ? 'available' : 'unavailable'}
+					</span>
+				</div>
+				<button
+					class="cap-link mono"
+					onclick={() => window.open('/capabilities', '_blank', 'noopener')}
+				>
+					[ open full capability probe ]
+				</button>
+				<p class="device-note mono">
+					No SDR driver is installed yet. The capability probe is the real device check.
+				</p>
+			{:else}
+				<div class="section-head">
+					<p class="eyebrow mono">[ account ]</p>
+					<h2>{session.user.name}</h2>
+					<p>{session.user.role} / {session.mode} session</p>
+				</div>
+				<div class="account-card">
+					<div class="account-avatar">{session.user.name.slice(0, 1).toUpperCase()}</div>
+					<div class="account-rows">
+						{#if session.user.email}
+							<div><span>email</span><strong>{session.user.email}</strong></div>
+						{/if}
+						<div><span>role</span><strong>{session.user.role}</strong></div>
+						<div><span>mode</span><strong>{session.mode}</strong></div>
+						<div>
+							<span>expires</span><strong>{new Date(session.expiresAt).toLocaleString()}</strong>
+						</div>
+						<div>
+							<span>persistence</span><strong>
+								{session.mode === 'guest' ? 'ephemeral' : 'postgres'}
+							</strong>
+						</div>
+					</div>
+				</div>
+				{#if session.user.role === 'admin'}
+					<button class="cap-link mono" onclick={() => onOpen('admin')}>[ open admin ]</button>
+				{/if}
+				<div class="password-panel">
+					<p class="panel-label mono">[ change password ]</p>
+					<label class="field">
+						<span class="mono">current password</span>
+						<input bind:value={currentPassword} type="password" autocomplete="current-password" />
+					</label>
+					<label class="field">
+						<span class="mono">new password</span>
+						<input bind:value={newPassword} type="password" autocomplete="new-password" />
+					</label>
+					<label class="field">
+						<span class="mono">confirm new password</span>
+						<input bind:value={confirmPassword} type="password" autocomplete="new-password" />
+					</label>
+					{#if passwordError}<p class="password-error mono">[ error ] {passwordError}</p>{/if}
+					{#if passwordMessage}<p class="password-ok mono">[ ok ] {passwordMessage}</p>{/if}
+					<button class="cap-link mono" onclick={updatePassword} disabled={passwordBusy}>
+						{passwordBusy ? '[ updating ]' : '[ update password ]'}
+					</button>
+				</div>
+				<p class="device-note mono">
+					Email verification, password reset, and passkeys are still pending.
+				</p>
+			{/if}
+		</section>
+	</div>
+</div>
+
+<style>
+	.settings-shell {
+		height: 100%;
+		min-height: 0;
+		container-type: inline-size;
+	}
+
+	.settings {
+		display: grid;
+		grid-template-columns: 150px minmax(0, 1fr);
+		height: 100%;
+		min-height: 0;
+		background: var(--forge-pane);
+	}
+
+	.settings-nav {
+		display: flex;
+		flex-direction: column;
+		border-right: 1px solid var(--forge-border-soft);
+		background: rgba(10, 12, 15, 0.3);
+	}
+
+	.nav-head {
+		padding: 11px 12px;
+		border-bottom: 1px solid var(--forge-border-soft);
+		font-size: 9px;
+		letter-spacing: 0.1em;
+		color: var(--forge-text-dim);
+	}
+
+	.nav-item {
+		padding: 9px 12px;
+		border: 0;
+		border-left: 2px solid transparent;
+		background: transparent;
+		color: var(--forge-text-dim);
+		font-size: 10px;
+		text-align: left;
+	}
+
+	.nav-item:hover {
+		background: var(--forge-pane-raised);
+		color: var(--forge-white);
+	}
+
+	.nav-item.active {
+		border-left-color: var(--forge-cyan);
+		background: rgba(6, 182, 212, 0.07);
+		color: var(--forge-cyan);
+	}
+
+	.nav-bracket {
+		opacity: 0.45;
+	}
+
+	.nav-foot {
+		margin-top: auto;
+		padding: 12px;
+		border-top: 1px solid var(--forge-border-soft);
+		font-size: 8px;
+		color: var(--forge-text-dim);
+	}
+
+	.settings-body {
+		overflow: auto;
+		padding: clamp(16px, 3vw, 28px);
+	}
+
+	.section-head {
+		margin-bottom: 20px;
+	}
+
+	.eyebrow {
+		margin-bottom: 6px;
+		font-size: 9px;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--forge-cyan);
+	}
+
+	.section-head h2 {
+		font-size: 22px;
+		font-weight: 600;
+		color: var(--forge-white);
+	}
+
+	.section-head p {
+		margin-top: 5px;
+		font-size: 11px;
+		color: var(--forge-text-dim);
+	}
+
+	.setting-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 18px;
+		padding: 13px 0;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.setting-row div {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.setting-row strong {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--forge-white);
+	}
+
+	.setting-row span {
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.value {
+		color: var(--forge-text) !important;
+	}
+
+	.action {
+		padding: 6px 8px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-cyan);
+		font-size: 9px;
+		letter-spacing: 0.08em;
+		white-space: nowrap;
+	}
+
+	.action:hover {
+		border-color: var(--forge-cyan);
+		color: var(--forge-white);
+	}
+
+	.device-card {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 13px;
+		margin-bottom: 8px;
+		border: 1px solid var(--forge-border-soft);
+		background: var(--forge-header);
+		color: var(--forge-cyan);
+	}
+
+	.device-card div {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.device-card strong {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--forge-white);
+	}
+
+	.device-card span {
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.device-state {
+		margin-left: auto;
+		padding: 2px 5px;
+		border: 1px solid var(--forge-border);
+		color: var(--forge-text-dim) !important;
+		font-size: 8px;
+	}
+
+	.device-state.on {
+		border-color: rgba(16, 185, 129, 0.4);
+		color: var(--forge-green) !important;
+	}
+
+	.device-note {
+		margin-top: 14px;
+		font-size: 9px;
+		line-height: 1.6;
+		color: var(--forge-text-dim);
+	}
+
+	.cap-link {
+		margin-top: 8px;
+		padding: 7px 8px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-cyan);
+		font-size: 9px;
+	}
+
+	.cap-link:hover {
+		border-color: var(--forge-cyan);
+		color: var(--forge-white);
+	}
+
+	.account-card {
+		display: flex;
+		gap: 14px;
+		padding: 14px;
+		border: 1px solid var(--forge-border-soft);
+		background: var(--forge-header);
+	}
+
+	.account-avatar {
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		flex: 0 0 48px;
+		border: 1px solid rgba(6, 182, 212, 0.4);
+		background: rgba(6, 182, 212, 0.08);
+		color: var(--forge-cyan);
+		font-size: 22px;
+	}
+
+	.account-rows {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		flex: 1;
+	}
+
+	.account-rows div {
+		display: flex;
+		justify-content: space-between;
+		gap: 10px;
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.account-rows strong {
+		color: var(--forge-text);
+		font-weight: 500;
+	}
+
+	.password-panel {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin-top: 12px;
+		padding: 12px;
+		border: 1px solid var(--forge-border-soft);
+		background: rgba(10, 12, 15, 0.35);
+	}
+
+	.panel-label {
+		font-size: 9px;
+		letter-spacing: 0.1em;
+		color: var(--forge-text-dim);
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.field span {
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.field input {
+		padding: 7px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-bg);
+		color: var(--forge-white);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+	}
+
+	.field input:focus {
+		outline: none;
+		border-color: var(--forge-cyan);
+	}
+
+	.password-error,
+	.password-ok {
+		padding: 6px 7px;
+		border: 1px solid var(--forge-border);
+		font-size: 9px;
+	}
+
+	.password-error {
+		border-color: rgba(239, 68, 68, 0.4);
+		color: var(--forge-red);
+	}
+
+	.password-ok {
+		border-color: rgba(16, 185, 129, 0.35);
+		color: var(--forge-green);
+	}
+
+	@container (max-width: 620px) {
+		.settings {
+			grid-template-columns: 1fr;
+		}
+
+		.settings-nav {
+			display: none;
+		}
+	}
+</style>

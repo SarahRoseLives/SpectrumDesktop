@@ -1,0 +1,203 @@
+# AGENTS.md - ForgeDesktop Working Agreement
+
+Read this file first at the start of every session. ForgeDesktop is planned across many sessions and the repository documentation is the source of truth, not chat history.
+
+## Project summary
+
+ForgeDesktop is a premium, subscription-based, web desktop environment. Users log in, get a persistent desktop, and run browser-based radio and utility software including SDR tooling, IridiumScope, InmarScope, a CHIRP-like programmer, and a gpredict-like satellite tracker. It is not a Windows or macOS clone. The visual identity extends the existing `sarahsforge.dev` polybar/i3/forge aesthetic.
+
+## Locked decisions
+
+| Area | Decision |
+|---|---|
+| Backend | Go on Linux |
+| Frontend | SvelteKit + TypeScript |
+| Marketing rendering | SvelteKit SSR + Go API; Go owns business logic |
+| Dynamic content | Products, blog, and pages publishable without a deploy |
+| Desktop software | Runtime app catalog; publish/update/rollback without shell deploy or API restart |
+| Desktop model | Tiling by default, dynamic split tree with master-stack preset |
+| Windowed mode | Global toggle floats all windows; toggling back restores the tiling tree |
+| Workspaces | 1-9 virtual workspaces with independent layout trees |
+| SDR | WebUSB/WebSerial only; Firefox support must be verified and feature-detected |
+| SDR drivers | RTL-SDR uses the adapted Apache-2.0 WebUSB baseline; HackRF later; legal review before launch |
+| Storage | Local disk only; VPS-provider backups |
+| Auth | Email/password now; email backend later |
+| Guest | 15-minute server-enforced demo |
+| Deployment | Single VPS, Docker Compose, Caddy |
+| Design | Extend the `sarahsforge.dev` visual language |
+| Domain | Deferred; develop locally with configurable origins |
+
+The rationale and consequences for each decision are in `docs/decisions.md`.
+
+## Start-of-session checklist
+
+1. Read `docs/status.md` for the current phase, last session's work, next actions, and blockers.
+2. Read `docs/roadmap.md` for phase scope and exit criteria.
+3. Read `docs/decisions.md` for accepted and open decisions.
+4. Read the domain document for the area being changed:
+   - `docs/product.md`
+   - `docs/architecture.md`
+   - `docs/desktop-shell.md`
+   - `docs/app-platform.md`
+   - `docs/sdr.md`
+   - `docs/security.md`
+   - `docs/licensing.md`
+   - `docs/operations.md`
+   - `docs/testing.md`
+5. Run `git status` and inspect recent commits before changing anything.
+6. Confirm the task belongs to the current phase, or record why the phase is changing.
+
+## End-of-session checklist
+
+This is mandatory. A session is not finished until the documentation reflects reality.
+
+1. Update `docs/status.md`:
+   - current phase and status
+   - `Last updated` date
+   - what was completed
+   - what is in progress
+   - exact next actions
+   - blockers and risks
+   - commands or tests run
+   - a new append-only session log entry
+2. Update `docs/roadmap.md`:
+   - check off completed tasks
+   - update phase status
+   - do not mark a phase done unless its exit criteria are met
+   - add follow-up tasks discovered during the session
+3. Update the relevant domain document with any new behavior, constraints, or design.
+4. Add any new decision to `docs/decisions.md`. If a decision changed, mark the old one superseded and add the replacement.
+5. Update `docs/security.md` and `docs/licensing.md` if the change affects security, dependencies, licensing, or hardware drivers.
+6. Record handoff notes clearly enough that a new agent can continue without reading chat history.
+7. Never leave a decision only in chat or only in code comments.
+
+## Phase workflow
+
+Phase statuses:
+
+- `planned` - scoped, not started
+- `in progress` - active work
+- `blocked` - cannot proceed; document the blocker
+- `done` - all exit criteria met and documented
+
+Rules:
+
+- Work from the current phase. Do not silently expand scope.
+- If a task is required for an earlier phase, finish it there or record the phase change.
+- Do not mark a phase `done` based only on intent or partial implementation.
+- Every phase must end with tests, documentation updates, and a status update.
+- Phase 0 is a spike and decision phase. Spikes are throwaway unless explicitly promoted.
+- Phase 7 scope is deliberately deferred. Do not commit to specific software packages until the Phase 5/6 gates.
+
+## Documentation map
+
+| Document | Purpose |
+|---|---|
+| `docs/README.md` | Documentation index and start-here guide |
+| `docs/status.md` | Live state, current phase, next actions, blockers, session log |
+| `docs/roadmap.md` | Phase scope, task checklists, exit criteria |
+| `docs/decisions.md` | Locked decisions, open decisions, rationale, status |
+| `docs/product.md` | Vision, audience, trial model, product boundaries |
+| `docs/architecture.md` | System topology, components, data model, request flows |
+| `docs/desktop-shell.md` | Boot, login, window manager, workspaces, design system |
+| `docs/app-platform.md` | App bundles, catalog, hot publishing, content admin, sandbox |
+| `docs/sdr.md` | WebUSB/WebSerial, RTL driver, DSP, browser matrix |
+| `docs/security.md` | Threat model, headers, auth, isolation, guest abuse |
+| `docs/licensing.md` | GPL, contributor rights, clean-room process, notices |
+| `docs/operations.md` | Local dev, deployment, zero-downtime, backups, runbooks |
+| `docs/testing.md` | Test strategy, golden data, hardware tests, CI gates |
+
+## Architecture guardrails
+
+- Go is the business-logic backend. Keep it a modular monolith until scale requires otherwise.
+- SvelteKit SSR is the web tier for marketing and content. The desktop is client-rendered. No Node in production except the SSR web tier.
+- Postgres is the source of truth for accounts, sessions, content, catalog, files metadata, and settings.
+- Local disk is the only storage for app bundles, media, and user files. Do not introduce MinIO or object storage without an explicit decision.
+- Caddy serves public immutable assets and proxies `/api` to Go. Cookies stay first-party through the same-origin `/api` path.
+- App bundles are immutable and content-addressed. Publishing is an atomic filesystem rename plus a Postgres transaction.
+- New app releases default to admin-only. Promote them through the Admin app; never make a brand-new app visible to everyone by default.
+- App iframes run on a separate configurable origin. The shell owns WebUSB/WebSerial through the DeviceBroker.
+- Assume app JavaScript is copyable. Gate paid functionality with server-side entitlements, not code secrecy.
+- No hardcoded domains or origins. Use environment configuration. Local development must work without a domain.
+- Keep the desktop layout and settings per account, with ephemeral layout for guests.
+- No mock product UI. If a feature cannot be backed by real state or APIs yet, omit it from the desktop instead of shipping a placeholder.
+- Do not add remote SDR streaming. The selected model is local WebUSB/WebSerial only.
+
+## Security rules
+
+- Never commit secrets, keys, tokens, customer data, or `.env` files.
+- Validate authorization on every account-scoped API request.
+- Use secure, HTTP-only, same-site cookies and CSRF/origin checks.
+- Keep strict CSP, Trusted Types where possible, and COOP/COEP for SharedArrayBuffer.
+- Treat app iframes as untrusted unless explicitly reviewed. Use capability grants and postMessage RPC.
+- Rate-limit login, guest creation, publishing, and file uploads.
+- Record audit events for admin actions, publishing, entitlement changes, and account deletion.
+- Follow `docs/security.md` for headers, guest abuse controls, upload handling, and incident response.
+
+## Licensing rules
+
+- Never copy GPL source into clean-room drivers or clean-room apps.
+- Record provenance for clean-room work in `docs/licensing.md`.
+- `InmarScope` and IridiumScope are Sarah's software, but contributor copyright and third-party dependencies still require review.
+- CHIRP-like and gpredict-like software must be clean-room implementations.
+- `librtlsdr` and `libhackrf` are GPL. The RTL browser driver is adapted Apache-2.0 code; do not link GPL driver code. HackRF remains a future decision. A GPL source-download model requires an explicit decision.
+- `iridium-sniffer` uses FFTW, which is GPL. Replace it with a permissive FFT or comply with GPL before shipping.
+- Add third-party notices when dependencies are introduced.
+
+## Git rules
+
+- Do not commit, amend, push, or create pull requests unless the user explicitly asks.
+- Stage only intended files and never stage secrets.
+- Inspect `git status`, `git diff`, and recent history before committing.
+- Keep documentation updates in the same change as the behavior they describe.
+- Use concise commit messages that match the repository style once a style exists.
+
+## Commands
+
+The local boot demo is scaffolded. Use the real commands below.
+
+- Setup: `pnpm install`
+- Local database: `pnpm db:up`, `pnpm db:down`, `pnpm db:logs`
+- Local stack: `pnpm dev:all` (starts Postgres, the Go API, and SvelteKit together)
+- Web only: `pnpm dev`
+- API only: `pnpm dev:api`
+- Frontend checks: `pnpm check`, `pnpm lint`, `pnpm format`
+- Frontend build: `pnpm build`
+- Browser tests: `pnpm test:e2e`, `pnpm test:e2e:ui`
+- Go tests: `TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...`
+- Go checks: `go vet ./services/api/...`, `go build ./services/api/...`
+- Admin CLI: `go run ./services/api/cmd/forge-admin list|passwd|promote|demote|release`
+- Local app publish: `go run ./services/api/cmd/forge-app publish <dir> --visibility admin --rollout 0`
+- Deployed app publish: `pnpm app:publish <dir> [--visibility admin|all] [--rollout N]`
+- Password reset: `FORGE_NEW_PASSWORD='...' go run ./services/api/cmd/forge-admin passwd <email>`
+- Production-shaped deploy: `pnpm deploy [release]`, `pnpm deploy:status`, `pnpm deploy:rollback`
+- Production stack controls: `pnpm stack:down`, `pnpm stack:logs`
+- Local URLs: `http://127.0.0.1:5173`, `http://127.0.0.1:8080`, `http://127.0.0.1:5173/capabilities`
+
+Notes:
+
+- `scripts/dev.sh` resolves the local Node toolchain. If Node is not on `PATH`, set `FORGE_NODE_BIN` to the toolchain bin directory.
+- Root `go test ./...` does not work with the current `go.work` layout; target the module path explicitly.
+- Postgres migrations run automatically when the API starts.
+- `FORGE_BOOTSTRAP_ADMIN_EMAIL` promotes that account to `admin` on API startup. Set it in the local ignored `.env` or the host environment.
+- Release notifications: deploy assets first, then publish a new version from the Admin app or `forge-admin release [version]`. Clients poll the version and prompt for a restart.
+- The production-shaped blue/green Compose stack exists, but this local environment cannot create Docker bridge networks. Use the host-network DB helper for development and validate deploy/rollback on the VPS.
+- Deploy state lives in the ignored `deploy/runtime/` directory; never commit it.
+- Deployment commands and caveats are documented in `docs/operations.md`.
+
+Update this section whenever scripts or ports change.
+
+## Definition of done
+
+A task is done when:
+
+- the implementation matches the relevant domain document, or the document is updated
+- tests cover the behavior and pass
+- security and licensing implications are reviewed
+- `docs/status.md` and `docs/roadmap.md` reflect the new state
+- any new decision is recorded in `docs/decisions.md`
+- the next action is unambiguous for the next session
+
+## Current state
+
+ForgeDesktop is in Phase 0 (`in progress`) with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. The local stack uses Postgres-backed accounts, Argon2id passwords, opaque session cookies, 15-minute guest sessions, a real Forge Console, an admin app, account-scoped desktop layout persistence, blue/green deployment scripts, a hot-publishing app catalog, and a real RTL-SDR WebUSB diagnostic. New apps publish admin-only by default, then promote to all users. The fake SDR, files, and terminal apps have been removed. Phase 0 iframe, content, and restore spikes are still open. See `docs/status.md` for the exact next actions.

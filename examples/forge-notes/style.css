@@ -1,0 +1,90 @@
+:root {
+	color-scheme: dark;
+}
+* {
+	box-sizing: border-box;
+}
+html,
+body {
+	height: 100%;
+	margin: 0;
+}
+body {
+	display: grid;
+	grid-template-rows: auto 1fr;
+	background: #0a0c0f;
+	color: #9ca3af;
+	font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 12px;
+	padding: 16px 18px;
+	border-bottom: 1px solid #2c313c;
+}
+.eyebrow {
+	margin: 0 0 4px;
+	color: #f59e0b;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 9px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+h1 {
+	margin: 0;
+	color: #f3f4f6;
+	font-size: 22px;
+	font-weight: 600;
+}
+.session {
+	color: #06b6d4;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 10px;
+}
+main {
+	display: grid;
+	grid-template-rows: 1fr auto;
+	gap: 10px;
+	padding: 14px 18px 18px;
+	min-height: 0;
+}
+textarea {
+	width: 100%;
+	min-height: 0;
+	padding: 12px;
+	border: 1px solid #2c313c;
+	background: #16191f;
+	color: #f3f4f6;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 12px;
+	line-height: 1.6;
+	resize: none;
+	outline: none;
+}
+textarea:focus {
+	border-color: #f59e0b;
+}
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+button {
+	padding: 6px 8px;
+	border: 1px solid #2c313c;
+	background: #16191f;
+	color: #06b6d4;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 9px;
+}
+button:hover {
+	border-color: #f59e0b;
+	color: #f3f4f6;
+}
+#status {
+	color: #10b981;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 9px;
+}

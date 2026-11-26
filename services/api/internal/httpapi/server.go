@@ -1,0 +1,775 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"forgedesktop/api/internal/auth"
+	"forgedesktop/api/internal/catalog"
+	"forgedesktop/api/internal/config"
+	"forgedesktop/api/internal/desktop"
+	"forgedesktop/api/internal/ratelimit"
+)
+
+const CookieName = "forge_session"
+
+type AuthService interface {
+	Ping(ctx context.Context) error
+	Signup(ctx context.Context, input auth.SignupInput, ip, userAgent string) (auth.Session, string, error)
+	Login(ctx context.Context, email, password, ip, userAgent string) (auth.Session, string, error)
+	CreateGuest(ctx context.Context, ip, userAgent string) (auth.Session, string, error)
+	RenewGuest(ctx context.Context, token, ip string) (auth.Session, error)
+	LookupSession(ctx context.Context, token string) (auth.Session, error)
+	DeleteSession(ctx context.Context, token string) error
+	AdminOverview(ctx context.Context) (auth.AdminOverview, error)
+	ListUsers(ctx context.Context) ([]auth.AdminUser, error)
+	UpdateUserRole(ctx context.Context, actorID, userID, role string) (auth.AdminUser, error)
+	RevokeUserSessions(ctx context.Context, actorID, userID string) (int64, error)
+	ListAudit(ctx context.Context, limit int) ([]auth.AuditEvent, error)
+	ReleaseVersion(ctx context.Context) (string, time.Time, error)
+	SetReleaseVersion(ctx context.Context, actorID, version string) (string, time.Time, error)
+	ChangePassword(ctx context.Context, userID, currentPassword, newPassword string) error
+}
+
+type CatalogService interface {
+	ListCatalog(ctx context.Context, session auth.Session) ([]catalog.CatalogApp, error)
+	ListAdmin(ctx context.Context) ([]catalog.AdminApp, error)
+	UpdateRelease(ctx context.Context, actorID, appID, version, visibility string, rollout int, status string) error
+	SetAppEnabled(ctx context.Context, actorID, appID string, enabled bool) error
+}
+
+type DesktopService interface {
+	GetLayout(ctx context.Context, userID string) (json.RawMessage, bool, error)
+	SaveLayout(ctx context.Context, userID string, layout json.RawMessage) error
+}
+
+type Server struct {
+	cfg         config.Config
+	auth        AuthService
+	catalog     CatalogService
+	desktop     DesktopService
+	started     time.Time
+	now         func() time.Time
+	loginLimit  *ratelimit.Limiter
+	signupLimit *ratelimit.Limiter
+	guestLimit  *ratelimit.Limiter
+}
+
+type User struct {
+	ID    string `json:"id,omitempty"`
+	Name  string `json:"name"`
+	Role  string `json:"role"`
+	Email string `json:"email,omitempty"`
+}
+
+type SessionResponse struct {
+	User      User   `json:"user"`
+	Mode      string `json:"mode"`
+	ExpiresAt string `json:"expiresAt"`
+	ServerNow string `json:"serverNow"`
+}
+
+type signupRequest struct {
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+	Password string `json:"password"`
+}
+
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func New(cfg config.Config, authService AuthService, catalogService CatalogService, desktopService DesktopService) *Server {
+	return &Server{
+		cfg:         cfg,
+		auth:        authService,
+		catalog:     catalogService,
+		desktop:     desktopService,
+		started:     time.Now().UTC(),
+		now:         time.Now,
+		loginLimit:  ratelimit.New(30, time.Minute),
+		signupLimit: ratelimit.New(20, time.Hour),
+		guestLimit:  ratelimit.New(60, time.Hour),
+	}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/health", s.handleHealth)
+	mux.HandleFunc("GET /api/v1/session", s.handleSession)
+	mux.HandleFunc("POST /api/v1/auth/signup", s.handleSignup)
+	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+	mux.HandleFunc("POST /api/v1/auth/guest", s.handleGuest)
+	mux.HandleFunc("POST /api/v1/auth/guest/renew", s.handleRenewGuest)
+	mux.HandleFunc("POST /api/v1/logout", s.handleLogout)
+	mux.HandleFunc("POST /api/v1/account/password", s.handleChangePassword)
+	mux.HandleFunc("GET /api/v1/account/desktop", s.handleGetDesktopLayout)
+	mux.HandleFunc("PUT /api/v1/account/desktop", s.handlePutDesktopLayout)
+	mux.HandleFunc("GET /api/v1/admin/overview", s.handleAdminOverview)
+	mux.HandleFunc("GET /api/v1/admin/users", s.handleAdminUsers)
+	mux.HandleFunc("PATCH /api/v1/admin/users/{id}", s.handleAdminUpdateUser)
+	mux.HandleFunc("POST /api/v1/admin/users/{id}/sessions/revoke", s.handleAdminRevokeSessions)
+	mux.HandleFunc("GET /api/v1/admin/audit", s.handleAdminAudit)
+	mux.HandleFunc("GET /api/v1/admin/apps", s.handleAdminApps)
+	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}", s.handleAdminAppEnabled)
+	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/releases/{version}", s.handleAdminAppRelease)
+	mux.HandleFunc("GET /api/v1/catalog", s.handleCatalog)
+	mux.HandleFunc("GET /api/v1/system/version", s.handleSystemVersion)
+	mux.HandleFunc("POST /api/v1/admin/release", s.handleAdminRelease)
+	mux.HandleFunc("GET /app-assets/", s.handleAppAsset)
+	return s.withHeaders(s.withCSRF(s.withLogging(mux)))
+}
+
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	if err := s.auth.Ping(r.Context()); err != nil {
+		slog.Error("health check failed", "error", err)
+		writeError(w, http.StatusServiceUnavailable, "database unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":  "ok",
+		"service": "forge-api",
+		"version": "0.3.0",
+		"uptime":  time.Since(s.started).Round(time.Second).String(),
+	})
+}
+
+func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
+	if !s.signupLimit.Allow(s.clientIP(r)) {
+		writeError(w, http.StatusTooManyRequests, "too many signup attempts")
+		return
+	}
+	var req signupRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	session, token, err := s.auth.Signup(
+		r.Context(),
+		auth.SignupInput{Email: req.Email, Name: req.Name, Password: req.Password},
+		s.clientIP(r),
+		r.UserAgent(),
+	)
+	if err != nil {
+		s.writeAuthError(w, err)
+		return
+	}
+	s.setSessionCookie(w, token, session)
+	s.writeSession(w, http.StatusCreated, session)
+}
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	if !s.loginLimit.Allow(s.clientIP(r)) {
+		writeError(w, http.StatusTooManyRequests, "too many login attempts")
+		return
+	}
+	var req loginRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	session, token, err := s.auth.Login(r.Context(), req.Email, req.Password, s.clientIP(r), r.UserAgent())
+	if err != nil {
+		s.writeAuthError(w, err)
+		return
+	}
+	s.setSessionCookie(w, token, session)
+	s.writeSession(w, http.StatusOK, session)
+}
+
+func (s *Server) handleGuest(w http.ResponseWriter, r *http.Request) {
+	if !s.guestLimit.Allow(s.clientIP(r)) {
+		writeError(w, http.StatusTooManyRequests, "too many guest sessions")
+		return
+	}
+	session, token, err := s.auth.CreateGuest(r.Context(), s.clientIP(r), r.UserAgent())
+	if err != nil {
+		s.writeAuthError(w, err)
+		return
+	}
+	s.setSessionCookie(w, token, session)
+	s.writeSession(w, http.StatusOK, session)
+}
+
+func (s *Server) handleRenewGuest(w http.ResponseWriter, r *http.Request) {
+	token, ok := s.sessionToken(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "no active session")
+		return
+	}
+	session, err := s.auth.RenewGuest(r.Context(), token, s.clientIP(r))
+	if err != nil {
+		s.writeAuthError(w, err)
+		return
+	}
+	s.setSessionCookie(w, token, session)
+	s.writeSession(w, http.StatusOK, session)
+}
+
+func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
+	token, ok := s.sessionToken(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "no active session")
+		return
+	}
+	session, err := s.auth.LookupSession(r.Context(), token)
+	if err != nil {
+		s.clearCookie(w)
+		s.writeAuthError(w, err)
+		return
+	}
+	s.writeSession(w, http.StatusOK, session)
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if token, ok := s.sessionToken(r); ok {
+		if err := s.auth.DeleteSession(r.Context(), token); err != nil {
+			slog.Error("logout failed", "error", err)
+		}
+	}
+	s.clearCookie(w)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+type SystemVersionResponse struct {
+	Version   string `json:"version"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
+func (s *Server) handleSystemVersion(w http.ResponseWriter, r *http.Request) {
+	version, updatedAt, err := s.auth.ReleaseVersion(r.Context())
+	if err != nil {
+		slog.Error("system version failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load system version")
+		return
+	}
+	writeJSON(w, http.StatusOK, SystemVersionResponse{
+		Version:   version,
+		UpdatedAt: updatedAt.UTC().Format(time.RFC3339),
+	})
+}
+
+func (s *Server) handleAdminRelease(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Version string `json:"version"`
+	}
+	if r.ContentLength != 0 {
+		if !decodeJSON(w, r, &req) {
+			return
+		}
+	}
+	version, updatedAt, err := s.auth.SetReleaseVersion(r.Context(), session.UserID, req.Version)
+	if err != nil {
+		if errors.Is(err, auth.ErrInvalidVersion) {
+			writeError(w, http.StatusBadRequest, "version may contain letters, numbers, dots, dashes, and underscores")
+			return
+		}
+		slog.Error("admin release failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not publish release notice")
+		return
+	}
+	writeJSON(w, http.StatusOK, SystemVersionResponse{
+		Version:   version,
+		UpdatedAt: updatedAt.UTC().Format(time.RFC3339),
+	})
+}
+
+func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	token, ok := s.sessionToken(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "no active session")
+		return
+	}
+	session, err := s.auth.LookupSession(r.Context(), token)
+	if err != nil || session.UserID == "" {
+		writeError(w, http.StatusUnauthorized, "session is not valid")
+		return
+	}
+	var req struct {
+		CurrentPassword string `json:"currentPassword"`
+		NewPassword     string `json:"newPassword"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := s.auth.ChangePassword(r.Context(), session.UserID, req.CurrentPassword, req.NewPassword); err != nil {
+		switch {
+		case errors.Is(err, auth.ErrCurrentPassword):
+			writeError(w, http.StatusForbidden, "current password is incorrect")
+		case errors.Is(err, auth.ErrWeakPassword):
+			writeError(w, http.StatusBadRequest, "new password must be at least 8 characters")
+		default:
+			slog.Error("change password failed", "error", err)
+			writeError(w, http.StatusInternalServerError, "could not change password")
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleGetDesktopLayout(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	layout, found, err := s.desktop.GetLayout(r.Context(), session.UserID)
+	if err != nil {
+		slog.Error("load desktop layout failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load desktop layout")
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(layout)
+}
+
+func (s *Server) handlePutDesktopLayout(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, desktop.MaxLayoutBytes))
+	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "desktop layout is too large")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "could not read desktop layout")
+		return
+	}
+	if err := desktop.ValidateLayout(body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid desktop layout")
+		return
+	}
+	if err := s.desktop.SaveLayout(r.Context(), session.UserID, body); err != nil {
+		slog.Error("save desktop layout failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not save desktop layout")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireSession(w, r)
+	if !ok {
+		return
+	}
+	apps, err := s.catalog.ListCatalog(r.Context(), session)
+	if err != nil {
+		slog.Error("catalog failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load catalog")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"apps": apps})
+}
+
+func (s *Server) handleAdminApps(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	apps, err := s.catalog.ListAdmin(r.Context())
+	if err != nil {
+		slog.Error("admin apps failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load apps")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"apps": apps})
+}
+
+func (s *Server) handleAdminAppEnabled(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := s.catalog.SetAppEnabled(r.Context(), session.UserID, r.PathValue("id"), req.Enabled); err != nil {
+		s.writeCatalogError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleAdminAppRelease(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Visibility     string `json:"visibility"`
+		RolloutPercent int    `json:"rolloutPercent"`
+		Status         string `json:"status"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := s.catalog.UpdateRelease(r.Context(), session.UserID, r.PathValue("id"), r.PathValue("version"), req.Visibility, req.RolloutPercent, req.Status); err != nil {
+		s.writeCatalogError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleAppAsset(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	relative := strings.TrimPrefix(r.URL.Path, "/app-assets/")
+	if relative == "" || strings.HasSuffix(relative, "/") {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	clean := filepath.Clean(relative)
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) || filepath.IsAbs(clean) {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	full := filepath.Join(s.cfg.AppsDir, clean)
+	file, err := os.Open(full)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || info.IsDir() {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
+	w.Header().Set("Cross-Origin-Embedder-Policy", "require-corp")
+	w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+}
+
+func (s *Server) writeCatalogError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, catalog.ErrAppNotFound):
+		writeError(w, http.StatusNotFound, "app not found")
+	case errors.Is(err, catalog.ErrReleaseNotFound):
+		writeError(w, http.StatusNotFound, "app release not found")
+	case errors.Is(err, catalog.ErrInvalidApp):
+		writeError(w, http.StatusBadRequest, "invalid app release settings")
+	default:
+		slog.Error("catalog request failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "catalog service error")
+	}
+}
+
+func (s *Server) handleAdminOverview(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	overview, err := s.auth.AdminOverview(r.Context())
+	if err != nil {
+		slog.Error("admin overview failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load admin overview")
+		return
+	}
+	writeJSON(w, http.StatusOK, overview)
+}
+
+func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	users, err := s.auth.ListUsers(r.Context())
+	if err != nil {
+		slog.Error("admin users failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load users")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"users": users})
+}
+
+func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Role string `json:"role"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	user, err := s.auth.UpdateUserRole(r.Context(), session.UserID, r.PathValue("id"), req.Role)
+	if err != nil {
+		s.writeAdminError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": user})
+}
+
+func (s *Server) handleAdminRevokeSessions(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	revoked, err := s.auth.RevokeUserSessions(r.Context(), session.UserID, r.PathValue("id"))
+	if err != nil {
+		s.writeAdminError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"revoked": revoked})
+}
+
+func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	limit := 50
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			limit = parsed
+		}
+	}
+	events, err := s.auth.ListAudit(r.Context(), limit)
+	if err != nil {
+		slog.Error("admin audit failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load audit events")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"events": events})
+}
+
+func (s *Server) requireSession(w http.ResponseWriter, r *http.Request) (auth.Session, bool) {
+	token, ok := s.sessionToken(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "no active session")
+		return auth.Session{}, false
+	}
+	session, err := s.auth.LookupSession(r.Context(), token)
+	if err != nil {
+		s.clearCookie(w)
+		writeError(w, http.StatusUnauthorized, "session is not valid")
+		return auth.Session{}, false
+	}
+	return session, true
+}
+
+func (s *Server) requireAccount(w http.ResponseWriter, r *http.Request) (auth.Session, bool) {
+	session, ok := s.requireSession(w, r)
+	if !ok {
+		return auth.Session{}, false
+	}
+	if session.Mode != "account" || session.UserID == "" {
+		writeError(w, http.StatusForbidden, "account session required")
+		return auth.Session{}, false
+	}
+	return session, true
+}
+
+func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) (auth.Session, bool) {
+	session, ok := s.requireSession(w, r)
+	if !ok {
+		return auth.Session{}, false
+	}
+	if session.Role != "admin" {
+		writeError(w, http.StatusForbidden, "admin access required")
+		return auth.Session{}, false
+	}
+	return session, true
+}
+
+func (s *Server) writeAdminError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, auth.ErrUserNotFound):
+		writeError(w, http.StatusNotFound, "user not found")
+	case errors.Is(err, auth.ErrInvalidRole):
+		writeError(w, http.StatusBadRequest, "role must be admin or member")
+	case errors.Is(err, auth.ErrLastAdmin):
+		writeError(w, http.StatusConflict, "cannot remove the last admin")
+	case errors.Is(err, auth.ErrSelfDemote):
+		writeError(w, http.StatusConflict, "cannot demote your own admin account")
+	default:
+		slog.Error("admin request failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "admin service error")
+	}
+}
+
+func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, auth.ErrInvalidCredentials):
+		writeError(w, http.StatusUnauthorized, "invalid email or password")
+	case errors.Is(err, auth.ErrEmailTaken):
+		writeError(w, http.StatusConflict, "email is already registered")
+	case errors.Is(err, auth.ErrInvalidEmail):
+		writeError(w, http.StatusBadRequest, "enter a valid email address")
+	case errors.Is(err, auth.ErrWeakPassword):
+		writeError(w, http.StatusBadRequest, "password must be at least 8 characters")
+	case errors.Is(err, auth.ErrGuestRenewal):
+		writeError(w, http.StatusConflict, "guest session cannot be renewed")
+	case errors.Is(err, auth.ErrSessionNotFound):
+		writeError(w, http.StatusUnauthorized, "session is not valid")
+	default:
+		slog.Error("auth request failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "authentication service error")
+	}
+}
+
+func (s *Server) writeSession(w http.ResponseWriter, status int, session auth.Session) {
+	writeJSON(w, status, SessionResponse{
+		User:      User{ID: session.UserID, Name: session.Name, Role: session.Role, Email: session.Email},
+		Mode:      session.Mode,
+		ExpiresAt: session.ExpiresAt.UTC().Format(time.RFC3339),
+		ServerNow: s.now().UTC().Format(time.RFC3339),
+	})
+}
+
+func (s *Server) setSessionCookie(w http.ResponseWriter, token string, session auth.Session) {
+	maxAge := int(time.Until(session.ExpiresAt).Seconds())
+	if maxAge < 1 {
+		maxAge = 1
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     CookieName,
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   s.cfg.SecureCookies,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   maxAge,
+		Expires:  session.ExpiresAt,
+	})
+}
+
+func (s *Server) clearCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     CookieName,
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   s.cfg.SecureCookies,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1,
+		Expires:  time.Unix(0, 0),
+	})
+}
+
+func (s *Server) sessionToken(r *http.Request) (string, bool) {
+	cookie, err := r.Cookie(CookieName)
+	if err != nil || cookie.Value == "" {
+		return "", false
+	}
+	return cookie.Value, true
+}
+
+func (s *Server) clientIP(r *http.Request) string {
+	if s.cfg.TrustProxy {
+		if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+			return strings.TrimSpace(strings.Split(forwarded, ",")[0])
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+func (s *Server) withHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) withCSRF(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			next.ServeHTTP(w, r)
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" && !s.originAllowed(origin) {
+			writeError(w, http.StatusForbidden, "origin is not allowed")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) originAllowed(origin string) bool {
+	for _, allowed := range s.cfg.AllowedOrigins {
+		if allowed == origin {
+			return true
+		}
+	}
+	return false
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(status int) {
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusWriter) Write(body []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(body)
+}
+
+func (s *Server) withLogging(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		recorder := &statusWriter{ResponseWriter: w}
+		next.ServeHTTP(recorder, r)
+		slog.Info("request",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", recorder.status,
+			"duration", time.Since(start).Round(time.Millisecond).String(),
+		)
+	})
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, destination any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(destination); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return false
+	}
+	return true
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}

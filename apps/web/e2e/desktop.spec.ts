@@ -1,0 +1,174 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function enterAsGuest(page: Page) {
+	await page.goto('/?boot=skip');
+	await page.getByRole('button', { name: /continue as guest/i }).click();
+	await expect(page.locator('.topbar')).toBeVisible();
+	await expect(page.locator('.window')).toHaveCount(3);
+	await page.waitForTimeout(300);
+}
+
+function windowByTitle(page: Page, title: string) {
+	return page.locator('.window').filter({ has: page.locator('.title', { hasText: title }) });
+}
+
+async function waitForLayoutSaved(page: Page) {
+	await expect(page.locator('.desktop')).toHaveAttribute('data-layout-status', 'saved', {
+		timeout: 10000
+	});
+}
+
+async function signupAccount(page: Page): Promise<string> {
+	const email = `playwright-${Date.now()}-${Math.random().toString(36).slice(2)}@forge.local`;
+	const password = 'forge-demo-password';
+	await page.goto('/?boot=skip');
+	await page.getByRole('button', { name: /new here/i }).click();
+	await page.locator('input[name="name"]').fill('Layout Pilot');
+	await page.locator('input[name="email"]').fill(email);
+	await page.locator('input[name="password"]').fill(password);
+	await page.locator('button.primary-button').click();
+	await expect(page.locator('.topbar')).toBeVisible();
+	await expect(page.locator('.window')).toHaveCount(3);
+	await waitForLayoutSaved(page);
+	return email;
+}
+
+test('boot splash reaches login and guest desktop', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.locator('main.boot')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'ForgeDesktop' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /enter the forge/i })).toBeVisible();
+	await page.getByRole('button', { name: /continue as guest/i }).click();
+	await expect(page.locator('.topbar')).toBeVisible();
+	await expect(page.locator('.window')).toHaveCount(3);
+});
+
+test('guest entry starts a timed demo session', async ({ page }) => {
+	await enterAsGuest(page);
+	await expect(page.locator('.guest-clock')).toBeVisible();
+	await expect(page.locator('.guest-clock')).toHaveText(/\d{2}:\d{2}/);
+});
+
+test('account signup, logout, and login', async ({ page }) => {
+	const email = `playwright-${Date.now()}-${Math.random().toString(36).slice(2)}@forge.local`;
+	const password = 'forge-demo-password';
+
+	await page.goto('/?boot=skip');
+	await page.getByRole('button', { name: /new here/i }).click();
+	await page.locator('input[name="name"]').fill('Playwright Pilot');
+	await page.locator('input[name="email"]').fill(email);
+	await page.locator('input[name="password"]').fill(password);
+	await page.locator('button.primary-button').click();
+	await expect(page.locator('.topbar')).toBeVisible();
+	await expect(page.locator('.window')).toHaveCount(3);
+
+	await page.locator('.user-button').click();
+	await page.getByRole('button', { name: /sign out/i }).click();
+	await expect(page.getByRole('heading', { name: /enter the forge/i })).toBeVisible();
+
+	await page.locator('input[name="email"]').fill(email);
+	await page.locator('input[name="password"]').fill(password);
+	await page.locator('button.primary-button').click();
+	await expect(page.locator('.topbar')).toBeVisible();
+	await expect(page.locator('.window')).toHaveCount(3);
+});
+
+test('tiling and windowed mode restore the same windows', async ({ page }) => {
+	await enterAsGuest(page);
+	const toggle = page.locator('.mode-toggle');
+	await expect(toggle).toContainText('TILING');
+	await toggle.click();
+	await expect(toggle).toContainText('WINDOWED');
+	await expect(page.locator('.window')).toHaveCount(3);
+	await toggle.click();
+	await expect(toggle).toContainText('TILING');
+	await expect(page.locator('.window')).toHaveCount(3);
+});
+
+test('dragging a titlebar swaps two tiled windows', async ({ page }) => {
+	await enterAsGuest(page);
+	const terminal = windowByTitle(page, 'Forge Console');
+	const welcome = windowByTitle(page, 'Welcome to ForgeDesktop');
+	const start = await terminal.locator('.titlebar').boundingBox();
+	const target = await welcome.locator('.content').boundingBox();
+	expect(start).not.toBeNull();
+	expect(target).not.toBeNull();
+	if (!start || !target) return;
+
+	await page.mouse.move(start.x + 80, start.y + 15);
+	await page.mouse.down();
+	await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+	await page.mouse.up();
+
+	await expect.poll(async () => (await terminal.boundingBox())?.x ?? 9999).toBeLessThan(500);
+	await expect.poll(async () => (await welcome.boundingBox())?.x ?? 0).toBeGreaterThan(700);
+});
+
+test('divider drag resizes the master tile', async ({ page }) => {
+	await enterAsGuest(page);
+	const welcome = windowByTitle(page, 'Welcome to ForgeDesktop');
+	const before = await welcome.boundingBox();
+	const divider = page.locator('.divider.horizontal').first();
+	const box = await divider.boundingBox();
+	expect(before).not.toBeNull();
+	expect(box).not.toBeNull();
+	if (!before || !box) return;
+
+	await page.mouse.move(box.x + box.width / 2, box.y + 200);
+	await page.mouse.down();
+	await page.mouse.move(box.x - 140, box.y + 200, { steps: 10 });
+	await page.mouse.up();
+
+	await expect
+		.poll(async () => (await welcome.boundingBox())?.width ?? before.width)
+		.toBeLessThan(before.width - 40);
+});
+
+test('account workspaces and floating windows survive reload', async ({ page }) => {
+	await signupAccount(page);
+
+	const welcome = windowByTitle(page, 'Welcome to ForgeDesktop');
+	const consoleWindow = windowByTitle(page, 'Forge Console');
+	const settingsWindow = windowByTitle(page, 'Settings');
+
+	await consoleWindow.locator('.window-action.close').click();
+	await settingsWindow.locator('.window-action.close').click();
+	await welcome.getByTitle('Float window').click();
+	await waitForLayoutSaved(page);
+
+	const floated = await welcome.boundingBox();
+	expect(floated).not.toBeNull();
+
+	await page.locator('nav.workspaces button').nth(1).click();
+	await expect(page.locator('.workspace.active')).toHaveText('2');
+	await page.locator('.empty-app').filter({ hasText: 'Settings' }).click();
+	await expect(windowByTitle(page, 'Settings')).toHaveCount(1);
+	await waitForLayoutSaved(page);
+
+	await page.locator('nav.workspaces button').nth(2).click();
+	await expect(page.locator('.workspace.active')).toHaveText('3');
+	await waitForLayoutSaved(page);
+
+	await page.reload();
+	await expect(page.locator('.topbar')).toBeVisible();
+	await waitForLayoutSaved(page);
+	await expect(page.locator('.workspace.active')).toHaveText('3');
+	await expect(page.locator('.window')).toHaveCount(0);
+	await expect(page.locator('.empty-workspace')).toBeVisible();
+
+	await page.locator('nav.workspaces button').nth(1).click();
+	await expect(page.locator('.window')).toHaveCount(1);
+	const settings = windowByTitle(page, 'Settings');
+	await expect(settings.locator('.title-mode')).toHaveText('FLOAT');
+
+	await page.locator('nav.workspaces button').nth(0).click();
+	await expect(page.locator('.window')).toHaveCount(1);
+	const restoredWelcome = windowByTitle(page, 'Welcome to ForgeDesktop');
+	await expect(restoredWelcome.locator('.title-mode')).toHaveText('FLOAT');
+	const restored = await restoredWelcome.boundingBox();
+	expect(restored).not.toBeNull();
+	if (floated && restored) {
+		expect(Math.abs(restored.x - floated.x)).toBeLessThan(4);
+		expect(Math.abs(restored.y - floated.y)).toBeLessThan(4);
+	}
+});

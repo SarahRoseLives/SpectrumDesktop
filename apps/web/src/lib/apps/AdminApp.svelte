@@ -1,0 +1,812 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import {
+		getAdminApps,
+		getAdminAudit,
+		getAdminOverview,
+		getAdminUsers,
+		getSystemVersion,
+		revokeUserSessions,
+		setAppEnabled,
+		setReleaseVersion,
+		updateAppRelease,
+		updateUserRole,
+		type AdminCatalogApp,
+		type AdminOverview,
+		type AdminUser,
+		type AuditEvent,
+		type Session,
+		type SystemVersion
+	} from '../api';
+	import Icon from '../components/Icon.svelte';
+
+	interface Props {
+		session: Session;
+	}
+
+	let { session }: Props = $props();
+	let overview = $state<AdminOverview | null>(null);
+	let users = $state<AdminUser[]>([]);
+	let catalogApps = $state<AdminCatalogApp[]>([]);
+	let events = $state<AuditEvent[]>([]);
+	let release = $state<SystemVersion | null>(null);
+	let releaseInput = $state('');
+	let error = $state('');
+	let message = $state('');
+	let busy = $state('');
+	let loading = $state(true);
+
+	onMount(() => {
+		void load();
+	});
+
+	async function load() {
+		if (session.user.role !== 'admin') return;
+		loading = true;
+		error = '';
+		try {
+			[overview, users, catalogApps, events, release] = await Promise.all([
+				getAdminOverview(),
+				getAdminUsers(),
+				getAdminApps(),
+				getAdminAudit(50),
+				getSystemVersion()
+			]);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not load admin data';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function changeRole(user: AdminUser, role: 'admin' | 'member') {
+		busy = user.id;
+		error = '';
+		message = '';
+		try {
+			await updateUserRole(user.id, role);
+			message = `${user.email} is now ${role}`;
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not update role';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function revoke(user: AdminUser) {
+		busy = user.id;
+		error = '';
+		message = '';
+		try {
+			const count = await revokeUserSessions(user.id);
+			message = `revoked ${count} session(s) for ${user.email}`;
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not revoke sessions';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function promoteRelease(app: AdminCatalogApp, version: string) {
+		busy = app.id;
+		error = '';
+		message = '';
+		try {
+			await updateAppRelease(app.id, version, {
+				visibility: 'all',
+				rolloutPercent: 100,
+				status: 'published'
+			});
+			message = `${app.id}@${version} is live for all users`;
+			window.dispatchEvent(new CustomEvent('forge:catalog-updated'));
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not promote release';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function restrictRelease(app: AdminCatalogApp, version: string) {
+		busy = app.id;
+		error = '';
+		message = '';
+		try {
+			await updateAppRelease(app.id, version, {
+				visibility: 'admin',
+				rolloutPercent: 0,
+				status: 'published'
+			});
+			message = `${app.id}@${version} is admin-only`;
+			window.dispatchEvent(new CustomEvent('forge:catalog-updated'));
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not restrict release';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function toggleRelease(
+		app: AdminCatalogApp,
+		version: string,
+		status: 'published' | 'disabled',
+		visibility: 'admin' | 'all',
+		rolloutPercent: number
+	) {
+		busy = app.id;
+		error = '';
+		message = '';
+		try {
+			await updateAppRelease(app.id, version, { visibility, rolloutPercent, status });
+			message = `${app.id}@${version} is ${status}`;
+			window.dispatchEvent(new CustomEvent('forge:catalog-updated'));
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not update release';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function toggleApp(app: AdminCatalogApp) {
+		busy = app.id;
+		error = '';
+		message = '';
+		try {
+			await setAppEnabled(app.id, !app.enabled);
+			message = `${app.id} is ${app.enabled ? 'disabled' : 'enabled'}`;
+			window.dispatchEvent(new CustomEvent('forge:catalog-updated'));
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not update app';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function publishRelease() {
+		busy = 'release';
+		error = '';
+		message = '';
+		try {
+			release = await setReleaseVersion(releaseInput.trim());
+			releaseInput = '';
+			message = `release notice set to ${release.version}; clients will be prompted to restart`;
+			window.dispatchEvent(new CustomEvent('forge:release-published'));
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not publish release';
+		} finally {
+			busy = '';
+		}
+	}
+</script>
+
+{#if session.user.role !== 'admin'}
+	<div class="no-access">
+		<Icon name="shield" size={28} />
+		<h2>Admin access required</h2>
+		<p>This account is a {session.user.role}.</p>
+	</div>
+{:else}
+	<div class="admin">
+		<div class="admin-head">
+			<div>
+				<p class="eyebrow mono">[ admin console ]</p>
+				<h2>System control</h2>
+			</div>
+			<button class="action mono" onclick={() => load()} disabled={loading}>
+				{loading ? 'loading...' : '[ refresh ]'}
+			</button>
+		</div>
+
+		{#if error}<p class="notice error mono">[ error ] {error}</p>{/if}
+		{#if message}<p class="notice ok mono">[ ok ] {message}</p>{/if}
+
+		<section class="stats">
+			<div class="stat">
+				<span class="mono">users</span><strong>{overview?.users ?? '-'}</strong>
+			</div>
+			<div class="stat">
+				<span class="mono">admins</span><strong>{overview?.admins ?? '-'}</strong>
+			</div>
+			<div class="stat">
+				<span class="mono">sessions</span><strong>{overview?.sessions ?? '-'}</strong>
+			</div>
+			<div class="stat">
+				<span class="mono">guests</span><strong>{overview?.guests ?? '-'}</strong>
+			</div>
+			<div class="stat">
+				<span class="mono">audit</span><strong>{overview?.auditEvents ?? '-'}</strong>
+			</div>
+		</section>
+
+		<section class="panel">
+			<div class="panel-head mono"><span>[ users ]</span><span>{users.length}</span></div>
+			<div class="user-list">
+				{#each users as user (user.id)}
+					<div class="user-row">
+						<span class="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+						<div class="user-meta">
+							<strong>{user.name}{user.id === session.user.id ? ' (you)' : ''}</strong>
+							<span class="mono">{user.email}</span>
+						</div>
+						<span class:admin={user.role === 'admin'} class="role mono">{user.role}</span>
+						<span class="sessions mono">{user.sessionCount} sess</span>
+						<div class="user-actions">
+							{#if user.role === 'admin'}
+								<button
+									class="action mono"
+									disabled={busy === user.id || user.id === session.user.id}
+									onclick={() => changeRole(user, 'member')}
+								>
+									[ demote ]
+								</button>
+							{:else}
+								<button
+									class="action mono"
+									disabled={busy === user.id}
+									onclick={() => changeRole(user, 'admin')}
+								>
+									[ promote ]
+								</button>
+							{/if}
+							<button
+								class="action danger mono"
+								disabled={busy === user.id}
+								onclick={() => revoke(user)}
+							>
+								[ revoke sessions ]
+							</button>
+						</div>
+					</div>
+				{/each}
+			</div>
+		</section>
+
+		<section class="panel">
+			<div class="panel-head mono">
+				<span>[ app catalog ]</span><span>{catalogApps.length}</span>
+			</div>
+			<div class="app-list">
+				{#each catalogApps as app (app.id)}
+					<div class="app-row">
+						<div class="app-info">
+							<strong>{app.name}</strong>
+							<span class="mono">{app.id} / {app.enabled ? 'enabled' : 'disabled'}</span>
+						</div>
+						<button class="action mono" disabled={busy === app.id} onclick={() => toggleApp(app)}>
+							{app.enabled ? '[ disable ]' : '[ enable ]'}
+						</button>
+						<div class="release-list">
+							{#each app.releases as release (release.version)}
+								<div class="release-row">
+									<span class="mono version">{release.version}</span>
+									<span class:admin={release.visibility === 'admin'} class="mono visibility">
+										{release.visibility === 'admin'
+											? 'admin only'
+											: `all / ${release.rolloutPercent}%`}
+									</span>
+									<span class="mono status {release.status}">{release.status}</span>
+									<div class="release-actions">
+										{#if release.visibility === 'admin'}
+											<button
+												class="action mono"
+												disabled={busy === app.id}
+												onclick={() => promoteRelease(app, release.version)}
+											>
+												[ publish to all ]
+											</button>
+										{:else}
+											<button
+												class="action mono"
+												disabled={busy === app.id}
+												onclick={() => restrictRelease(app, release.version)}
+											>
+												[ make admin-only ]
+											</button>
+										{/if}
+										{#if release.status === 'published'}
+											<button
+												class="action danger mono"
+												disabled={busy === app.id}
+												onclick={() =>
+													toggleRelease(
+														app,
+														release.version,
+														'disabled',
+														release.visibility,
+														release.rolloutPercent
+													)}
+											>
+												[ disable ]
+											</button>
+										{:else}
+											<button
+												class="action mono"
+												disabled={busy === app.id}
+												onclick={() =>
+													toggleRelease(
+														app,
+														release.version,
+														'published',
+														release.visibility,
+														release.rolloutPercent
+													)}
+											>
+												[ enable ]
+											</button>
+										{/if}
+									</div>
+								</div>
+							{:else}
+								<span class="empty mono">no releases</span>
+							{/each}
+						</div>
+					</div>
+				{:else}
+					<p class="empty mono">no published apps</p>
+				{/each}
+			</div>
+		</section>
+
+		<div class="two-col">
+			<section class="panel">
+				<div class="panel-head mono"><span>[ audit log ]</span><span>{events.length}</span></div>
+				<div class="audit-list">
+					{#each events as event (event.id)}
+						<div class="audit-row">
+							<span class="mono time">{new Date(event.createdAt).toLocaleString()}</span>
+							<span class="mono action-name">{event.action}</span>
+							<span class="mono subject">{event.actorEmail} -&gt; {event.subject}</span>
+						</div>
+					{:else}
+						<p class="empty mono">no audit events</p>
+					{/each}
+				</div>
+			</section>
+
+			<section class="panel release-panel">
+				<div class="panel-head mono">
+					<span>[ release ]</span><span>{release?.version ?? '-'}</span>
+				</div>
+				<div class="release-body">
+					<p class="mono">
+						Deploy new assets first, then publish a release notice. Connected clients poll this
+						version and show a restart prompt when it changes.
+					</p>
+					<label class="field">
+						<span class="mono">version</span>
+						<input bind:value={releaseInput} placeholder="20261126-1" spellcheck="false" />
+					</label>
+					<button class="action mono" onclick={publishRelease} disabled={busy === 'release'}>
+						[ publish update notice ]
+					</button>
+					{#if release}
+						<p class="release-meta mono">updated {new Date(release.updatedAt).toLocaleString()}</p>
+					{/if}
+				</div>
+			</section>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.admin {
+		height: 100%;
+		overflow: auto;
+		padding: 16px;
+		background: var(--forge-pane);
+		container-type: inline-size;
+	}
+
+	.admin-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 14px;
+	}
+
+	.eyebrow {
+		margin-bottom: 5px;
+		font-size: 9px;
+		letter-spacing: 0.13em;
+		text-transform: uppercase;
+		color: var(--forge-violet);
+	}
+
+	h2 {
+		font-size: 22px;
+		font-weight: 600;
+		color: var(--forge-white);
+	}
+
+	.action {
+		padding: 6px 8px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-cyan);
+		font-size: 9px;
+		white-space: nowrap;
+	}
+
+	.action:hover:not(:disabled) {
+		border-color: var(--forge-cyan);
+		color: var(--forge-white);
+	}
+
+	.action:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	.action.danger {
+		color: var(--forge-amber);
+	}
+
+	.notice {
+		margin-bottom: 10px;
+		padding: 7px 9px;
+		border: 1px solid var(--forge-border);
+		font-size: 10px;
+	}
+
+	.notice.error {
+		border-color: rgba(239, 68, 68, 0.4);
+		color: var(--forge-red);
+	}
+
+	.notice.ok {
+		border-color: rgba(16, 185, 129, 0.35);
+		color: var(--forge-green);
+	}
+
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 7px;
+		margin-bottom: 10px;
+	}
+
+	.stat {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 10px;
+		border: 1px solid var(--forge-border-soft);
+		background: var(--forge-header);
+	}
+
+	.stat span {
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.stat strong {
+		font-size: 20px;
+		font-weight: 500;
+		color: var(--forge-white);
+	}
+
+	.panel {
+		border: 1px solid var(--forge-border);
+		background: rgba(10, 12, 15, 0.32);
+		margin-bottom: 10px;
+	}
+
+	.panel-head {
+		display: flex;
+		justify-content: space-between;
+		padding: 7px 9px;
+		border-bottom: 1px solid var(--forge-border-soft);
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.user-list,
+	.audit-list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.user-row {
+		display: grid;
+		grid-template-columns: 28px minmax(140px, 1fr) 60px 60px auto;
+		align-items: center;
+		gap: 9px;
+		padding: 8px 9px;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.user-row:last-child {
+		border-bottom: 0;
+	}
+
+	.avatar {
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		border: 1px solid rgba(139, 92, 246, 0.35);
+		background: rgba(139, 92, 246, 0.07);
+		color: var(--forge-violet);
+		font-size: 12px;
+	}
+
+	.user-meta {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		min-width: 0;
+	}
+
+	.user-meta strong {
+		font-size: 11px;
+		font-weight: 500;
+		color: var(--forge-white);
+	}
+
+	.user-meta span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.role,
+	.sessions {
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.role.admin {
+		color: var(--forge-violet);
+	}
+
+	.user-actions {
+		display: flex;
+		gap: 4px;
+		justify-content: flex-end;
+	}
+
+	.app-list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.app-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 8px 12px;
+		padding: 9px;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.app-row:last-child {
+		border-bottom: 0;
+	}
+
+	.app-info {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.app-info strong {
+		font-size: 11px;
+		font-weight: 500;
+		color: var(--forge-white);
+	}
+
+	.app-info span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.release-list {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		grid-column: 1 / -1;
+	}
+
+	.release-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+		padding: 5px 7px;
+		border: 1px solid var(--forge-border-soft);
+		background: rgba(22, 25, 31, 0.5);
+		font-size: 9px;
+	}
+
+	.version {
+		color: var(--forge-white);
+	}
+
+	.visibility {
+		color: var(--forge-green);
+	}
+
+	.visibility.admin {
+		color: var(--forge-amber);
+	}
+
+	.status {
+		color: var(--forge-green);
+	}
+
+	.status.disabled {
+		color: var(--forge-red);
+	}
+
+	.release-actions {
+		display: flex;
+		gap: 4px;
+		margin-left: auto;
+	}
+
+	.two-col {
+		display: grid;
+		grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.6fr);
+		gap: 10px;
+	}
+
+	.audit-row {
+		display: grid;
+		grid-template-columns: 120px 130px minmax(0, 1fr);
+		gap: 8px;
+		padding: 6px 9px;
+		border-bottom: 1px solid var(--forge-border-soft);
+		font-size: 9px;
+	}
+
+	.time {
+		color: var(--forge-text-dim);
+	}
+
+	.action-name {
+		color: var(--forge-cyan);
+	}
+
+	.subject {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--forge-text);
+	}
+
+	.empty {
+		padding: 12px;
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.release-body {
+		display: flex;
+		flex-direction: column;
+		gap: 9px;
+		padding: 10px;
+	}
+
+	.release-body p {
+		font-size: 9px;
+		line-height: 1.6;
+		color: var(--forge-text-dim);
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.field span {
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.field input {
+		padding: 7px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-bg);
+		color: var(--forge-white);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+	}
+
+	.field input:focus {
+		outline: none;
+		border-color: var(--forge-violet);
+	}
+
+	.release-meta {
+		font-size: 8px;
+		color: var(--forge-text-dim);
+	}
+
+	.no-access {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		height: 100%;
+		color: var(--forge-violet);
+	}
+
+	.no-access h2 {
+		font-size: 18px;
+	}
+
+	.no-access p {
+		font-size: 11px;
+		color: var(--forge-text-dim);
+	}
+
+	@container (max-width: 760px) {
+		.stats {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.two-col {
+			grid-template-columns: 1fr;
+		}
+
+		.user-row {
+			grid-template-columns: 28px minmax(0, 1fr) auto;
+		}
+
+		.role,
+		.sessions {
+			display: none;
+		}
+
+		.user-actions {
+			grid-column: 1 / -1;
+			justify-content: flex-start;
+		}
+
+		.audit-row {
+			grid-template-columns: 110px minmax(0, 1fr);
+		}
+
+		.audit-row .subject {
+			grid-column: 1 / -1;
+		}
+	}
+
+	@media (max-width: 760px) {
+		.stats {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.two-col {
+			grid-template-columns: 1fr;
+		}
+
+		.user-row {
+			grid-template-columns: 28px minmax(0, 1fr) auto;
+		}
+
+		.role,
+		.sessions {
+			display: none;
+		}
+
+		.user-actions {
+			grid-column: 1 / -1;
+			justify-content: flex-start;
+		}
+	}
+</style>

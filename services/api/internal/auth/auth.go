@@ -1,0 +1,582 @@
+package auth
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/mail"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const (
+	AccountSessionTTL = 30 * 24 * time.Hour
+	GuestSessionTTL   = 15 * time.Minute
+	minPasswordLength = 8
+	maxPasswordLength = 1024
+)
+
+var (
+	ErrInvalidCredentials = errors.New("invalid credentials")
+	ErrEmailTaken         = errors.New("email already registered")
+	ErrInvalidEmail       = errors.New("invalid email address")
+	ErrWeakPassword       = errors.New("password is too short")
+	ErrSessionNotFound    = errors.New("session not found")
+	ErrGuestRenewal       = errors.New("guest session cannot be renewed")
+)
+
+type SignupInput struct {
+	Email    string
+	Name     string
+	Password string
+}
+
+type User struct {
+	ID        string
+	Email     string
+	Name      string
+	Role      string
+	CreatedAt time.Time
+}
+
+type Session struct {
+	ID           string
+	UserID       string
+	Email        string
+	Mode         string
+	Name         string
+	Role         string
+	RenewedCount int
+	CreatedAt    time.Time
+	ExpiresAt    time.Time
+}
+
+type Service struct {
+	pool   *pgxpool.Pool
+	hasher *PasswordHasher
+	ipKey  []byte
+	now    func() time.Time
+}
+
+func New(pool *pgxpool.Pool, sessionSecret []byte) *Service {
+	return &Service{
+		pool:   pool,
+		hasher: NewPasswordHasher(),
+		ipKey:  sessionSecret,
+		now:    time.Now,
+	}
+}
+
+func (s *Service) Ping(ctx context.Context) error {
+	return s.pool.Ping(ctx)
+}
+
+func (s *Service) Signup(ctx context.Context, input SignupInput, ip, userAgent string) (Session, string, error) {
+	email, err := normalizeEmail(input.Email)
+	if err != nil {
+		return Session{}, "", err
+	}
+	if len(input.Password) < minPasswordLength {
+		return Session{}, "", ErrWeakPassword
+	}
+	if len(input.Password) > maxPasswordLength {
+		return Session{}, "", ErrWeakPassword
+	}
+
+	name := strings.TrimSpace(input.Name)
+	if name == "" {
+		name = strings.Split(email, "@")[0]
+	}
+	if len(name) > 80 {
+		name = name[:80]
+	}
+
+	hash, err := s.hasher.Hash(input.Password)
+	if err != nil {
+		return Session{}, "", fmt.Errorf("hash password: %w", err)
+	}
+
+	var user User
+	err = s.pool.QueryRow(ctx, `
+		INSERT INTO users (email, name, password_hash)
+		VALUES ($1, $2, $3)
+		RETURNING id::text, email, name, role, created_at
+	`, email, name, hash).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.CreatedAt)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return Session{}, "", ErrEmailTaken
+		}
+		return Session{}, "", fmt.Errorf("create user: %w", err)
+	}
+
+	session, token, err := s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
+	if err != nil {
+		return Session{}, "", err
+	}
+	s.recordAudit(ctx, user.ID, "auth.signup", user.Email)
+	return session, token, nil
+}
+
+func (s *Service) Login(ctx context.Context, email, password, ip, userAgent string) (Session, string, error) {
+	normalized, err := normalizeEmail(email)
+	if err != nil {
+		return Session{}, "", ErrInvalidCredentials
+	}
+
+	var user User
+	var passwordHash string
+	err = s.pool.QueryRow(ctx, `
+		SELECT id::text, email, name, role, password_hash, created_at
+		FROM users
+		WHERE lower(email) = $1
+	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &user.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Session{}, "", ErrInvalidCredentials
+		}
+		return Session{}, "", fmt.Errorf("find user: %w", err)
+	}
+	if !s.hasher.Verify(password, passwordHash) {
+		return Session{}, "", ErrInvalidCredentials
+	}
+
+	session, token, err := s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
+	if err != nil {
+		return Session{}, "", err
+	}
+	s.recordAudit(ctx, user.ID, "auth.login", user.Email)
+	return session, token, nil
+}
+
+func (s *Service) CreateGuest(ctx context.Context, ip, userAgent string) (Session, string, error) {
+	return s.createSession(ctx, nil, "guest", "guest", "guest", ip, userAgent)
+}
+
+func (s *Service) LookupSession(ctx context.Context, token string) (Session, error) {
+	if token == "" {
+		return Session{}, ErrSessionNotFound
+	}
+	hash := tokenHash(token)
+	var session Session
+	err := s.pool.QueryRow(ctx, `
+		SELECT s.id::text, COALESCE(s.user_id::text, ''), COALESCE(u.email, ''),
+		       s.mode, s.name, s.role, s.renewed_count, s.created_at, s.expires_at
+		FROM sessions s
+		LEFT JOIN users u ON u.id = s.user_id
+		WHERE s.token_hash = $1 AND s.expires_at > $2
+	`, hash, s.now().UTC()).Scan(
+		&session.ID,
+		&session.UserID,
+		&session.Email,
+		&session.Mode,
+		&session.Name,
+		&session.Role,
+		&session.RenewedCount,
+		&session.CreatedAt,
+		&session.ExpiresAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Session{}, ErrSessionNotFound
+		}
+		return Session{}, fmt.Errorf("lookup session: %w", err)
+	}
+	_, _ = s.pool.Exec(ctx, `UPDATE sessions SET last_seen_at = now() WHERE id = $1::uuid`, session.ID)
+	return session, nil
+}
+
+func (s *Service) RenewGuest(ctx context.Context, token, ip string) (Session, error) {
+	session, err := s.LookupSession(ctx, token)
+	if err != nil {
+		return Session{}, err
+	}
+	if session.Mode != "guest" || session.RenewedCount > 0 {
+		return Session{}, ErrGuestRenewal
+	}
+	expires := s.now().UTC().Add(GuestSessionTTL)
+	err = s.pool.QueryRow(ctx, `
+		UPDATE sessions
+		SET expires_at = $1, renewed_count = renewed_count + 1, last_seen_at = now(), ip_hash = $2
+		WHERE id = $3::uuid
+		RETURNING expires_at, renewed_count
+	`, expires, s.ipHash(ip), session.ID).Scan(&session.ExpiresAt, &session.RenewedCount)
+	if err != nil {
+		return Session{}, fmt.Errorf("renew guest session: %w", err)
+	}
+	return session, nil
+}
+
+func (s *Service) DeleteSession(ctx context.Context, token string) error {
+	if token == "" {
+		return nil
+	}
+	_, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE token_hash = $1`, tokenHash(token))
+	if err != nil {
+		return fmt.Errorf("delete session: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) DeleteExpired(ctx context.Context) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE expires_at <= $1`, s.now().UTC())
+	if err != nil {
+		return fmt.Errorf("delete expired sessions: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) createSession(ctx context.Context, user *User, mode, name, role, ip, userAgent string) (Session, string, error) {
+	token, hash, err := newSessionToken()
+	if err != nil {
+		return Session{}, "", err
+	}
+	ttl := AccountSessionTTL
+	if mode == "guest" {
+		ttl = GuestSessionTTL
+	}
+	expires := s.now().UTC().Add(ttl)
+	userID := ""
+	email := ""
+	if user != nil {
+		userID = user.ID
+		email = user.Email
+	}
+
+	var session Session
+	err = s.pool.QueryRow(ctx, `
+		INSERT INTO sessions (user_id, token_hash, mode, name, role, ip_hash, user_agent, expires_at)
+		VALUES (NULLIF($1, '')::uuid, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING id::text, created_at, expires_at
+	`, userID, hash, mode, name, role, s.ipHash(ip), userAgent, expires).Scan(
+		&session.ID,
+		&session.CreatedAt,
+		&session.ExpiresAt,
+	)
+	if err != nil {
+		return Session{}, "", fmt.Errorf("create session: %w", err)
+	}
+	session.UserID = userID
+	session.Email = email
+	session.Mode = mode
+	session.Name = name
+	session.Role = role
+	return session, token, nil
+}
+
+func (s *Service) ipHash(ip string) []byte {
+	if ip == "" {
+		return nil
+	}
+	mac := hmac.New(sha256.New, s.ipKey)
+	_, _ = mac.Write([]byte(ip))
+	return mac.Sum(nil)
+}
+
+func (s *Service) recordAudit(ctx context.Context, actorID, action, subject string) {
+	if _, err := s.pool.Exec(ctx, `
+		INSERT INTO audit_log (actor_user_id, action, subject)
+		VALUES (NULLIF($1, '')::uuid, $2, $3)
+	`, actorID, action, subject); err != nil {
+		slog.Warn("record audit event", "action", action, "error", err)
+	}
+}
+
+func normalizeEmail(value string) (string, error) {
+	email := strings.ToLower(strings.TrimSpace(value))
+	if email == "" {
+		return "", ErrInvalidEmail
+	}
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email {
+		return "", ErrInvalidEmail
+	}
+	return email, nil
+}
+
+func newSessionToken() (string, []byte, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", nil, fmt.Errorf("generate session token: %w", err)
+	}
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	return token, tokenHash(token), nil
+}
+
+func tokenHash(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+type AdminOverview struct {
+	Users       int64 `json:"users"`
+	Admins      int64 `json:"admins"`
+	Sessions    int64 `json:"sessions"`
+	Guests      int64 `json:"guests"`
+	AuditEvents int64 `json:"auditEvents"`
+}
+
+type AdminUser struct {
+	ID           string    `json:"id"`
+	Email        string    `json:"email"`
+	Name         string    `json:"name"`
+	Role         string    `json:"role"`
+	CreatedAt    time.Time `json:"createdAt"`
+	SessionCount int64     `json:"sessionCount"`
+}
+
+type AuditEvent struct {
+	ID         int64     `json:"id"`
+	ActorEmail string    `json:"actorEmail"`
+	Action     string    `json:"action"`
+	Subject    string    `json:"subject"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+var (
+	ErrUserNotFound = errors.New("user not found")
+	ErrInvalidRole  = errors.New("invalid role")
+	ErrLastAdmin    = errors.New("cannot remove the last admin")
+	ErrSelfDemote   = errors.New("cannot demote your own admin account")
+)
+
+func (s *Service) EnsureAdmin(ctx context.Context, email string) (bool, error) {
+	if email == "" {
+		return false, nil
+	}
+	var role string
+	err := s.pool.QueryRow(ctx, `SELECT role FROM users WHERE lower(email) = lower($1)`, email).Scan(&role)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("find bootstrap admin: %w", err)
+	}
+	if role == "admin" {
+		return true, nil
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE users SET role = 'admin', updated_at = now() WHERE lower(email) = lower($1)`, email); err != nil {
+		return false, fmt.Errorf("promote bootstrap admin: %w", err)
+	}
+	return true, nil
+}
+
+func (s *Service) AdminOverview(ctx context.Context) (AdminOverview, error) {
+	var overview AdminOverview
+	err := s.pool.QueryRow(ctx, `
+		SELECT
+			(SELECT count(*) FROM users),
+			(SELECT count(*) FROM users WHERE role = 'admin'),
+			(SELECT count(*) FROM sessions),
+			(SELECT count(*) FROM sessions WHERE mode = 'guest'),
+			(SELECT count(*) FROM audit_log)
+	`).Scan(&overview.Users, &overview.Admins, &overview.Sessions, &overview.Guests, &overview.AuditEvents)
+	if err != nil {
+		return AdminOverview{}, fmt.Errorf("admin overview: %w", err)
+	}
+	return overview, nil
+}
+
+func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT u.id::text, u.email, u.name, u.role, u.created_at, count(s.id)
+		FROM users u
+		LEFT JOIN sessions s ON s.user_id = u.id
+		GROUP BY u.id
+		ORDER BY u.created_at ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	defer rows.Close()
+
+	var users []AdminUser
+	for rows.Next() {
+		var user AdminUser
+		if err := rows.Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.CreatedAt, &user.SessionCount); err != nil {
+			return nil, fmt.Errorf("scan user: %w", err)
+		}
+		users = append(users, user)
+	}
+	return users, rows.Err()
+}
+
+func (s *Service) UpdateUserRole(ctx context.Context, actorID, userID, role string) (AdminUser, error) {
+	if role != "admin" && role != "member" {
+		return AdminUser{}, ErrInvalidRole
+	}
+	var currentRole, email string
+	err := s.pool.QueryRow(ctx, `SELECT role, email FROM users WHERE id = $1::uuid`, userID).Scan(&currentRole, &email)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return AdminUser{}, ErrUserNotFound
+		}
+		return AdminUser{}, fmt.Errorf("find user: %w", err)
+	}
+	if actorID == userID && role != "admin" {
+		return AdminUser{}, ErrSelfDemote
+	}
+	if currentRole == "admin" && role != "admin" {
+		var admins int64
+		if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE role = 'admin'`).Scan(&admins); err != nil {
+			return AdminUser{}, fmt.Errorf("count admins: %w", err)
+		}
+		if admins <= 1 {
+			return AdminUser{}, ErrLastAdmin
+		}
+	}
+	if currentRole != role {
+		if _, err := s.pool.Exec(ctx, `UPDATE users SET role = $1, updated_at = now() WHERE id = $2::uuid`, role, userID); err != nil {
+			return AdminUser{}, fmt.Errorf("update role: %w", err)
+		}
+		s.recordAudit(ctx, actorID, "admin.user.role", email)
+	}
+	return s.getAdminUser(ctx, userID)
+}
+
+func (s *Service) RevokeUserSessions(ctx context.Context, actorID, userID string) (int64, error) {
+	var email string
+	err := s.pool.QueryRow(ctx, `SELECT email FROM users WHERE id = $1::uuid`, userID).Scan(&email)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrUserNotFound
+		}
+		return 0, fmt.Errorf("find user: %w", err)
+	}
+	tag, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1::uuid`, userID)
+	if err != nil {
+		return 0, fmt.Errorf("revoke sessions: %w", err)
+	}
+	s.recordAudit(ctx, actorID, "admin.user.sessions.revoke", email)
+	return tag.RowsAffected(), nil
+}
+
+func (s *Service) ListAudit(ctx context.Context, limit int) ([]AuditEvent, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT a.id, COALESCE(u.email, 'system'), a.action, COALESCE(a.subject, ''), a.created_at
+		FROM audit_log a
+		LEFT JOIN users u ON u.id = a.actor_user_id
+		ORDER BY a.id DESC
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list audit: %w", err)
+	}
+	defer rows.Close()
+
+	var events []AuditEvent
+	for rows.Next() {
+		var event AuditEvent
+		if err := rows.Scan(&event.ID, &event.ActorEmail, &event.Action, &event.Subject, &event.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan audit: %w", err)
+		}
+		events = append(events, event)
+	}
+	return events, rows.Err()
+}
+
+func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, error) {
+	var user AdminUser
+	err := s.pool.QueryRow(ctx, `
+		SELECT u.id::text, u.email, u.name, u.role, u.created_at, count(s.id)
+		FROM users u
+		LEFT JOIN sessions s ON s.user_id = u.id
+		WHERE u.id = $1::uuid
+		GROUP BY u.id
+	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.CreatedAt, &user.SessionCount)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return AdminUser{}, ErrUserNotFound
+		}
+		return AdminUser{}, fmt.Errorf("get user: %w", err)
+	}
+	return user, nil
+}
+
+var ErrInvalidVersion = errors.New("invalid release version")
+
+func (s *Service) ReleaseVersion(ctx context.Context) (string, time.Time, error) {
+	var version string
+	var updatedAt time.Time
+	err := s.pool.QueryRow(ctx, `SELECT value, updated_at FROM system_settings WHERE key = 'release_version'`).Scan(&version, &updatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "dev", s.now().UTC(), nil
+		}
+		return "", time.Time{}, fmt.Errorf("read release version: %w", err)
+	}
+	return version, updatedAt, nil
+}
+
+func (s *Service) SetReleaseVersion(ctx context.Context, actorID, version string) (string, time.Time, error) {
+	version = strings.TrimSpace(version)
+	if version == "" {
+		version = s.now().UTC().Format("20060102-150405")
+	}
+	if len(version) > 64 {
+		return "", time.Time{}, ErrInvalidVersion
+	}
+	for _, char := range version {
+		if !(char == '-' || char == '.' || char == '_' ||
+			(char >= 'a' && char <= 'z') ||
+			(char >= 'A' && char <= 'Z') ||
+			(char >= '0' && char <= '9')) {
+			return "", time.Time{}, ErrInvalidVersion
+		}
+	}
+	var updatedAt time.Time
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO system_settings (key, value, updated_at)
+		VALUES ('release_version', $1, now())
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+		RETURNING value, updated_at
+	`, version).Scan(&version, &updatedAt)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("set release version: %w", err)
+	}
+	s.recordAudit(ctx, actorID, "admin.release", version)
+	return version, updatedAt, nil
+}
+
+var ErrCurrentPassword = errors.New("current password is incorrect")
+
+func (s *Service) ChangePassword(ctx context.Context, userID, currentPassword, newPassword string) error {
+	if len(newPassword) < minPasswordLength {
+		return ErrWeakPassword
+	}
+	if len(newPassword) > maxPasswordLength {
+		return ErrWeakPassword
+	}
+	var email, passwordHash string
+	err := s.pool.QueryRow(ctx, `SELECT email, password_hash FROM users WHERE id = $1::uuid`, userID).Scan(&email, &passwordHash)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrUserNotFound
+		}
+		return fmt.Errorf("find user: %w", err)
+	}
+	if !s.hasher.Verify(currentPassword, passwordHash) {
+		return ErrCurrentPassword
+	}
+	hash, err := s.hasher.Hash(newPassword)
+	if err != nil {
+		return fmt.Errorf("hash password: %w", err)
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2::uuid`, hash, userID); err != nil {
+		return fmt.Errorf("update password: %w", err)
+	}
+	s.recordAudit(ctx, userID, "auth.password.change", email)
+	return nil
+}

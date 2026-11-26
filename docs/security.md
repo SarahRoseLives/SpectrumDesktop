@@ -1,0 +1,164 @@
+# ForgeDesktop Security
+
+## Threat model
+
+Primary threats:
+
+- XSS from dynamic content, app messages, or user files.
+- Cross-account data access through a missing authorization check.
+- Malicious or compromised app bundles.
+- Guest abuse, automation, and resource exhaustion.
+- Device permission abuse through WebUSB/WebSerial.
+- Credential stuffing and session theft.
+- Publishing/admin compromise.
+- Supply-chain compromise in dependencies or WASM builds.
+- Backup loss or unrecoverable corruption.
+- Payment webhook forgery or replay.
+
+## Browser and header baseline
+
+- HTTPS only in production.
+- Strict Content Security Policy with no unsafe inline scripts.
+- Trusted Types where supported.
+- `Cross-Origin-Opener-Policy: same-origin` where isolation is required.
+- `Cross-Origin-Embedder-Policy: require-corp` or `credentialless` for SharedArrayBuffer.
+- The current dev server sets COOP/COEP in `apps/web/src/hooks.server.ts`; production Caddy must mirror the headers. Cross-origin resources need CORP.
+- `Cross-Origin-Resource-Policy` configured per asset type.
+- `X-Content-Type-Options: nosniff`.
+- `Referrer-Policy: strict-origin-when-cross-origin`.
+- Frame embedding allowed only for the app origin and only where required.
+- Permissions Policy denies unused capabilities by default.
+
+App origin:
+
+- Separate configurable origin from the shell.
+- Sandboxed iframe.
+- Strict app CSP.
+- No access to shell cookies or DOM.
+- Capability handshake with the shell.
+- Signed manifests and immutable content hashes.
+
+## Authentication and sessions
+
+- Argon2id password hashing with tuned parameters.
+- Server-side sessions stored in Postgres with opaque random tokens; only SHA-256 hashes are stored in the database.
+- HttpOnly, Secure, SameSite cookies.
+- New session on login; logout deletes the session row.
+- Strict Origin checks on mutating requests.
+- In-memory per-IP rate limits for login, signup, guest creation, and guest renewal. Move to a shared limiter before running multiple API instances.
+- Admin accounts are promoted only through the startup bootstrap email or the admin CLI. No public admin registration exists.
+- Audit signup and login success events. Add login-failure, admin, entitlement, and publishing audit events as those flows land.
+- Email verification and self-serve reset are deferred until the mail backend exists. Until then, reset is admin-assisted and must be audited.
+- Passwords use Argon2id with a random 16-byte salt. The demo cookie/local-storage fallback has been removed.
+- Self-service password change verifies the current password and records an audit event.
+- Admin APIs require `users.role = 'admin'`. Self-demotion and removing the last admin are blocked.
+- Admin actions for role changes, session revocation, and release notices are audited.
+- Release notices are admin-only writes; clients read the public version endpoint and must still restart to load deployed assets.
+- Account desktop layouts require an account session (not guest), are scoped to `sessions.user_id`, are capped at 256 KiB, and are validated before JSONB storage.
+- RTL Test is trusted shell code and requests WebUSB through the browser chooser. Dynamic app iframes never receive direct USB access; DeviceBroker capability grants are required before that changes.
+- Release notifications never reload the desktop automatically. The user clicks restart, which is required to load new shell assets.
+
+## Guest abuse controls
+
+- Server-enforced 15-minute expiry.
+- One optional renewal through the server renewal endpoint.
+- IP hash and rate limits.
+- Coarse device signals and Turnstile are still pending.
+- No persistent server files for guests.
+- Guest app allowlist and demo-only catalog are still pending.
+- Auth/guest endpoint rate limits exist; broader API and asset limits are pending.
+- Clear upgrade path and countdown.
+
+## App and content isolation
+
+- App iframes are treated as untrusted by default.
+- The shell enforces capability grants; apps cannot request arbitrary shell internals.
+- App bundles are validated, hashed, and signed.
+- The shell verifies signatures where practical and enforces catalog compatibility.
+- Content is sanitized and rendered from trusted Markdown/HTML rules.
+- Admin preview and draft content require authorization.
+- Media uploads are validated by type, size, and content; never trust the extension.
+- User files are served only after authorization.
+- Assume app JavaScript is copyable; paid functionality is server-gated.
+- App catalog visibility and rollout are enforced server-side; admin-only releases are not returned to member sessions.
+- App bundles are public at the app origin. Visibility is a catalog gate, not file secrecy.
+- App assets are served with COOP, COEP, CORP, immutable caching, and safe path handling.
+- Dynamic apps run in a sandboxed iframe on a separate origin. Session identity is passed via `postMessage`; capability RPC is not implemented yet.
+
+## Device security
+
+- WebUSB/WebSerial permission requires a user gesture and secure context.
+- The DeviceBroker owns the device; apps receive streams, not raw access.
+- Exclusive locks prevent two apps from controlling one device.
+- Device identity and errors are shown clearly.
+- Denied or disconnected devices fail closed.
+- Do not auto-connect to a device without user action.
+
+## Publishing and admin security
+
+- Publisher CLI uses a scoped token and records audit events.
+- Publishing is transactional and validated.
+- Rollback and kill switch are audited.
+- Admin sessions are short-lived and separate from normal user sessions where practical.
+- Do not store publisher private keys in the repository.
+- Rotate keys and tokens with a documented runbook.
+
+## Payment security
+
+- Stripe Checkout and Billing Portal; card data never touches the server.
+- Verify webhook signatures.
+- Store only Stripe customer/subscription identifiers.
+- Handle idempotency and replay.
+- Never grant entitlements from client-side success redirects.
+- Reconcile subscription state from webhooks.
+
+## Secrets and dependencies
+
+- Never commit `.env`, keys, tokens, customer data, or private certificates.
+- Secrets come from the host environment or a secret manager.
+- Pin dependencies and review lockfile changes.
+- Run vulnerability scans in CI.
+- Vendor or record WASM build provenance.
+- Add third-party notices for new dependencies.
+
+## Files and uploads
+
+- Enforce size and quota limits before reading the full upload.
+- Validate MIME type and content.
+- Store uploads outside the web root until validated.
+- Use content-addressed or UUID paths; never use user-supplied path segments.
+- Serve user files with `Content-Disposition` and a safe content type.
+- Scan or reject unexpected executables and archives where practical.
+
+## Logging and privacy
+
+- Log request IDs, auth events, admin actions, publish operations, and errors.
+- Do not log passwords, session tokens, Stripe secrets, or full file contents.
+- Define retention for access logs and audit logs.
+- Provide account export and deletion paths before public launch.
+- Publish privacy and acceptable-use terms.
+
+## Backups and recovery
+
+- Provider backups are the primary safety net.
+- Maintain logical Postgres backups and a documented restore drill.
+- Test restoring files and database together.
+- Protect backups from deletion through account compromise.
+- Record RPO/RTO before launch.
+
+## Incident response
+
+Before launch, document:
+
+- how to rotate sessions and secrets
+- how to disable an app or release with the kill switch
+- how to roll back a shell, API, or content publish
+- how to revoke publisher tokens
+- how to contact users
+- how to preserve logs for investigation
+
+## Security review gates
+
+- Every phase: review new auth, upload, publish, and device paths.
+- Before beta: external or independent security review if feasible.
+- Before launch: dependency audit, CSP review, penetration test or threat-model review, restore drill, and Stripe webhook tests.

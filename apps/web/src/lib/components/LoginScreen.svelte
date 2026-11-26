@@ -1,0 +1,754 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { AuthInput, AuthMode } from '../api';
+	import Icon from './Icon.svelte';
+	import ForgeEmblem from './ForgeEmblem.svelte';
+
+	interface Props {
+		apiOnline: boolean;
+		onAuthenticate: (input: AuthInput) => Promise<void> | void;
+		onGuest: () => Promise<void> | void;
+	}
+
+	let { apiOnline, onAuthenticate, onGuest }: Props = $props();
+	let authMode = $state<AuthMode>('login');
+	let busy = $state<AuthMode | 'guest' | null>(null);
+	let error = $state('');
+	let name = $state('');
+	let email = $state('');
+	let password = $state('');
+
+	function errorMessage(err: unknown) {
+		if (err instanceof TypeError) return 'authentication service is unreachable';
+		if (err instanceof Error) return err.message;
+		return 'authentication failed';
+	}
+
+	async function submit() {
+		if (busy) return;
+		error = '';
+		if (!email.trim()) {
+			error = 'enter your email address';
+			return;
+		}
+		if (!password) {
+			error = 'enter your password';
+			return;
+		}
+		if (authMode === 'signup' && password.length < 8) {
+			error = 'password must be at least 8 characters';
+			return;
+		}
+		busy = authMode;
+		try {
+			await onAuthenticate({ mode: authMode, email: email.trim(), password, name: name.trim() });
+		} catch (err) {
+			error = errorMessage(err);
+		} finally {
+			busy = null;
+		}
+	}
+
+	async function guest() {
+		if (busy) return;
+		error = '';
+		busy = 'guest';
+		try {
+			await onGuest();
+		} catch (err) {
+			error = errorMessage(err);
+		} finally {
+			busy = null;
+		}
+	}
+
+	function handleSubmit(event: SubmitEvent) {
+		event.preventDefault();
+		void submit();
+	}
+
+	function switchMode() {
+		authMode = authMode === 'login' ? 'signup' : 'login';
+		error = '';
+	}
+</script>
+
+<main class="login">
+	<div class="login-grid" aria-hidden="true"></div>
+	<div class="ember ember-a" aria-hidden="true"></div>
+	<div class="ember ember-b" aria-hidden="true"></div>
+
+	<header class="login-top mono">
+		<div class="prompt">
+			<span>sarah@forge</span><span class="dim">:~</span><span class="caret">_</span>
+		</div>
+		<div class="system-state">
+			<span class:online={apiOnline} class="state-dot"></span>
+			<span>{apiOnline ? 'api online' : 'api offline'}</span>
+			<span class="divider">|</span>
+			<span class="dim">workspace 1</span>
+		</div>
+	</header>
+
+	<section class="login-body">
+		<div class="hero">
+			<div class="hero-emblem"><ForgeEmblem size={112} /></div>
+			<p class="eyebrow mono">[ the workshop, booted ]</p>
+			<h1><span class="word-forge">Forge</span><span class="word-desktop">Desktop</span></h1>
+			<p class="hero-copy">
+				A browser-native desktop for radio, satellites, and the tools that decode them. Persistent
+				workspaces. Real hardware. No install.
+			</p>
+
+			<div class="capabilities">
+				<div class="capability">
+					<Icon name="radio" size={16} />
+					<div>
+						<strong>Hardware</strong>
+						<span>WebUSB &amp; WebSerial</span>
+					</div>
+				</div>
+				<div class="capability">
+					<Icon name="satellite" size={16} />
+					<div>
+						<strong>Console</strong>
+						<span>real account commands</span>
+					</div>
+				</div>
+				<div class="capability">
+					<Icon name="terminal" size={16} />
+					<div>
+						<strong>Admin</strong>
+						<span>users, sessions, audit</span>
+					</div>
+				</div>
+				<div class="capability">
+					<Icon name="cpu" size={16} />
+					<div>
+						<strong>Postgres</strong>
+						<span>accounts &amp; sessions</span>
+					</div>
+				</div>
+			</div>
+
+			<div class="boot-note mono">
+				<span class="ok">[ ok ]</span> forge-kernel linked
+				<span class="ok">[ ok ]</span> device broker ready
+			</div>
+		</div>
+
+		<div class="auth-pane">
+			<div class="pane-titlebar mono">
+				<div class="pane-title"><Icon name="lock" size={13} /> authenticate</div>
+				<div class="pane-dots"><i></i><i></i><i></i></div>
+			</div>
+
+			<form class="auth-card" onsubmit={handleSubmit}>
+				<div class="auth-heading">
+					<p class="mono dim">[{authMode === 'login' ? ' sign in ' : ' create account '}]</p>
+					<h2>{authMode === 'login' ? 'Enter the forge' : 'Create your forge account'}</h2>
+					<p class="auth-sub">
+						{authMode === 'login'
+							? 'Use your ForgeDesktop account. Email verification and password reset arrive in Phase 8.'
+							: 'Accounts are stored in Postgres. Email verification and password reset arrive in Phase 8.'}
+					</p>
+				</div>
+
+				{#if authMode === 'signup'}
+					<label class="field">
+						<span class="field-label mono">name</span>
+						<input
+							bind:value={name}
+							type="text"
+							name="name"
+							autocomplete="name"
+							placeholder="sarah"
+							spellcheck="false"
+						/>
+					</label>
+				{/if}
+
+				<label class="field">
+					<span class="field-label mono">email</span>
+					<input
+						bind:value={email}
+						type="email"
+						name="email"
+						autocomplete="username"
+						placeholder="you@forge.local"
+						spellcheck="false"
+					/>
+				</label>
+
+				<label class="field">
+					<span class="field-label mono">password</span>
+					<input
+						bind:value={password}
+						type="password"
+						name="password"
+						autocomplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+						placeholder={authMode === 'signup' ? 'at least 8 characters' : 'password'}
+					/>
+				</label>
+
+				{#if error}
+					<p class="auth-error mono">[ error ] {error}</p>
+				{/if}
+
+				<button class="primary-button" type="submit" disabled={busy !== null}>
+					{#if busy === authMode}
+						<span class="spinner"></span>
+						{authMode === 'login' ? 'mounting workspace' : 'creating account'}
+					{:else}
+						<span class="button-bracket">[</span>
+						{authMode === 'login' ? 'enter forge' : 'create account'}
+						<span class="button-bracket">]</span>
+					{/if}
+				</button>
+
+				<button
+					class="mode-switch mono"
+					type="button"
+					onclick={switchMode}
+					disabled={busy !== null}
+				>
+					{authMode === 'login' ? 'new here? create account' : 'already have an account? sign in'}
+				</button>
+
+				<div class="or"><span>or</span></div>
+
+				<button class="guest-button" type="button" disabled={busy !== null} onclick={guest}>
+					{#if busy === 'guest'}
+						<span class="spinner"></span> starting guest session
+					{:else}
+						Continue as guest <span class="guest-time mono">15 min</span>
+					{/if}
+				</button>
+
+				<p class="auth-foot mono">
+					<span class="dim">guest session:</span> ephemeral layout, no persistence
+				</p>
+			</form>
+
+			<div class="pane-foot mono">
+				<span class="dot"></span>
+				<span>{apiOnline ? 'forge-api: connected' : 'forge-api: unreachable'}</span>
+				<span class="dim">/ auth: postgres</span>
+			</div>
+		</div>
+	</section>
+
+	<footer class="login-foot mono">
+		<span>(c) 2026 sarah's forge</span>
+		<span class="foot-right">
+			<a class="sys-link" href={resolve('/capabilities')} target="_blank" rel="noopener">
+				[ capability probe ]
+			</a>
+			<span class="dim">press enter to sign in</span>
+		</span>
+	</footer>
+</main>
+
+<style>
+	.login {
+		position: fixed;
+		inset: 0;
+		display: grid;
+		grid-template-rows: auto 1fr auto;
+		padding: 0 clamp(18px, 4vw, 56px) 18px;
+		background:
+			radial-gradient(circle at 20% 35%, rgba(236, 72, 153, 0.1), transparent 30%),
+			radial-gradient(circle at 78% 70%, rgba(6, 182, 212, 0.07), transparent 34%),
+			linear-gradient(145deg, #0b0d11, var(--forge-bg) 46%, #0c0f14);
+		overflow: auto;
+	}
+
+	.login-grid {
+		position: absolute;
+		inset: 0;
+		background-image:
+			linear-gradient(rgba(44, 49, 60, 0.2) 1px, transparent 1px),
+			linear-gradient(90deg, rgba(44, 49, 60, 0.2) 1px, transparent 1px);
+		background-size: 54px 54px;
+		mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 75%);
+		pointer-events: none;
+	}
+
+	.ember {
+		position: absolute;
+		border-radius: 50%;
+		filter: blur(70px);
+		pointer-events: none;
+		animation: forge-flicker 6s ease-in-out infinite;
+	}
+
+	.ember-a {
+		width: 220px;
+		height: 220px;
+		left: 8%;
+		top: 20%;
+		background: rgba(236, 72, 153, 0.1);
+	}
+
+	.ember-b {
+		width: 260px;
+		height: 260px;
+		right: 8%;
+		bottom: 12%;
+		background: rgba(6, 182, 212, 0.07);
+		animation-delay: -2s;
+	}
+
+	.login-top,
+	.login-body,
+	.login-foot {
+		position: relative;
+		z-index: 1;
+	}
+
+	.login-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		height: 38px;
+		border-bottom: 1px solid var(--forge-border-soft);
+		font-size: 11px;
+		letter-spacing: 0.04em;
+	}
+
+	.prompt span:first-child {
+		color: var(--forge-green);
+	}
+
+	.caret {
+		color: var(--forge-pink);
+		animation: forge-pulse 1.3s steps(2, start) infinite;
+	}
+
+	.system-state {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--forge-text-dim);
+	}
+
+	.state-dot,
+	.dot {
+		width: 7px;
+		height: 7px;
+		background: var(--forge-amber);
+		box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+	}
+
+	.state-dot.online {
+		background: var(--forge-green);
+		box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+	}
+
+	.divider {
+		color: var(--forge-border);
+	}
+
+	.login-body {
+		display: grid;
+		grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+		gap: clamp(26px, 5vw, 92px);
+		align-items: center;
+		width: min(1280px, 100%);
+		margin: 0 auto;
+		padding: 28px 0;
+	}
+
+	.hero {
+		max-width: 680px;
+		padding-left: clamp(0px, 2vw, 22px);
+	}
+
+	.hero-emblem {
+		display: inline-block;
+		margin: -18px 0 -6px -12px;
+	}
+
+	.eyebrow {
+		color: var(--forge-cyan);
+		letter-spacing: 0.16em;
+		font-size: 11px;
+		text-transform: uppercase;
+		margin-bottom: 12px;
+	}
+
+	.hero h1 {
+		font-family: var(--forge-font-sans);
+		font-size: clamp(42px, 6vw, 82px);
+		line-height: 0.95;
+		letter-spacing: -0.055em;
+		font-weight: 800;
+	}
+
+	.word-forge {
+		color: var(--forge-white);
+		text-shadow: 0 0 34px rgba(139, 92, 246, 0.12);
+	}
+
+	.word-desktop {
+		background: linear-gradient(
+			110deg,
+			#f472b6 0%,
+			var(--forge-pink) 45%,
+			var(--forge-violet) 100%
+		);
+		-webkit-background-clip: text;
+		background-clip: text;
+		color: transparent;
+		filter: drop-shadow(0 0 16px rgba(236, 72, 153, 0.22));
+	}
+
+	.hero-copy {
+		max-width: 540px;
+		margin-top: 22px;
+		color: var(--forge-text);
+		font-size: clamp(14px, 1.2vw, 16px);
+		line-height: 1.65;
+	}
+
+	.capabilities {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+		margin-top: 28px;
+		max-width: 560px;
+	}
+
+	.capability {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 12px;
+		border: 1px solid var(--forge-border-soft);
+		background: rgba(22, 25, 31, 0.5);
+		color: var(--forge-cyan);
+	}
+
+	.capability div {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+	}
+
+	.capability strong {
+		font-size: 12px;
+		color: var(--forge-white);
+		font-weight: 500;
+	}
+
+	.capability span {
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+		color: var(--forge-text-dim);
+	}
+
+	.boot-note {
+		margin-top: 26px;
+		font-size: 11px;
+		color: var(--forge-text-dim);
+	}
+
+	.boot-note .ok {
+		color: var(--forge-green);
+	}
+
+	.auth-pane {
+		border: 1px solid var(--forge-border);
+		background: rgba(22, 25, 31, 0.9);
+		box-shadow: var(--forge-shadow);
+	}
+
+	.pane-titlebar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 30px;
+		padding: 0 12px;
+		border-bottom: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		font-size: 11px;
+		color: var(--forge-text-dim);
+	}
+
+	.pane-title {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.pane-dots {
+		display: flex;
+		gap: 5px;
+	}
+
+	.pane-dots i {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--forge-border);
+	}
+
+	.auth-card {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 28px clamp(20px, 3vw, 34px);
+	}
+
+	.auth-heading {
+		margin-bottom: 4px;
+	}
+
+	.auth-heading h2 {
+		margin-top: 6px;
+		font-size: 24px;
+		font-weight: 600;
+		color: var(--forge-white);
+	}
+
+	.auth-sub {
+		margin-top: 8px;
+		font-size: 12px;
+		color: var(--forge-text-dim);
+		line-height: 1.5;
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.field-label {
+		font-size: 10px;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--forge-text-dim);
+	}
+
+	.field input {
+		width: 100%;
+		padding: 11px 12px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-bg);
+		color: var(--forge-white);
+		font-family: var(--forge-font-mono);
+		font-size: 13px;
+		outline: none;
+		transition: border-color 140ms;
+	}
+
+	.field input:focus {
+		border-color: var(--forge-pink);
+	}
+
+	.primary-button,
+	.guest-button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 42px;
+		border: 1px solid var(--forge-pink);
+		background: var(--forge-pink);
+		color: #120b10;
+		font-family: var(--forge-font-mono);
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		transition:
+			background 140ms,
+			color 140ms,
+			border-color 140ms;
+	}
+
+	.primary-button:hover:not(:disabled) {
+		background: #f472b6;
+		border-color: #f472b6;
+	}
+
+	.primary-button:disabled,
+	.guest-button:disabled {
+		opacity: 0.7;
+		cursor: wait;
+	}
+
+	.button-bracket {
+		opacity: 0.55;
+	}
+
+	.mode-switch {
+		align-self: center;
+		padding: 2px 4px;
+		border: 0;
+		background: transparent;
+		color: var(--forge-cyan);
+		font-size: 9px;
+		letter-spacing: 0.02em;
+	}
+
+	.mode-switch:hover:not(:disabled) {
+		color: var(--forge-white);
+		text-decoration: underline;
+	}
+
+	.auth-error {
+		padding: 7px 8px;
+		border: 1px solid rgba(239, 68, 68, 0.42);
+		background: rgba(239, 68, 68, 0.06);
+		color: var(--forge-red);
+		font-size: 10px;
+		line-height: 1.4;
+	}
+
+	.or {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		color: var(--forge-border);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+		text-transform: uppercase;
+	}
+
+	.or::before,
+	.or::after {
+		content: '';
+		flex: 1;
+		height: 1px;
+		background: var(--forge-border-soft);
+	}
+
+	.guest-button {
+		background: transparent;
+		border-color: var(--forge-border);
+		color: var(--forge-white);
+		font-weight: 500;
+	}
+
+	.guest-button:hover:not(:disabled) {
+		border-color: var(--forge-cyan);
+		color: var(--forge-cyan);
+	}
+
+	.guest-time {
+		padding: 1px 5px;
+		border: 1px solid var(--forge-border);
+		color: var(--forge-text-dim);
+		font-size: 10px;
+	}
+
+	.auth-foot {
+		margin-top: 2px;
+		font-size: 10px;
+		line-height: 1.5;
+		color: var(--forge-text-dim);
+	}
+
+	.pane-foot {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		height: 28px;
+		padding: 0 12px;
+		border-top: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		font-size: 10px;
+		color: var(--forge-text-dim);
+	}
+
+	.pane-foot .dot {
+		width: 6px;
+		height: 6px;
+		background: var(--forge-green);
+		box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+	}
+
+	.spinner {
+		width: 12px;
+		height: 12px;
+		border: 1px solid currentColor;
+		border-top-color: transparent;
+		border-radius: 50%;
+		animation: spin 700ms linear infinite;
+	}
+
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	.login-foot {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		min-height: 30px;
+		border-top: 1px solid var(--forge-border-soft);
+		font-size: 10px;
+		color: var(--forge-text-dim);
+	}
+
+	.foot-right {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+
+	.sys-link {
+		color: var(--forge-cyan);
+	}
+
+	.sys-link:hover {
+		color: var(--forge-white);
+	}
+
+	@media (max-width: 980px) {
+		.login-body {
+			grid-template-columns: 1fr;
+			width: min(620px, 100%);
+			padding: 20px 0 30px;
+		}
+
+		.hero {
+			padding-left: 0;
+		}
+
+		.hero h1 {
+			font-size: clamp(38px, 10vw, 62px);
+		}
+
+		.capabilities {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (max-width: 620px) {
+		.login {
+			padding: 0 14px 14px;
+		}
+
+		.login-top {
+			font-size: 10px;
+		}
+
+		.system-state .divider,
+		.system-state .dim {
+			display: none;
+		}
+
+		.auth-card {
+			padding: 22px 18px;
+		}
+
+		.login-foot .dim {
+			display: none;
+		}
+	}
+</style>

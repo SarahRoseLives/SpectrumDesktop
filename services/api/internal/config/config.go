@@ -1,0 +1,85 @@
+package config
+
+import (
+	"crypto/rand"
+	"encoding/base64"
+	"fmt"
+	"log/slog"
+	"os"
+	"strings"
+)
+
+type Config struct {
+	Addr                string
+	DatabaseURL         string
+	SessionSecret       []byte
+	SecureCookies       bool
+	TrustProxy          bool
+	BootstrapAdminEmail string
+	AllowedOrigins      []string
+	AppsDir             string
+	AppOrigin           string
+}
+
+func Load() (Config, error) {
+	addr := getenv("FORGE_API_ADDR", "127.0.0.1:8080")
+	secret, generated, err := loadSecret()
+	if err != nil {
+		return Config{}, err
+	}
+	if generated {
+		slog.Warn("FORGE_SESSION_SECRET is unset; generated an ephemeral development secret")
+	}
+
+	return Config{
+		Addr:                addr,
+		DatabaseURL:         getenv("FORGE_DATABASE_URL", "postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable"),
+		SessionSecret:       secret,
+		SecureCookies:       getenv("FORGE_SECURE_COOKIES", "0") == "1",
+		TrustProxy:          getenv("FORGE_TRUST_PROXY", "0") == "1",
+		BootstrapAdminEmail: getenv("FORGE_BOOTSTRAP_ADMIN_EMAIL", ""),
+		AppsDir:             getenv("FORGE_APPS_DIR", "./data/apps"),
+		AppOrigin:           strings.TrimRight(getenv("FORGE_APP_ORIGIN", "http://127.0.0.1:8080"), "/"),
+		AllowedOrigins: splitCSV(getenv(
+			"FORGE_ALLOWED_ORIGINS",
+			"http://localhost:5173,http://127.0.0.1:5173,http://localhost:8088,http://127.0.0.1:8088",
+		)),
+	}, nil
+}
+
+func loadSecret() ([]byte, bool, error) {
+	if raw := os.Getenv("FORGE_SESSION_SECRET"); raw != "" {
+		decoded, err := base64.RawURLEncoding.DecodeString(raw)
+		if err == nil && len(decoded) >= 32 {
+			return decoded, false, nil
+		}
+		if len(raw) >= 32 {
+			return []byte(raw), false, nil
+		}
+		return nil, false, fmt.Errorf("FORGE_SESSION_SECRET must be at least 32 bytes or base64url-encoded 32 bytes")
+	}
+
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return nil, false, fmt.Errorf("generate development session secret: %w", err)
+	}
+	return secret, true, nil
+}
+
+func getenv(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func splitCSV(value string) []string {
+	parts := strings.Split(value, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}

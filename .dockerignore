@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules
+apps/web/node_modules
+apps/web/.svelte-kit
+apps/web/build
+coverage
+test-results
+playwright-report
+blob-report
+playwright/.cache
+docs
+/tmp

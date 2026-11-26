@@ -1,0 +1,181 @@
+# ForgeDesktop Desktop Shell
+
+## Visual identity
+
+ForgeDesktop extends the `sarahsforge.dev` language rather than imitating Windows or macOS.
+
+Design tokens from the current site:
+
+| Token | Value |
+|---|---|
+| Background | `#0f1115` |
+| Pane | `#16191f` |
+| Header | `#0a0c0f` |
+| Border | `#2c313c` |
+| Text | `#9ca3af` |
+| White | `#f3f4f6` |
+| Pink accent | `#ec4899` |
+| Cyan | `#06b6d4` |
+| Green | `#10b981` |
+| Violet accent | `#8b5cf6` |
+
+Visual motifs:
+
+- Polybar-like top bar with numbered workspaces.
+- i3-like tiled panes and titlebars.
+- Monospace labels, bracketed states, and `user@host` prompts.
+- Forged-metal darkness with restrained ember/pink and signal-color accents.
+- A hammer/anvil forge identity; not a glassy macOS dock or a Windows taskbar clone.
+- Subtle grain, scanlines, or grid only where they do not hurt readability.
+- Motion is short and functional, typically 120-200 ms.
+
+A single `packages/design-tokens` source feeds both the marketing site and the desktop.
+
+## Boot and login
+
+The boot splash extends the forge identity:
+
+- Centered neon anvil/hammer emblem with sparks and circuit traces.
+- `sarah@forge:~` prompt to the right of the emblem.
+- `Forge` in white and `Desktop` in a purple gradient.
+- Purple-to-amber progress bar with a glow.
+- Five terminal log lines with `[ OK ]` and a final pending `[ .. ]`.
+- Low-opacity gears, circuit traces, and radio-wave motifs in the corners.
+- Subtle grain, scanlines, and a central violet glow.
+- The whole sequence is skippable with a key or the `[ skip ]` control.
+
+Login:
+
+- Boot sequence presents a short, skippable terminal-style log:
+  - forge kernel/init messages
+  - device and SDR subsystem status
+  - workspace and session restore
+- Login screen supports paid account and guest entry.
+- `sarah@forge:~` style prompt and account identity.
+- Guest mode shows a 15-minute countdown and upgrade path.
+- Returning paid users can skip most of the boot animation.
+- Reduced-motion preferences shorten or disable the sequence.
+
+## Top bar
+
+Contents, left to right:
+
+- Forge mark and system menu.
+- Workspace switcher: `1` through `9`.
+- Layout mode: `[ TILING ]` or `[ WINDOWED ]`.
+- Active window title or status.
+- System tray: notifications, devices, network/audio status, clock.
+- Account menu: settings, subscription, lock, logout.
+
+The top bar is the primary mouse control surface for workspaces and the tiling/floating mode.
+
+## Window model
+
+Each window has:
+
+- app id and instance id
+- title and icon
+- window state: tiled, floating, minimized, maximized
+- geometry and z-order for floating windows
+- minimum/default size from the app manifest
+- single-instance or multi-instance behavior
+- capability grants and device ownership
+
+Titlebar controls:
+
+- float/tile toggle
+- minimize
+- maximize/restore
+- close
+
+## Tiling mode
+
+Default layout engine:
+
+- Dynamic binary split tree with a master-stack preset.
+- Each workspace has its own tree.
+- A split has an orientation, ratio, and two children.
+- A leaf references one window.
+- Minimum sizes are enforced during resize and insertion.
+
+Mouse behavior:
+
+- Drag a tiled titlebar onto another tile's center to swap.
+- Drag onto a tile edge to create a split.
+- Drag outside the tiling area to float the window.
+- Drag onto a workspace number to move the window.
+- Drag a divider to resize adjacent tiles; double-click to reset.
+- Show a ghost preview of the target split or swap.
+- Use a transparent overlay over app iframes during drag/resize so iframes do not steal pointer events.
+
+Closing a tiled window collapses its split and promotes its sibling.
+
+## Windowed mode
+
+- The top-bar toggle floats all windows.
+- Floating windows keep their last floating geometry.
+- Toggling back re-tiles using the preserved split tree.
+- New windows open floating while the mode is active.
+- Floating windows support move, eight resize handles, edge/quarter snapping, z-order on focus, maximize, and minimize.
+- Per-window float overrides remain available in tiling mode.
+- Dragging a floating window onto a tiled edge re-tiles it.
+
+## Workspaces
+
+- Nine workspaces, numbered 1-9, matching the site's top bar.
+- Independent layout trees and mode state per workspace.
+- Switch by click, keyboard, or moving a window to a workspace number.
+- Empty workspace shows a launcher and recent apps.
+- Guest layouts are ephemeral; paid layouts persist.
+
+## Persistence
+
+Implemented per account:
+
+- workspace layout trees
+- floating window geometry
+- active workspace and active window
+- tiling/windowed mode per workspace
+- window state, z-order, and app instance identity
+- debounced autosave with a keepalive flush on tab hide/unload
+
+Stored in Postgres `desktop_layouts` through account-only `GET`/`PUT /api/v1/account/desktop`. The client validates restored windows and trees, clamps geometry to the current viewport, and preserves unknown catalog windows as unavailable until the catalog returns. Guests remain ephemeral.
+
+Reset-layout command restores the default master-stack layout. App storage is namespaced by app id, not by app version, so updates preserve state. Gap size and theme preference are not persisted yet.
+
+## Keyboard and accessibility
+
+- Browser-safe chords such as `Ctrl+Alt+Arrow`, `Ctrl+Alt+1..9`, and `Ctrl+Alt+F`.
+- Meta/Super shortcuts are optional because browser and OS interception is unreliable.
+- Full keyboard focus management across windows and dialogs.
+- ARIA roles for windows, dialogs, menus, and notifications.
+- Focus rings are visible and themed.
+- Reduced motion and high-contrast support.
+- Pointer is primary, keyboard is a complete alternative.
+
+## Responsive behavior
+
+- Desktop is the primary target.
+- Below the desktop breakpoint, tiling collapses to a single-column stack.
+- Floating mode remains available but is not optimized for touch.
+- Mobile is not a first-release target.
+
+## Testing
+
+- Property tests for layout invariants: no orphan windows, no overlap in tiling, valid ratios, exactly one owner per window.
+- Unit tests for every tree command.
+- Playwright pointer-drag tests for swap, split, resize, float, workspace move, and mode toggle.
+- Visual regression snapshots for tiling and floating modes.
+- Performance test with 15-20 windows and iframe content.
+
+## App integration
+
+App manifests provide:
+
+- default and minimum window size
+- resizable flag
+- preferred initial mode: tile or float
+- single-instance flag
+- titlebar and capability requirements
+
+The shell owns window chrome. App content runs in a sandboxed iframe on the app origin and communicates through the SDK.

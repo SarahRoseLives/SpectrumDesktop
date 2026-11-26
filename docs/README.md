@@ -1,0 +1,41 @@
+# ForgeDesktop Documentation
+
+This directory is the source of truth for ForgeDesktop. Chat history is not documentation.
+
+## Start here
+
+1. `AGENTS.md` - working agreement, session checklists, and document maintenance rules.
+2. `status.md` - current phase, completed work, next actions, blockers, session log.
+3. `roadmap.md` - phase scope, task checklists, and exit criteria.
+4. `decisions.md` - accepted and open decisions.
+5. The domain document for the area being changed.
+
+## Document map
+
+| Document | Read when |
+|---|---|
+| `status.md` | Beginning every session |
+| `roadmap.md` | Planning work or changing phase scope |
+| `decisions.md` | Changing architecture, adding dependencies, or resolving open questions |
+| `product.md` | Changing audience, positioning, trial model, or product boundaries |
+| `architecture.md` | Changing system topology, data model, storage, or request flows |
+| `desktop-shell.md` | Changing boot, login, window manager, workspaces, or visual design |
+| `app-platform.md` | Changing app bundles, catalog, publishing, sandboxing, or dynamic content |
+| `sdr.md` | Changing WebUSB/WebSerial, drivers, DSP, or browser support |
+| `security.md` | Changing auth, sessions, headers, sandboxing, uploads, or guest limits |
+| `licensing.md` | Adding dependencies or touching GPL, clean-room, or contributor code |
+| `operations.md` | Changing local development, deployment, backups, or runbooks |
+| `testing.md` | Adding tests or changing CI gates |
+
+## Current state
+
+Phase 0 is in progress with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. A local stack runs at `http://127.0.0.1:5173` with a Go API at `http://127.0.0.1:8080` and Postgres auth. The real Forge Console and Admin app are active, the first hot-published app (`Forge Notes`) is admin-only in the catalog, paid account layouts restore windows and workspaces after reload, the built-in RTL Test can read IQ samples from an attached Blog V4, the browser/device probe is at `http://127.0.0.1:5173/capabilities`, and the Playwright suite passes 9 headless tests plus a hardware-gated RTL test. The product UI has no mock SDR, files, terminal, or placeholder settings. Blue/green deploy, rollback, and release-notice scripts are in `deploy/`; validate them on the VPS because this local environment cannot create Docker bridge networks. See `status.md` for the exact state and next actions.
+
+## Documentation rules
+
+- Update the relevant document in the same change as the code or decision it describes.
+- Never record a decision only in chat or only in source comments.
+- Use ISO dates (`YYYY-MM-DD`).
+- Append new session-log entries instead of rewriting history.
+- Keep `status.md` short enough to read at the start of every session.
+- Move durable rationale out of `status.md` into the relevant domain document or `decisions.md`.

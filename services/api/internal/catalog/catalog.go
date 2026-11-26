@@ -1,0 +1,488 @@
+package catalog
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"hash/fnv"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"forgedesktop/api/internal/auth"
+)
+
+var (
+	ErrAppNotFound     = errors.New("app not found")
+	ErrReleaseNotFound = errors.New("app release not found")
+	ErrInvalidApp      = errors.New("invalid app bundle")
+	ErrReservedApp     = errors.New("app id is reserved")
+)
+
+var safeID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{1,80}$`)
+
+var reservedIDs = map[string]bool{
+	"welcome":  true,
+	"console":  true,
+	"admin":    true,
+	"settings": true,
+}
+
+type WindowHints struct {
+	DefaultWidth   int    `json:"defaultWidth"`
+	DefaultHeight  int    `json:"defaultHeight"`
+	MinWidth       int    `json:"minWidth"`
+	MinHeight      int    `json:"minHeight"`
+	Resizable      bool   `json:"resizable"`
+	PreferredMode  string `json:"preferredMode"`
+	SingleInstance bool   `json:"singleInstance"`
+}
+
+type Manifest struct {
+	SchemaVersion int         `json:"schemaVersion"`
+	ID            string      `json:"id"`
+	Name          string      `json:"name"`
+	Version       string      `json:"version"`
+	Entry         string      `json:"entry"`
+	Icon          string      `json:"icon"`
+	Accent        string      `json:"accent"`
+	Summary       string      `json:"summary"`
+	Capabilities  []string    `json:"capabilities"`
+	Window        WindowHints `json:"window"`
+}
+
+type CatalogApp struct {
+	ID             string      `json:"id"`
+	Name           string      `json:"name"`
+	Summary        string      `json:"summary"`
+	Icon           string      `json:"icon"`
+	Accent         string      `json:"accent"`
+	Version        string      `json:"version"`
+	Entry          string      `json:"entry"`
+	AssetBase      string      `json:"assetBase"`
+	Visibility     string      `json:"visibility"`
+	RolloutPercent int         `json:"rolloutPercent"`
+	Window         WindowHints `json:"window"`
+}
+
+type Release struct {
+	Version        string    `json:"version"`
+	Visibility     string    `json:"visibility"`
+	RolloutPercent int       `json:"rolloutPercent"`
+	Status         string    `json:"status"`
+	PublishedAt    time.Time `json:"publishedAt"`
+}
+
+type AdminApp struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Summary  string    `json:"summary"`
+	Icon     string    `json:"icon"`
+	Accent   string    `json:"accent"`
+	Enabled  bool      `json:"enabled"`
+	Releases []Release `json:"releases"`
+}
+
+type Service struct {
+	pool      *pgxpool.Pool
+	appsDir   string
+	appOrigin string
+}
+
+func New(pool *pgxpool.Pool, appsDir, appOrigin string) *Service {
+	return &Service{
+		pool:      pool,
+		appsDir:   appsDir,
+		appOrigin: strings.TrimRight(appOrigin, "/"),
+	}
+}
+
+func (s *Service) AppsDir() string {
+	return s.appsDir
+}
+
+func (s *Service) Publish(ctx context.Context, sourceDir, visibility string, rollout int) (Manifest, error) {
+	if visibility == "" {
+		visibility = "admin"
+	}
+	if visibility != "admin" && visibility != "all" {
+		return Manifest{}, fmt.Errorf("%w: visibility must be admin or all", ErrInvalidApp)
+	}
+	if rollout < 0 || rollout > 100 {
+		return Manifest{}, fmt.Errorf("%w: rollout must be between 0 and 100", ErrInvalidApp)
+	}
+
+	manifestPath := filepath.Join(sourceDir, "forge.app.json")
+	raw, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("%w: read manifest: %v", ErrInvalidApp, err)
+	}
+	var manifest Manifest
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		return Manifest{}, fmt.Errorf("%w: parse manifest: %v", ErrInvalidApp, err)
+	}
+	if err := validateManifest(sourceDir, manifest); err != nil {
+		return Manifest{}, err
+	}
+	if reservedIDs[manifest.ID] {
+		return Manifest{}, ErrReservedApp
+	}
+	if manifest.SchemaVersion == 0 {
+		manifest.SchemaVersion = 1
+	}
+	if manifest.Icon == "" {
+		manifest.Icon = "package"
+	}
+	if manifest.Accent == "" {
+		manifest.Accent = "var(--forge-cyan)"
+	}
+	if manifest.Window.DefaultWidth == 0 {
+		manifest.Window = WindowHints{
+			DefaultWidth:   760,
+			DefaultHeight:  520,
+			MinWidth:       420,
+			MinHeight:      280,
+			Resizable:      true,
+			PreferredMode:  "tile",
+			SingleInstance: true,
+		}
+	}
+
+	hash, err := bundleHash(sourceDir)
+	if err != nil {
+		return Manifest{}, err
+	}
+	bundlePath := filepath.Join(manifest.ID, manifest.Version, hash)
+	destination := filepath.Join(s.appsDir, bundlePath)
+	if _, err := os.Stat(destination); errors.Is(err, fs.ErrNotExist) {
+		if err := copyBundle(sourceDir, destination); err != nil {
+			return Manifest{}, err
+		}
+	} else if err != nil {
+		return Manifest{}, fmt.Errorf("check app bundle: %w", err)
+	}
+
+	manifestJSON, err := json.Marshal(manifest)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("encode manifest: %w", err)
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("begin publish: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO apps (id, name, summary, icon, accent)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (id) DO UPDATE SET
+			name = EXCLUDED.name,
+			summary = EXCLUDED.summary,
+			icon = EXCLUDED.icon,
+			accent = EXCLUDED.accent,
+			updated_at = now()
+	`, manifest.ID, manifest.Name, manifest.Summary, manifest.Icon, manifest.Accent); err != nil {
+		return Manifest{}, fmt.Errorf("upsert app: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO app_releases
+			(app_id, version, manifest, bundle_path, bundle_sha256, visibility, rollout_percent, status, published_at)
+		VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, 'published', now())
+		ON CONFLICT (app_id, version) DO UPDATE SET
+			manifest = EXCLUDED.manifest,
+			bundle_path = EXCLUDED.bundle_path,
+			bundle_sha256 = EXCLUDED.bundle_sha256,
+			visibility = EXCLUDED.visibility,
+			rollout_percent = EXCLUDED.rollout_percent,
+			status = 'published',
+			published_at = now()
+	`, manifest.ID, manifest.Version, string(manifestJSON), bundlePath, hash, visibility, rollout); err != nil {
+		return Manifest{}, fmt.Errorf("publish release: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO audit_log (action, subject) VALUES ('app.publish', $1)`, manifest.ID+"@"+manifest.Version); err != nil {
+		return Manifest{}, fmt.Errorf("record publish audit: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Manifest{}, fmt.Errorf("commit publish: %w", err)
+	}
+	return manifest, nil
+}
+
+func (s *Service) ListCatalog(ctx context.Context, session auth.Session) ([]CatalogApp, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT a.id, a.name, a.summary, a.icon, a.accent,
+		       r.version, r.manifest, r.bundle_path, r.visibility, r.rollout_percent
+		FROM apps a
+		JOIN app_releases r ON r.app_id = a.id
+		WHERE a.enabled = true AND r.status = 'published'
+		ORDER BY a.id, r.published_at DESC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list catalog: %w", err)
+	}
+	defer rows.Close()
+
+	seen := make(map[string]bool)
+	apps := make([]CatalogApp, 0)
+	for rows.Next() {
+		var app CatalogApp
+		var manifestJSON []byte
+		var bundlePath string
+		if err := rows.Scan(
+			&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent,
+			&app.Version, &manifestJSON, &bundlePath, &app.Visibility, &app.RolloutPercent,
+		); err != nil {
+			return nil, fmt.Errorf("scan catalog: %w", err)
+		}
+		if seen[app.ID] {
+			continue
+		}
+		if session.Role != "admin" {
+			if app.Visibility != "all" || !rolloutIncludes(session, app.ID, app.RolloutPercent) {
+				continue
+			}
+		}
+		var manifest Manifest
+		if err := json.Unmarshal(manifestJSON, &manifest); err != nil {
+			return nil, fmt.Errorf("parse release manifest: %w", err)
+		}
+		app.Name = manifest.Name
+		app.Icon = manifest.Icon
+		app.Accent = manifest.Accent
+		app.Summary = manifest.Summary
+		if app.Name == "" {
+			app.Name = app.ID
+		}
+		app.Entry = manifest.Entry
+		app.Window = manifest.Window
+		app.AssetBase = s.assetBase(bundlePath)
+		seen[app.ID] = true
+		apps = append(apps, app)
+	}
+	return apps, rows.Err()
+}
+
+func (s *Service) ListAdmin(ctx context.Context) ([]AdminApp, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT a.id, a.name, a.summary, a.icon, a.accent, a.enabled,
+		       r.version, r.visibility, r.rollout_percent, r.status, r.published_at
+		FROM apps a
+		LEFT JOIN app_releases r ON r.app_id = a.id
+		ORDER BY a.id, r.published_at DESC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list admin apps: %w", err)
+	}
+	defer rows.Close()
+	order := make([]string, 0)
+	byID := make(map[string]*AdminApp)
+	for rows.Next() {
+		var app AdminApp
+		var version, visibility, status *string
+		var rollout *int
+		var publishedAt *time.Time
+		if err := rows.Scan(&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent, &app.Enabled,
+			&version, &visibility, &rollout, &status, &publishedAt); err != nil {
+			return nil, fmt.Errorf("scan admin app: %w", err)
+		}
+		existing, ok := byID[app.ID]
+		if !ok {
+			app.Releases = make([]Release, 0)
+			byID[app.ID] = &app
+			order = append(order, app.ID)
+			existing = &app
+		}
+		if version != nil {
+			release := Release{Version: *version}
+			if visibility != nil {
+				release.Visibility = *visibility
+			}
+			if rollout != nil {
+				release.RolloutPercent = *rollout
+			}
+			if status != nil {
+				release.Status = *status
+			}
+			if publishedAt != nil {
+				release.PublishedAt = *publishedAt
+			}
+			existing.Releases = append(existing.Releases, release)
+		}
+	}
+	apps := make([]AdminApp, 0, len(order))
+	for _, id := range order {
+		apps = append(apps, *byID[id])
+	}
+	return apps, rows.Err()
+}
+
+func (s *Service) UpdateRelease(ctx context.Context, actorID, appID, version, visibility string, rollout int, status string) error {
+	if visibility != "admin" && visibility != "all" {
+		return ErrInvalidApp
+	}
+	if rollout < 0 || rollout > 100 {
+		return ErrInvalidApp
+	}
+	if status != "published" && status != "disabled" {
+		return ErrInvalidApp
+	}
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE app_releases
+		SET visibility = $1, rollout_percent = $2, status = $3
+		WHERE app_id = $4 AND version = $5
+	`, visibility, rollout, status, appID, version)
+	if err != nil {
+		return fmt.Errorf("update app release: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrReleaseNotFound
+	}
+	_, _ = s.pool.Exec(ctx, `INSERT INTO audit_log (actor_user_id, action, subject) VALUES (NULLIF($1, '')::uuid, 'admin.app.release', $2)`, actorID, appID+"@"+version)
+	return nil
+}
+
+func (s *Service) SetAppEnabled(ctx context.Context, actorID, appID string, enabled bool) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE apps SET enabled = $1, updated_at = now() WHERE id = $2`, enabled, appID)
+	if err != nil {
+		return fmt.Errorf("update app: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrAppNotFound
+	}
+	_, _ = s.pool.Exec(ctx, `INSERT INTO audit_log (actor_user_id, action, subject) VALUES (NULLIF($1, '')::uuid, 'admin.app.enabled', $2)`, actorID, appID)
+	return nil
+}
+
+func (s *Service) assetBase(bundlePath string) string {
+	return s.appOrigin + "/app-assets/" + strings.ReplaceAll(bundlePath, string(filepath.Separator), "/") + "/"
+}
+
+func validateManifest(sourceDir string, manifest Manifest) error {
+	if !safeID.MatchString(manifest.ID) {
+		return fmt.Errorf("%w: invalid app id", ErrInvalidApp)
+	}
+	if !safeID.MatchString(manifest.Version) {
+		return fmt.Errorf("%w: invalid version", ErrInvalidApp)
+	}
+	if strings.TrimSpace(manifest.Name) == "" {
+		return fmt.Errorf("%w: name is required", ErrInvalidApp)
+	}
+	entry := filepath.Clean(manifest.Entry)
+	if entry == "." || strings.HasPrefix(entry, "..") || filepath.IsAbs(entry) {
+		return fmt.Errorf("%w: invalid entry", ErrInvalidApp)
+	}
+	if _, err := os.Stat(filepath.Join(sourceDir, entry)); err != nil {
+		return fmt.Errorf("%w: entry file is missing", ErrInvalidApp)
+	}
+	return nil
+}
+
+func bundleHash(sourceDir string) (string, error) {
+	var files []string
+	err := filepath.WalkDir(sourceDir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		relative, err := filepath.Rel(sourceDir, path)
+		if err != nil {
+			return err
+		}
+		files = append(files, relative)
+		return nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("walk bundle: %w", err)
+	}
+	sort.Strings(files)
+	hash := sha256.New()
+	for _, file := range files {
+		hash.Write([]byte(file))
+		hash.Write([]byte{0})
+		body, err := os.ReadFile(filepath.Join(sourceDir, file))
+		if err != nil {
+			return "", fmt.Errorf("read %s: %w", file, err)
+		}
+		hash.Write(body)
+		hash.Write([]byte{0})
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func copyBundle(sourceDir, destination string) error {
+	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+		return fmt.Errorf("create apps dir: %w", err)
+	}
+	temp := destination + ".tmp-" + fmt.Sprint(time.Now().UnixNano())
+	if err := os.MkdirAll(temp, 0o755); err != nil {
+		return fmt.Errorf("create temp bundle: %w", err)
+	}
+	defer os.RemoveAll(temp)
+	err := filepath.WalkDir(sourceDir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		relative, err := filepath.Rel(sourceDir, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(temp, relative)
+		if entry.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		source, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer source.Close()
+		destinationFile, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+		if err != nil {
+			return err
+		}
+		defer destinationFile.Close()
+		_, err = io.Copy(destinationFile, source)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("copy bundle: %w", err)
+	}
+	if err := os.Rename(temp, destination); err != nil {
+		return fmt.Errorf("activate bundle: %w", err)
+	}
+	return nil
+}
+
+func rolloutIncludes(session auth.Session, appID string, percent int) bool {
+	if percent >= 100 {
+		return true
+	}
+	if percent <= 0 {
+		return false
+	}
+	key := session.UserID
+	if key == "" {
+		key = session.ID
+	}
+	hash := fnv.New32a()
+	_, _ = hash.Write([]byte(key + ":" + appID))
+	return int(hash.Sum32()%100) < percent
+}
+
+func scanRelease(row pgx.Row) (Release, error) {
+	var release Release
+	err := row.Scan(&release.Version, &release.Visibility, &release.RolloutPercent, &release.Status, &release.PublishedAt)
+	return release, err
+}

@@ -1,0 +1,142 @@
+@import '@forge/design-tokens/tokens.css';
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+}
+
+html {
+	background: var(--forge-bg);
+	color-scheme: dark;
+}
+
+body {
+	overflow: hidden;
+	background-color: var(--forge-bg);
+	color: var(--forge-text);
+	font-family: var(--forge-font-sans);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	line-height: 1.45;
+}
+
+button,
+input,
+textarea,
+select {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	cursor: pointer;
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+	margin: 0;
+}
+
+::selection {
+	background: var(--forge-pink);
+	color: var(--forge-bg);
+}
+
+:focus-visible {
+	outline: none;
+	box-shadow: var(--forge-focus);
+}
+
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+::-webkit-scrollbar-track {
+	background: var(--forge-bg);
+	border-left: 1px solid var(--forge-border);
+}
+
+::-webkit-scrollbar-thumb {
+	background: var(--forge-border);
+	border: 2px solid var(--forge-bg);
+}
+
+::-webkit-scrollbar-thumb:hover {
+	background: var(--forge-pink);
+}
+
+.mono {
+	font-family: var(--forge-font-mono);
+}
+
+.dim {
+	color: var(--forge-text-dim);
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+@keyframes forge-pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.45;
+	}
+}
+
+@keyframes forge-flicker {
+	0%,
+	100% {
+		opacity: 0.8;
+	}
+	45% {
+		opacity: 0.5;
+	}
+	50% {
+		opacity: 0.95;
+	}
+	55% {
+		opacity: 0.62;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
