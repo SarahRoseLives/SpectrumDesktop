@@ -1,8 +1,11 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { Session } from '../api';
+	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import Icon from '../components/Icon.svelte';
 
 	interface Props {
+		store: DesktopStore;
 		windowCount: number;
 		workspace: number;
 		mode: 'tiling' | 'windowed';
@@ -10,39 +13,55 @@
 		onOpen: (appId: string) => void;
 	}
 
-	let { windowCount, workspace, mode, session, onOpen }: Props = $props();
+	let { store, windowCount, workspace, mode, session, onOpen }: Props = $props();
+	let webusb = $state(false);
 
-	let quickApps = $derived([
+	const quickCandidates = [
 		{
-			id: 'settings' as const,
-			label: 'Settings',
-			hint: 'desktop, devices, account',
-			icon: 'sliders' as const,
-			accent: 'var(--forge-cyan)'
+			id: 'spectrum-sdr',
+			label: 'Spectrum SDR',
+			hint: 'live RTL-SDR receiver',
+			icon: 'radio' as const,
+			accent: 'var(--forge-cyan)',
+			needsCatalog: true
 		},
-		...(session.user.role === 'admin'
-			? [
-					{
-						id: 'admin' as const,
-						label: 'Admin',
-						hint: 'users, sessions, releases',
-						icon: 'shield' as const,
-						accent: 'var(--forge-violet)'
-					}
-				]
-			: [])
-	]);
+		{
+			id: 'dedective',
+			label: 'DeDECTive',
+			hint: 'HackRF DECT decoder',
+			icon: 'radio' as const,
+			accent: 'var(--forge-violet)',
+			needsCatalog: true
+		},
+		{
+			id: 'settings',
+			label: 'Settings',
+			hint: 'layout, hardware, account',
+			icon: 'sliders' as const,
+			accent: 'var(--forge-cyan)',
+			needsCatalog: false
+		}
+	];
+
+	let quickApps = $derived(
+		quickCandidates.filter((app) => !app.needsCatalog || store.hasCatalogApp(app.id))
+	);
+	let persistence = $derived(session.mode === 'guest' ? 'temporary guest' : 'saved to account');
+
+	onMount(() => {
+		webusb = Boolean((navigator as unknown as { usb?: unknown }).usb);
+	});
 </script>
 
 <div class="welcome-shell">
 	<div class="welcome">
 		<div class="welcome-main">
 			<div class="mark"><Icon name="wave" size={26} stroke={1.3} /></div>
-			<p class="eyebrow mono">[ workspace mounted ]</p>
-			<h1>The spectrum<br /><span>is open.</span></h1>
+			<p class="eyebrow mono">[ spectrumdesktop / ready ]</p>
+			<h1>Your radio bench,<br /><span>in the browser.</span></h1>
 			<p class="lede">
-				This is SpectrumDesktop: a tiling desktop with Postgres-backed accounts, a hot-published app
-				catalog, and an admin app for managing users, sessions, and releases.
+				Open a live receiver, decode DECT traffic, and arrange the workspace around the way you
+				operate. Your app layout and settings come back with your account.
 			</p>
 
 			<div class="quick-grid">
@@ -57,37 +76,43 @@
 					</button>
 				{/each}
 			</div>
+			<p class="launcher-note mono">more tools are in the SPECTRUM menu above</p>
 		</div>
 
 		<aside class="welcome-side">
 			<div class="side-block">
-				<p class="side-label mono">[ desktop state ]</p>
+				<p class="side-label mono">[ your workspace ]</p>
 				<div class="stat-row"><span>workspace</span><strong>{workspace} / 9</strong></div>
 				<div class="stat-row"><span>windows</span><strong>{windowCount}</strong></div>
 				<div class="stat-row"><span>layout</span><strong class="accent">{mode}</strong></div>
-				<div class="stat-row"><span>session</span><strong>{session.mode}</strong></div>
-				<div class="stat-row"><span>role</span><strong>{session.user.role}</strong></div>
+				<div class="stat-row"><span>saved</span><strong>{persistence}</strong></div>
 			</div>
 
 			<div class="side-block">
-				<p class="side-label mono">[ try this ]</p>
+				<p class="side-label mono">[ hardware ]</p>
+				<div class="status-line mono">
+					<span class:ok={webusb} class:warn={!webusb}>
+						{webusb ? '[ ready ]' : '[ unavailable ]'}
+					</span>
+					WebUSB
+				</div>
+				<div class="hardware-row"><span>RTL-SDR</span><strong>Spectrum SDR</strong></div>
+				<div class="hardware-row"><span>HackRF</span><strong>DeDECTive</strong></div>
+				<p class="side-note">
+					{webusb
+						? 'Connect your radio from inside the app using Chromium or Edge. Settings → Devices checks browser support.'
+						: 'SDR hardware needs Chromium or Edge over HTTPS. Settings → Devices checks browser support.'}
+				</p>
+			</div>
+
+			<div class="side-block">
+				<p class="side-label mono">[ window controls ]</p>
 				<ul class="hints">
 					<li>Drag a titlebar onto another tile to swap.</li>
 					<li>Drag to a tile edge to split.</li>
 					<li>Drag a divider to resize.</li>
 					<li>Use the top-bar toggle to float everything.</li>
 				</ul>
-			</div>
-
-			<div class="side-block status">
-				<p class="side-label mono">[ subsystems ]</p>
-				<div class="status-line mono"><span class="ok">[ ok ]</span> compositor</div>
-				<div class="status-line mono"><span class="ok">[ ok ]</span> postgres auth</div>
-				<div class="status-line mono">
-					<span class="ok">[ ok ]</span>
-					{session.user.role} session
-				</div>
-				<div class="status-line mono"><span class="warn">[ -- ]</span> sdr driver (phase 6)</div>
 			</div>
 		</aside>
 	</div>
@@ -164,6 +189,10 @@
 		max-width: 680px;
 	}
 
+	.quick:last-child:nth-child(odd) {
+		grid-column: 1 / -1;
+	}
+
 	.quick {
 		display: grid;
 		grid-template-columns: 32px 1fr auto;
@@ -222,6 +251,12 @@
 	.quick:hover .quick-arrow {
 		opacity: 1;
 		color: var(--accent);
+	}
+
+	.launcher-note {
+		margin-top: 12px;
+		font-size: 9px;
+		color: var(--forge-text-dim);
 	}
 
 	.welcome-side {
@@ -302,6 +337,28 @@
 
 	.status-line .warn {
 		color: var(--forge-amber);
+	}
+
+	.hardware-row {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 4px 0;
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.hardware-row strong {
+		color: var(--forge-white);
+		font-weight: 500;
+	}
+
+	.side-note {
+		margin-top: 8px;
+		font-size: 9px;
+		line-height: 1.55;
+		color: var(--forge-text-dim);
 	}
 
 	@container (max-width: 760px) {

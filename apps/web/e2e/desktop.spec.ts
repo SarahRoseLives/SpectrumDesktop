@@ -65,6 +65,30 @@ test('guest entry starts a timed demo session', async ({ page }) => {
 	await expect(page.locator('.guest-clock')).toHaveText(/\d{2}:\d{2}/);
 });
 
+test('welcome is customer-facing and launches radio apps', async ({ page }) => {
+	await enterAsGuest(page);
+	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
+
+	await expect(welcome.getByRole('heading', { name: /your radio bench/i })).toBeVisible();
+	await expect(welcome.locator('.quick', { hasText: 'DeDECTive' })).toBeVisible({
+		timeout: 15000
+	});
+	await expect(welcome.locator('.quick', { hasText: 'Settings' })).toBeVisible();
+	await expect(welcome.locator('.quick', { hasText: 'Admin' })).toHaveCount(0);
+	await expect(welcome).not.toContainText(/postgres|hot-published|phase 6|subsystems/i);
+	await expect(welcome).not.toContainText(/\badmin\b/i);
+
+	await windowByTitle(page, 'Settings').locator('.window-action.close').click();
+	await welcome.locator('.quick', { hasText: 'DeDECTive' }).click();
+	const dect = windowByTitle(page, 'DeDECTive');
+	await expect(dect).toBeVisible();
+	await expect(
+		dect.frameLocator('iframe').getByRole('heading', { name: /narrowband dect probe/i })
+	).toBeVisible({
+		timeout: 15000
+	});
+});
+
 test('account signup, logout, and login', async ({ page }) => {
 	const email = `playwright-${Date.now()}-${Math.random().toString(36).slice(2)}@forge.local`;
 	const password = 'forge-demo-password';

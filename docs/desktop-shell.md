@@ -131,6 +131,12 @@ Closing a tiled window collapses its split and promotes its sibling.
 
 The login screen no longer shows a local `sarah@spectrum` host prompt. It reports the browser capabilities that matter before entry: WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer, with a ready/limited summary.
 
+## Welcome app
+
+The Welcome window is customer-facing. It explains the live radio workflow and provides quick launches for Spectrum SDR, DeDECTive, and Settings. Catalog apps appear only when the account can see them; admins reach the Admin app through the SPECTRUM launcher, not from Welcome.
+
+The right rail shows the active workspace, layout, and whether the layout is saved or a temporary guest workspace. It also reports WebUSB readiness, maps RTL-SDR to Spectrum SDR and HackRF to DeDECTive, and keeps the tiling/floating gesture tips. Welcome does not expose database, catalog-publishing, session-role, or internal subsystem details.
+
 ## First-login onboarding
 
 New account sessions without a completed preference record get a three-step setup overlay before using the desktop:

@@ -40,10 +40,10 @@ Last updated: 2026-11-27
 - App frames now use a revised asset path (`/app-assets/_v2/...`) to bypass browser-cached responses from the duplicate-CORP era, and app HTML is served with `Cache-Control: no-cache`. Customer sessions load DeDECTive and Spectrum SDR from both `www.spectrumdesktop.com` and the `:8443` fallback.
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is available for encrypted email credentials and test sends; Resend credentials are not configured yet.
-- Production release marker `spectrum-20261127-16` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, daily guest quota, 15-second catalog polling, app-update notifications, the new tower emblem, login capability checks, and cross-workspace app persistence are deployed.
+- Production release marker `spectrum-20261127-19` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, daily guest quota, 15-second catalog polling, app-update notifications, the new tower emblem, login capability checks, cross-workspace app persistence, and the customer-facing Welcome app are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 11 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: create a new production invitation and validate invite signup, onboarding, and SEO preview; then sync the demo customer from Stripe and validate its billing flow. The customer confirmed that app iframe loading is fixed on release 16.
+- Playwright is 16 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
+- Immediate next step: create a new production invitation and validate invite signup, onboarding, and SEO preview; then sync the demo customer from Stripe and validate its billing flow. The customer confirmed that app iframe loading is fixed on release 16. The customer-facing Welcome screen is live in release 19.
 
 ## What was completed
 
@@ -273,6 +273,16 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Release 19: customer-facing Welcome app
+
+- Replaced the Welcome copy that described Postgres auth, the hot-published catalog, and the admin app with a live-radio quick start.
+- Added quick launches for Spectrum SDR, DeDECTive, and Settings. Catalog apps appear only when the account can see them; Settings spans the second row when all three are present.
+- Removed the Admin quick-launch card. Admins still open Admin from the SPECTRUM launcher.
+- Replaced the right rail with workspace/layout persistence, WebUSB readiness, hardware-to-app mapping, and window-control tips. Removed role, session, subsystem, and phase labels.
+- Added a Playwright Welcome test covering customer-facing copy, no Admin card, no backend terminology, and launching DeDECTive.
+- Deployed intermediate releases 17 and 18, then release 19 with the final card layout; green is active and blue is retained.
+- Verified production with a customer session: Spectrum SDR, DeDECTive, and Settings appear; Admin is absent; Spectrum SDR loads its Live receiver frame.
 
 ### 2026-11-27 - Release 16: cache-busted app frames
 

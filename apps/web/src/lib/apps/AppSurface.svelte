@@ -23,6 +23,7 @@
 
 {#if appId === 'welcome'}
 	<WelcomeApp
+		{store}
 		windowCount={store.windows.length}
 		workspace={store.activeWorkspace}
 		mode={store.mode}
