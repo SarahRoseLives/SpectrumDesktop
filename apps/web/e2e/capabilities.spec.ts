@@ -23,3 +23,25 @@ test('capability probe reports the core APIs', async ({ page }) => {
 		{ timeout: 10_000 }
 	);
 });
+
+test('PWA manifest, icons, and service worker are served', async ({ request }) => {
+	const manifest = await request.get('/manifest.webmanifest');
+	expect(manifest.ok()).toBe(true);
+	const body = (await manifest.json()) as {
+		name: string;
+		display: string;
+		icons: Array<{ src: string; sizes: string }>;
+	};
+	expect(body.name).toBe('SpectrumDesktop');
+	expect(body.display).toBe('standalone');
+	expect(body.icons).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ src: '/icon-192.png', sizes: '192x192' }),
+			expect.objectContaining({ src: '/icon-512.png', sizes: '512x512' })
+		])
+	);
+	for (const icon of body.icons) {
+		expect((await request.get(icon.src)).ok()).toBe(true);
+	}
+	expect((await request.get('/sw.js')).ok()).toBe(true);
+});

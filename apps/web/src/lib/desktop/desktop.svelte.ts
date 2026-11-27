@@ -219,6 +219,7 @@ export class DesktopStore {
 	catalogApps = $state<CatalogApp[]>([]);
 	gap = $state(DEFAULT_GAP);
 	private zCounter = 10;
+	private staticWindowZLimit = 500;
 
 	allApps = $derived<AppDefinition[]>([
 		...APP_LIST,
@@ -366,8 +367,19 @@ export class DesktopStore {
 		const ws = this.workspace;
 		const window = ws.windows.find((win) => win.id === id);
 		if (!window) return;
+		if (this.zCounter >= this.staticWindowZLimit) this.normalizeZOrder();
 		ws.activeWindowId = id;
 		window.z = ++this.zCounter;
+	}
+
+	private normalizeZOrder() {
+		const windows = this.workspaces
+			.flatMap((workspace) => workspace.windows)
+			.sort((a, b) => a.z - b.z);
+		windows.forEach((window, index) => {
+			window.z = index + 1;
+		});
+		this.zCounter = windows.length;
 	}
 
 	closeWindow(id: string) {
@@ -480,9 +492,15 @@ export class DesktopStore {
 			source.activeWindowId = source.windows[0]?.id ?? null;
 		}
 		target.windows.push(window);
-		target.tree = insertMasterStack(target.tree, windowId, target.activeWindowId);
+		if (target.mode === 'tiling' && !window.float && !window.maximized) {
+			target.tree = insertMasterStack(target.tree, windowId, target.activeWindowId);
+		} else if (target.mode === 'windowed') {
+			window.float = true;
+			window.floating = clampRect(window.floating, this.bounds);
+		}
 		target.activeWindowId = windowId;
 		this.activeWorkspace = workspaceId;
+		this.focusWindow(windowId);
 	}
 
 	resizeDivider(nodeId: string, ratio: number) {

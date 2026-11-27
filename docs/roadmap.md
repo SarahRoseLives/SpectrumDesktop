@@ -123,8 +123,8 @@ Goal: the desktop exists and feels like the SpectrumDesktop identity.
 - [x] Add 1-9 workspaces with independent state.
 - [x] Add window chrome, launcher/start menu, and notifications.
 - [x] Remove mock apps and inert settings; ship only real console, admin, settings, and update notifications.
-- [ ] Add settings shell, themes, wallpaper, and lock/logout. Settings and wallpaper exist; lock is not implemented.
-- [ ] Add PWA installation and service-worker shell caching.
+- [x] Add settings shell, themes, wallpaper, and lock/logout.
+- [ ] Add PWA offline shell caching. Manifest, icons, installability, and a no-cache service worker are implemented.
 - [ ] Add keyboard focus management, ARIA roles, and reduced-motion support.
 - [ ] Add responsive single-column fallback for narrow screens.
 - [x] Add Playwright smoke tests for boot, login, guest, and desktop.
@@ -144,7 +144,7 @@ Goal: a mouse-driven tiling desktop with a global floating mode.
 - [x] Implement the pure TypeScript layout tree and commands.
 - [x] Implement dynamic split tree with a master-stack preset.
 - [x] Implement tiling titlebar drag for swap and drag-out-to-float.
-- [ ] Implement tiling titlebar drag for split drops and move-to-workspace drops.
+- [x] Implement tiling titlebar drag for split drops and move-to-workspace drops.
 - [x] Implement divider drag with minimum-size clamping. Divider double-click reset is pending.
 - [x] Implement floating move, resize, z-order, and maximize; apps cannot be minimized.
 - [ ] Add floating edge snapping.

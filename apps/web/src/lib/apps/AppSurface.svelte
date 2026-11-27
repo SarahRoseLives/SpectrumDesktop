@@ -21,35 +21,46 @@
 	let dynamicApp = $derived(store.catalogApps.find((app) => app.id === appId) ?? null);
 </script>
 
-{#if appId === 'welcome'}
-	<WelcomeApp
-		{store}
-		windowCount={store.windows.length}
-		workspace={store.activeWorkspace}
-		mode={store.mode}
-		{session}
-		{onOpen}
-	/>
-{:else if appId === 'admin'}
-	<AdminApp {session} {store} {onOpen} />
-{:else if appId === 'stripe'}
-	<StripeApp {session} />
-{:else if appId === 'email'}
-	<EmailApp {session} />
-{:else if appId === 'settings'}
-	<SettingsApp {store} {session} {onOpen} />
-{:else if appId === 'rtltest'}
-	<RtlTestApp />
-{:else if appId === 'hackrftest'}
-	<HackrfTestApp />
-{:else if dynamicApp}
-	<DynamicApp app={dynamicApp} {session} />
-{:else}
-	<div class="missing">
-		<p class="mono">[ app unavailable ]</p>
-		<span>This catalog entry is no longer visible to this account.</span>
-	</div>
-{/if}
+<svelte:boundary onerror={(error) => console.error(`app ${appId} failed`, error)}>
+	{#if appId === 'welcome'}
+		<WelcomeApp
+			{store}
+			windowCount={store.windows.length}
+			workspace={store.activeWorkspace}
+			mode={store.mode}
+			{session}
+			{onOpen}
+		/>
+	{:else if appId === 'admin'}
+		<AdminApp {session} {store} {onOpen} />
+	{:else if appId === 'stripe'}
+		<StripeApp {session} />
+	{:else if appId === 'email'}
+		<EmailApp {session} />
+	{:else if appId === 'settings'}
+		<SettingsApp {store} {session} {onOpen} />
+	{:else if appId === 'rtltest'}
+		<RtlTestApp />
+	{:else if appId === 'hackrftest'}
+		<HackrfTestApp />
+	{:else if dynamicApp}
+		<DynamicApp app={dynamicApp} {session} />
+	{:else}
+		<div class="missing">
+			<p class="mono">[ app unavailable ]</p>
+			<span>This catalog entry is no longer visible to this account.</span>
+		</div>
+	{/if}
+
+	{#snippet failed(error, reset)}
+		<div class="crashed">
+			<p class="mono">[ app crashed ]</p>
+			<strong>{appId} stopped unexpectedly.</strong>
+			<span>{error instanceof Error ? error.message : String(error)}</span>
+			<button class="mono" onclick={reset}>[ reload app ]</button>
+		</div>
+	{/snippet}
+</svelte:boundary>
 
 <style>
 	.missing {
@@ -67,5 +78,34 @@
 		font-family: var(--forge-font-mono);
 		color: var(--forge-amber);
 		font-size: 10px;
+	}
+
+	.crashed {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		height: 100%;
+		padding: 24px;
+		text-align: center;
+		background: var(--forge-pane);
+		color: var(--forge-text-dim);
+		font-size: 11px;
+	}
+
+	.crashed strong {
+		color: var(--forge-white);
+		font-size: 13px;
+		font-weight: 500;
+	}
+
+	.crashed button {
+		margin-top: 6px;
+		padding: 7px 9px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-cyan);
+		font-size: 9px;
 	}
 </style>

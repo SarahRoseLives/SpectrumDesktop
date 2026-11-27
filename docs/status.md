@@ -41,10 +41,10 @@ Last updated: 2026-11-27
 - App frames now use a revised asset path (`/app-assets/_v2/...`) to bypass browser-cached responses from the duplicate-CORP era, and app HTML is served with `Cache-Control: no-cache`. Customer sessions load DeDECTive and Spectrum SDR from both `www.spectrumdesktop.com` and the `:8443` fallback.
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials; verification and reset emails use it.
-- Production release marker `spectrum-20261127-23` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, daily guest quota, 15-second catalog polling, app-update notifications, cross-workspace app persistence, the customer-facing Welcome app, real boot diagnostics, and the app candidate workflow are deployed.
+- Production release marker `spectrum-20261127-24` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, daily guest quota, 15-second catalog polling, app-update notifications, cross-workspace app persistence, the customer-facing Welcome app, real boot diagnostics, the app candidate workflow, a password-verified lock screen, drag-to-workspace, per-app error boundaries, and PWA installability are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 20 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, boot diagnostics, and app candidates are live in release 23.
+- Playwright is 23 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, and desktop-layout tests pass against Postgres.
+- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Lock screen, PWA installability, drag-to-workspace, error boundaries, account recovery, app candidates, and boot diagnostics are live in release 24.
 
 ## What was completed
 
@@ -152,7 +152,7 @@ Last updated: 2026-11-27
 
 ## In progress
 
-- Passkeys/MFA, a full plans/entitlements matrix, automatic dunning, and legal pages remain open. Email verification, password reset, and device management are deployed.
+- Passkeys/MFA, a full plans/entitlements matrix, and automatic dunning remain open. Email verification, password reset, device management, and legal pages are deployed.
 - The blue/green Compose stack has not been run end-to-end in this environment because Docker bridge networking is unavailable. Images build, Compose config validates, the Caddyfile validates, and the scripts pass syntax checks; validate deploy and rollback on the VPS or a bridge-capable host.
 - Account-scoped files and general settings sync are still Phase 4 work. Desktop layout persistence is implemented.
 - DeviceBroker core is implemented for trusted shell apps, and the dynamic-app MessagePort IQ bridge is built. DeDECTive HackRF permission prompting and IQ streaming are hardware-validated; live packet/voice decode still depends on the test signal.
@@ -162,7 +162,7 @@ Last updated: 2026-11-27
 - VFS and Files are not built; the fake Files app was removed.
 - Marketing product/blog/page content admin is not built. App catalog publishing is live.
 - Local disk layout, CI, staging, and an executed backup restore drill are still pending. Logical backup/restore scripts exist; blue/green deploy and rollback are validated on the VPS. Legal copy is live and should receive counsel review.
-- PWA behavior, full accessibility audit, visual regression, and broader SDR hardware coverage are pending.
+- PWA offline shell caching, full accessibility audit, visual regression, and broader SDR hardware coverage are pending.
 - WebGPU still needs a normal, non-headless Chromium check.
 
 ## Next actions
@@ -227,7 +227,7 @@ FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
-pnpm deploy spectrum-20261127-23
+pnpm deploy spectrum-20261127-24
 sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/backup.sh'
 curl -fsS https://spectrumdesktop.com/api/v1/health
 curl -fsS https://spectrumdesktop.com/
@@ -237,7 +237,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 20 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-23` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 23 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-24` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -273,6 +273,18 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Release 24: desktop hardening and PWA
+
+- Unified tiled gap handling across rendering, dividers, drop targets, and divider dragging.
+- Moved windows into a dedicated stacking layer and normalized high z-order values so windows cannot cover dividers, drag shields, menus, or the top bar.
+- Removed unsupported keyboard shortcut hints from the launcher and docs.
+- Implemented drag-to-workspace using the existing `moveToWorkspace`, including floating-window handling and workspace drop highlighting.
+- Added per-app Svelte error boundaries with a reload action.
+- Added a lock screen that verifies the account password through `POST /api/v1/account/unlock`; guests cannot lock.
+- Added a PWA manifest, 192/512 icons, Apple touch icon, and installability service worker. Offline shell caching is still pending.
+- Deployed `spectrum-20261127-24`; blue is active and green is retained for rollback.
+- Verified production: manifest/icons/service worker serve, service worker registers, drag-to-workspace moves an app, lock rejects a wrong password, and boot reports release `20261127-24`.
 
 ### 2026-11-27 - Release 23: real boot diagnostics and app candidates
 

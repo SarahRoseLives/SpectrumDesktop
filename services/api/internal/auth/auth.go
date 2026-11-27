@@ -877,6 +877,21 @@ func (s *Service) SetReleaseVersion(ctx context.Context, actorID, version string
 }
 
 var ErrCurrentPassword = errors.New("current password is incorrect")
+var ErrInvalidPassword = errors.New("password is incorrect")
+
+func (s *Service) VerifyPassword(ctx context.Context, userID, password string) error {
+	var passwordHash string
+	if err := s.pool.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1::uuid`, userID).Scan(&passwordHash); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrUserNotFound
+		}
+		return fmt.Errorf("find unlock user: %w", err)
+	}
+	if !s.hasher.Verify(password, passwordHash) {
+		return ErrInvalidPassword
+	}
+	return nil
+}
 
 func (s *Service) ChangePassword(ctx context.Context, userID, currentPassword, newPassword, currentSessionID string) error {
 	if len(newPassword) < minPasswordLength {

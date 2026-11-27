@@ -24,6 +24,7 @@
 	import WindowFrame from './WindowFrame.svelte';
 	import AppSurface from '../apps/AppSurface.svelte';
 	import OnboardingWizard from './OnboardingWizard.svelte';
+	import LockScreen from './LockScreen.svelte';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -57,6 +58,7 @@
 	let previousCatalog = new Map<string, CatalogApp>();
 	let catalogLoaded = false;
 	let onboarding = $state(false);
+	let locked = $state(false);
 
 	type DragState =
 		| {
@@ -96,6 +98,7 @@
 
 	let drag = $state<DragState | null>(null);
 	let ghost = $state<Ghost | null>(null);
+	let dragWorkspaceTarget = $state<number | null>(null);
 
 	let allWindowItems = $derived.by(() => {
 		const items: Array<{
@@ -114,7 +117,7 @@
 			const tiled =
 				workspace.mode === 'windowed'
 					? new Map<string, Rect>()
-					: new SvelteMap(collectRects(workspace.tree, store.bounds, 8));
+					: new SvelteMap(collectRects(workspace.tree, store.bounds, store.gap));
 			for (const win of workspace.windows) {
 				let rect: Rect | undefined;
 				if (win.maximized) {
@@ -336,6 +339,7 @@
 		if (!win || win.maximized) return;
 		event.preventDefault();
 		store.focusWindow(id);
+		dragWorkspaceTarget = null;
 		if (store.mode === 'windowed' || win.float) {
 			drag = {
 				kind: 'float',
@@ -378,6 +382,13 @@
 		drag = { kind: 'divider', divider };
 	}
 
+	function workspaceFromPoint(clientX: number, clientY: number): number | null {
+		const element = document.elementFromPoint(clientX, clientY);
+		const button = element?.closest<HTMLElement>('[data-workspace-id]');
+		const id = Number(button?.dataset.workspaceId);
+		return Number.isInteger(id) && id >= 1 && id <= 9 ? id : null;
+	}
+
 	function dividerBox(divider: Divider) {
 		const gap = store.gap;
 		if (divider.orientation === 'horizontal') {
@@ -418,6 +429,9 @@
 
 	function onPointerMove(event: PointerEvent) {
 		if (!drag) return;
+		if (drag.kind === 'tile' || drag.kind === 'float') {
+			dragWorkspaceTarget = workspaceFromPoint(event.clientX, event.clientY);
+		}
 		if (drag.kind === 'float') {
 			const dx = event.clientX - drag.startX;
 			const dy = event.clientY - drag.startY;
@@ -460,7 +474,7 @@
 				event.clientY,
 				bounds?.left ?? 0,
 				bounds?.top ?? 0,
-				8
+				store.gap
 			);
 			store.resizeDivider(drag.divider.nodeId, ratio);
 			return;
@@ -483,9 +497,19 @@
 		}
 	}
 
-	function onPointerUp() {
+	function onPointerUp(event: PointerEvent) {
 		if (!drag) return;
 		const current = drag;
+		const targetWorkspace = workspaceFromPoint(event.clientX, event.clientY);
+		if ((current.kind === 'tile' || current.kind === 'float') && targetWorkspace !== null) {
+			if (targetWorkspace !== store.activeWorkspace) {
+				store.moveToWorkspace(current.id, targetWorkspace);
+			}
+			drag = null;
+			ghost = null;
+			dragWorkspaceTarget = null;
+			return;
+		}
 		if (current.kind === 'tile' && current.moved) {
 			if (ghost) {
 				store.moveToEdge(current.id, ghost.targetId, ghost.edge);
@@ -496,11 +520,13 @@
 		}
 		drag = null;
 		ghost = null;
+		dragWorkspaceTarget = null;
 	}
 
 	function cancelDrag() {
 		drag = null;
 		ghost = null;
+		dragWorkspaceTarget = null;
 	}
 
 	function openApp(appId: string) {
@@ -523,6 +549,8 @@
 		{releaseVersion}
 		{catalogUpdate}
 		{layoutStatus}
+		{dragWorkspaceTarget}
+		onLock={() => (locked = true)}
 		onRestart={restart}
 		{onLogout}
 		{onExpire}
@@ -561,28 +589,30 @@
 			</div>
 		{/if}
 
-		{#each allWindowItems as item (item.win.id)}
-			{@const rect = windowRects.get(item.win.id)}
-			{#if rect}
-				<WindowFrame
-					window={item.win}
-					{rect}
-					active={item.workspace.id === store.activeWorkspace &&
-						store.activeWindowId === item.win.id}
-					dragging={draggingId === item.win.id}
-					hidden={item.workspace.id !== store.activeWorkspace}
-					mode={item.workspace.mode}
-					onFocus={(id: string) => store.focusWindow(id)}
-					onClose={(id: string) => store.closeWindow(id)}
-					onMaximize={(id: string) => store.toggleMaximize(id)}
-					onFloat={(id: string) => store.toggleFloat(id)}
-					onTitlePointerDown={startTitleDrag}
-					onResizePointerDown={startResize}
-				>
-					<AppSurface appId={item.win.appId} {store} {session} onOpen={openApp} />
-				</WindowFrame>
-			{/if}
-		{/each}
+		<div class="windows-layer">
+			{#each allWindowItems as item (item.win.id)}
+				{@const rect = windowRects.get(item.win.id)}
+				{#if rect}
+					<WindowFrame
+						window={item.win}
+						{rect}
+						active={item.workspace.id === store.activeWorkspace &&
+							store.activeWindowId === item.win.id}
+						dragging={draggingId === item.win.id}
+						hidden={item.workspace.id !== store.activeWorkspace}
+						mode={item.workspace.mode}
+						onFocus={(id: string) => store.focusWindow(id)}
+						onClose={(id: string) => store.closeWindow(id)}
+						onMaximize={(id: string) => store.toggleMaximize(id)}
+						onFloat={(id: string) => store.toggleFloat(id)}
+						onTitlePointerDown={startTitleDrag}
+						onResizePointerDown={startResize}
+					>
+						<AppSurface appId={item.win.appId} {store} {session} onOpen={openApp} />
+					</WindowFrame>
+				{/if}
+			{/each}
+		</div>
 
 		{#if store.mode === 'tiling'}
 			{#each store.dividers as divider (divider.nodeId)}
@@ -636,6 +666,9 @@
 
 		{#if onboarding}
 			<OnboardingWizard {store} {session} onComplete={completeOnboarding} />
+		{/if}
+		{#if locked}
+			<LockScreen {session} onUnlock={() => (locked = false)} {onLogout} />
 		{/if}
 
 		{#if updateAvailable}
@@ -818,6 +851,17 @@
 		font-size: 9px;
 		font-weight: 500;
 		color: var(--forge-text);
+	}
+
+	.windows-layer {
+		position: absolute;
+		inset: 0;
+		z-index: 10;
+		pointer-events: none;
+	}
+
+	.windows-layer :global(.window) {
+		pointer-events: auto;
 	}
 
 	.divider {

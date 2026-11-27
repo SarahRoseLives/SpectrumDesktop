@@ -12,6 +12,8 @@
 		releaseVersion: string;
 		catalogUpdate: { name: string; version: string } | null;
 		layoutStatus: 'loading' | 'saving' | 'saved' | 'error' | 'guest';
+		dragWorkspaceTarget: number | null;
+		onLock: () => void;
 		onRestart: () => void;
 		onLogout: () => void;
 		onExpire: () => void;
@@ -25,6 +27,8 @@
 		releaseVersion,
 		catalogUpdate,
 		layoutStatus,
+		dragWorkspaceTarget,
+		onLock,
 		onRestart,
 		onLogout,
 		onExpire
@@ -138,7 +142,9 @@
 				<button
 					class:active={store.activeWorkspace === id}
 					class:has-windows={store.workspaceWindowCount(id) > 0}
+					class:drop-target={dragWorkspaceTarget === id}
 					class="workspace"
+					data-workspace-id={id}
 					onclick={() => store.setWorkspace(id)}
 					aria-current={store.activeWorkspace === id ? 'page' : undefined}
 					title={`Workspace ${id}`}
@@ -221,8 +227,8 @@
 			{/each}
 		</div>
 		<div class="panel-foot mono">
-			<span>1-9 switch workspace</span>
-			<span>ctrl+alt+f float</span>
+			<span>drag titlebar to a workspace</span>
+			<span>SPECTRUM opens apps</span>
 		</div>
 	</section>
 {/if}
@@ -256,6 +262,17 @@
 				{layoutLabel}
 			</span>
 		</div>
+		{#if session.mode === 'account'}
+			<button
+				class="menu-item mono"
+				onclick={() => {
+					closeMenus();
+					onLock();
+				}}
+			>
+				<Icon name="lock" size={13} /> lock desktop
+			</button>
+		{/if}
 		<button
 			class="menu-item mono"
 			onclick={() => {

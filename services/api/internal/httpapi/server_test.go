@@ -444,6 +444,10 @@ func (f *fakeAuth) ChangePassword(context.Context, string, string, string, strin
 	return f.err
 }
 
+func (f *fakeAuth) VerifyPassword(context.Context, string, string) error {
+	return f.err
+}
+
 func TestAdminRequiresAdminRole(t *testing.T) {
 	fake := newFakeAuth()
 	fake.session.Role = "member"

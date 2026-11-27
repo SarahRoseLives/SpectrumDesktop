@@ -52,6 +52,7 @@ type AuthService interface {
 	ReleaseVersion(ctx context.Context) (string, time.Time, error)
 	SetReleaseVersion(ctx context.Context, actorID, version string) (string, time.Time, error)
 	ChangePassword(ctx context.Context, userID, currentPassword, newPassword, currentSessionID string) error
+	VerifyPassword(ctx context.Context, userID, password string) error
 	CreateSessionForUser(ctx context.Context, userID, ip, userAgent string) (auth.Session, string, error)
 	CreateInvite(ctx context.Context, actorID string, ttl time.Duration) (auth.CreateInviteResult, error)
 	ListInvites(ctx context.Context, limit int) ([]auth.Invite, error)
@@ -198,6 +199,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/email/verify", s.handleVerifyEmail)
 	mux.HandleFunc("POST /api/v1/account/email/verification", s.handleResendEmailVerification)
 	mux.HandleFunc("POST /api/v1/account/password", s.handleChangePassword)
+	mux.HandleFunc("POST /api/v1/account/unlock", s.handleUnlock)
 	mux.HandleFunc("GET /api/v1/account/sessions", s.handleAccountSessions)
 	mux.HandleFunc("DELETE /api/v1/account/sessions/{id}", s.handleRevokeAccountSession)
 	mux.HandleFunc("POST /api/v1/account/sessions/revoke-others", s.handleRevokeOtherAccountSessions)
@@ -636,6 +638,36 @@ func (s *Server) sendPasswordResetEmail(ctx context.Context, token, recipient st
 	link := s.cfg.PublicOrigin + "/reset?token=" + url.QueryEscape(token)
 	text := "Reset your SpectrumDesktop password:\n\n" + link + "\n\nThis link expires in one hour. If you did not request this, you can ignore this email."
 	return s.email.Send(ctx, recipient, "Reset your SpectrumDesktop password", text)
+}
+
+func (s *Server) handleUnlock(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	if !s.loginLimit.Allow(s.clientIP(r)) {
+		writeError(w, http.StatusTooManyRequests, "too many unlock attempts")
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := s.auth.VerifyPassword(r.Context(), session.UserID, req.Password); err != nil {
+		switch {
+		case errors.Is(err, auth.ErrInvalidPassword):
+			writeError(w, http.StatusForbidden, "password is incorrect")
+		case errors.Is(err, auth.ErrUserNotFound):
+			writeError(w, http.StatusUnauthorized, "session is not valid")
+		default:
+			slog.Error("unlock failed", "error", err)
+			writeError(w, http.StatusInternalServerError, "could not verify password")
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *Server) handleAccountPreferences(w http.ResponseWriter, r *http.Request) {

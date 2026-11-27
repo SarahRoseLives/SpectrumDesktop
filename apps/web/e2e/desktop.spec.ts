@@ -120,6 +120,21 @@ test('settings lists and revokes account sessions', async ({ page }) => {
 	await expect(settings.getByText('[ this device ]')).toBeVisible();
 });
 
+test('account desktop locks and unlocks with the password', async ({ page }) => {
+	await signupAccount(page);
+	await page.locator('.user-button').click();
+	await page.getByRole('button', { name: /lock desktop/i }).click();
+	await expect(page.locator('.lock-screen')).toBeVisible();
+
+	await page.locator('.lock-field input').fill('wrong-password');
+	await page.getByRole('button', { name: /unlock desktop/i }).click();
+	await expect(page.locator('.lock-error')).toContainText(/incorrect/i);
+
+	await page.locator('.lock-field input').fill('forge-demo-password');
+	await page.getByRole('button', { name: /unlock desktop/i }).click();
+	await expect(page.locator('.lock-screen')).toHaveCount(0);
+});
+
 test('account signup, logout, and login', async ({ page }) => {
 	const email = `playwright-${Date.now()}-${Math.random().toString(36).slice(2)}@forge.local`;
 	const password = 'forge-demo-password';
@@ -241,6 +256,29 @@ test('dragging a titlebar swaps two tiled windows', async ({ page }) => {
 
 	await expect.poll(async () => (await terminal.boundingBox())?.x ?? 9999).toBeLessThan(500);
 	await expect.poll(async () => (await welcome.boundingBox())?.x ?? 0).toBeGreaterThan(700);
+});
+
+test('dragging a titlebar to a workspace moves the window', async ({ page }) => {
+	await enterAsGuest(page);
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'RTL Test' }).click();
+	const terminal = windowByTitle(page, 'RTL Test');
+	const start = await terminal.locator('.titlebar').boundingBox();
+	const workspace = page.locator('nav.workspaces button').nth(1);
+	const target = await workspace.boundingBox();
+	expect(start).not.toBeNull();
+	expect(target).not.toBeNull();
+	if (!start || !target) return;
+
+	await page.mouse.move(start.x + 80, start.y + 15);
+	await page.mouse.down();
+	await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {
+		steps: 12
+	});
+	await expect(workspace).toHaveClass(/drop-target/);
+	await page.mouse.up();
+	await expect(page.locator('.workspace.active')).toHaveText('2');
+	await expect(windowByTitle(page, 'RTL Test')).toBeVisible();
 });
 
 test('divider drag resizes the master tile', async ({ page }) => {

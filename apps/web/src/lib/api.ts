@@ -565,6 +565,16 @@ export async function revokeOtherAccountSessions(): Promise<number> {
 	return body.revoked;
 }
 
+export async function unlockSession(password: string): Promise<void> {
+	const response = await fetch('/api/v1/account/unlock', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ password })
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
 	const response = await fetch('/api/v1/account/password', {
 		method: 'POST',

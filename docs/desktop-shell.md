@@ -104,12 +104,24 @@ Mouse behavior:
 - Drag a tiled titlebar onto another tile's center to swap.
 - Drag onto a tile edge to create a split.
 - Drag outside the tiling area to float the window.
-- Drag onto a workspace number to move the window.
-- Drag a divider to resize adjacent tiles; double-click to reset.
+- Drag onto a workspace number to move the window; the target workspace highlights during the drag.
+- Drag a divider to resize adjacent tiles. The configured gap is the single source for layout, divider geometry, drop targets, and divider dragging.
 - Show a ghost preview of the target split or swap.
 - Use a transparent overlay over app iframes during drag/resize so iframes do not steal pointer events.
 
 Closing a tiled window collapses its split and promotes its sibling.
+
+## Stacking
+
+Windows render in a dedicated window layer below shell overlays. The window layer normalizes its internal z-order before the counter grows too large, so windows cannot cover dividers, drag shields, menus, or the top bar.
+
+## Lock screen
+
+Account sessions can lock the desktop from the account menu. The lock overlay covers the shell and verifies the password through `POST /api/v1/account/unlock`; guests cannot lock. The lock is a privacy/UX barrier, not a substitute for signing out on a shared machine. A successful unlock resumes the existing session.
+
+## PWA installability
+
+The shell serves a web app manifest, 192/512 icons, Apple touch icon, and a service worker. The service worker has no fetch cache, so app updates are not held back by stale shell assets. Offline shell caching remains future work.
 
 ## Windowed mode
 
@@ -126,7 +138,7 @@ Closing a tiled window collapses its split and promotes its sibling.
 
 - Nine workspaces, numbered 1-9, matching the site's top bar.
 - Independent layout trees and mode state per workspace.
-- Switch by click, keyboard, or moving a window to a workspace number.
+- Switch by click, or drag a titlebar onto a workspace number.
 - Empty workspace shows a launcher and recent apps.
 - Guest layouts are ephemeral; paid layouts persist.
 
@@ -165,13 +177,13 @@ Reset-layout command restores the default master-stack layout. App storage is na
 
 ## Keyboard and accessibility
 
-- Browser-safe chords such as `Ctrl+Alt+Arrow`, `Ctrl+Alt+1..9`, and `Ctrl+Alt+F`.
-- Meta/Super shortcuts are optional because browser and OS interception is unreliable.
-- Full keyboard focus management across windows and dialogs.
+- Pointer is primary. Window-management keyboard shortcuts are not implemented and are not advertised in the shell.
+- Login, onboarding, lock, and text-entry forms support normal browser keyboard behavior.
 - ARIA roles for windows, dialogs, menus, and notifications.
 - Focus rings are visible and themed.
 - Reduced motion and high-contrast support.
-- Pointer is primary, keyboard is a complete alternative.
+- Per-app error boundaries show a reload action instead of blanking the shell.
+- Keyboard-first window management remains future work.
 
 ## Responsive behavior
 

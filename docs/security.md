@@ -51,7 +51,7 @@ App origin:
 - Email verification and self-serve password reset use one-time hashed tokens with expiry. Password reset and password change revoke sessions; the current session survives a password change but not a reset.
 - Admin support can suspend accounts, revoke sessions, grant/remove complimentary access, grant grace access, and create one-time reset links. Suspension blocks login and invalidates existing sessions.
 - Passwords use Argon2id with a random 16-byte salt. The demo cookie/local-storage fallback has been removed.
-- Self-service password change verifies the current password and records an audit event.
+- Self-service password change verifies the current password and records an audit event. The lock screen also verifies the current password through a rate-limited endpoint without creating a new session.
 - Admin APIs require `users.role = 'admin'`. Self-demotion and removing the last admin are blocked.
 - Admin actions for role changes, suspension/restoration, complimentary access, grace access, support reset links, session revocation, customer plan sync/cancel/resume, invitation creation, and release notices are audited.
 - Account invitations store only SHA-256 token hashes, expire after seven days, are single-use, and create a billing-exempt account. The raw token is shown to the admin once and removed from the browser URL after it is read.
