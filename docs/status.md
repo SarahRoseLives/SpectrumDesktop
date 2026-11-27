@@ -25,7 +25,7 @@ Last updated: 2026-11-27
 - RTL-SDR Blog V4 is attached; Spectrum SDR hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
-- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is published to production as an admin-only dynamic candidate (`openitc@0.1.0`, 0%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It is not hardware-validated or promoted to all users. **Spectrum SDR** is live on production (`spectrum-sdr@0.2.2`, all users, 100%) with the left-sidebar/right-spectrum layout; it streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. DeDECTive is a dynamic catalog app, currently live to all users.
+- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is published to production as an admin-only dynamic candidate (`openitc@0.1.0`, 0%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It is not hardware-validated or promoted to all users. **Spectrum SDR** is live on production (`spectrum-sdr@0.2.2`, all users, 100%) with the left-sidebar/right-spectrum layout; it streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. The working tree bumps it to `0.3.1` with a source picker for RTL-SDR and HackRF, HackRF LNA/VGA/amp/antenna controls, signed-i8 conversion, HackRF sample rates up to 20 MS/s, an off-by-default RTL bias tee, ImGui-style drawers, realtime FFT preview during waterfall panning, and the redundant `Live receiver` heading removed; it is not published or deployed. The HackRF app path is UI/E2E covered but not hardware-validated. DeDECTive is a dynamic catalog app, currently live to all users.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
@@ -49,7 +49,7 @@ Last updated: 2026-11-27
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
 - Production release marker `spectrum-20261127-33` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, the OpenITC/Predict/KissConsole/Connect admin candidates are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 36 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
+- Playwright is 37 headless tests plus 6 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
 - Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC/Predict/KissConsole/Connect admin candidates, catalog organization/search, accessibility scaling, top-used apps, lock screen, PWA installability, and admin-only DEV badges are live in release 33.
 
 ## What was completed
@@ -277,6 +277,42 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-27 - Spectrum SDR HackRF high sample rates
+
+- Added source-specific sample-rate options: RTL-SDR 2.4/2.048/1.024 MS/s; HackRF 20/16/10/8/5/2.4/2.048 MS/s.
+- Added larger HackRF transfer blocks for high-rate streaming.
+- Bumped Spectrum SDR to 0.3.1. Check, lint, build, and the SDR UI E2E test pass. HackRF high-rate hardware validation remains pending; no publish or deploy.
+
+### 2026-11-27 - Spectrum SDR source picker and HackRF
+
+- Added RTL-SDR/HackRF source selection with source-specific controls.
+- Added HackRF LNA/VGA gain, RF amp, antenna power, wider tuning range, and signed-i8 to centered-u8 conversion in the DSP worker.
+- Added HackRF retune coalescing to match the RTL drag-pan behavior.
+- Added Spectrum SDR `sdr.hackrf` capability and the HACKRF catalog badge.
+- Bumped Spectrum SDR to 0.3.0. Full Playwright suite: 37 passed, 6 hardware-gated skipped. `0.3.0` is not published or deployed; HackRF app hardware validation remains pending.
+
+### 2026-11-27 - Spectrum SDR realtime waterfall pan
+
+- Coalesced RTL center-frequency retunes so drag tuning applies the newest frequency instead of replaying a backlog after release.
+- Shifted the visible FFT trace locally on each waterfall drag event while the PLL retunes, keeping spectrum labels and content aligned in real time.
+- Reduced the pan retune interval from 90 ms to 50 ms and kept final-flush behavior on pointer release.
+- `pnpm check`, lint, build, and the SDR UI E2E test pass. Hardware drag behavior still needs a real-device validation pass; no publish or deploy.
+
+### 2026-11-27 - Spectrum SDR ImGui-style drawers
+
+- Reworked the left sidebar into collapsible Dear ImGui-style Source and Radio drawers.
+- Replaced the mode select with radio buttons; NFM selects a 12.5 kHz default bandwidth, AM 10 kHz, and WFM 200 kHz.
+- Only implemented demodulators (AM, NFM, WFM) are exposed; unsupported modes are not shown as mock controls.
+- The SDR bias-tee E2E test now verifies drawer visibility and mode-radio behavior. Check/lint and the test pass. Not published or deployed.
+
+### 2026-11-27 - Spectrum SDR bias tee and header cleanup
+
+- Added an off-by-default RTL bias tee control to Spectrum SDR with a 5 V antenna-port warning.
+- Added live `forge:sdr:bias-tee` control through DynamicApp and the DeviceBroker RTL driver; failures do not stop the receiver.
+- Bias tee is disabled automatically when the RTL lease closes; the UI shows armed/on/off state.
+- Removed the redundant `Live receiver` heading from the app header.
+- Bumped Spectrum SDR to 0.2.3. The non-hardware bias tee E2E test passes; full suite passed 37/42 with five hardware-gated tests skipped. Not published or deployed.
 
 ### 2026-11-27 - Release 33: Connect and Predict candidates
 

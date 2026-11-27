@@ -9,6 +9,7 @@ let lastFftSeq = 0;
 let iqBlocks = 0;
 let config = { mode: 0, bandwidth: 10000, squelch: -120, squelchOn: false, volume: 0.8 };
 let offsetHz = 0;
+let sampleFormat = 'u8';
 
 const pending = [];
 let initPromise = null;
@@ -67,8 +68,16 @@ function handle(message) {
 		module._sdr_set_offset(offsetHz);
 		return;
 	}
+	if (message.type === 'format') {
+		sampleFormat = message.format === 'i8' ? 'i8' : 'u8';
+		return;
+	}
 	if (message.type !== 'iq') return;
 	const bytes = new Uint8Array(message.data);
+	if (sampleFormat === 'i8') {
+		// HackRF delivers signed 8-bit IQ; the WASM core consumes centered u8.
+		for (let i = 0; i < bytes.length; i += 1) bytes[i] ^= 0x80;
+	}
 	iqBlocks += 1;
 	ensureIqBuffer(bytes.byteLength);
 	module.HEAP8.set(bytes, iqPtr);

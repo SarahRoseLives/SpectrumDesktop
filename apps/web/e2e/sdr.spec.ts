@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './test';
 import { completeOnboarding } from './onboarding';
+import { enterAsFree } from './free-account';
 
 const container = process.env.FORGE_DB_CONTAINER ?? 'forge-postgres';
 
@@ -50,6 +51,55 @@ async function selectRtl(page: Page, context: BrowserContext) {
 	return cdp;
 }
 
+test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page }) => {
+	await enterAsFree(page);
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Spectrum SDR' }).click();
+	const frame = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+		.frameLocator('iframe');
+	await expect(frame.locator('#grant')).toBeVisible({ timeout: 15000 });
+	await expect(frame.locator('details.drawer', { hasText: 'Source' })).toHaveAttribute('open', '');
+	await expect(frame.locator('#sdr-kind option')).toHaveText(['RTL-SDR', 'HackRF']);
+	await frame.locator('#sdr-kind').selectOption('hackrf');
+	await expect(frame.locator('#hackrf-controls')).toBeVisible();
+	await expect(frame.locator('#rtl-bias-field')).toBeHidden();
+	await expect(frame.locator('#rtl-ppm-field')).toBeHidden();
+	await expect(frame.locator('#frequency')).toHaveAttribute('max', '6000');
+	await expect(frame.locator('#sample-rate option')).toHaveText([
+		'20 MS/s',
+		'16 MS/s',
+		'10 MS/s',
+		'8 MS/s',
+		'5 MS/s',
+		'2.400 MS/s',
+		'2.048 MS/s'
+	]);
+	await frame.locator('#sample-rate').selectOption('20000000');
+	await expect(frame.locator('#source-meta')).toContainText('20.000 MS/s');
+	await frame.locator('#sdr-kind').selectOption('rtl');
+	await expect(frame.locator('#hackrf-controls')).toBeHidden();
+	await expect(frame.locator('#sample-rate option')).toHaveText([
+		'2.400 MS/s',
+		'2.048 MS/s',
+		'1.024 MS/s'
+	]);
+	await expect(frame.locator('#sample-rate')).toHaveValue('2400000');
+	await expect(frame.locator('#rtl-bias-field')).toBeVisible();
+	await expect(frame.getByRole('radio', { name: 'AM' })).toBeChecked();
+	await frame.getByRole('radio', { name: 'NFM' }).check();
+	await expect(frame.locator('#read-mode')).toHaveText('NFM');
+	await expect(frame.locator('#radio-meta')).toContainText('NFM');
+	await expect(frame.locator('#bias-tee')).not.toBeChecked();
+	await expect(frame.locator('#read-bias')).toHaveText('off');
+	await frame.locator('#bias-tee').check();
+	await expect(frame.locator('#bias-label')).toHaveText('armed');
+	await expect(frame.locator('#read-bias')).toHaveText('off');
+	await frame.locator('#bias-tee').uncheck();
+	await expect(frame.locator('#bias-label')).toHaveText('off');
+});
+
 test('Spectrum SDR VFO, waterfall pan, adjustable FFT, and rendering work on hardware', async ({
 	page,
 	context
@@ -72,9 +122,10 @@ test('Spectrum SDR VFO, waterfall pan, adjustable FFT, and rendering work on har
 		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) });
 	await win.getByTitle('Maximize window').click();
 	const frame = page.frameLocator('.window iframe');
-	await expect(frame.getByRole('heading', { name: /live receiver/i })).toBeVisible({
-		timeout: 15000
-	});
+	await expect(frame.locator('#grant')).toBeVisible({ timeout: 15000 });
+
+	await expect(frame.locator('#bias-tee')).not.toBeChecked();
+	await expect(frame.locator('#read-bias')).toHaveText('off');
 
 	const cdp = await selectRtl(page, context);
 	await frame.locator('#grant').click();
@@ -85,6 +136,7 @@ test('Spectrum SDR VFO, waterfall pan, adjustable FFT, and rendering work on har
 	await frame.locator('#start').click();
 	await expect(frame.locator('#status')).toHaveText('receiving', { timeout: 15000 });
 	await expect(frame.locator('#read-audio')).not.toHaveText('off');
+	await expect(frame.locator('#read-bias')).toHaveText('off');
 
 	// Switching workspaces must hide, not unmount, the running app.
 	await page.locator('nav.workspaces button').nth(1).click();
@@ -152,5 +204,38 @@ test('Spectrum SDR VFO, waterfall pan, adjustable FFT, and rendering work on har
 		return false;
 	});
 	expect(painted).toBe(true);
+	await cdp.detach().catch(() => undefined);
+});
+
+test('Spectrum SDR receives IQ from a HackRF', async ({ page, context }) => {
+	test.skip(process.env.FORGE_HACKRF_HW !== '1', 'set FORGE_HACKRF_HW=1 with a HackRF attached');
+	await enterAsFree(page, 'HackRF Pilot');
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Spectrum SDR' }).click();
+	const frame = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+		.frameLocator('iframe');
+	await expect(frame.locator('#grant')).toBeVisible({ timeout: 15000 });
+	await frame.locator('#sdr-kind').selectOption('hackrf');
+	await expect(frame.locator('#hackrf-controls')).toBeVisible();
+	await frame.locator('#sample-rate').selectOption('20000000');
+
+	const cdp = await context.newCDPSession(page);
+	await cdp.send('DeviceAccess.enable');
+	cdp.on('DeviceAccess.deviceRequestPrompted', (event) => {
+		const device =
+			event.devices.find((item) => /hackrf|jellybean|jawbreaker/i.test(item.name)) ??
+			event.devices[0];
+		if (device) void cdp.send('DeviceAccess.selectPrompt', { id: event.id, deviceId: device.id });
+	});
+	await frame.locator('#grant').click();
+	await expect(page.locator('.device-prompt')).toBeVisible();
+	await page.locator('.device-prompt button', { hasText: /allow/i }).click();
+	await expect(frame.locator('#device')).not.toHaveText(/no device/i, { timeout: 15000 });
+	await frame.locator('#start').click();
+	await expect(frame.locator('#status')).toHaveText('receiving', { timeout: 15000 });
+	await expect(frame.locator('#read-audio')).not.toHaveText('off');
+	await expect(frame.locator('#read-bias')).toHaveText('off');
 	await cdp.detach().catch(() => undefined);
 });

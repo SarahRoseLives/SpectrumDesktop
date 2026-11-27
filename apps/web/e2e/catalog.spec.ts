@@ -31,10 +31,14 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await expect(kiss).toBeVisible();
 	await expect(kiss.locator('.hardware-badge')).toHaveText(['SERIAL', 'BLE']);
 
+	const sdr = panel.locator('.app-tile').filter({ hasText: 'Spectrum SDR' });
+	await expect(sdr).toBeVisible();
+	await expect(sdr.locator('.hardware-badge')).toHaveText(['RTL', 'HACKRF']);
+
 	await panel.locator('.filter-chip', { hasText: 'HackRF' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Multi-SDR Test' })).toBeVisible();
-	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toHaveCount(0);
+	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
 
 	await panel.locator('.filter-chip', { hasText: 'RTL-SDR' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();

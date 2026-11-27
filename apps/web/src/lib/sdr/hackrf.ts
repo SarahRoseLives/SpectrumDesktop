@@ -292,6 +292,9 @@ export class HackrfDevice {
 	private connection: HackrfConnection;
 	private opened = false;
 	private receiving = false;
+	private pendingTune: number | null = null;
+	private tuneRunning = false;
+	private tuneIdle: Promise<void> | null = null;
 
 	private constructor(device: UsbDeviceLike, info: HackrfInfo) {
 		this.device = device;
@@ -413,7 +416,28 @@ export class HackrfDevice {
 
 	async tune(frequencyHz: number) {
 		if (!this.opened) throw new Error('HackRF is not open');
-		await this.connection.setFrequency(frequencyHz);
+		this.pendingTune = frequencyHz;
+		if (this.tuneRunning) {
+			await this.tuneIdle;
+			return;
+		}
+		this.tuneRunning = true;
+		let resolveIdle: () => void = () => undefined;
+		this.tuneIdle = new Promise<void>((resolve) => {
+			resolveIdle = resolve;
+		});
+		try {
+			while (this.pendingTune !== null) {
+				const target = this.pendingTune;
+				this.pendingTune = null;
+				await this.connection.setFrequency(target);
+			}
+		} finally {
+			this.tuneRunning = false;
+			this.pendingTune = null;
+			this.tuneIdle = null;
+			resolveIdle();
+		}
 	}
 
 	async startReceive(

@@ -198,6 +198,7 @@
 				options?: StreamOptions | TncOptions;
 				frequencyHz?: number;
 				kind?: string;
+				enabled?: boolean;
 				data?: ArrayBuffer;
 			};
 			if (data?.type === 'forge:sdr:start' && data.options)
@@ -222,6 +223,27 @@
 						sendError(error instanceof Error ? error.message : String(error));
 					});
 				}
+			} else if (data?.type === 'forge:sdr:bias-tee' && typeof data.enabled === 'boolean') {
+				if (lease?.kind !== 'rtl') {
+					appPort?.postMessage({
+						type: 'forge:sdr:bias-tee',
+						enabled: false,
+						error: 'bias tee control requires an active RTL-SDR'
+					});
+					return;
+				}
+				void lease.driver
+					.setBiasTee(data.enabled)
+					.then(() => {
+						appPort?.postMessage({ type: 'forge:sdr:bias-tee', enabled: data.enabled });
+					})
+					.catch((error) => {
+						appPort?.postMessage({
+							type: 'forge:sdr:bias-tee',
+							enabled: false,
+							error: error instanceof Error ? error.message : String(error)
+						});
+					});
 			}
 		};
 		frame.contentWindow.postMessage({ type: 'forge:port' }, postTarget(), [channel.port2]);
@@ -323,7 +345,8 @@
 					kind: 'rtl',
 					info: lease.info,
 					sampleFormat: 'u8',
-					sampleRateHz: options.sampleRateHz
+					sampleRateHz: options.sampleRateHz,
+					biasTee: options.biasTee === true
 				});
 				void lease.driver
 					.startReceive(

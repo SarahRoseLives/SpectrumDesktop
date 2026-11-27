@@ -740,7 +740,10 @@ export class RtlSdr {
 	private receivePaused = false;
 	private pauseWaiters: Array<() => void> = [];
 	private resumeWaiters: Array<() => void> = [];
-	private retuneQueue: Promise<unknown> = Promise.resolve();
+	private pendingFrequency: number | null = null;
+	private retuneRunning = false;
+	private retuneIdle: Promise<void> | null = null;
+	private lastActualFrequency: number | null = null;
 	private biasTee = false;
 
 	constructor(device: UsbDeviceLike) {
@@ -777,21 +780,45 @@ export class RtlSdr {
 	}
 
 	async setCenterFrequency(freq: number): Promise<number> {
-		const run = async () => {
-			if (!this.rtl) throw new Error('device is not open');
-			if (!this.receiving) return this.rtl.setCenterFrequency(freq);
-			await this.pauseReceive();
-			try {
-				const actual = await this.rtl.setCenterFrequency(freq);
-				await this.resetBuffer();
-				return actual;
-			} finally {
-				this.resumeReceive();
+		// Drag tuning can enqueue retunes faster than the PLL can move. Keep only
+		// the newest requested frequency so the display catches up instead of
+		// replaying a backlog after the pointer is released.
+		this.pendingFrequency = freq;
+		if (this.retuneRunning) {
+			await this.retuneIdle;
+			return this.lastActualFrequency ?? freq;
+		}
+		this.retuneRunning = true;
+		let resolveIdle: () => void = () => undefined;
+		this.retuneIdle = new Promise<void>((resolve) => {
+			resolveIdle = resolve;
+		});
+		try {
+			while (this.pendingFrequency !== null) {
+				const target = this.pendingFrequency;
+				this.pendingFrequency = null;
+				this.lastActualFrequency = await this.applyCenterFrequency(target);
 			}
-		};
-		const result = this.retuneQueue.then(run, run);
-		this.retuneQueue = result.catch(() => undefined);
-		return result;
+		} finally {
+			this.retuneRunning = false;
+			this.pendingFrequency = null;
+			this.retuneIdle = null;
+			resolveIdle();
+		}
+		return this.lastActualFrequency ?? freq;
+	}
+
+	private async applyCenterFrequency(freq: number): Promise<number> {
+		if (!this.rtl) throw new Error('device is not open');
+		if (!this.receiving) return this.rtl.setCenterFrequency(freq);
+		await this.pauseReceive();
+		try {
+			const actual = await this.rtl.setCenterFrequency(freq);
+			await this.resetBuffer();
+			return actual;
+		} finally {
+			this.resumeReceive();
+		}
 	}
 
 	private pauseReceive(): Promise<void> {

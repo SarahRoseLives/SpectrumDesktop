@@ -118,20 +118,24 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 
 ## Spectrum SDR dynamic app
 
-The first general SDR client is `apps/sdr-app@0.2.2`, an admin-only DEV dynamic app
-with capability `sdr.rtl`. It uses the RTL-SDR WebUSB driver through the shell
-DeviceBroker. The app receives `u8` IQ over the MessagePort bridge and runs a
-Worker/WASM DSP pipeline.
+The first general SDR client is `apps/sdr-app@0.2.2` LIVE, with `0.3.1` in the
+working tree. It is a dynamic app with `sdr.rtl` and `sdr.hackrf` capabilities.
+It uses the RTL-SDR and HackRF WebUSB drivers through the shell DeviceBroker. RTL
+IQ is `u8`; HackRF `i8` is converted to the core’s centered `u8` format in the
+audio worker before the Worker/WASM DSP pipeline.
 
 Initial scope:
 
-- RTL-SDR first
+- RTL-SDR and HackRF sources selected from the Source drawer
 - AM, NFM, and WFM
 - spectrum and waterfall
 - a draggable software VFO on the spectrum; horizontal waterfall drags pan the hardware center frequency, with VFO offset preserved; the RTL driver briefly pauses bulk reads while retuning to avoid control-transfer stalls
 - mouse-resizable FFT height and wheel-adjustable dB zoom
+- waterfall panning previews the FFT shift immediately and coalesces hardware retunes to the newest requested center frequency
 - temporally smoothed FFT/waterfall rendering with incremental waterfall scrolling
 - squelch, volume, PPM, and sample-rate controls; RTL AGC is used for the first release
+- RTL bias tee control through the DeviceBroker; off by default, live-toggleable while receiving, and disabled when the lease closes
+- Dear ImGui-style collapsible Source and Radio drawers; mode is selected with radio buttons and only implemented modes (AM, NFM, WFM) are exposed
 - AudioWorklet output
 - no IQ recording yet
 
