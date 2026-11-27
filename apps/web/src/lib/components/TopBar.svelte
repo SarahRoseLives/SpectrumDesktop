@@ -287,7 +287,12 @@
 						<button class="app-tile" onclick={() => openApp(app.id)}>
 							<span class="app-icon" style={`--accent:${app.accent}`}>
 								<Icon name={app.icon} size={18} />
-								{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+								{#if app.premium || app.dev}
+									<span class="app-badges">
+										{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+										{#if app.dev}<span class="dev-badge mono">dev</span>{/if}
+									</span>
+								{/if}
 							</span>
 							<span class="app-meta">
 								<strong>{app.shortName}</strong>
@@ -835,19 +840,34 @@
 		color: var(--accent, var(--forge-pink));
 	}
 
-	.premium-badge {
+	.app-badges {
 		position: absolute;
 		top: -6px;
 		left: -8px;
 		z-index: 1;
+		display: flex;
+		gap: 2px;
+	}
+
+	.premium-badge,
+	.dev-badge {
 		padding: 1px 4px;
-		border: 1px solid rgba(129, 140, 248, 0.75);
-		background: #3f3c99;
-		color: #eef2ff;
 		font-size: 6px;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		white-space: nowrap;
+	}
+
+	.premium-badge {
+		border: 1px solid rgba(129, 140, 248, 0.75);
+		background: #3f3c99;
+		color: #eef2ff;
+	}
+
+	.dev-badge {
+		border: 1px solid rgba(251, 191, 36, 0.75);
+		background: #713f12;
+		color: #fef3c7;
 	}
 
 	.app-meta {

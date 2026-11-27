@@ -264,6 +264,7 @@ Admins can mark any catalog app as premium from the App Catalog. Premium is an a
 - **Premium accounts** get unlimited access. Premium means an active/trialing subscription, a billing-exempt invitation, admin access, or active grace access.
 - **Free accounts** get 15 minutes per premium app per UTC day. Time counts while the app window is open, including on inactive workspaces.
 - The launcher, empty-workspace grid, and Welcome quick cards render a `premium` badge over the app icon's upper-left corner.
+- Admin-only candidate releases render a `dev` badge beside the premium badge. The badge disappears when the candidate is promoted to LIVE for all users.
 - Opening a premium app as a free account calls `POST /api/v1/account/apps/{id}/trial/start`; closing it calls `/trial/stop`.
 - The server tracks `app_trial_usage` per user/app/day and `app_trial_sessions` for the active run. The shell countdown and the server cap are both required.
 - At exhaustion, the app content unmounts so SDR/device leases stop, and the window shows a premium paywall with a `$15/month` upgrade checkout.

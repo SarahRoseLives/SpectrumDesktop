@@ -46,10 +46,10 @@ Last updated: 2026-11-27
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Free account registration needs no payment. Premium is an optional `$15/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
-- Production release marker `spectrum-20261127-30` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, the OpenITC/Predict/KissConsole admin candidates are deployed.
+- Production release marker `spectrum-20261127-31` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, the OpenITC/Predict/KissConsole admin candidates are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - Playwright is 34 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, and desktop-layout tests pass against Postgres.
-- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC/Predict/KissConsole admin candidates, catalog organization/search, accessibility scaling, top-used apps, lock screen, and PWA installability are live in release 30.
+- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC/Predict/KissConsole admin candidates, catalog organization/search, accessibility scaling, top-used apps, lock screen, PWA installability, and admin-only DEV badges are live in release 31.
 
 ## What was completed
 
@@ -250,7 +250,7 @@ FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
-./scripts/deploy-remote.sh spectrum-20261127-30
+./scripts/deploy-remote.sh spectrum-20261127-31
 ./scripts/publish-app-remote.sh apps/openitc-app --visibility admin --rollout 0
 ./scripts/publish-app-remote.sh apps/predict-app --visibility admin --rollout 0
 ./scripts/publish-app-remote.sh apps/kiss-app --visibility admin --rollout 0
@@ -263,7 +263,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 34 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-30` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, OpenITC 0.1.0, Predict 0.1.2, and KissConsole 0.1.0 are published admin-only at 0% and their assets return 200; the TLE proxy returns a 24-hour cache header; migrations 0015-0017 applied; app categories include receive/control/decode/track/utilities; the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 34 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-31` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, OpenITC 0.1.0, Predict 0.1.2, and KissConsole 0.1.0 are published admin-only at 0% and their assets return 200; the TLE proxy returns a 24-hour cache header; migrations 0015-0017 applied; app categories include receive/control/decode/track/utilities; admin-only candidates render DEV badges and promoted apps do not; the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -274,6 +274,20 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-27 - Release 31: catalog DEV badges
+
+- Deployed `spectrum-20261127-31`; green is active, blue is retained for rollback, and the release notice is live.
+- Admin-only catalog candidate releases now render an amber `dev` badge in the SPECTRUM launcher, empty-workspace grid, and Welcome quick cards.
+- The badge disappears after promotion to LIVE; premium and dev badges share a stack when both apply.
+- Verified health, release version, and the deployed web bundle/CSS contain the badge styles. Changes remain uncommitted.
+
+### 2026-11-27 - Catalog DEV badges
+
+- Added an amber `dev` badge to admin-only catalog candidates in the SPECTRUM launcher, empty-workspace grid, and Welcome quick cards.
+- Candidate apps show `premium` and `dev` side by side; promoting the release to LIVE removes the `dev` badge.
+- Extended the admin E2E test to verify the badge before promotion and its absence afterward.
+- `pnpm check` and `pnpm lint` pass; admin, catalog, and premium E2E tests pass. Not deployed.
 
 ### 2026-11-27 - Remove Spectrum Console
 

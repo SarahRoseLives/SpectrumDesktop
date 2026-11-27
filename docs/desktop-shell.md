@@ -66,6 +66,7 @@ The SPECTRUM menu is a compact application catalog:
 - Hardware filter chips are generated from the capabilities present in the catalog: all, RTL-SDR, HackRF, no radio, and future SDR/serial capabilities.
 - Apps are grouped by function: receive, decode, control, track, utilities, diagnostics, and system.
 - Each app row shows compact hardware badges; an app supporting multiple devices shows all of them.
+- Premium apps show a `premium` badge over the icon. Admin-only candidate releases show a `dev` badge; both fit side by side when present.
 - The panel is capped at about 560px, or seven rows, and scrolls internally. Search and filters remain fixed above the scroll area.
 - `Escape` clears the search first, then closes the catalog.
 - The empty desktop keeps a flat icon grid, shows the top 10 used apps, and does not introduce an inner scrollbar.

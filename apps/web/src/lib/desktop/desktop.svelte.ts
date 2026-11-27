@@ -61,7 +61,8 @@ function catalogDefinition(app: CatalogApp): AppDefinition {
 		preferredMode: app.window?.preferredMode === 'float' ? 'float' : 'tile',
 		category: app.category,
 		capabilities: app.capabilities,
-		premium: app.premium
+		premium: app.premium,
+		dev: app.visibility === 'admin'
 	};
 }
 

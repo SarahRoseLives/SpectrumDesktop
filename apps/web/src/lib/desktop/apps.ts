@@ -32,6 +32,7 @@ export interface AppDefinition {
 	capabilities: string[];
 	adminOnly?: boolean;
 	premium?: boolean;
+	dev?: boolean;
 }
 
 export const APPS: Record<AppId, AppDefinition> = {

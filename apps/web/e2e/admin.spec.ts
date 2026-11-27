@@ -57,6 +57,13 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 		}
 		await expect(admin).toBeVisible();
 		await expect(admin.getByText('System control')).toBeVisible();
+
+		await page.locator('.forge-button').click();
+		const candidateNotes = page.locator('.app-tile', { hasText: 'Spectrum Notes' });
+		await expect(candidateNotes.locator('.dev-badge')).toHaveText('dev');
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.launcher-panel')).toHaveCount(0);
+
 		await admin.getByRole('button', { name: /customers/i }).click();
 		await expect(admin.locator('.admin-list').getByText(email, { exact: true })).toBeVisible();
 
@@ -94,6 +101,7 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 		await page.locator('.forge-button').click();
 		const notesTile = page.locator('.app-tile', { hasText: 'Spectrum Notes' });
 		await expect(notesTile).toBeVisible();
+		await expect(notesTile.locator('.dev-badge')).toHaveCount(0);
 		await notesTile.click();
 		const notesWindow = page
 			.locator('.window')

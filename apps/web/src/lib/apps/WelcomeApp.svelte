@@ -54,10 +54,14 @@
 	let quickApps = $derived(
 		quickCandidates
 			.filter((app) => !app.needsCatalog || store.hasCatalogApp(app.id))
-			.map((app) => ({
-				...app,
-				premium: store.catalogApps.find((catalog) => catalog.id === app.id)?.premium ?? false
-			}))
+			.map((app) => {
+				const catalog = store.catalogApps.find((item) => item.id === app.id);
+				return {
+					...app,
+					premium: catalog?.premium ?? false,
+					dev: catalog?.visibility === 'admin'
+				};
+			})
 	);
 	let persistence = $derived(session.mode === 'guest' ? 'temporary guest' : 'saved to account');
 
@@ -82,7 +86,12 @@
 					<button class="quick" style={`--accent:${app.accent}`} onclick={() => onOpen(app.id)}>
 						<span class="quick-icon">
 							<Icon name={app.icon} size={16} />
-							{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+							{#if app.premium || app.dev}
+								<span class="app-badges">
+									{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+									{#if app.dev}<span class="dev-badge mono">dev</span>{/if}
+								</span>
+							{/if}
 						</span>
 						<span class="quick-copy">
 							<strong>{app.label}</strong>
@@ -240,17 +249,32 @@
 		background: var(--forge-header);
 	}
 
-	.quick-icon .premium-badge {
+	.quick-icon .app-badges {
 		position: absolute;
 		top: -6px;
 		left: -8px;
+		display: flex;
+		gap: 2px;
+	}
+
+	.quick-icon .premium-badge,
+	.quick-icon .dev-badge {
 		padding: 1px 4px;
-		border: 1px solid rgba(129, 140, 248, 0.75);
-		background: #3f3c99;
-		color: #eef2ff;
 		font-size: 6px;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
+	}
+
+	.quick-icon .premium-badge {
+		border: 1px solid rgba(129, 140, 248, 0.75);
+		background: #3f3c99;
+		color: #eef2ff;
+	}
+
+	.quick-icon .dev-badge {
+		border: 1px solid rgba(251, 191, 36, 0.75);
+		background: #713f12;
+		color: #fef3c7;
 	}
 
 	.quick-copy {

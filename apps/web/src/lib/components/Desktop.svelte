@@ -652,7 +652,12 @@
 						>
 							<span>
 								<Icon name={app.icon} size={17} />
-								{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+								{#if app.premium || app.dev}
+									<span class="app-badges">
+										{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+										{#if app.dev}<span class="dev-badge mono">dev</span>{/if}
+									</span>
+								{/if}
 							</span>
 							<strong>{app.shortName}</strong>
 						</button>
@@ -919,17 +924,32 @@
 		background: var(--forge-header);
 	}
 
-	.empty-app .premium-badge {
+	.empty-app .app-badges {
 		position: absolute;
 		top: -7px;
 		left: -9px;
+		display: flex;
+		gap: 2px;
+	}
+
+	.empty-app .premium-badge,
+	.empty-app .dev-badge {
 		padding: 1px 4px;
-		border: 1px solid rgba(129, 140, 248, 0.75);
-		background: #3f3c99;
-		color: #eef2ff;
 		font-size: 6px;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
+	}
+
+	.empty-app .premium-badge {
+		border: 1px solid rgba(129, 140, 248, 0.75);
+		background: #3f3c99;
+		color: #eef2ff;
+	}
+
+	.empty-app .dev-badge {
+		border: 1px solid rgba(251, 191, 36, 0.75);
+		background: #713f12;
+		color: #fef3c7;
 	}
 
 	.empty-app strong {
