@@ -42,6 +42,7 @@ Single modular monolith with internal packages:
 - `content`, `catalog`, `apps`, `publisher`
 - `files`, `settings`, `admin`, `audit`
 - `sdr` browser drivers and DeviceBroker in the trusted shell; cross-origin capability bridge is pending
+- `connect` for groups, profiles, activity, moderation, durable event replay, and SSE
 - `realtime` for catalog/content SSE
 - `jobs` for cleanup, webhooks, and usage rollups
 - `store` for Postgres; `objectstore` abstraction only if a later decision adds object storage
@@ -80,6 +81,7 @@ The live desktop contains only real apps:
 - OpenITC, a dynamic RTL-SDR app that decodes 220 MHz PTC/ITC frames and receives IQ through DeviceBroker
 - KissConsole, a dynamic catalog app for AX.25 over KISS through the shell TNC bridge
 - Predict, a dynamic satellite tracker using satellite.js and a cached server TLE proxy
+- Connect, a dynamic group community app with profiles, invitations, activity, and durable SSE delivery
 
 Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ over the MessagePort bridge; capability RPC beyond the current SDR stream remains pending. Do not reintroduce mock versions.
 
@@ -184,6 +186,7 @@ Core tables:
 - `desktop_layouts` keyed by user, storing the workspace/window JSON (implemented)
 - `account_preferences` for onboarding layout, gap, accent, display scale, and completion state
 - `account_invites` for hashed, expiring, single-use billing-free account links
+- `connect_profiles`, `connect_groups`, `connect_group_members`, `connect_group_invites`, `connect_messages`, `connect_activity`, `connect_events`, `connect_reports`, `connect_blocks`
 - `publish_tokens`, `audit_log`, `feature_flags`
 - `usage_counters`
 

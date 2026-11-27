@@ -50,6 +50,7 @@ var AppCategories = map[string]bool{
 	"decode":      true,
 	"control":     true,
 	"track":       true,
+	"social":      true,
 	"utilities":   true,
 	"diagnostics": true,
 	"system":      true,

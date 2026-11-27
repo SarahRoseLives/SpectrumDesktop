@@ -14,6 +14,7 @@ import (
 	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
 	"forgedesktop/api/internal/config"
+	"forgedesktop/api/internal/connect"
 	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/httpapi"
 	"forgedesktop/api/internal/mailer"
@@ -54,6 +55,7 @@ func main() {
 	desktopService := desktop.New(pool)
 	billingService := billing.New(pool, cfg.SessionSecret, cfg.PublicOrigin)
 	mailerService := mailer.New(pool, cfg.SessionSecret)
+	connectService := connect.New(pool, cfg.MediaDir)
 	if cfg.BootstrapAdminEmail != "" {
 		found, err := authService.EnsureAdmin(startupCtx, cfg.BootstrapAdminEmail)
 		switch {
@@ -67,6 +69,7 @@ func main() {
 	}
 	apiServer := httpapi.New(cfg, authService, catalogService, desktopService, billingService, mailerService)
 	apiServer.SetTrialService(trials.New(pool))
+	apiServer.SetConnectService(connectService)
 	apiServer.SetRateLimiters(
 		ratelimit.NewDatabase(pool, "login", 30, time.Minute),
 		ratelimit.NewDatabase(pool, "signup", 20, time.Hour),
@@ -85,6 +88,7 @@ func main() {
 	defer cleanupCancel()
 	go cleanupSessions(cleanupCtx, authService)
 	go cleanupRateLimits(cleanupCtx, pool)
+	connectService.Start(cleanupCtx)
 
 	errCh := make(chan error, 1)
 	go func() {

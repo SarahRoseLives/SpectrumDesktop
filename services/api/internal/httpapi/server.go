@@ -23,6 +23,7 @@ import (
 	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
 	"forgedesktop/api/internal/config"
+	"forgedesktop/api/internal/connect"
 	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/ratelimit"
@@ -117,6 +118,7 @@ type Server struct {
 	desktop     DesktopService
 	billing     BillingService
 	email       EmailService
+	connect     *connect.Service
 	trials      *trials.Service
 	started     time.Time
 	now         func() time.Time
@@ -181,6 +183,10 @@ func New(cfg config.Config, authService AuthService, catalogService CatalogServi
 
 func (s *Server) SetTrialService(service *trials.Service) {
 	s.trials = service
+}
+
+func (s *Server) SetConnectService(service *connect.Service) {
+	s.connect = service
 }
 
 func (s *Server) SetRateLimiters(login, signup, reset Limiter) {
@@ -258,7 +264,50 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/system/version", s.handleSystemVersion)
 	mux.HandleFunc("POST /api/v1/admin/release", s.handleAdminRelease)
 	mux.HandleFunc("GET /app-assets/", s.handleAppAsset)
-	return s.withHeaders(s.withCSRF(s.withLogging(mux)))
+
+	mux.HandleFunc("GET /api/v1/connect/bootstrap", s.handleConnectBootstrap)
+	mux.HandleFunc("GET /api/v1/connect/profile", s.handleConnectProfile)
+	mux.HandleFunc("PUT /api/v1/connect/profile", s.handleConnectUpdateProfile)
+	mux.HandleFunc("POST /api/v1/connect/profile/avatar", s.handleConnectUploadAvatar)
+	mux.HandleFunc("DELETE /api/v1/connect/profile/avatar", s.handleConnectDeleteAvatar)
+	mux.HandleFunc("GET /api/v1/connect/users/{id}/profile", s.handleConnectUserProfile)
+	mux.HandleFunc("GET /api/v1/connect/users/{id}/avatar", s.handleConnectAvatar)
+	mux.HandleFunc("GET /api/v1/connect/groups", s.handleConnectGroups)
+	mux.HandleFunc("POST /api/v1/connect/groups", s.handleConnectCreateGroup)
+	mux.HandleFunc("GET /api/v1/connect/groups/{id}", s.handleConnectGroup)
+	mux.HandleFunc("PATCH /api/v1/connect/groups/{id}", s.handleConnectUpdateGroup)
+	mux.HandleFunc("GET /api/v1/connect/groups/{id}/members", s.handleConnectMembers)
+	mux.HandleFunc("POST /api/v1/connect/groups/{id}/join", s.handleConnectJoinGroup)
+	mux.HandleFunc("POST /api/v1/connect/groups/{id}/leave", s.handleConnectLeaveGroup)
+	mux.HandleFunc("POST /api/v1/connect/groups/{id}/read", s.handleConnectMarkRead)
+	mux.HandleFunc("POST /api/v1/connect/groups/{id}/transfer", s.handleConnectTransferGroup)
+	mux.HandleFunc("POST /api/v1/connect/groups/{id}/archive", s.handleConnectArchiveGroup)
+	mux.HandleFunc("PATCH /api/v1/connect/groups/{id}/members/{userId}", s.handleConnectMemberRole)
+	mux.HandleFunc("DELETE /api/v1/connect/groups/{id}/members/{userId}", s.handleConnectRemoveMember)
+	mux.HandleFunc("GET /api/v1/connect/groups/{id}/invites", s.handleConnectInvites)
+	mux.HandleFunc("POST /api/v1/connect/groups/{id}/invites", s.handleConnectCreateInvite)
+	mux.HandleFunc("DELETE /api/v1/connect/groups/{id}/invites/{inviteId}", s.handleConnectRevokeInvite)
+	mux.HandleFunc("POST /api/v1/connect/invites/redeem", s.handleConnectRedeemInvite)
+	mux.HandleFunc("GET /api/v1/connect/groups/{id}/messages", s.handleConnectMessages)
+	mux.HandleFunc("POST /api/v1/connect/groups/{id}/messages", s.handleConnectCreateMessage)
+	mux.HandleFunc("PATCH /api/v1/connect/messages/{id}", s.handleConnectUpdateMessage)
+	mux.HandleFunc("DELETE /api/v1/connect/messages/{id}", s.handleConnectDeleteMessage)
+	mux.HandleFunc("GET /api/v1/connect/groups/{id}/activity", s.handleConnectGroupActivity)
+	mux.HandleFunc("GET /api/v1/connect/activity", s.handleConnectActivity)
+	mux.HandleFunc("POST /api/v1/connect/activity", s.handleConnectPublishActivity)
+	mux.HandleFunc("DELETE /api/v1/connect/activity/{id}", s.handleConnectDeleteActivity)
+	mux.HandleFunc("DELETE /api/v1/connect/activity", s.handleConnectClearActivity)
+	mux.HandleFunc("POST /api/v1/connect/reports", s.handleConnectCreateReport)
+	mux.HandleFunc("POST /api/v1/connect/blocks/{userId}", s.handleConnectBlock)
+	mux.HandleFunc("DELETE /api/v1/connect/blocks/{userId}", s.handleConnectUnblock)
+	mux.HandleFunc("GET /api/v1/connect/sync", s.handleConnectSync)
+	mux.HandleFunc("GET /api/v1/connect/stream", s.handleConnectStream)
+	mux.HandleFunc("GET /api/v1/admin/connect/reports", s.handleAdminConnectReports)
+	mux.HandleFunc("POST /api/v1/admin/connect/reports/{id}/resolve", s.handleAdminConnectResolveReport)
+	mux.HandleFunc("DELETE /api/v1/admin/connect/messages/{id}", s.handleAdminConnectDeleteMessage)
+	mux.HandleFunc("POST /api/v1/admin/connect/groups/{id}/archive", s.handleAdminConnectArchiveGroup)
+
+	return s.withHeaders(s.withCORS(s.withCSRF(s.withLogging(mux))))
 }
 
 const amateurTLEURL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=tle"
@@ -772,7 +821,8 @@ func (s *Server) handleRecordAppUsage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.catalog.RecordAppUsage(r.Context(), session.UserID, r.PathValue("appId")); err != nil {
+	appID := r.PathValue("appId")
+	if err := s.catalog.RecordAppUsage(r.Context(), session.UserID, appID); err != nil {
 		if errors.Is(err, catalog.ErrInvalidApp) {
 			writeError(w, http.StatusBadRequest, "invalid app id")
 			return
@@ -780,6 +830,11 @@ func (s *Server) handleRecordAppUsage(w http.ResponseWriter, r *http.Request) {
 		slog.Error("record app usage failed", "error", err)
 		writeError(w, http.StatusInternalServerError, "could not record app usage")
 		return
+	}
+	if s.connect != nil {
+		_, _ = s.connect.PublishActivity(r.Context(), session, connect.ActivityInput{
+			AppID: appID, Kind: "app.launched", SubjectKey: appID,
+		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -1676,12 +1731,41 @@ func (s *Server) withCSRF(next http.Handler) http.Handler {
 }
 
 func (s *Server) originAllowed(origin string) bool {
+	if origin == "" {
+		return false
+	}
+	if s.cfg.AppOrigin != "" && origin == s.cfg.AppOrigin {
+		return true
+	}
 	for _, allowed := range s.cfg.AllowedOrigins {
 		if allowed == origin {
 			return true
 		}
 	}
 	return false
+}
+
+func (s *Server) withCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/v1/connect/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		origin := r.Header.Get("Origin")
+		if origin != "" && s.originAllowed(origin) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Set("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Last-Event-ID")
+			w.Header().Set("Access-Control-Max-Age", "600")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 type statusWriter struct {
@@ -1699,6 +1783,16 @@ func (w *statusWriter) Write(body []byte) (int, error) {
 		w.status = http.StatusOK
 	}
 	return w.ResponseWriter.Write(body)
+}
+
+func (w *statusWriter) Flush() {
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
+func (w *statusWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }
 
 func (s *Server) withLogging(next http.Handler) http.Handler {

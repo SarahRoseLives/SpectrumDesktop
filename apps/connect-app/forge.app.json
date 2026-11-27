@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "connect",
+	"name": "Connect",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "user",
+	"accent": "var(--forge-green)",
+	"summary": "Groups, conversations, and shared radio activity.",
+	"category": "social",
+	"capabilities": [],
+	"window": {
+		"defaultWidth": 1180,
+		"defaultHeight": 760,
+		"minWidth": 900,
+		"minHeight": 600,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

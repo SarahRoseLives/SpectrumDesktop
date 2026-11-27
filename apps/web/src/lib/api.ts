@@ -734,3 +734,52 @@ export async function setAppEnabled(appId: string, enabled: boolean): Promise<vo
 	});
 	await readJSON<{ ok: boolean }>(response);
 }
+
+export interface AdminConnectReport {
+	id: string;
+	reporterId: string;
+	reporter: string;
+	targetType: 'message' | 'group' | 'profile';
+	targetId: string;
+	reason: string;
+	details: string;
+	status: 'open' | 'resolved' | 'dismissed';
+	createdAt: string;
+}
+
+export async function getAdminConnectReports(): Promise<AdminConnectReport[]> {
+	const response = await fetch('/api/v1/admin/connect/reports?status=open', {
+		credentials: 'include'
+	});
+	const body = await readJSON<{ reports: AdminConnectReport[] }>(response);
+	return body.reports;
+}
+
+export async function resolveAdminConnectReport(
+	id: string,
+	status: 'resolved' | 'dismissed'
+): Promise<void> {
+	const response = await fetch(`/api/v1/admin/connect/reports/${encodeURIComponent(id)}/resolve`, {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ status })
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function deleteAdminConnectMessage(id: string): Promise<void> {
+	const response = await fetch(`/api/v1/admin/connect/messages/${encodeURIComponent(id)}`, {
+		method: 'DELETE',
+		credentials: 'include'
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function archiveAdminConnectGroup(id: string): Promise<void> {
+	const response = await fetch(`/api/v1/admin/connect/groups/${encodeURIComponent(id)}/archive`, {
+		method: 'POST',
+		credentials: 'include'
+	});
+	await readJSON<{ ok: boolean }>(response);
+}

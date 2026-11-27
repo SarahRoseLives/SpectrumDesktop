@@ -6,7 +6,9 @@ https://__PUBLIC_HOST__ {
 	encode zstd gzip
 
 	handle /api/* {
-		reverse_proxy __API_UPSTREAM__
+		reverse_proxy __API_UPSTREAM__ {
+			flush_interval -1
+		}
 	}
 
 	handle /app-assets/* {

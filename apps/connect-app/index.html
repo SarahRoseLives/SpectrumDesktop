@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Connect</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="connect">
+			<header class="connect-top">
+				<div class="brand">
+					<span class="brand-mark"><span></span><span></span><span></span></span>
+					<div>
+						<h1>Spectrum Connect</h1>
+						<p class="mono">groups / conversations / activity</p>
+					</div>
+				</div>
+				<div class="connection mono" id="connection-status">[ connecting ]</div>
+				<div class="identity mono">
+					<span id="identity-name">--</span>
+					<span id="identity-callsign"></span>
+					<button id="refresh" class="mini" type="button">[ refresh ]</button>
+				</div>
+			</header>
+
+			<div class="connect-body">
+				<aside class="rail">
+					<nav class="primary-nav mono" aria-label="Connect sections">
+						<button data-view="groups" class="active" type="button">[ my groups ]</button>
+						<button data-view="discover" type="button">[ discover groups ]</button>
+						<button data-view="conversations" type="button">[ conversations ]</button>
+						<button data-view="activity" type="button">[ group activity ]</button>
+						<button data-view="profile" type="button">[ my profile ]</button>
+					</nav>
+					<div class="rail-note mono">
+						<span id="rail-groups">0 groups</span>
+						<span>private activity is off by default</span>
+					</div>
+				</aside>
+
+				<main class="views">
+					<section id="view-groups" class="view active">
+						<div class="view-head">
+							<div>
+								<p class="eyebrow mono">[ primary ]</p>
+								<h2>My Groups</h2>
+								<p class="lede">Your groups, unread conversations, and group activity.</p>
+							</div>
+							<button id="new-group" class="primary" type="button">[ create group ]</button>
+						</div>
+						<div id="my-groups" class="group-grid"></div>
+						<div class="empty-card mono" id="my-groups-empty" hidden>
+							You have not joined a group yet. Find one in Discover Groups.
+						</div>
+					</section>
+
+					<section id="view-discover" class="view">
+						<div class="view-head">
+							<div>
+								<p class="eyebrow mono">[ directory ]</p>
+								<h2>Discover Groups</h2>
+								<p class="lede">Public groups are listed. Private groups require a single-use invitation.</p>
+							</div>
+						</div>
+						<div class="discover-tools">
+							<label class="search mono"
+								>[ find ] <input id="group-search" type="search" placeholder="group name or topic" spellcheck="false"
+							/></label>
+							<form id="invite-form" class="inline-form mono">
+								<input id="invite-code" type="text" placeholder="private invite token" spellcheck="false" />
+								<button class="mini" type="submit">[ redeem invite ]</button>
+							</form>
+						</div>
+						<div id="discover-groups" class="group-grid"></div>
+						<div class="secondary-head mono"><span>[ community activity ]</span><span>secondary</span></div>
+						<div id="community-activity" class="activity-list"></div>
+					</section>
+
+					<section id="view-conversations" class="view conversation-view">
+						<aside class="conversation-rail">
+							<div class="secondary-head mono"><span>[ conversations ]</span><span id="conversation-count">0</span></div>
+							<div id="conversation-groups" class="conversation-groups mono"></div>
+						</aside>
+						<section class="chat-panel">
+							<div class="view-head compact">
+								<div>
+									<p class="eyebrow mono">[ group conversation ]</p>
+									<h2 id="conversation-title">Select a group</h2>
+									<p class="lede" id="conversation-subtitle">Choose one of your groups to start talking.</p>
+								</div>
+								<div class="chat-actions mono">
+									<button id="conversation-members" class="mini" type="button" disabled>[ members ]</button>
+									<button id="conversation-settings" class="mini" type="button" disabled>[ settings ]</button>
+								</div>
+							</div>
+							<div id="message-list" class="message-list">
+								<div class="empty-card mono">No conversation selected.</div>
+							</div>
+							<form id="message-form" class="composer">
+								<textarea id="message-body" rows="2" maxlength="2000" placeholder="Message the group" disabled></textarea>
+								<div class="composer-foot mono">
+									<span id="message-state">[ read-only until a group is selected ]</span>
+									<button id="message-send" class="primary" type="submit" disabled>[ send ]</button>
+								</div>
+							</form>
+						</section>
+					</section>
+
+					<section id="view-activity" class="view">
+						<div class="view-head">
+							<div>
+								<p class="eyebrow mono">[ members only ]</p>
+								<h2>Group Activity</h2>
+								<p class="lede">Group-scoped events and opted-in member activity for your groups.</p>
+							</div>
+							<label class="select mono"
+								>group
+								<select id="activity-group">
+									<option value="">all groups</option>
+								</select>
+							</label>
+						</div>
+						<div id="group-activity" class="activity-list"></div>
+					</section>
+
+					<section id="view-profile" class="view profile-view">
+						<div class="view-head">
+							<div>
+								<p class="eyebrow mono">[ identity ]</p>
+								<h2>My Profile</h2>
+								<p class="lede">Your group identity and the activity you choose to share.</p>
+							</div>
+						</div>
+						<div class="profile-grid">
+							<form id="profile-form" class="profile-card">
+								<div class="avatar-row">
+									<div id="profile-avatar" class="avatar-preview mono"><span>--</span></div>
+									<div class="avatar-controls mono">
+										<label class="file-button">[ upload avatar ]<input id="avatar-input" type="file" accept="image/png,image/jpeg" /></label>
+										<button id="avatar-remove" class="mini" type="button">[ remove avatar ]</button>
+										<span id="avatar-state">jpeg/png · 2 MB · 256px</span>
+									</div>
+								</div>
+								<label>callsign <input id="profile-callsign" maxlength="16" placeholder="self-reported, optional" /></label>
+								<label>grid <input id="profile-grid" maxlength="8" placeholder="e.g. JO65 or FN31pr" /></label>
+								<label class="wide">bio <textarea id="profile-bio" rows="3" maxlength="280" placeholder="What do you work on?"></textarea></label>
+								<div class="activity-prefs wide">
+									<p class="panel-label mono">[ activity sharing ]</p>
+									<label class="check"><input id="share-app" type="checkbox" /> app launches <span>e.g. “Opened Predict”</span></label>
+									<label class="check"><input id="share-satellite" type="checkbox" /> satellite tracking <span>e.g. “Started tracking ISS”; no grid or location</span></label>
+									<label class="check"><input id="share-profile" type="checkbox" /> profile updates <span>says only that the profile changed</span></label>
+									<label class="check"><input id="share-group" type="checkbox" /> group membership <span>group-scoped; private groups stay private</span></label>
+									<p class="privacy-note mono">Off by default. Participation and messaging still work with every category off.</p>
+								</div>
+								<div class="form-actions wide">
+									<span id="profile-state" class="mono"></span>
+									<button class="primary" type="submit">[ save profile ]</button>
+								</div>
+							</form>
+
+							<section class="activity-card">
+								<div class="secondary-head mono"><span>[ my activity ]</span><button id="clear-activity" class="mini" type="button">[ clear ]</button></div>
+								<div id="my-activity" class="activity-list"></div>
+							</section>
+						</div>
+					</section>
+				</main>
+			</div>
+		</div>
+
+		<div id="modal" class="modal" hidden>
+			<button class="modal-backdrop" type="button" data-close-modal aria-label="Close dialog"></button>
+			<section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+				<div class="modal-head mono"><span id="modal-title">[ connect ]</span><button type="button" class="mini" data-close-modal>[ close ]</button></div>
+				<div id="modal-body" class="modal-body"></div>
+			</section>
+		</div>
+
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

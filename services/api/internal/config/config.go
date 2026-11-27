@@ -18,6 +18,7 @@ type Config struct {
 	BootstrapAdminEmail string
 	AllowedOrigins      []string
 	AppsDir             string
+	MediaDir            string
 	AppOrigin           string
 	PublicOrigin        string
 }
@@ -40,6 +41,7 @@ func Load() (Config, error) {
 		TrustProxy:          getenv("FORGE_TRUST_PROXY", "0") == "1",
 		BootstrapAdminEmail: getenv("FORGE_BOOTSTRAP_ADMIN_EMAIL", ""),
 		AppsDir:             getenv("FORGE_APPS_DIR", "./data/apps"),
+		MediaDir:            getenv("FORGE_MEDIA_DIR", "./data/media"),
 		AppOrigin:           strings.TrimRight(getenv("FORGE_APP_ORIGIN", "http://127.0.0.1:8080"), "/"),
 		PublicOrigin:        strings.TrimRight(getenv("FORGE_PUBLIC_ORIGIN", "http://127.0.0.1:5173"), "/"),
 		AllowedOrigins: splitCSV(getenv(

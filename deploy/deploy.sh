@@ -27,6 +27,11 @@ export API_IMAGE WEB_IMAGE
 
 RUNTIME="$ROOT/deploy/runtime"
 mkdir -p "$RUNTIME"
+if [ -n "${FORGE_MEDIA_HOST_DIR:-}" ]; then
+	mkdir -p "$FORGE_MEDIA_HOST_DIR"
+	chown 10001:10001 "$FORGE_MEDIA_HOST_DIR" 2>/dev/null || true
+	chmod 0750 "$FORGE_MEDIA_HOST_DIR"
+fi
 COMPOSE=(docker compose -f "$ROOT/deploy/compose.yml")
 if [ -f "$ROOT/.env" ]; then
 	COMPOSE+=(--env-file "$ROOT/.env")

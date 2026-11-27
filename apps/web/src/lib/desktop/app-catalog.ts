@@ -3,6 +3,7 @@ export const APP_CATEGORY_ORDER = [
 	'decode',
 	'control',
 	'track',
+	'social',
 	'utilities',
 	'diagnostics',
 	'system'
@@ -15,6 +16,7 @@ export const APP_CATEGORY_META: Record<AppCategory, { label: string; description
 	decode: { label: 'decode', description: 'Protocol and signal decoders' },
 	control: { label: 'control', description: 'Radio programming and control' },
 	track: { label: 'track', description: 'Satellite and orbital tools' },
+	social: { label: 'social', description: 'Groups, conversations, and community' },
 	utilities: { label: 'utilities', description: 'Notes, settings, and general tools' },
 	diagnostics: { label: 'diagnostics', description: 'Hardware checks and probes' },
 	system: { label: 'system', description: 'Administration and system services' }

@@ -65,6 +65,19 @@ App origin:
 - KissConsole is trusted shell code. Web Serial ports and Web Bluetooth GATT devices are opened by the DeviceBroker; the app receives only a data/write lease, never raw browser device objects. Bluetooth Classic SPP is supported only when the OS exposes it as a serial port.
 - Release notifications never reload the desktop automatically. The user clicks restart, which is required to load new shell assets.
 
+## Spectrum Connect
+
+- Connect is available only to authenticated accounts; verified email is required for group creation, messages, reports, invitations, and uploads.
+- Connect API mutations from the app origin use exact-origin CORS with credentials and the existing CSRF origin check. CORS is never wildcarded, and session tokens never appear in URLs.
+- SSE notifications are wake-up signals only. Durable `connect_events` rows are authorization-filtered on replay; private-group events and private activity are not returned to non-members or other users.
+- Private groups return uniform not-found responses to non-members and never appear in public search or counts.
+- Invitations use hashed, expiring, single-use tokens; raw tokens are returned only at creation.
+- Messages are plain text with server-enforced length limits and text-only rendering. No raw HTML or Markdown is accepted.
+- Activity is private by default with per-category opt-in, server-generated summaries, strict payload allowlists, deduplication, and user/global caps.
+- Avatar uploads are capped at 2 MB, decoded as JPEG/PNG, re-encoded to 256x256 JPEG, stripped of metadata, and served with authenticated cache/CORP headers. SVG/GIF are rejected.
+- Shared PostgreSQL rate limits cover group creation, joins, invitation redemption, messages, reports, invitations, activity, and avatars.
+- Blocks suppress blocked authors' messages and mentions. Admin report resolution, message removal, and group archive are audited.
+
 ## Free-account and premium-trial abuse controls
 
 - Guest creation is removed; every user must create an account.

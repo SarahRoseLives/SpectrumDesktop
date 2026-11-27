@@ -278,6 +278,8 @@ Goal: prove the ecosystem with real apps.
 - [ ] Port the full DeDECTive ImGui/SDL2 UI.
 - [x] Package DeDECTive as a dynamic catalog app with DEV/LIVE releases and a DeviceBroker IQ bridge.
 - [x] Port OpenITC to a dynamic catalog app with a Worker/WASM ITC decoder, beacon map, WIU board, and bias tee option.
+- [x] Implement Spectrum Connect as a group-first dynamic `social` app with profiles, public/private groups, invitations, chat, durable SSE, activity, avatars, reports, blocks, and Admin moderation.
+- [ ] Load-test Connect SSE, validate media backup/restore, QA the deployed admin-only `connect@0.1.0` candidate, then promote.
 - [ ] Validate the OpenITC admin candidate against real ITC traffic on an RTL-SDR, then promote it.
 - [ ] Validate the dynamic DeDECTive bridge and voice/audio with an attached SDR.
 - [ ] Optimize full-band DECT scanning with WASM threads/SIMD.

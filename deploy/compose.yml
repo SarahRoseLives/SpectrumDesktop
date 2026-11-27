@@ -9,6 +9,7 @@ x-api-environment: &api-environment
   FORGE_TRUST_PROXY: "1"
   FORGE_ALLOWED_ORIGINS: ${FORGE_ALLOWED_ORIGINS:-http://localhost:8088,http://127.0.0.1:8088}
   FORGE_APPS_DIR: /srv/forge/apps
+  FORGE_MEDIA_DIR: /srv/forge/media
   FORGE_APP_ORIGIN: ${FORGE_PUBLIC_APP_ORIGIN:-http://127.0.0.1:8089}
   FORGE_PUBLIC_ORIGIN: ${FORGE_PUBLIC_ORIGIN:-http://localhost:8088}
 
@@ -39,6 +40,7 @@ services:
     environment: *api-environment
     volumes:
       - ${FORGE_APPS_HOST_DIR:-../data/apps}:/srv/forge/apps
+      - ${FORGE_MEDIA_HOST_DIR:-../data/media}:/srv/forge/media
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,6 +57,7 @@ services:
     environment: *api-environment
     volumes:
       - ${FORGE_APPS_HOST_DIR:-../data/apps}:/srv/forge/apps
+      - ${FORGE_MEDIA_HOST_DIR:-../data/media}:/srv/forge/media
     depends_on:
       postgres:
         condition: service_healthy

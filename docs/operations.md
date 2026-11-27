@@ -50,6 +50,8 @@ Local topology:
 
 - `127.0.0.1:5173` - SvelteKit dev server
 - `127.0.0.1:8080` - Go API
+
+Use `127.0.0.1:5173` consistently in local development. The web tier redirects `localhost:5173` to `127.0.0.1:5173` outside production because the default app origin is `http://127.0.0.1:8080` and session cookies are host-scoped. Mixing `localhost` and `127.0.0.1` makes cross-origin catalog apps such as Connect appear signed out.
 - `127.0.0.1:5432` - Postgres
 - `127.0.0.1:5173/capabilities` - browser and device capability probe
 - Vite proxies `/api` and `/app-assets` to the Go API
@@ -126,7 +128,7 @@ Local development:
 go run ./services/api/cmd/forge-app publish examples/forge-notes --visibility admin --rollout 0
 ```
 
-The API serves immutable bundles from `FORGE_APPS_DIR` at `/app-assets/...`. Local development uses `FORGE_APP_ORIGIN=http://127.0.0.1:8080`. In the production-shaped stack, `FORGE_PUBLIC_APP_ORIGIN` must be a separate HTTPS origin; use a dedicated app hostname when DNS is available. The current initial deployment uses `https://www.spectrumdesktop.com` as the app origin while the main site is `https://spectrumdesktop.com`.
+The API serves immutable bundles from `FORGE_APPS_DIR` at `/app-assets/...`. Local development uses `FORGE_APP_ORIGIN=http://127.0.0.1:8080`. In the production-shaped stack, `FORGE_PUBLIC_APP_ORIGIN` must be a separate HTTPS origin; use a dedicated app hostname when DNS is available. The current initial deployment uses `https://www.spectrumdesktop.com` as the app origin while the main site is `https://spectrumdesktop.com`. The API accepts this exact app origin for CSRF checks and for credentialed Connect CORS even when it is not repeated in `FORGE_ALLOWED_ORIGINS`.
 
 Deployed stack:
 
@@ -138,7 +140,7 @@ This copies the bundle into the active API container and publishes it as an admi
 
 App bundles are public at the app origin; do not put secrets in them. Visibility and rollout gate the catalog entry, not file secrecy.
 
-The app origin must send exactly one `Cross-Origin-Resource-Policy: cross-origin` header. Caddy must not duplicate the API header; duplicate CORP headers cause Chrome to block app iframes under COEP. The fallback app origin is `https://spectrumdesktop.com:8443`, exposed through Caddy and the host firewall.
+Connect uses SSE through Caddy; the `/api/*` reverse proxy sets `flush_interval -1` so events are not buffered. Connect avatar/media files live under `FORGE_MEDIA_DIR` (production `/srv/forge/media`); the app origin must send exactly one `Cross-Origin-Resource-Policy: cross-origin` header. Caddy must not duplicate the API header; duplicate CORP headers cause Chrome to block app iframes under COEP. The fallback app origin is `https://spectrumdesktop.com:8443`, exposed through Caddy and the host firewall.
 
 The API serves app frames under `/app-assets/_v2/...`; `_v2` is the cache-breaking revision. Change `catalog.AssetRevision` when app embedding headers change without changing bundle contents. HTML assets use `Cache-Control: no-cache`; content-addressed JS/WASM/CSS remain immutable.
 
@@ -164,7 +166,7 @@ pnpm deploy:rollback:remote
 
 `pnpm deploy` builds immutable release-tagged API and web images locally, transfers them to the server, starts the inactive color, waits for both health checks, rewrites the Caddy upstreams, reloads Caddy gracefully, drains the old color, and publishes the release notice. A release tag defaults to a UTC timestamp.
 
-On a VPS, provide `FORGE_DOMAIN`, `FORGE_APP_DOMAIN`, `FORGE_TLS_EMAIL`, `FORGE_PUBLIC_ORIGIN`, `FORGE_ALLOWED_ORIGINS`, `FORGE_PUBLIC_APP_ORIGIN`, `FORGE_SECURE_COOKIES=1`, `FORGE_TRUST_PROXY=1`, a real `FORGE_SESSION_SECRET`, `FORGE_BOOTSTRAP_ADMIN_EMAIL`, and `POSTGRES_PASSWORD`. Caddy obtains and renews Let's Encrypt certificates automatically for both hosts and redirects HTTP to HTTPS. Open TCP 80/443 and UDP 443 in the host firewall.
+On a VPS, provide `FORGE_DOMAIN`, `FORGE_APP_DOMAIN`, `FORGE_TLS_EMAIL`, `FORGE_PUBLIC_ORIGIN`, `FORGE_ALLOWED_ORIGINS`, `FORGE_PUBLIC_APP_ORIGIN`, `FORGE_SECURE_COOKIES=1`, `FORGE_TRUST_PROXY=1`, a real `FORGE_SESSION_SECRET`, `FORGE_BOOTSTRAP_ADMIN_EMAIL`, `FORGE_MEDIA_HOST_DIR`, and `POSTGRES_PASSWORD`. Caddy obtains and renews Let's Encrypt certificates automatically for both hosts and redirects HTTP to HTTPS. Open TCP 80/443 and UDP 443 in the host firewall.
 
 Deployment state lives in `deploy/runtime/`:
 
@@ -187,7 +189,7 @@ This environment can build both Docker images but cannot launch bridge networks.
 - App origin: `https://www.spectrumdesktop.com` until a dedicated app hostname has DNS
 - Provider/VPS: `155.138.217.28`, Debian 13
 - Source: kept locally only; the server has deployment assets in `/srv/forge/deploy` and no application source checkout
-- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-31`
+- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-33`
 - TLS: Caddy automatic Let's Encrypt certificates, account email `sarahroselives@protonmail.com`
 - Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, 443/udp, and 8443/tcp
 - App data: `/srv/forge/apps`, owned by the API container UID `10001`
@@ -283,7 +285,8 @@ Docker Compose manages the services. Caddy terminates TLS and routes requests.
   shell/releases/<version>/
   shell/current -> releases/<version>
   apps/<app-id>/<version>/<sha256>/
-  media/<sha256>.<ext>
+  media/
+    connect/avatars/<sha256>.jpg
   users/<user-id>/
   backups/
 ```
@@ -362,15 +365,15 @@ Implemented logical backups:
 sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/backup.sh'
 ```
 
-The script writes `forge-<timestamp>.dump` and `apps-<timestamp>.tar.gz` under `/srv/forge/backups`, mode `0600`, and prunes files older than `FORGE_BACKUP_RETENTION_DAYS` (default 14). Run it before releases and after major account changes.
+The script writes `forge-<timestamp>.dump`, `apps-<timestamp>.tar.gz`, and `media-<timestamp>.tar.gz` under `/srv/forge/backups`, mode `0600`, and prunes files older than `FORGE_BACKUP_RETENTION_DAYS` (default 14). Run it before releases and after major account changes.
 
 Restore in a maintenance window:
 
 ```text
-sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/restore.sh /srv/forge/backups/forge-<timestamp>.dump /srv/forge/backups/apps-<timestamp>.tar.gz'
+sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/restore.sh /srv/forge/backups/forge-<timestamp>.dump /srv/forge/backups/apps-<timestamp>.tar.gz /srv/forge/backups/media-<timestamp>.tar.gz'
 ```
 
-The restore script stops the active API/web containers, runs `pg_restore --clean --if-exists`, restores app bundles, and starts the containers again. It is destructive; do not run it without a current backup and a verified file path.
+The restore script stops the active API/web containers, runs `pg_restore --clean --if-exists`, restores app bundles and media, and starts the containers again. It is destructive; do not run it without a current backup and a verified file path.
 
 Restore drill outline:
 

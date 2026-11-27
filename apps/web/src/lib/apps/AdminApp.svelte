@@ -5,6 +5,7 @@
 		createAdminInvite,
 		createSupportPasswordReset,
 		getAdminApps,
+		getAdminConnectReports,
 		getAdminAudit,
 		getCatalog,
 		getAdminInvites,
@@ -12,6 +13,7 @@
 		getAdminUsers,
 		getSystemVersion,
 		resumeCustomerBilling,
+		resolveAdminConnectReport,
 		syncCustomerBilling,
 		revokeUserSessions,
 		setAppCategory,
@@ -23,7 +25,10 @@
 		setReleaseVersion,
 		updateAppRelease,
 		updateUserRole,
+		archiveAdminConnectGroup,
+		deleteAdminConnectMessage,
 		type AdminCatalogApp,
+		type AdminConnectReport,
 		type AdminInvite,
 		type AdminOverview,
 		type AdminUser,
@@ -51,6 +56,7 @@
 	let overview = $state<AdminOverview | null>(null);
 	let users = $state<AdminUser[]>([]);
 	let catalogApps = $state<AdminCatalogApp[]>([]);
+	let connectReports = $state<AdminConnectReport[]>([]);
 	let events = $state<AuditEvent[]>([]);
 	let invites = $state<AdminInvite[]>([]);
 	let inviteUrl = $state('');
@@ -67,12 +73,13 @@
 	let supportLink = $state('');
 	let supportEmail = $state('');
 	let supportCopied = $state(false);
-	let section = $state<'overview' | 'customers' | 'apps' | 'operations'>('overview');
+	let section = $state<'overview' | 'customers' | 'apps' | 'connect' | 'operations'>('overview');
 	let expandedAppReleases = $state<string | null>(null);
 	const adminSections = [
 		{ id: 'overview' as const, label: 'overview' },
 		{ id: 'customers' as const, label: 'customers' },
 		{ id: 'apps' as const, label: 'apps' },
+		{ id: 'connect' as const, label: 'connect' },
 		{ id: 'operations' as const, label: 'operations' }
 	];
 
@@ -294,18 +301,56 @@
 		return adminOnly === true;
 	}
 
+	async function resolveConnectReport(
+		report: AdminConnectReport,
+		status: 'resolved' | 'dismissed'
+	) {
+		try {
+			await resolveAdminConnectReport(report.id, status);
+			message = `connect report ${status}`;
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not resolve report';
+		}
+	}
+
+	async function removeConnectMessage(report: AdminConnectReport) {
+		if (!window.confirm('Remove this Connect message?')) return;
+		try {
+			await deleteAdminConnectMessage(report.targetId);
+			await resolveAdminConnectReport(report.id, 'resolved');
+			message = 'connect message removed';
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not remove message';
+		}
+	}
+
+	async function archiveConnectGroup(report: AdminConnectReport) {
+		if (!window.confirm('Archive this Connect group?')) return;
+		try {
+			await archiveAdminConnectGroup(report.targetId);
+			await resolveAdminConnectReport(report.id, 'resolved');
+			message = 'connect group archived';
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not archive group';
+		}
+	}
+
 	async function load() {
 		if (session.user.role !== 'admin') return;
 		loading = true;
 		error = '';
 		try {
-			[overview, users, invites, catalogApps, events, release] = await Promise.all([
+			[overview, users, invites, catalogApps, events, release, connectReports] = await Promise.all([
 				getAdminOverview(),
 				getAdminUsers(),
 				getAdminInvites(),
 				getAdminApps(),
 				getAdminAudit(50),
-				getSystemVersion()
+				getSystemVersion(),
+				getAdminConnectReports()
 			]);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'could not load admin data';
@@ -504,6 +549,7 @@
 					{item.label}
 					{#if item.id === 'customers'}<span>{customers.length}</span>{/if}
 					{#if item.id === 'apps'}<span>{catalogApps.length}</span>{/if}
+					{#if item.id === 'connect'}<span>{connectReports.length}</span>{/if}
 					{#if item.id === 'operations'}<span>{invites.length}</span>{/if}
 				</button>
 			{/each}
@@ -962,6 +1008,53 @@
 								{builtinVisibility(app.id, app.adminOnly)}
 							</span>
 						</div>
+					{/each}
+				</div>
+			</section>
+		{:else if section === 'connect'}
+			<section class="panel">
+				<div class="panel-head mono">
+					<span>connect reports</span><span>{connectReports.length}</span>
+				</div>
+				<p class="catalog-note">
+					Open reports from the Connect community. Removing a message or archiving a group is
+					auditable and does not delete the reporter.
+				</p>
+				<div class="app-list">
+					{#each connectReports as report (report.id)}
+						<article class="app-row">
+							<div class="app-header">
+								<div class="app-info">
+									<div class="app-title">
+										<strong>{report.reason}</strong>
+										<span class="status-pill">{report.targetType}</span>
+										<span class="status-pill">{report.reporter}</span>
+									</div>
+									<span class="app-id mono">{report.targetId}</span>
+									{#if report.details}<span class="app-summary">{report.details}</span>{/if}
+								</div>
+								<div class="app-actions">
+									{#if report.targetType === 'message'}
+										<button class="action danger" onclick={() => removeConnectMessage(report)}>
+											[ remove message ]
+										</button>
+									{/if}
+									{#if report.targetType === 'group'}
+										<button class="action danger" onclick={() => archiveConnectGroup(report)}>
+											[ archive group ]
+										</button>
+									{/if}
+									<button class="action" onclick={() => resolveConnectReport(report, 'resolved')}>
+										[ resolve ]
+									</button>
+									<button class="action" onclick={() => resolveConnectReport(report, 'dismissed')}>
+										[ dismiss ]
+									</button>
+								</div>
+							</div>
+						</article>
+					{:else}
+						<p class="empty">No open Connect reports.</p>
 					{/each}
 				</div>
 			</section>
@@ -1541,6 +1634,11 @@
 		font-family: var(--forge-font-sans);
 		font-size: 14px;
 		font-weight: 600;
+	}
+
+	.app-summary {
+		color: var(--forge-text-dim);
+		font-size: 11px;
 	}
 
 	.app-id {

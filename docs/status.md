@@ -34,7 +34,8 @@ Last updated: 2026-11-27
 - Settings -> Accessibility provides account-scoped 90-150% display scaling. It applies immediately, persists in `account_preferences.ui_scale`, survives reload/session restore, and normalizes drag/drop/divider coordinates.
 - The SPECTRUM catalog groups apps by function, derives RTL/HackRF badges from capabilities, supports multi-hardware apps, and uses a compact searchable scroll area. The empty desktop is a flat, non-scrolling grid showing the account's top 10 used apps. Deployed in release 28.
 - KissConsole 0.1.0 is an admin-only dynamic `control` catalog app using the shell TNC MessagePort bridge. The old built-in app is removed. Serial/BLE transport is mocked in tests; real TNC hardware is not yet validated and the app is not promoted to all users.
-- Predict 0.1.2 is an admin-only dynamic track candidate using satellite.js and Leaflet, with a live 24-hour in-memory server cache for Celestrak amateur TLEs. It defaults to ISS and SO-50, supports observer grid-square/browser location and per-account tracked-satellite selection, and renders map, sky, pass, and tracking data. Tracking config is localStorage-only per browser/account; it is not promoted to all users.
+- Predict 0.1.2 remains LIVE and 0.1.3 is published admin-only with a per-account minimum pass elevation (default 35°), a 24-hour pass table for every tracked satellite, and activity hooks for tracking/pass completion. It is not published or promoted to all users; config remains localStorage-only per browser/account.
+- Spectrum Connect 0.1.0 is published admin-only at 0% as a group-first `social` catalog app. It includes profiles with optional unique callsigns/grids/avatars, public and invite-only private groups, discovery, roles, invitations, group chat, durable `connect_events` with SSE replay and polling fallback, private-by-default activity with previews/throttles, reporting, blocking, and an Admin moderation tab. Exact-origin credentialed CORS was added for the app origin; it is not promoted to all users.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -46,10 +47,10 @@ Last updated: 2026-11-27
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Free account registration needs no payment. Premium is an optional `$15/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
-- Production release marker `spectrum-20261127-31` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, the OpenITC/Predict/KissConsole admin candidates are deployed.
+- Production release marker `spectrum-20261127-33` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, the OpenITC/Predict/KissConsole/Connect admin candidates are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 34 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, and desktop-layout tests pass against Postgres.
-- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC/Predict/KissConsole admin candidates, catalog organization/search, accessibility scaling, top-used apps, lock screen, PWA installability, and admin-only DEV badges are live in release 31.
+- Playwright is 36 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
+- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC/Predict/KissConsole/Connect admin candidates, catalog organization/search, accessibility scaling, top-used apps, lock screen, PWA installability, and admin-only DEV badges are live in release 33.
 
 ## What was completed
 
@@ -183,23 +184,24 @@ Last updated: 2026-11-27
 7. Validate DeDECTive live voice/audio with the two test phones.
 8. Port the existing DeDECTive ImGui/SDL2 UI to WASM.
 9. Add the same automatic device-prompt flow to future dynamic SDR apps.
-10. Build the minimal VFS and Files app.
-11. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
-12. Validate a rollback and a second no-downtime release through the local `pnpm deploy` workflow.
-13. Add customer email/name change, account export/delete, passkeys/MFA, and a full plans/entitlements matrix.
-14. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
-15. Add the dynamic content admin for products, blog, and pages.
-16. Review legal pages with counsel and add a public support contact if different from the reply-to address.
-17. Extend the RTL/HackRF drivers to full tuning/DSP and a catalog SDR app.
-18. Build the real VFS/Files implementation and general settings sync.
-19. Add CI, staging, external uptime checks, metrics, and the executed backup restore drill.
-20. Add visual regression, keyboard, hotplug, and more hardware variants.
-21. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
-22. Port the full DeDECTive ImGui/SDL2 UI.
-23. Optimize full-band DECT scanning with WASM threads/SIMD.
-24. Add admin session detail, audit filtering/export, and automated dunning/grace messaging.
-25. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
-26. Add production metrics, alert delivery, frontend error tracking, and cert-renewal checks.
+10. Load-test Connect SSE, validate avatar/media backup restore, run two-account production QA, then promote the admin-only `connect@0.1.0` candidate.
+11. Build the minimal VFS and Files app.
+12. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
+13. Validate a rollback and a second no-downtime release through the local `pnpm deploy` workflow.
+14. Add customer email/name change, account export/delete, passkeys/MFA, and a full plans/entitlements matrix.
+15. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
+16. Add the dynamic content admin for products, blog, and pages.
+17. Review legal pages with counsel and add a public support contact if different from the reply-to address.
+18. Extend the RTL/HackRF drivers to full tuning/DSP and a catalog SDR app.
+19. Build the real VFS/Files implementation and general settings sync.
+20. Add CI, staging, external uptime checks, metrics, and the executed backup restore drill.
+21. Add visual regression, keyboard, hotplug, and more hardware variants.
+22. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
+23. Port the full DeDECTive ImGui/SDL2 UI.
+24. Optimize full-band DECT scanning with WASM threads/SIMD.
+25. Add admin session detail, audit filtering/export, and automated dunning/grace messaging.
+26. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
+27. Add production metrics, alert delivery, frontend error tracking, and cert-renewal checks.
 
 ## Blockers and risks
 
@@ -208,6 +210,7 @@ Last updated: 2026-11-27
 | Docker bridge networking here | Environment   | Local containers cannot get bridge endpoints. Use host-network DB for dev; validate Compose on the VPS.                                          |
 | Firefox WebUSB                | Confirmed gap | Firefox `160.0.1` lacks WebUSB; Chromium/Edge is the SDR target per D-029.                                                                       |
 | WebGPU                        | Risk          | Headless Chromium returned no adapter; confirm in a normal browser session.                                                                      |
+| Connect SSE capacity          | Risk          | Connect SSE/replay is covered by two-account E2E but not load-tested; avatar media backup/restore and 7-day replay retention still need a production-shaped drill. |
 | Hardware coverage             | Risk          | First passes are one Blog V4 / R828D, one HackRF One, and one DECT test setup. More variants, disconnect handling, and long runs are unverified. |
 | DeDECTive rollout             | Risk          | The narrowband probe is live to all users; full UI and dynamic-bridge voice/audio validation remain.                                             |
 | DeviceBroker bridge           | Verified      | DeDECTive now requests HackRF permission through the shell and streams IQ after approval; live DECT voice still needs a call/test signal.          |
@@ -250,7 +253,7 @@ FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
-./scripts/deploy-remote.sh spectrum-20261127-31
+./scripts/deploy-remote.sh spectrum-20261127-33
 ./scripts/publish-app-remote.sh apps/openitc-app --visibility admin --rollout 0
 ./scripts/publish-app-remote.sh apps/predict-app --visibility admin --rollout 0
 ./scripts/publish-app-remote.sh apps/kiss-app --visibility admin --rollout 0
@@ -263,7 +266,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 34 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-31` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, OpenITC 0.1.0, Predict 0.1.2, and KissConsole 0.1.0 are published admin-only at 0% and their assets return 200; the TLE proxy returns a 24-hour cache header; migrations 0015-0017 applied; app categories include receive/control/decode/track/utilities; admin-only candidates render DEV badges and promoted apps do not; the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 36 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-33` is healthy on the VPS; credentialed CORS preflight for the app origin returns 204; Connect 0.1.0 and Predict 0.1.3 are published admin-only at 0% with Predict 0.1.2 still LIVE; OpenITC and KissConsole remain admin-only candidates; migrations 0018-0019 applied; `/srv/forge/media` is mounted and writable; app categories include receive/control/decode/track/social/utilities; and the blue/green deploy path completed without downtime.
 
 Local processes used during this session:
 
@@ -274,6 +277,39 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-27 - Release 33: Connect and Predict candidates
+
+- Deployed `spectrum-20261127-33`; green is active, blue is retained for rollback, and the release notice is live.
+- Applied Connect migrations 0018-0019 and added the `social` category in production.
+- Published Connect `0.1.0` admin-only at 0% and Predict `0.1.3` admin-only at 0%; Predict `0.1.2` remains LIVE.
+- Verified health/version, credentialed CORS preflight for the app origin, Connect/Predict assets, app categories, and schema migrations.
+- Added and verified the `/srv/forge/media` bind mount and writable `FORGE_MEDIA_DIR`; release 33 corrects the missing media mount in release 32.
+- Added the development-only localhost-to-127.0.0.1 redirect to prevent host-mismatched session cookies from making Connect appear signed out.
+- Connect remains admin-only; SSE load testing, media restore drilling, and two-account production QA remain before promotion.
+
+### 2026-11-27 - Connect localhost session fix
+
+- Diagnosed Connect's `[ offline ] no active session` as a local host mismatch: the shell was open at `localhost:5173` while app assets used `127.0.0.1:8080`, so the cross-site Connect API request did not receive the host-scoped session cookie.
+- Added a development-only SvelteKit redirect from `localhost:5173` to `127.0.0.1:5173`, preserving path/query and keeping shell/app API requests same-site.
+- Verified the redirect with curl; check and lint pass. Reload the shell tab if it was opened at `localhost`.
+
+### 2026-11-27 - Spectrum Connect v1 core
+
+- Added `docs/connect.md` as the source of truth for the approved group-first product and durable SSE design.
+- Added migrations 0018-0019: profiles, groups, memberships, invitations, messages, activity, blocks, reports, avatars, durable events, and the `social` app category.
+- Added the Go `connect` service and HTTP API: profiles, discovery, group management, invitations, messages, activity, reports, blocks, live streaming, replay/sync, avatar upload/serving, and Admin moderation endpoints.
+- Added exact-origin credentialed CORS for `/api/v1/connect/*`, app-origin CSRF acceptance, SSE flushing through Caddy, and `FORGE_MEDIA_DIR`.
+- Built the group-first Connect dynamic app and Admin Connect report tab. Added Predict satellite activity hooks and app-launch activity tracking.
+- Extended backups/restores to include media.
+- Validation: Go tests, vet, Svelte check, lint, build, and 36 Playwright tests plus five hardware-gated tests pass. Two Connect E2E tests cover cross-account live chat/activity and private-group invitation isolation. Connect is not published or deployed.
+
+### 2026-11-27 - Predict minimum elevation and pass table
+
+- Added a per-account minimum pass elevation setting to Predict, defaulting to 35°, clamped to 0-90°, and persisted in app localStorage with the tracked-satellite config.
+- Added `[ tracking ]` / `[ passes ]` views in the detail panel. The pass table covers the next 24 hours for every tracked satellite and shows AOS, LOS, maximum elevation, and duration.
+- Pass filtering uses maximum elevation at or above the configured threshold; AOS/LOS remain at the 0° horizon. The selected satellite's next AOS/LOS and map HUD now honor the same threshold.
+- Bumped Predict to 0.1.3. `apps/web/e2e/predict.spec.ts` covers the default, pass table, and persistence; it passes locally. Not published or deployed.
 
 ### 2026-11-27 - Release 31: catalog DEV badges
 

@@ -233,3 +233,9 @@ Planned:
 - Whether browser automation can exercise WebUSB or requires manual hardware tests.
 - Whether to add a hosted device farm.
 - Which performance numbers become release blockers.
+
+## Spectrum Connect
+
+- Go tests cover callsign/grid normalization, activity throttle buckets, and exact-origin credentialed CORS preflight.
+- Playwright covers two-account group discovery, joining, live SSE chat, profile persistence, activity visibility, private-group non-discovery, and single-use invitation redemption.
+- Before promotion, load-test SSE connection/replay behavior and validate avatar media in backup/restore.
