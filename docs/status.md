@@ -32,15 +32,17 @@ Last updated: 2026-11-27
 - The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
+- The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
+- Windows in inactive workspaces remain mounted and hidden, so SDR apps, workers, WebUSB leases, and audio continue across workspace switches.
 - Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, and session revocation.
 - Guest access is deployed as one 15-minute grant per IP per UTC day, stored in Postgres, with no renewal. `FORGE_GUEST_DAILY_BYPASS` is unset in production and set only for local/E2E.
 - The customer app iframe issue at `www.spectrumdesktop.com` was resolved by Sarah; customer sessions can open catalog apps.
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is available for encrypted email credentials and test sends; Resend credentials are not configured yet.
-- Production release marker `spectrum-20261127-10` is published; the active color is blue. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. The 15-second catalog poll, app-update notification, customer billing, and daily guest quota are deployed.
+- Production release marker `spectrum-20261127-12` is published; the active color is blue. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, daily guest quota, 15-second catalog polling, app-update notifications, the new tower emblem, login capability checks, and cross-workspace app persistence are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - Playwright is 11 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: deploy the login capability panel, Settings narrow-window navigation, and cross-workspace app persistence fixes; use Admin → Sync on `sarahroselives@protonmail.com` to populate its renewal date.
+- Immediate next step: use Admin → Sync on `sarahroselives@protonmail.com` to populate its renewal date, validate portal/cancel/resume with that demo customer, then port the DeDECTive ImGui/SDL2 UI.
 
 ## What was completed
 
@@ -270,6 +272,15 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Releases 11 and 12: emblem, login capabilities, and persistent workspaces
+
+- Committed and pushed `951b565` (`Add customer billing, persistent workspaces, and login capability panel`).
+- Deployed `spectrum-20261127-11`, then `spectrum-20261127-12`; green was active for 11 and blue is active for 12.
+- Added the new radio-tower emblem to boot/login, removed the `sarah@spectrum` host prompt, and replaced static feature cards with live WebUSB/WebSerial/WebAssembly/SharedArrayBuffer checks.
+- Apps in inactive workspaces stay mounted and hidden; hardware validation confirms Spectrum SDR remains `receiving` after switching away and back.
+- Fixed duplicate COOP/COEP headers from Caddy plus SvelteKit; production now reports `crossOriginIsolated: true` and SharedArrayBuffer ready.
+- Verified production login capabilities are all ready and the shell returns 200.
 
 ### 2026-11-27 - Login capability panel and cross-workspace app persistence
 
