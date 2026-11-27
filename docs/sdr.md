@@ -118,8 +118,8 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 
 ## Spectrum SDR dynamic app
 
-The first general SDR client is `apps/sdr-app@0.2.2` LIVE, with `0.4.0` in the
-working tree. It is a dynamic app with `sdr.rtl`, `sdr.hackrf`, and `sdr.airspy`
+The first general SDR client is `apps/sdr-app@0.2.2` LIVE, with `0.4.0` published
+as an admin-only candidate in release 34. It is a dynamic app with `sdr.rtl`, `sdr.hackrf`, and `sdr.airspy`
 capabilities. It uses the RTL-SDR, HackRF, and Airspy R2/Mini WebUSB drivers
 through the shell DeviceBroker. RTL IQ is `u8`; HackRF `i8` and Airspy 12-bit
 `u16le` IQ are converted to the core’s centered `u8` format in the audio worker
