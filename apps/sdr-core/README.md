@@ -1,0 +1,28 @@
+# Spectrum SDR DSP core
+
+Proprietary SpectrumDesktop DSP compiled to WebAssembly.
+
+## Provenance
+
+The DDC, FIR decimator, AM/NFM demodulator, and WFM demodulator are reused from
+Sarah Rose's SignalScope source:
+
+- `SignalScope/src/dsp/ddc.h`
+- `SignalScope/src/dsp/am_nfm_demod.h`
+- `SignalScope/src/dsp/wfm_demod.h`
+
+The FFT, waterfall spectrum calculation, RTL sample conversion, squelch,
+volume control, and browser API are new SpectrumDesktop code. No GPL-derived
+source or `nrsc5`, `libacars`, `acarsdec`, BrowSDR, or other copyleft code is
+included.
+
+The DSP is closed-source for SpectrumDesktop, but client-delivered WASM is
+technically inspectable. Paid access must be enforced server-side.
+
+## Build
+
+```sh
+bash apps/sdr-core/build_web.sh
+```
+
+The build writes `sdr_core.mjs` and `sdr_core.wasm` into `apps/sdr-app/`.

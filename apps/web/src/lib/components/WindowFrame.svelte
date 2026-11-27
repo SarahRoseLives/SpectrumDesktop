@@ -14,7 +14,6 @@
 		mode: LayoutMode;
 		onFocus: (id: string) => void;
 		onClose: (id: string) => void;
-		onMinimize: (id: string) => void;
 		onMaximize: (id: string) => void;
 		onFloat: (id: string) => void;
 		onTitlePointerDown: (event: PointerEvent, id: string) => void;
@@ -30,7 +29,6 @@
 		mode,
 		onFocus,
 		onClose,
-		onMinimize,
 		onMaximize,
 		onFloat,
 		onTitlePointerDown,
@@ -99,17 +97,6 @@
 				}}
 			>
 				<Icon name="maximize" size={11} />
-			</button>
-			<button
-				class="window-action"
-				title="Minimize window"
-				onpointerdown={(event) => event.stopPropagation()}
-				onclick={(event) => {
-					event.stopPropagation();
-					onMinimize(window.id);
-				}}
-			>
-				<Icon name="minus" size={11} />
 			</button>
 			<button
 				class="window-action close"

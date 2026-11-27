@@ -106,14 +106,6 @@
 					<button class="action mono" onclick={() => store.resetLayout()}>[ reset ]</button>
 				</div>
 
-				<div class="setting-row">
-					<div>
-						<strong>Spectrum Console</strong>
-						<span>Real account and admin commands</span>
-					</div>
-					<button class="action mono" onclick={() => onOpen('console')}>[ open ]</button>
-				</div>
-
 				{#if session.user.role === 'admin'}
 					<div class="setting-row">
 						<div>

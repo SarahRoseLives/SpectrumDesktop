@@ -32,6 +32,7 @@ export interface WorkspaceState {
 }
 
 const GAP = 8;
+const REMOVED_APP_IDS = new Set(['console']);
 
 function createWorkspaces(): WorkspaceState[] {
 	return Array.from({ length: 9 }, (_, index) => ({
@@ -107,7 +108,7 @@ function restoreTree(
 	if (value.type === 'leaf') {
 		const windowId = typeof value.windowId === 'string' ? value.windowId : '';
 		const win = windows.get(windowId);
-		if (!win || win.float || win.minimized || win.maximized || usedWindows.has(windowId)) {
+		if (!win || win.float || win.maximized || usedWindows.has(windowId)) {
 			return null;
 		}
 		let id = typeof value.id === 'string' && value.id !== '' ? value.id : nextId('leaf');
@@ -146,7 +147,7 @@ function restoreWindow(
 	if (!isRecord(value)) return null;
 	const id = typeof value.id === 'string' ? value.id.slice(0, 200) : '';
 	const appId = typeof value.appId === 'string' ? value.appId.slice(0, 200) : '';
-	if (!id || !appId || used.has(id)) return null;
+	if (!id || !appId || REMOVED_APP_IDS.has(appId) || used.has(id)) return null;
 	used.add(id);
 	const title =
 		typeof value.title === 'string' && value.title !== '' ? value.title.slice(0, 200) : appId;
@@ -160,7 +161,7 @@ function restoreWindow(
 		icon,
 		float: value.float === true,
 		floating: clampRect(floating ?? cascadeRect(index, bounds, 760, 520), bounds),
-		minimized: value.minimized === true,
+		minimized: false,
 		maximized: value.maximized === true,
 		z: Number.isFinite(z) ? Math.max(1, Math.trunc(z)) : 1
 	};
@@ -197,7 +198,7 @@ function restoreWorkspace(rawWorkspaces: unknown[], index: number, bounds: Rect)
 	let tree = restoreTree(raw.tree, windowMap, usedWindows, usedNodes);
 	const inTree = new Set(listWindowIds(tree));
 	for (const win of windows) {
-		if (win.float || win.minimized || win.maximized || inTree.has(win.id)) continue;
+		if (win.float || win.maximized || inTree.has(win.id)) continue;
 		tree = insertMasterStack(tree, win.id, activeWindowId);
 	}
 
@@ -300,7 +301,6 @@ export class DesktopStore {
 		if (app.singleInstance) {
 			const existing = ws.windows.find((win) => win.appId === appId);
 			if (existing) {
-				existing.minimized = false;
 				this.focusWindow(existing.id);
 				return existing;
 			}
@@ -353,23 +353,6 @@ export class DesktopStore {
 		ws.windows.splice(index, 1);
 		if (ws.activeWindowId === id) {
 			ws.activeWindowId = ws.windows[index]?.id ?? ws.windows[index - 1]?.id ?? null;
-		}
-	}
-
-	minimizeWindow(id: string) {
-		const ws = this.workspace;
-		const window = ws.windows.find((win) => win.id === id);
-		if (!window) return;
-		if (window.minimized) {
-			window.minimized = false;
-			if (!window.float) ws.tree = insertMasterStack(ws.tree, id, ws.activeWindowId);
-			this.focusWindow(id);
-			return;
-		}
-		window.minimized = true;
-		ws.tree = removeWindow(ws.tree, id);
-		if (ws.activeWindowId === id) {
-			ws.activeWindowId = ws.windows.find((win) => !win.minimized && win.id !== id)?.id ?? null;
 		}
 	}
 
@@ -491,7 +474,6 @@ export class DesktopStore {
 		for (const window of ws.windows) {
 			window.float = false;
 			window.maximized = false;
-			window.minimized = false;
 			ws.tree = insertMasterStack(ws.tree, window.id, ws.activeWindowId);
 			ws.activeWindowId = window.id;
 		}

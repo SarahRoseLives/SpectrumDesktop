@@ -2,7 +2,6 @@
 	import type { Session } from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import WelcomeApp from './WelcomeApp.svelte';
-	import ConsoleApp from './ConsoleApp.svelte';
 	import AdminApp from './AdminApp.svelte';
 	import StripeApp from './StripeApp.svelte';
 	import EmailApp from './EmailApp.svelte';
@@ -30,8 +29,6 @@
 		{session}
 		{onOpen}
 	/>
-{:else if appId === 'console'}
-	<ConsoleApp {session} {onOpen} />
 {:else if appId === 'admin'}
 	<AdminApp {session} />
 {:else if appId === 'stripe'}

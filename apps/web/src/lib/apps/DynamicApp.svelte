@@ -1,20 +1,31 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import type { CatalogApp, Session } from '../api';
-	import { DeviceBroker, DEVICE_BROKER_CONTEXT, type HackrfLease } from '../devices/device-broker';
+	import {
+		DeviceBroker,
+		DEVICE_BROKER_CONTEXT,
+		type HackrfLease,
+		type RtlLease
+	} from '../devices/device-broker';
 
 	interface Props {
 		app: CatalogApp;
 		session: Session;
 	}
 
+	type SdrKind = 'rtl' | 'hackrf';
+
 	interface StreamOptions {
+		kind?: SdrKind;
 		frequencyHz: number;
 		sampleRateHz: number;
-		lnaGain: number;
-		vgaGain: number;
-		amp: boolean;
-		antenna: boolean;
+		ppm?: number;
+		autoGain?: boolean;
+		gainDb?: number;
+		lnaGain?: number;
+		vgaGain?: number;
+		amp?: boolean;
+		antenna?: boolean;
 		blockBytes?: number;
 	}
 
@@ -23,8 +34,9 @@
 	let frame = $state<HTMLIFrameElement | null>(null);
 	let ready = $state(false);
 	let appPort: MessagePort | null = null;
-	let lease: HackrfLease | null = null;
+	let lease: RtlLease | HackrfLease | null = null;
 	let streaming = false;
+	let deviceRequest = $state<SdrKind | null>(null);
 
 	let appOrigin = $derived(new URL(app.assetBase).origin);
 
@@ -56,13 +68,27 @@
 		const channel = new MessageChannel();
 		appPort = channel.port1;
 		appPort.onmessage = (event: MessageEvent) => {
-			const data = event.data as { type?: string; options?: StreamOptions; frequencyHz?: number };
+			const data = event.data as {
+				type?: string;
+				options?: StreamOptions;
+				frequencyHz?: number;
+				kind?: string;
+			};
 			if (data?.type === 'forge:sdr:start' && data.options) void startStream(data.options);
 			else if (data?.type === 'forge:sdr:stop') void stopStream();
-			else if (data?.type === 'forge:sdr:tune' && typeof data.frequencyHz === 'number') {
-				void lease?.driver.tune(data.frequencyHz).catch((error) => {
-					sendError(error instanceof Error ? error.message : String(error));
-				});
+			else if (data?.type === 'forge:sdr:request-device') {
+				const kind = data.kind === 'hackrf' ? 'hackrf' : 'rtl';
+				deviceRequest = kind;
+			} else if (data?.type === 'forge:sdr:tune' && typeof data.frequencyHz === 'number') {
+				if (lease?.kind === 'rtl') {
+					void lease.driver.setCenterFrequency(data.frequencyHz).catch((error) => {
+						sendError(error instanceof Error ? error.message : String(error));
+					});
+				} else if (lease?.kind === 'hackrf') {
+					void lease.driver.tune(data.frequencyHz).catch((error) => {
+						sendError(error instanceof Error ? error.message : String(error));
+					});
+				}
 			}
 		};
 		frame.contentWindow.postMessage({ type: 'forge:port' }, appOrigin, [channel.port2]);
@@ -75,43 +101,88 @@
 
 	async function startStream(options: StreamOptions) {
 		if (streaming) return;
-		if (!app.capabilities.includes('sdr.hackrf')) {
-			sendError('app is not granted the sdr.hackrf capability');
+		const kind: SdrKind = options.kind ?? (app.capabilities.includes('sdr.rtl') ? 'rtl' : 'hackrf');
+		if (!app.capabilities.includes(`sdr.${kind}`)) {
+			sendError(`app is not granted the sdr.${kind} capability`);
 			return;
 		}
-		const device = broker.list('hackrf')[0];
+		const device = broker.list(kind)[0];
 		if (!device) {
-			sendError('No HackRF is granted. Open HackRF Test once to pair the device.');
+			sendError(
+				kind === 'rtl'
+					? 'No RTL-SDR is granted yet. Use Connect RTL-SDR to grant access.'
+					: 'No HackRF is granted yet. Use Connect device to grant access.'
+			);
 			return;
 		}
 		streaming = true;
 		try {
-			lease = await broker.openHackrf(device.key);
-			appPort?.postMessage({ type: 'forge:sdr:started', info: lease.info });
-			void lease.driver
-				.startReceive(
-					(data) => {
-						const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
-						appPort?.postMessage({ type: 'forge:sdr:iq', data: buffer }, [buffer]);
-					},
-					{
-						frequencyHz: options.frequencyHz,
-						sampleRateHz: options.sampleRateHz,
-						lnaGain: options.lnaGain,
-						vgaGain: options.vgaGain,
-						amp: options.amp,
-						antenna: options.antenna,
-						blockBytes: options.blockBytes ?? 131072
-					}
-				)
-				.catch((error) => {
-					if (streaming) sendError(error instanceof Error ? error.message : String(error));
-				})
-				.finally(() => {
-					streaming = false;
-					void closeLease();
-					appPort?.postMessage({ type: 'forge:sdr:stopped' });
+			if (kind === 'rtl') {
+				lease = await broker.openRtl(device.key, {
+					ppm: options.ppm ?? 0,
+					gain: options.autoGain === false ? (options.gainDb ?? 20) : null
 				});
+				appPort?.postMessage({
+					type: 'forge:sdr:started',
+					kind: 'rtl',
+					info: lease.info,
+					sampleFormat: 'u8',
+					sampleRateHz: options.sampleRateHz
+				});
+				void lease.driver
+					.startReceive(
+						(data) => {
+							const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+							appPort?.postMessage({ type: 'forge:sdr:iq', data: buffer }, [buffer]);
+						},
+						{
+							frequencyHz: options.frequencyHz,
+							sampleRateHz: options.sampleRateHz,
+							blockBytes: options.blockBytes ?? 8192
+						}
+					)
+					.catch((error) => {
+						if (streaming) sendError(error instanceof Error ? error.message : String(error));
+					})
+					.finally(() => {
+						streaming = false;
+						void closeLease();
+						appPort?.postMessage({ type: 'forge:sdr:stopped' });
+					});
+			} else {
+				lease = await broker.openHackrf(device.key);
+				appPort?.postMessage({
+					type: 'forge:sdr:started',
+					kind: 'hackrf',
+					info: lease.info,
+					sampleFormat: 'i8',
+					sampleRateHz: options.sampleRateHz
+				});
+				void lease.driver
+					.startReceive(
+						(data) => {
+							const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+							appPort?.postMessage({ type: 'forge:sdr:iq', data: buffer }, [buffer]);
+						},
+						{
+							frequencyHz: options.frequencyHz,
+							sampleRateHz: options.sampleRateHz,
+							lnaGain: options.lnaGain ?? 32,
+							vgaGain: options.vgaGain ?? 20,
+							amp: options.amp ?? false,
+							antenna: options.antenna ?? false,
+							blockBytes: options.blockBytes ?? 8192
+						}
+					)
+					.catch((error) => {
+						if (streaming) sendError(error instanceof Error ? error.message : String(error));
+					})
+					.finally(() => {
+						streaming = false;
+						void closeLease();
+						appPort?.postMessage({ type: 'forge:sdr:stopped' });
+					});
+			}
 		} catch (error) {
 			streaming = false;
 			await closeLease();
@@ -124,6 +195,19 @@
 		if (lease) await lease.driver.stopReceive().catch(() => undefined);
 		await closeLease();
 		appPort?.postMessage({ type: 'forge:sdr:stopped' });
+	}
+
+	async function grantDevice() {
+		if (!deviceRequest) return;
+		const kind = deviceRequest;
+		try {
+			const info = await broker.requestDevice(kind);
+			deviceRequest = null;
+			appPort?.postMessage({ type: 'forge:sdr:device-granted', kind, info });
+		} catch (error) {
+			deviceRequest = null;
+			sendError(error instanceof Error ? error.message : String(error));
+		}
 	}
 
 	async function closeLease() {
@@ -167,6 +251,19 @@
 	{#if !ready}
 		<div class="loading mono">[ loading {app.name} ]</div>
 	{/if}
+	{#if deviceRequest}
+		<div class="device-prompt">
+			<div>
+				<p>[ device permission ]</p>
+				<strong>{app.name} is requesting access to an {deviceRequest.toUpperCase()}-SDR.</strong>
+				<span>Choose the device in your browser permission dialog.</span>
+			</div>
+			<div class="device-actions">
+				<button onclick={grantDevice}>[ allow device ]</button>
+				<button onclick={() => (deviceRequest = null)}>[ cancel ]</button>
+			</div>
+		</div>
+	{/if}
 	<iframe
 		bind:this={frame}
 		src={`${app.assetBase}${app.entry}`}
@@ -190,6 +287,63 @@
 		height: 100%;
 		border: 0;
 		background: #0a0c0f;
+	}
+
+	.device-prompt {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 22px;
+		padding: 24px;
+		background: rgba(5, 10, 14, 0.9);
+		color: var(--forge-text);
+	}
+
+	.device-prompt div {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		max-width: 440px;
+	}
+
+	.device-prompt p {
+		color: var(--forge-cyan);
+		font-size: 10px;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+
+	.device-prompt strong {
+		color: var(--forge-white);
+		font-family: var(--forge-font-sans);
+		font-size: 15px;
+		font-weight: 600;
+	}
+
+	.device-prompt span {
+		color: var(--forge-text-dim);
+		font-size: 10px;
+	}
+
+	.device-actions {
+		flex-direction: row !important;
+		gap: 8px !important;
+	}
+
+	.device-actions button {
+		padding: 7px 9px;
+		border: 1px solid var(--forge-cyan);
+		background: var(--forge-header);
+		color: var(--forge-cyan);
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+	}
+
+	.device-actions button:hover {
+		color: var(--forge-white);
 	}
 
 	.loading {

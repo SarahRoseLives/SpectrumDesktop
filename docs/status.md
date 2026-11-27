@@ -1,6 +1,6 @@
 # SpectrumDesktop Status
 
-Last updated: 2026-11-26
+Last updated: 2026-11-27
 
 ## Current phase
 
@@ -22,10 +22,10 @@ Last updated: 2026-11-26
 
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
 - Production is live at https://spectrumdesktop.com on `155.138.217.28` (Debian 13, Docker Compose, Caddy automatic HTTPS). App bundles use `https://www.spectrumdesktop.com` as the separate app origin. The server keeps deploy assets and app data only; development source stays local.
-- No SDR is connected right now; RTL/HackRF/DECT hardware tests are skipped until a device is attached.
+- RTL-SDR Blog V4 is attached; Spectrum SDR hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is `admin`; do not delete it.
-- The desktop ships Welcome, Spectrum Console, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. DeDECTive is a dynamic catalog app, currently live to all users.
+- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. **Spectrum SDR** is a local admin-only DEV dynamic app with the left-sidebar/right-spectrum layout; it now streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. It has not been deployed. DeDECTive is a dynamic catalog app, currently live to all users.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
@@ -33,10 +33,10 @@ Last updated: 2026-11-26
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
 - The production admin account is `sarah@giddings.me`; the former `sarahroselives@protonmail.com` account was removed.
 - Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is available for encrypted email credentials and test sends; Resend credentials are not configured yet.
-- Production release marker `spectrum-20261127-07` is published. DeDECTive 1.0.0 is published live/all/100% on the server; future DEV releases can be promoted without a shell deploy.
+- Production release marker `spectrum-20261127-08` is published. DeDECTive 1.0.0 is published live/all/100% on the server; future DEV releases can be promoted without a shell deploy.
 - Blue/green deploy and rollback scripts exist and validate as configuration; they still need a bridge-capable VPS run.
 - Playwright is 10 headless tests plus 3 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: port the existing DeDECTive ImGui/SDL2 UI; validate voice/audio and the dynamic bridge when an SDR is connected again.
+- Immediate next step: review the now-working local Spectrum SDR app; deployment remains blocked on explicit approval. Then port the DeDECTive ImGui/SDL2 UI.
 
 ## What was completed
 
@@ -186,7 +186,7 @@ Last updated: 2026-11-26
 | Item                          | Type          | Notes                                                                                                                                            |
 | ----------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Docker bridge networking here | Environment   | Local containers cannot get bridge endpoints. Use host-network DB for dev; validate Compose on the VPS.                                          |
-| Email flows                   | Deferred      | Resend credentials can be configured and test-sent from the admin app; verification and password reset are not wired yet.                         |
+| Email flows                   | Deferred      | Resend credentials can be configured and test-sent from the admin app; verification and password reset are not wired yet.                        |
 | In-memory rate limits         | Constraint    | Per-process only; not suitable for blue/green or multiple instances.                                                                             |
 | Firefox WebUSB                | Confirmed gap | Firefox `160.0.1` lacks WebUSB; Chromium/Edge is the SDR target per D-029.                                                                       |
 | WebGPU                        | Risk          | Headless Chromium returned no adapter; confirm in a normal browser session.                                                                      |
@@ -221,7 +221,7 @@ FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
-pnpm deploy spectrum-20261127-07
+pnpm deploy spectrum-20261127-08
 curl -fsS https://spectrumdesktop.com/api/v1/health
 curl -fsS https://spectrumdesktop.com/
 FORGE_APPS_DIR=./data/apps go run ./services/api/cmd/forge-app publish examples/forge-notes --visibility admin --rollout 0
@@ -230,7 +230,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 10 headless tests plus three hardware-gated tests (RTL, HackRF, and DeDECTive); the Go auth/admin/catalog/desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-07` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 10 headless tests plus three hardware-gated tests (RTL, HackRF, and DeDECTive); the Go auth/admin/catalog/desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-08` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -241,6 +241,31 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-27 - Remove Spectrum Console
+
+- Removed the built-in Spectrum Console app, its launcher/Welcome/Settings entry points, and its saved-layout restoration.
+- The default guest layout is now Welcome + Settings; admins get Welcome + Admin.
+- Updated desktop E2E coverage for the two-window default and used RTL Test for tiling/divider checks.
+- Deployed `spectrum-20261127-08`; production launcher/window count verified without the app.
+
+### 2026-11-27 - Spectrum SDR local DEV
+
+- Added `apps/sdr-core` (SignalScope-derived DDC/demod + new FFT/browser core) and `apps/sdr-app` (proprietary dynamic catalog app).
+- Added RTL continuous receive, RTL options in DeviceBroker, RTL IQ bridge support, and a shell device-permission prompt.
+- Added AM/NFM/WFM, spectrum/waterfall, AudioWorklet audio, squelch/volume, and RTL controls.
+- Published `spectrum-sdr@0.1.0` to the local catalog as admin-only/DEV; no server deployment.
+- Native DSP smoke test passed. RTL-SDR Blog V4 hardware validation passes: Spectrum SDR streams 1,048,576 bytes in the RTL Test diagnostic, renders FFT/waterfall, produces audio, switches AM/NFM/WFM, and tunes with a draggable software VFO.
+
+### 2026-11-27 - Spectrum SDR VFO and rendering performance
+
+- Added a draggable software VFO inside the captured RTL span. In-span movement applies a WASM DDC offset and does not retune hardware; moving outside the span or double-clicking recenters the hardware.
+- Made the FFT height mouse-resizable with a divider and added wheel-controlled dB zoom. Reduced the default FFT share so the waterfall gets more space.
+- Smoothed the FFT in the DSP core (fast attack/slow decay), smoothed the app trace, and switched the displayed trace to averaged bins.
+- Reworked the waterfall into incremental two-buffer scrolling, coalesced rendering through requestAnimationFrame, and only repaint it when a row or geometry changes.
+- Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
+- Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
+- Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
 
 ### 2026-11-27 - Resend admin app
 
@@ -429,8 +454,17 @@ Web       http://127.0.0.1:5173
 - `pnpm check`, `pnpm lint`, and `pnpm build` pass; Go tests and vet pass.
 - Hardware validation of the dynamic IQ bridge remains blocked on reconnecting an SDR.
 
+### 2026-11-26 - Spectrum SDR streaming fix and no-minimize policy
+
+- Found the RTL WebUSB 2-byte-transfer bug: `numberToBuffer` passed the host byte order directly to `DataView.setUint16` instead of using the RTL register order. `EPA_MAXPKT` was written as `0x0002` instead of `0x0200`, so the dongle emitted 2-byte USB packets.
+- Corrected 2- and 4-byte RTL register encoding; RTL Test now reads 1,048,576 bytes for 32 blocks (524,288 IQ samples) and passes the stricter byte-count check.
+- Hardware-validated Spectrum SDR in headed Chromium on the RTL-SDR Blog V4: live IQ, FFT, waterfall, audio, AM/NFM/WFM switching, click-to-tune, and the left-sidebar/right-spectrum layout.
+- Republished the local admin-only DEV bundle `spectrum-sdr@0.1.1`; it is not deployed.
+- Removed app minimization: the titlebar no longer exposes a minimize control, the store no longer has a minimize path, and saved minimized windows restore visibly.
+- Added an e2e assertion that windows have no minimize control; hardware RTL test passes headed with `FORGE_RTL_HW=1`.
+
 ## Handoff notes
 
 Read `AGENTS.md`, then this file, `roadmap.md`, `decisions.md`, and the domain document for the task.
 
-The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test and HackRF Test are real hardware code behind DeviceBroker. Admin, release, app-catalog, account-layout, RTL, and HackRF diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Spectrum Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: port the full DeDECTive UI, validate the dynamic DeviceBroker bridge and voice/audio when an SDR is connected, validate deploy/rollback on the VPS, then add full SDR/DSP, email/entitlements, marketing content admin, and VFS.
+The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test and HackRF Test are real hardware code behind DeviceBroker. Admin, release, app-catalog, account-layout, RTL, and HackRF diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Spectrum Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: review the working local Spectrum SDR app and promote/deploy only when Sarah approves; port the full DeDECTive UI, validate voice/audio, validate deploy/rollback on the VPS, then add email/entitlements, marketing content admin, and VFS.

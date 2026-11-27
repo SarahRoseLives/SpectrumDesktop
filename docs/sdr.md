@@ -20,12 +20,12 @@ IridiumScope and InmarScope integration is planned after the Phase 5/6 gates.
 
 Capabilities must be detected at runtime, not assumed.
 
-| Capability | Chrome | Edge | Firefox | Safari |
-|---|---|---|---|---|
-| WebUSB | Yes | Yes | No on `160.0.1` (measured) | No |
-| WebSerial | Yes | Yes | Yes (measured on `160.0.1`) | No |
-| WebGPU | Yes | Yes | Not exposed on `160.0.1` (measured) | Partial |
-| SharedArrayBuffer | With COOP/COEP | With COOP/COEP | With COOP/COEP (measured) | With COOP/COEP |
+| Capability        | Chrome         | Edge           | Firefox                             | Safari         |
+| ----------------- | -------------- | -------------- | ----------------------------------- | -------------- |
+| WebUSB            | Yes            | Yes            | No on `160.0.1` (measured)          | No             |
+| WebSerial         | Yes            | Yes            | Yes (measured on `160.0.1`)         | No             |
+| WebGPU            | Yes            | Yes            | Not exposed on `160.0.1` (measured) | Partial        |
+| SharedArrayBuffer | With COOP/COEP | With COOP/COEP | With COOP/COEP (measured)           | With COOP/COEP |
 
 Policy:
 
@@ -39,17 +39,17 @@ Policy:
 
 Measured on 2026-11-26 against the local app with COOP/COEP enabled.
 
-| Check | Chromium `158.0.8127.88` (headless) | Firefox `160.0.1` (headless via geckodriver) |
-|---|---|---|
-| Secure context | Supported | Supported |
-| WebUSB | Supported | Not exposed |
-| WebSerial | Supported | Supported |
-| WebGPU | No adapter in headless | Not exposed |
-| SharedArrayBuffer | Supported | Supported |
-| Cross-origin isolation | Supported | Supported |
-| Web Locks | Supported | Supported |
-| OPFS | Supported | Supported |
-| WebAssembly | Supported | Supported |
+| Check                  | Chromium `158.0.8127.88` (headless) | Firefox `160.0.1` (headless via geckodriver) |
+| ---------------------- | ----------------------------------- | -------------------------------------------- |
+| Secure context         | Supported                           | Supported                                    |
+| WebUSB                 | Supported                           | Not exposed                                  |
+| WebSerial              | Supported                           | Supported                                    |
+| WebGPU                 | No adapter in headless              | Not exposed                                  |
+| SharedArrayBuffer      | Supported                           | Supported                                    |
+| Cross-origin isolation | Supported                           | Supported                                    |
+| Web Locks              | Supported                           | Supported                                    |
+| OPFS                   | Supported                           | Supported                                    |
+| WebAssembly            | Supported                           | Supported                                    |
 
 Open items:
 
@@ -114,6 +114,31 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 - A GPL source-download section is a possible future model, but it requires a separate explicit decision and legal review. It is not part of the current RTL path.
 - Obtain legal review before launch and before adding any new driver license.
 
+## Spectrum SDR dynamic app
+
+The first general SDR client is `apps/sdr-app@0.2.2`, an admin-only DEV dynamic app
+with capability `sdr.rtl`. It uses the RTL-SDR WebUSB driver through the shell
+DeviceBroker. The app receives `u8` IQ over the MessagePort bridge and runs a
+Worker/WASM DSP pipeline.
+
+Initial scope:
+
+- RTL-SDR first
+- AM, NFM, and WFM
+- spectrum and waterfall
+- a draggable software VFO on the spectrum; horizontal waterfall drags pan the hardware center frequency, with VFO offset preserved; the RTL driver briefly pauses bulk reads while retuning to avoid control-transfer stalls
+- mouse-resizable FFT height and wheel-adjustable dB zoom
+- temporally smoothed FFT/waterfall rendering with incremental waterfall scrolling
+- squelch, volume, PPM, and sample-rate controls; RTL AGC is used for the first release
+- AudioWorklet output
+- no IQ recording yet
+
+DSP source is `apps/sdr-core`: user-authored SignalScope DDC and demodulators,
+new SpectrumDesktop FFT/browser adapter, and no GPL/AGPL source. The dynamic app
+is admin-only until it is validated on hardware and promoted through the
+catalog. The shell must eventually grant device access through a trusted prompt
+so the iframe never opens WebUSB directly.
+
 ## DSP and rendering
 
 Planned data path for catalog apps:
@@ -129,9 +154,11 @@ The trusted-app path currently gives the built-in app a broker-managed driver le
 - WebGPU compute is used where measured to help; WebGL2/WASM is the fallback.
 - SharedArrayBuffer ring buffers avoid copies at high sample rates.
 - COOP/COEP headers are required for SharedArrayBuffer.
-- OffscreenCanvas renders spectrum and waterfall.
+- The app renders FFT and waterfall on requestAnimationFrame with coalesced updates.
+- The waterfall scrolls through two offscreen row buffers instead of redrawing its full history each frame.
+- The VFO offset is applied inside the WASM DDC; it does not retune hardware for in-span movement.
 - AudioWorklet renders demodulated audio.
-- Backpressure and dropped-sample counters are surfaced in the UI.
+- Backpressure and dropped-sample counters remain planned.
 
 Performance targets:
 

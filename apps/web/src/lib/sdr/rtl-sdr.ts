@@ -68,7 +68,9 @@ export interface UsbDeviceLike {
 	open(): Promise<void>;
 	close(): Promise<void>;
 	selectConfiguration(value: number): Promise<void>;
+	selectAlternateInterface?(interfaceNumber: number, alternateSetting: number): Promise<void>;
 	claimInterface(interfaceNumber: number): Promise<void>;
+	clearHalt?(direction: 'in' | 'out', endpointNumber: number): Promise<void>;
 	releaseInterface(interfaceNumber: number): Promise<void>;
 	controlTransferIn(setup: UsbControlSetup, length: number): Promise<UsbTransferResultLike>;
 	controlTransferOut(setup: UsbControlSetup, data?: BufferSource): Promise<UsbTransferResultLike>;
@@ -291,6 +293,10 @@ class R820T {
 	private readonly address: number;
 	private readonly shadowRegs = new Uint8Array(27);
 	private hasPllLock = false;
+	private readonly isR828D: boolean;
+	private readonly isBlogV4: boolean;
+	private readonly ifFreq: number;
+	private readonly gpioCallback: ((gpio: number, on: boolean) => Promise<void>) | null;
 
 	private static readonly REGISTERS = [
 		0x83, 0x32, 0x75, 0xc0, 0x40, 0xd6, 0x6c, 0xf5, 0x63, 0x75, 0x68, 0x6c, 0x83, 0x80, 0x00, 0x0f,
@@ -317,10 +323,22 @@ class R820T {
 		0x0, 0x8, 0x4, 0xc, 0x2, 0xa, 0x6, 0xe, 0x1, 0x9, 0x5, 0xd, 0x3, 0xb, 0x7, 0xf
 	];
 
-	constructor(com: RtlCom, xtalFreq: number, address: number) {
+	constructor(
+		com: RtlCom,
+		xtalFreq: number,
+		address: number,
+		isR828D = false,
+		isBlogV4 = false,
+		ifFreq = 3570000,
+		gpioCallback: ((gpio: number, on: boolean) => Promise<void>) | null = null
+	) {
 		this.com = com;
 		this.xtalFreq = xtalFreq;
 		this.address = address;
+		this.isR828D = isR828D;
+		this.isBlogV4 = isBlogV4;
+		this.ifFreq = ifFreq;
+		this.gpioCallback = gpioCallback;
 	}
 
 	static async probe(com: RtlCom): Promise<number | null> {
@@ -376,16 +394,49 @@ class R820T {
 	}
 
 	async setFrequency(freq: number): Promise<number> {
+		if (this.isBlogV4) {
+			const upconvertFreq = freq <= 28800000 ? freq + 28800000 : freq;
+			await this.setMux(upconvertFreq);
+			const notchOff =
+				freq <= 2200000 ||
+				(freq >= 85000000 && freq <= 112000000) ||
+				(freq >= 172000000 && freq <= 242000000);
+			await this.writeRegMask(0x17, notchOff ? 0x00 : 0x08, 0x08);
+			const band = freq <= 28800000 ? 0 : freq < 250000000 ? 1 : 2;
+			await this.writeRegMask(0x06, band === 0 ? 0x08 : 0x00, 0x08);
+			if (this.gpioCallback) await this.gpioCallback(5, band !== 0);
+			await this.writeRegMask(0x05, band === 1 ? 0x40 : 0x00, 0x40);
+			await this.writeRegMask(0x05, band === 2 ? 0x00 : 0x20, 0x20);
+			return this.setPll(upconvertFreq + this.ifFreq);
+		}
+		const loFreq = freq + this.ifFreq;
 		await this.setMux(freq);
-		return this.setPll(freq);
+		return this.setPll(loFreq);
 	}
 
 	async setAutoGain() {
 		await this.writeEach([
 			[0x05, 0x00, 0x10],
 			[0x07, 0x10, 0x10],
-			[0x0c, 0x0b, 0x9f]
+			this.isBlogV4 ? [0x0c, 0x08, 0x9f] : [0x0c, 0x0b, 0x9f]
 		]);
+	}
+
+	async setGpioOutput(gpio: number) {
+		const direction = (await this.com.readRegister(BLOCK.SYS, 0x3004, 1)) ?? 0;
+		await this.com.writeRegister(BLOCK.SYS, 0x3004, direction & ~(1 << gpio), 1);
+		const enabled = (await this.com.readRegister(BLOCK.SYS, 0x3003, 1)) ?? 0;
+		await this.com.writeRegister(BLOCK.SYS, 0x3003, enabled | (1 << gpio), 1);
+	}
+
+	async setGpioBit(gpio: number, on: boolean) {
+		const output = (await this.com.readRegister(BLOCK.SYS, 0x3001, 1)) ?? 0;
+		await this.com.writeRegister(
+			BLOCK.SYS,
+			0x3001,
+			on ? output | (1 << gpio) : output & ~(1 << gpio),
+			1
+		);
 	}
 
 	async close() {
@@ -455,8 +506,9 @@ class R820T {
 		const mixDiv = 1 << (divNum + 1);
 		const data = new Uint8Array(await this.readRegBuffer(0x00, 5));
 		const vcoFineTune = (data[4] & 0x30) >> 4;
-		if (vcoFineTune > 2) divNum -= 1;
-		else if (vcoFineTune < 2) divNum += 1;
+		const vcoPowerRef = this.isR828D ? 1 : 2;
+		if (vcoFineTune > vcoPowerRef) divNum -= 1;
+		else if (vcoFineTune < vcoPowerRef) divNum += 1;
 		await this.writeRegMask(0x10, divNum << 5, 0xe0);
 		const vcoFreq = freq * mixDiv;
 		const nint = Math.floor(vcoFreq / (2 * pllRef));
@@ -518,6 +570,7 @@ class R820T {
 
 class RTL2832U {
 	private readonly com: RtlCom;
+	private readonly device: UsbDeviceLike;
 	private readonly ppm: number;
 	private readonly gain: number | null;
 	private tuner: R820T | null = null;
@@ -525,12 +578,21 @@ class RTL2832U {
 
 	constructor(device: UsbDeviceLike, ppm: number, gain: number | null) {
 		this.com = new RtlCom(new UsbConnection(device));
+		this.device = device;
 		this.ppm = ppm;
 		this.gain = gain;
 	}
 
 	async open() {
+		// Match the known-good RTL2832U sequence: program the USB block before
+		// claiming the streaming interface.
+		await this.com.writeEach([
+			[CMD.REG, BLOCK.USB, REG.SYSCTL, 0x09, 1],
+			[CMD.REG, BLOCK.USB, REG.EPA_MAXPKT, 0x0200, 2],
+			[CMD.REG, BLOCK.USB, REG.EPA_CTL, 0x0210, 2]
+		]);
 		await this.com.claimInterface();
+		await this.device.clearHalt?.('in', 1).catch(() => undefined);
 		await this.com.writeEach([
 			[CMD.REG, BLOCK.USB, REG.SYSCTL, 0x09, 1],
 			[CMD.REG, BLOCK.USB, REG.EPA_MAXPKT, 0x0200, 2],
@@ -581,7 +643,22 @@ class RTL2832U {
 		await this.com.openI2C();
 		this.tunerAddress = await R820T.probe(this.com);
 		if (this.tunerAddress !== null) {
-			this.tuner = new R820T(this.com, xtalFreq, this.tunerAddress);
+			const isR828D = this.tunerAddress === 0x74;
+			const isBlogV4 = isR828D && /V4/i.test(this.device.productName ?? '');
+			const gpioCallback = async (gpio: number, on: boolean) => {
+				if (!this.tuner) return;
+				await this.tuner.setGpioOutput(gpio);
+				await this.tuner.setGpioBit(gpio, on);
+			};
+			this.tuner = new R820T(
+				this.com,
+				xtalFreq,
+				this.tunerAddress,
+				isR828D,
+				isBlogV4,
+				3570000,
+				gpioCallback
+			);
 		}
 		if (!this.tuner) throw new Error('unsupported tuner; R820T/R828D was not detected');
 		const multiplier = -1 * Math.floor((3570000 * (1 << 22)) / xtalFreq);
@@ -604,8 +681,10 @@ class RTL2832U {
 		const realRate = Math.floor((28800000 * (1 << 22)) / ratio);
 		const ppmOffset = -1 * Math.floor((this.ppm * (1 << 24)) / 1000000);
 		await this.com.writeEach([
-			[CMD.DEMODREG, 1, 0x9f, (ratio >> 16) & 0xffff, 2],
-			[CMD.DEMODREG, 1, 0xa1, ratio & 0xffff, 2],
+			[CMD.DEMODREG, 1, 0x9f, (ratio >> 24) & 0xff, 1],
+			[CMD.DEMODREG, 1, 0xa0, (ratio >> 16) & 0xff, 1],
+			[CMD.DEMODREG, 1, 0xa1, (ratio >> 8) & 0xff, 1],
+			[CMD.DEMODREG, 1, 0xa2, ratio & 0xff, 1],
 			[CMD.DEMODREG, 1, 0x3e, (ppmOffset >> 8) & 0x3f, 1],
 			[CMD.DEMODREG, 1, 0x3f, ppmOffset & 0xff, 1],
 			[CMD.DEMODREG, 1, 0x01, 0x14, 1],
@@ -617,7 +696,7 @@ class RTL2832U {
 	async setCenterFrequency(freq: number): Promise<number> {
 		if (!this.tuner) throw new Error('tuner is not initialized');
 		await this.com.openI2C();
-		const actual = await this.tuner.setFrequency(freq + 3570000);
+		const actual = await this.tuner.setFrequency(freq);
 		await this.com.closeI2C();
 		return actual - 3570000;
 	}
@@ -648,6 +727,11 @@ export class RtlSdr {
 	readonly info: RtlSdrInfo;
 	tunerAddress: number | null = null;
 	private rtl: RTL2832U | null = null;
+	private receiving = false;
+	private receivePaused = false;
+	private pauseWaiters: Array<() => void> = [];
+	private resumeWaiters: Array<() => void> = [];
+	private retuneQueue: Promise<unknown> = Promise.resolve();
 
 	constructor(device: UsbDeviceLike) {
 		this.device = device;
@@ -673,8 +757,32 @@ export class RtlSdr {
 	}
 
 	async setCenterFrequency(freq: number): Promise<number> {
-		if (!this.rtl) throw new Error('device is not open');
-		return this.rtl.setCenterFrequency(freq);
+		const run = async () => {
+			if (!this.rtl) throw new Error('device is not open');
+			if (!this.receiving) return this.rtl.setCenterFrequency(freq);
+			await this.pauseReceive();
+			try {
+				const actual = await this.rtl.setCenterFrequency(freq);
+				await this.resetBuffer();
+				return actual;
+			} finally {
+				this.resumeReceive();
+			}
+		};
+		const result = this.retuneQueue.then(run, run);
+		this.retuneQueue = result.catch(() => undefined);
+		return result;
+	}
+
+	private pauseReceive(): Promise<void> {
+		if (!this.receiving) return Promise.resolve();
+		this.receivePaused = true;
+		return new Promise((resolve) => this.pauseWaiters.push(resolve));
+	}
+
+	private resumeReceive() {
+		this.receivePaused = false;
+		for (const resolve of this.resumeWaiters.splice(0)) resolve();
 	}
 
 	async resetBuffer() {
@@ -687,7 +795,71 @@ export class RtlSdr {
 		return this.rtl.readSamples(length);
 	}
 
+	async startReceive(
+		onBlock: (data: Uint8Array) => void,
+		options: {
+			frequencyHz: number;
+			sampleRateHz: number;
+			blockBytes?: number;
+		}
+	) {
+		if (!this.rtl) throw new Error('device is not open');
+		await this.resetBuffer();
+		await this.setSampleRate(options.sampleRateHz);
+		await this.setCenterFrequency(options.frequencyHz);
+		await this.resetBuffer();
+		this.receiving = true;
+		this.receivePaused = false;
+		const blockBytes = options.blockBytes ?? 8192;
+		const transferCount = 8;
+		const pending = new Map<number, Promise<ArrayBuffer>>();
+		let nextTransferId = 1;
+		let nextDeliverId = 1;
+		const submit = () => {
+			const id = nextTransferId++;
+			pending.set(id, this.readSamples(blockBytes / 2));
+		};
+		const fill = () => {
+			for (let index = 0; index < transferCount; index += 1) submit();
+		};
+		fill();
+		try {
+			while (this.receiving) {
+				if (this.receivePaused) {
+					await Promise.allSettled([...pending.values()]);
+					pending.clear();
+					for (const resolve of this.pauseWaiters.splice(0)) resolve();
+					await new Promise<void>((resolve) => this.resumeWaiters.push(resolve));
+					nextTransferId = 1;
+					nextDeliverId = 1;
+					fill();
+					continue;
+				}
+				const promise = pending.get(nextDeliverId);
+				if (!promise) break;
+				const buffer = await promise;
+				pending.delete(nextDeliverId);
+				nextDeliverId += 1;
+				if (!this.receiving) break;
+				onBlock(new Uint8Array(buffer));
+				submit();
+			}
+		} finally {
+			this.receiving = false;
+			this.receivePaused = false;
+			for (const resolve of this.pauseWaiters.splice(0)) resolve();
+			for (const resolve of this.resumeWaiters.splice(0)) resolve();
+			await Promise.allSettled([...pending.values()]);
+		}
+	}
+
+	stopReceive(): Promise<void> {
+		this.receiving = false;
+		return Promise.resolve();
+	}
+
 	async close() {
+		this.receiving = false;
 		if (this.rtl) {
 			await this.rtl.close().catch(() => undefined);
 			this.rtl = null;
@@ -710,8 +882,8 @@ function numberToBuffer(value: number, length: number, bigEndian = false): Array
 	const buffer = new ArrayBuffer(length);
 	const view = new DataView(buffer);
 	if (length === 1) view.setUint8(0, value);
-	else if (length === 2) view.setUint16(0, value, bigEndian);
-	else if (length === 4) view.setUint32(0, value, bigEndian);
+	else if (length === 2) view.setUint16(0, value, !bigEndian);
+	else if (length === 4) view.setUint32(0, value, !bigEndian);
 	else throw new Error(`cannot write ${length}-byte number`);
 	return buffer;
 }

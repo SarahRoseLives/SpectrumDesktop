@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "spectrum-sdr",
+	"name": "Spectrum SDR",
+	"version": "0.2.2",
+	"entry": "index.html",
+	"icon": "radio",
+	"accent": "var(--forge-cyan)",
+	"summary": "Live RTL-SDR spectrum, waterfall, and AM/NFM/WFM receiver.",
+	"capabilities": ["sdr.rtl"],
+	"window": {
+		"defaultWidth": 1120,
+		"defaultHeight": 720,
+		"minWidth": 800,
+		"minHeight": 520,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

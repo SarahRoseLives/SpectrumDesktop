@@ -114,13 +114,6 @@
 					</div>
 				</div>
 				<div class="capability">
-					<Icon name="satellite" size={16} />
-					<div>
-						<strong>Console</strong>
-						<span>real account commands</span>
-					</div>
-				</div>
-				<div class="capability">
 					<Icon name="terminal" size={16} />
 					<div>
 						<strong>Admin</strong>

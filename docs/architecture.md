@@ -74,7 +74,6 @@ Source of truth for accounts, sessions, guest sessions, plans, entitlements, con
 The live desktop contains only real apps:
 
 - Welcome
-- Spectrum Console, backed by account and admin APIs
 - Admin, shown only to admin accounts
 - Settings, with real account, session, and hardware capability data
 - RTL Test, a trusted built-in WebUSB diagnostic for R820T/R828D RTL-SDR dongles

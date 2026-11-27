@@ -131,3 +131,23 @@ Before relicensing or porting Sarah's GPL projects:
 - Whether a GPL source-download section will be offered for future GPL components.
 - Whether any app bundles will include third-party GPL components.
 - Marketplace licensing model if third-party apps are added later.
+
+## Spectrum SDR provenance
+
+The proprietary Spectrum SDR dynamic app reuses user-authored DSP from Sarah
+Rose's SignalScope project:
+
+- `SignalScope/src/dsp/ddc.h`
+- `SignalScope/src/dsp/am_nfm_demod.h`
+- `SignalScope/src/dsp/wfm_demod.h`
+
+The reuse is limited to Sarah Rose's original code. The new SDR app and
+WASM adapter are proprietary SpectrumDesktop code. No `nrsc5`, `libacars`,
+`acarsdec`, BrowSDR, GPL-derived SignalScope SDR source, or other copyleft
+source is included. The FFT in `apps/sdr-core/sdr_core.cpp` is new
+SpectrumDesktop code; no third-party FFT is bundled.
+
+The app is client-delivered and inspectable even though its source is private.
+Paid access must be enforced server-side; the bundle must not be treated as a
+secret.
+

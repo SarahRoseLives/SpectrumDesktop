@@ -122,6 +122,8 @@
 				'ok'
 			);
 
+			progress = 'resetting USB buffer';
+			await test.resetBuffer();
 			progress = 'setting sample rate';
 			const actualRate = await test.setSampleRate(rate);
 			append(`sample rate requested ${formatHz(rate)}, actual ${formatHz(actualRate)}`);
@@ -178,9 +180,10 @@
 				meanQ: samples > 0 ? sumQ / samples : 0,
 				nonZero
 			};
-			status = bytes > 0 ? 'passed' : 'failed';
+			const expectedBytes = blocks * samplesPerBlock * 2;
+			status = bytes >= expectedBytes ? 'passed' : 'failed';
 			append(
-				`${samples.toLocaleString()} IQ samples in ${(durationMs / 1000).toFixed(2)}s`,
+				`${samples.toLocaleString()} IQ samples in ${(durationMs / 1000).toFixed(2)}s (${bytes.toLocaleString()} / ${expectedBytes.toLocaleString()} bytes)`,
 				status === 'passed' ? 'ok' : 'error'
 			);
 			append(

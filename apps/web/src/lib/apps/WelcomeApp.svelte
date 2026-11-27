@@ -14,13 +14,6 @@
 
 	let quickApps = $derived([
 		{
-			id: 'console' as const,
-			label: 'Spectrum Console',
-			hint: 'real account + admin commands',
-			icon: 'terminal' as const,
-			accent: 'var(--forge-green)'
-		},
-		{
 			id: 'settings' as const,
 			label: 'Settings',
 			hint: 'desktop, devices, account',
@@ -48,8 +41,8 @@
 			<p class="eyebrow mono">[ workspace mounted ]</p>
 			<h1>The spectrum<br /><span>is open.</span></h1>
 			<p class="lede">
-				This is SpectrumDesktop: a tiling desktop with Postgres-backed accounts, a real Spectrum
-				Console, and an admin console for managing users, sessions, and release notices.
+				This is SpectrumDesktop: a tiling desktop with Postgres-backed accounts, a hot-published app
+				catalog, and an admin app for managing users, sessions, and releases.
 			</p>
 
 			<div class="quick-grid">

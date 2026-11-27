@@ -6,19 +6,19 @@ SpectrumDesktop extends the `sarahsforge.dev` language with a radio-spectrum ide
 
 Design tokens from the current site:
 
-| Token | Value |
-|---|---|
-| Background | `#070b10` |
-| Pane | `#0c131b` |
-| Header | `#05090d` |
-| Border | `#22333f` |
-| Text | `#93a6b0` |
-| White | `#edf7f9` |
+| Token          | Value     |
+| -------------- | --------- |
+| Background     | `#070b10` |
+| Pane           | `#0c131b` |
+| Header         | `#05090d` |
+| Border         | `#22333f` |
+| Text           | `#93a6b0` |
+| White          | `#edf7f9` |
 | Signal magenta | `#f472b6` |
-| Cyan | `#22d3ee` |
-| Green | `#34d399` |
-| Amber | `#fbbf24` |
-| Violet | `#818cf8` |
+| Cyan           | `#22d3ee` |
+| Green          | `#34d399` |
+| Amber          | `#fbbf24` |
+| Violet         | `#818cf8` |
 
 Visual motifs:
 
@@ -76,7 +76,7 @@ Each window has:
 
 - app id and instance id
 - title and icon
-- window state: tiled, floating, minimized, maximized
+- window state: tiled, floating, maximized
 - geometry and z-order for floating windows
 - minimum/default size from the app manifest
 - single-instance or multi-instance behavior
@@ -85,7 +85,6 @@ Each window has:
 Titlebar controls:
 
 - float/tile toggle
-- minimize
 - maximize/restore
 - close
 
@@ -117,7 +116,7 @@ Closing a tiled window collapses its split and promotes its sibling.
 - Floating windows keep their last floating geometry.
 - Toggling back re-tiles using the preserved split tree.
 - New windows open floating while the mode is active.
-- Floating windows support move, eight resize handles, edge/quarter snapping, z-order on focus, maximize, and minimize.
+- Floating windows support move, eight resize handles, edge/quarter snapping, z-order on focus, and maximize. Apps cannot be minimized; they are closed or switched with workspaces.
 - Per-window float overrides remain available in tiling mode.
 - Dragging a floating window onto a tiled edge re-tiles it.
 

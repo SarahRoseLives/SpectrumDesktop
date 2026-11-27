@@ -13,19 +13,19 @@ Do not mark a phase `done` based on partial implementation. Update the status an
 
 ## Phase overview
 
-| Phase | Status | Effort | Depends on | Exit summary |
-|---|---|---|---|---|
-| 0 - Spikes and decisions | `in progress` | S | Planning | Browser, driver, iframe, content, and restore feasibility recorded |
-| 1 - Foundation and release plumbing | `in progress` | M | Phase 0 | Local stack, CI, atomic static deploy, API blue/green, backups |
-| 2 - Identity, guest, entitlements | `in progress` | M | Phase 1 | Signup/login, 15-minute guest, plans, account UI, audit |
-| 3a - Desktop shell | `in progress` | L | Phase 2 | Boot, login, top bar, workspaces, notifications, settings, PWA |
-| 3b - Tiling window manager | `in progress` | L | Phase 3a | Split tree, master preset, mouse gestures, floating mode, persistence |
-| 4 - VFS and persistence | `planned` | M | Phase 3b | Files, settings, quotas, cross-device sync, guest purge |
-| 5 - App catalog and dynamic content | `in progress` | L | Phase 4 | Hot-publish apps and marketing content without deploy |
-| 6 - SDR and hardware | `in progress` | XL | Phase 5 | RTL/HackRF WebUSB diagnostics, DSP, WebGPU/WebGL2, demo IQ, Firefox matrix |
-| 7 - First software packages | `planned` | XL | Phase 6 | HackRF, first-party apps, ports, clean-room CHIRP/gpredict |
-| 8 - Monetization and pre-launch | `planned` | M | Phase 5, Phase 6 | Stripe, email, legal, security review, beta readiness |
-| 9 - Launch and iterate | `planned` | Ongoing | Phase 8 | Stable paid operation |
+| Phase                               | Status        | Effort  | Depends on       | Exit summary                                                               |
+| ----------------------------------- | ------------- | ------- | ---------------- | -------------------------------------------------------------------------- |
+| 0 - Spikes and decisions            | `in progress` | S       | Planning         | Browser, driver, iframe, content, and restore feasibility recorded         |
+| 1 - Foundation and release plumbing | `in progress` | M       | Phase 0          | Local stack, CI, atomic static deploy, API blue/green, backups             |
+| 2 - Identity, guest, entitlements   | `in progress` | M       | Phase 1          | Signup/login, 15-minute guest, plans, account UI, audit                    |
+| 3a - Desktop shell                  | `in progress` | L       | Phase 2          | Boot, login, top bar, workspaces, notifications, settings, PWA             |
+| 3b - Tiling window manager          | `in progress` | L       | Phase 3a         | Split tree, master preset, mouse gestures, floating mode, persistence      |
+| 4 - VFS and persistence             | `planned`     | M       | Phase 3b         | Files, settings, quotas, cross-device sync, guest purge                    |
+| 5 - App catalog and dynamic content | `in progress` | L       | Phase 4          | Hot-publish apps and marketing content without deploy                      |
+| 6 - SDR and hardware                | `in progress` | XL      | Phase 5          | RTL/HackRF WebUSB diagnostics, DSP, WebGPU/WebGL2, demo IQ, Firefox matrix |
+| 7 - First software packages         | `planned`     | XL      | Phase 6          | HackRF, first-party apps, ports, clean-room CHIRP/gpredict                 |
+| 8 - Monetization and pre-launch     | `planned`     | M       | Phase 5, Phase 6 | Stripe, email, legal, security review, beta readiness                      |
+| 9 - Launch and iterate              | `planned`     | Ongoing | Phase 8          | Stable paid operation                                                      |
 
 Effort is indicative for one experienced developer and is not a schedule commitment.
 
@@ -142,7 +142,7 @@ Goal: a mouse-driven tiling desktop with a global floating mode.
 - [x] Implement tiling titlebar drag for swap and drag-out-to-float.
 - [ ] Implement tiling titlebar drag for split drops and move-to-workspace drops.
 - [x] Implement divider drag with minimum-size clamping. Divider double-click reset is pending.
-- [x] Implement floating move, resize, z-order, maximize, and minimize.
+- [x] Implement floating move, resize, z-order, and maximize; apps cannot be minimized.
 - [ ] Add floating edge snapping.
 - [x] Implement the global `[ TILING ]` / `[ WINDOWED ]` toggle that floats all windows.
 - [x] Implement per-window float overrides and drag-out-to-float.
@@ -231,10 +231,13 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [x] Replace direct trusted-shell WebUSB with DeviceBroker ownership.
 - [x] Add the cross-origin DeviceBroker IQ stream and capability bridge for dynamic apps; validate it on hardware.
 - [ ] Implement WebSerial device support for serial radios and rotators.
-- [ ] Implement DSP workers and WASM modules.
+- [x] Add the Spectrum SDR DSP worker/WASM module and dynamic app (local DEV).
+- [x] Validate Spectrum SDR IQ streaming on RTL-SDR hardware (Blog V4; FFT/waterfall/audio, AM/NFM/WFM, draggable software VFO).
+- [x] Add a draggable VFO on the spectrum, drag-to-pan center tuning on the waterfall, user-resizable FFT height/dB zoom, and smooth incremental waterfall rendering.
+- [ ] Publish Spectrum SDR LIVE after review.
 - [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
 - [ ] Implement WebGPU spectrum/waterfall with WebGL2/WASM fallback.
-- [ ] Implement WebAudio/AudioWorklet demod audio.
+- [x] Implement WebAudio/AudioWorklet demod audio in Spectrum SDR (local DEV).
 - [ ] Implement IQ recording and playback to OPFS.
 - [ ] Add bundled demo IQ recordings and a synthetic signal generator for guests.
 - [ ] Add Firefox, Chrome, and Edge capability detection and UX.
@@ -254,7 +257,7 @@ Goal: prove the ecosystem with real apps.
 
 - [ ] Decide the app priority order from Phase 5/6 findings.
 - [ ] Add internal utility apps: terminal, file manager, text editor, system monitor.
-- [ ] Ship the first SDR app through the catalog.
+- [ ] Validate Spectrum SDR on hardware, then promote the DEV catalog release LIVE.
 - [ ] Port IridiumScope core and UI integration.
 - [ ] Port InmarScope DSP/decoders and UI integration.
 - [x] Add the DeDECTive narrowband decoder core and live HackRF probe.

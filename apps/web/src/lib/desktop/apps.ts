@@ -1,5 +1,5 @@
 export type AppId =
-	'welcome' | 'console' | 'admin' | 'stripe' | 'email' | 'settings' | 'rtltest' | 'hackrftest';
+	'welcome' | 'admin' | 'stripe' | 'email' | 'settings' | 'rtltest' | 'hackrftest';
 
 export type IconName =
 	| 'hammer'
@@ -40,19 +40,6 @@ export const APPS: Record<AppId, AppDefinition> = {
 		defaultHeight: 560,
 		minWidth: 520,
 		minHeight: 360,
-		singleInstance: true,
-		preferredMode: 'tile'
-	},
-	console: {
-		id: 'console',
-		name: 'Spectrum Console',
-		shortName: 'Console',
-		icon: 'terminal',
-		accent: 'var(--forge-green)',
-		defaultWidth: 980,
-		defaultHeight: 660,
-		minWidth: 520,
-		minHeight: 300,
 		singleInstance: true,
 		preferredMode: 'tile'
 	},

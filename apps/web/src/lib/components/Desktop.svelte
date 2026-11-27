@@ -88,7 +88,6 @@
 	let windowRects = $derived.by(() => {
 		const map = new SvelteMap<string, Rect>();
 		for (const win of store.windows) {
-			if (win.minimized) continue;
 			let rect: Rect | undefined;
 			if (win.maximized) {
 				rect = { x: 0, y: 0, w: width, h: height };
@@ -124,7 +123,7 @@
 	});
 
 	function initialApps(): string[] {
-		const apps = ['welcome', 'console'];
+		const apps = ['welcome'];
 		apps.push(session.user.role === 'admin' ? 'admin' : 'settings');
 		return apps;
 	}
@@ -325,7 +324,7 @@
 		const point = localPoint({ clientX, clientY } as MouseEvent);
 		if (point.x < 0 || point.y < 0 || point.x > width || point.y > height) return null;
 		for (const win of store.windows) {
-			if (win.id === draggedId || win.minimized || win.float || win.maximized) continue;
+			if (win.id === draggedId || win.float || win.maximized) continue;
 			const rect = store.tiledRects.get(win.id);
 			if (!rect) continue;
 			if (
@@ -503,7 +502,6 @@
 					mode={store.mode}
 					onFocus={(id: string) => store.focusWindow(id)}
 					onClose={(id: string) => store.closeWindow(id)}
-					onMinimize={(id: string) => store.minimizeWindow(id)}
 					onMaximize={(id: string) => store.toggleMaximize(id)}
 					onFloat={(id: string) => store.toggleFloat(id)}
 					onTitlePointerDown={startTitleDrag}

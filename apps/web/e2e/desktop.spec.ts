@@ -4,7 +4,7 @@ async function enterAsGuest(page: Page) {
 	await page.goto('/?boot=skip');
 	await page.getByRole('button', { name: /continue as guest/i }).click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(3);
+	await expect(page.locator('.window')).toHaveCount(2);
 	await page.waitForTimeout(300);
 }
 
@@ -28,7 +28,7 @@ async function signupAccount(page: Page): Promise<string> {
 	await page.locator('input[name="password"]').fill(password);
 	await page.locator('button.primary-button').click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(3);
+	await expect(page.locator('.window')).toHaveCount(2);
 	await waitForLayoutSaved(page);
 	return email;
 }
@@ -40,7 +40,7 @@ test('boot splash reaches login and guest desktop', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible();
 	await page.getByRole('button', { name: /continue as guest/i }).click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(3);
+	await expect(page.locator('.window')).toHaveCount(2);
 	await expect(page.locator('.forge-name')).toHaveText('SPECTRUM');
 	await expect(page.locator('.status-icons')).toHaveCount(0);
 });
@@ -62,7 +62,7 @@ test('account signup, logout, and login', async ({ page }) => {
 	await page.locator('input[name="password"]').fill(password);
 	await page.locator('button.primary-button').click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(3);
+	await expect(page.locator('.window')).toHaveCount(2);
 
 	await page.locator('.user-button').click();
 	await page.getByRole('button', { name: /sign out/i }).click();
@@ -72,7 +72,7 @@ test('account signup, logout, and login', async ({ page }) => {
 	await page.locator('input[name="password"]').fill(password);
 	await page.locator('button.primary-button').click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(3);
+	await expect(page.locator('.window')).toHaveCount(2);
 });
 
 test('tiling and windowed mode restore the same windows', async ({ page }) => {
@@ -81,15 +81,26 @@ test('tiling and windowed mode restore the same windows', async ({ page }) => {
 	await expect(toggle).toContainText('TILING');
 	await toggle.click();
 	await expect(toggle).toContainText('WINDOWED');
-	await expect(page.locator('.window')).toHaveCount(3);
+	await expect(page.locator('.window')).toHaveCount(2);
 	await toggle.click();
 	await expect(toggle).toContainText('TILING');
-	await expect(page.locator('.window')).toHaveCount(3);
+	await expect(page.locator('.window')).toHaveCount(2);
+});
+
+test('windows cannot be minimized', async ({ page }) => {
+	await enterAsGuest(page);
+	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.getByTitle('Minimize window')).toHaveCount(0);
+	await page.getByTitle('Float window').first().click();
+	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.getByTitle('Minimize window')).toHaveCount(0);
 });
 
 test('dragging a titlebar swaps two tiled windows', async ({ page }) => {
 	await enterAsGuest(page);
-	const terminal = windowByTitle(page, 'Spectrum Console');
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'RTL Test' }).click();
+	const terminal = windowByTitle(page, 'RTL Test');
 	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
 	const start = await terminal.locator('.titlebar').boundingBox();
 	const target = await welcome.locator('.content').boundingBox();
@@ -108,6 +119,8 @@ test('dragging a titlebar swaps two tiled windows', async ({ page }) => {
 
 test('divider drag resizes the master tile', async ({ page }) => {
 	await enterAsGuest(page);
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'RTL Test' }).click();
 	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
 	const before = await welcome.boundingBox();
 	const divider = page.locator('.divider.horizontal').first();
@@ -130,10 +143,8 @@ test('account workspaces and floating windows survive reload', async ({ page }) 
 	await signupAccount(page);
 
 	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
-	const consoleWindow = windowByTitle(page, 'Spectrum Console');
 	const settingsWindow = windowByTitle(page, 'Settings');
 
-	await consoleWindow.locator('.window-action.close').click();
 	await settingsWindow.locator('.window-action.close').click();
 	await welcome.getByTitle('Float window').click();
 	await waitForLayoutSaved(page);
