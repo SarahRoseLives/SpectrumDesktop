@@ -61,7 +61,12 @@ test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page })
 		.frameLocator('iframe');
 	await expect(frame.locator('#grant')).toBeVisible({ timeout: 15000 });
 	await expect(frame.locator('details.drawer', { hasText: 'Source' })).toHaveAttribute('open', '');
-	await expect(frame.locator('#sdr-kind option')).toHaveText(['RTL-SDR', 'HackRF']);
+	await expect(frame.locator('#sdr-kind option')).toHaveText([
+		'RTL-SDR',
+		'HackRF',
+		'Airspy R2',
+		'Airspy Mini'
+	]);
 	await frame.locator('#sdr-kind').selectOption('hackrf');
 	await expect(frame.locator('#hackrf-controls')).toBeVisible();
 	await expect(frame.locator('#rtl-bias-field')).toBeHidden();
@@ -86,6 +91,21 @@ test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page })
 		'1.024 MS/s'
 	]);
 	await expect(frame.locator('#sample-rate')).toHaveValue('2400000');
+	await expect(frame.locator('#rtl-bias-field')).toBeVisible();
+
+	await frame.locator('#sdr-kind').selectOption('airspy-mini');
+	await expect(frame.locator('#airspy-controls')).toBeVisible();
+	await expect(frame.locator('#hackrf-controls')).toBeHidden();
+	await expect(frame.locator('#rtl-bias-field')).toBeVisible();
+	await expect(frame.locator('#rtl-ppm-field')).toBeHidden();
+	await expect(frame.locator('#frequency')).toHaveAttribute('min', '24');
+	await expect(frame.locator('#frequency')).toHaveAttribute('max', '1750');
+	await expect(frame.locator('#sample-rate option')).toHaveText(['6 MS/s', '3 MS/s']);
+	await frame.locator('#sdr-kind').selectOption('airspy-r2');
+	await expect(frame.locator('#sample-rate option')).toHaveText(['10 MS/s', '2.500 MS/s']);
+
+	await frame.locator('#sdr-kind').selectOption('rtl');
+	await expect(frame.locator('#airspy-controls')).toBeHidden();
 	await expect(frame.locator('#rtl-bias-field')).toBeVisible();
 	await expect(frame.getByRole('radio', { name: 'AM' })).toBeChecked();
 	await frame.getByRole('radio', { name: 'NFM' }).check();
@@ -237,5 +257,34 @@ test('Spectrum SDR receives IQ from a HackRF', async ({ page, context }) => {
 	await expect(frame.locator('#status')).toHaveText('receiving', { timeout: 15000 });
 	await expect(frame.locator('#read-audio')).not.toHaveText('off');
 	await expect(frame.locator('#read-bias')).toHaveText('off');
+	await cdp.detach().catch(() => undefined);
+});
+
+test('Spectrum SDR receives IQ from an Airspy', async ({ page, context }) => {
+	test.skip(process.env.FORGE_AIRSPY_HW !== '1', 'set FORGE_AIRSPY_HW=1 with an Airspy attached');
+	await enterAsFree(page, 'Airspy Pilot');
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Spectrum SDR' }).click();
+	const frame = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+		.frameLocator('iframe');
+	await expect(frame.locator('#grant')).toBeVisible({ timeout: 15000 });
+	await frame.locator('#sdr-kind').selectOption('airspy-mini');
+	await expect(frame.locator('#airspy-controls')).toBeVisible();
+
+	const cdp = await context.newCDPSession(page);
+	await cdp.send('DeviceAccess.enable');
+	cdp.on('DeviceAccess.deviceRequestPrompted', (event) => {
+		const device = event.devices.find((item) => /airspy/i.test(item.name)) ?? event.devices[0];
+		if (device) void cdp.send('DeviceAccess.selectPrompt', { id: event.id, deviceId: device.id });
+	});
+	await frame.locator('#grant').click();
+	await expect(page.locator('.device-prompt')).toBeVisible();
+	await page.locator('.device-prompt button', { hasText: /allow/i }).click();
+	await expect(frame.locator('#device')).not.toHaveText(/no device/i, { timeout: 15000 });
+	await frame.locator('#start').click();
+	await expect(frame.locator('#status')).toHaveText('receiving', { timeout: 15000 });
+	await expect(frame.locator('#read-audio')).not.toHaveText('off');
 	await cdp.detach().catch(() => undefined);
 });

@@ -78,7 +78,7 @@ Current trusted-app lease API:
 - device metadata
 - an RTL-SDR or HackRF driver handle owned by the broker
 - explicit close and lock release
-- RTL bias tee control (RTL2832U GPIO 0) when the app requests it
+- RTL bias tee control (RTL2832U GPIO 0) and Airspy bias tee control (GPIO1 pin 13) when the app requests them
 
 Planned dynamic-app API:
 
@@ -98,7 +98,7 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 - The built-in RTL Test app requests the device, claims interface 0, initializes the demodulator and tuner, sets sample rate/frequency, and captures IQ statistics.
 - First hardware pass: RTL-SDR Blog V4 (`0bda:2838`, R828D) in headed Chromium.
 - Trusted built-in apps use DeviceBroker leases. Dynamic apps receive IQ over the MessagePort bridge.
-- Bias tee support writes RTL2832U GPIO 0 only when requested, leaves Blog V4 GPIO 5 band control intact, and turns the bias tee off when the lease closes.
+- Bias tee support writes RTL2832U GPIO 0 only when requested, leaves Blog V4 GPIO 5 band control intact, and turns the bias tee off when the lease closes. Airspy uses the libairspy GPIO1 pin 13 bias path.
 - More tuner variants, hotplug, long-run stability, and multi-device locks remain open.
 
 ### HackRF diagnostic (implemented)
@@ -118,15 +118,16 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 
 ## Spectrum SDR dynamic app
 
-The first general SDR client is `apps/sdr-app@0.2.2` LIVE, with `0.3.1` in the
-working tree. It is a dynamic app with `sdr.rtl` and `sdr.hackrf` capabilities.
-It uses the RTL-SDR and HackRF WebUSB drivers through the shell DeviceBroker. RTL
-IQ is `u8`; HackRF `i8` is converted to the core’s centered `u8` format in the
-audio worker before the Worker/WASM DSP pipeline.
+The first general SDR client is `apps/sdr-app@0.2.2` LIVE, with `0.4.0` in the
+working tree. It is a dynamic app with `sdr.rtl`, `sdr.hackrf`, and `sdr.airspy`
+capabilities. It uses the RTL-SDR, HackRF, and Airspy R2/Mini WebUSB drivers
+through the shell DeviceBroker. RTL IQ is `u8`; HackRF `i8` and Airspy 12-bit
+`u16le` IQ are converted to the core’s centered `u8` format in the audio worker
+before the Worker/WASM DSP pipeline.
 
 Initial scope:
 
-- RTL-SDR and HackRF sources selected from the Source drawer
+- RTL-SDR, HackRF, and Airspy R2/Mini sources selected from the Source drawer
 - AM, NFM, and WFM
 - spectrum and waterfall
 - a draggable software VFO on the spectrum; horizontal waterfall drags pan the hardware center frequency, with VFO offset preserved; the RTL driver briefly pauses bulk reads while retuning to avoid control-transfer stalls

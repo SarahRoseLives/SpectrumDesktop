@@ -33,7 +33,7 @@ test('application catalog groups by category, searches, and filters hardware', a
 
 	const sdr = panel.locator('.app-tile').filter({ hasText: 'Spectrum SDR' });
 	await expect(sdr).toBeVisible();
-	await expect(sdr.locator('.hardware-badge')).toHaveText(['RTL', 'HACKRF']);
+	await expect(sdr.locator('.hardware-badge')).toHaveText(['RTL', 'HACKRF', 'AIRSPY']);
 
 	await panel.locator('.filter-chip', { hasText: 'HackRF' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toBeVisible();
@@ -49,6 +49,10 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await panel.locator('.filter-chip', { hasText: 'no radio' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'Settings' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toHaveCount(0);
+
+	await panel.locator('.filter-chip', { hasText: 'Airspy' }).click();
+	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'all' }).click();
 	await search.fill('openitc');

@@ -13,6 +13,7 @@ This document records licensing constraints and clean-room provenance. It is not
 | gpredict-like tracker | GPLv3 upstream | Must be a clean-room implementation. |
 | rtlsdr.js (adapted) | Apache-2.0 | Browser WebUSB driver in `apps/web/src/lib/sdr/rtl-sdr.ts`; retain license and notices. |
 | hackrf.js (adapted) | MIT | Browser WebUSB driver in `apps/web/src/lib/sdr/hackrf.ts`; retain license and notices. |
+| libairspy protocol reference | BSD-3-Clause | Airspy R2/Mini WebUSB driver in `apps/web/src/lib/sdr/airspy.ts`; protocol and gain tables derived from airspyone_host with retained notice. |
 | librtlsdr | GPLv2+ | Do not copy into the proprietary platform without a decision. Not used by the current browser driver. |
 | libhackrf | GPLv2 | Not used by the current browser driver. Verify the exact version before any future use. |
 | FFTW | GPLv2+ | GPL or commercial license. Replace with a permissive FFT or comply before shipping. |
@@ -70,7 +71,7 @@ The Phase 0/1 scaffold uses permissive tooling:
 
 The DeDECTive WASM core is MIT clean-room work. Its source wrapper is in
 `apps/dect-core/`; gr-dect2 is a protocol reference only. No GPL dependency has
-been introduced into the web scaffold. The RTL browser driver is adapted from Apache-2.0 `rtlsdr.js`; the HackRF driver is adapted from MIT `hackrf.js`. Their licenses are retained under `apps/web/src/lib/sdr/` and provenance is in `THIRD_PARTY_NOTICES.md`.
+been introduced into the web scaffold. The RTL browser driver is adapted from Apache-2.0 `rtlsdr.js`; the HackRF driver is adapted from MIT `hackrf.js`; the Airspy driver uses the BSD-3-Clause airspyone_host protocol reference. Their licenses are retained under `apps/web/src/lib/sdr/` and provenance is in `THIRD_PARTY_NOTICES.md`.
 
 ## Clean-room policy
 

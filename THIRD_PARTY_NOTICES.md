@@ -25,6 +25,21 @@ driver.
 - Modifications: converted to TypeScript/ESM, replaced Node USB with WebUSB, added typed
   buffers, diagnostic metadata, and ForgeDesktop HackRF Test integration.
 
+## libairspy protocol reference
+
+- Component: Airspy R2 / Mini WebUSB driver
+- Source: https://github.com/airspy/airspyone_host/tree/master/libairspy
+- License: BSD-3-Clause
+- Shipped: browser shell
+- Location: `apps/web/src/lib/sdr/airspy.ts`
+- License text: `apps/web/src/lib/sdr/airspy.LICENSE`
+- Modifications: converted the USB protocol, sample-rate discovery, gain presets, and
+  streaming behavior to TypeScript/WebUSB with typed buffers, explicit cleanup, and
+  ForgeDesktop metadata. No libusb or native host code is shipped.
+
+The original copyright notices and BSD license text are retained. Do not remove them when editing
+the driver.
+
 ## DeDECTive WebAssembly core
 
 - Project: DeDECTive

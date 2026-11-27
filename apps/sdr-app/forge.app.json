@@ -2,14 +2,15 @@
 	"schemaVersion": 1,
 	"id": "spectrum-sdr",
 	"name": "Spectrum SDR",
-	"version": "0.3.1",
+	"version": "0.4.0",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-cyan)",
-	"summary": "Live RTL-SDR and HackRF spectrum, waterfall, and AM/NFM/WFM receiver.",
+	"summary": "Live RTL-SDR, HackRF, and Airspy spectrum, waterfall, and AM/NFM/WFM receiver.",
 	"capabilities": [
 		"sdr.rtl",
-		"sdr.hackrf"
+		"sdr.hackrf",
+		"sdr.airspy"
 	],
 	"window": {
 		"defaultWidth": 1120,

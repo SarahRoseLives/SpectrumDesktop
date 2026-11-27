@@ -29,6 +29,8 @@
 								<select id="sdr-kind">
 									<option value="rtl">RTL-SDR</option>
 									<option value="hackrf">HackRF</option>
+									<option value="airspy-r2">Airspy R2</option>
+									<option value="airspy-mini">Airspy Mini</option>
 								</select>
 							</label>
 
@@ -56,6 +58,14 @@
 							<div id="rtl-bias-field" class="field bias-field">
 								<label class="check"><input id="bias-tee" type="checkbox" /> bias tee <b id="bias-label">off</b></label>
 								<small>Injects 5 V DC on the antenna port. Use only with a compatible powered LNA or antenna.</small>
+							</div>
+
+							<div id="airspy-controls" class="source-extra" hidden>
+								<label class="field">
+									<span>gain <b id="airspy-gain-label">10</b></span>
+									<input id="airspy-gain" type="range" min="0" max="21" step="1" value="10" />
+								</label>
+								<small>Airspy linearity gain preset. Higher values trade dynamic range for sensitivity.</small>
 							</div>
 
 							<div id="hackrf-controls" class="source-extra" hidden>

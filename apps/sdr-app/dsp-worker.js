@@ -69,14 +69,23 @@ function handle(message) {
 		return;
 	}
 	if (message.type === 'format') {
-		sampleFormat = message.format === 'i8' ? 'i8' : 'u8';
+		sampleFormat =
+			message.format === 'i8' ? 'i8' : message.format === 'u16le12' ? 'u16le12' : 'u8';
 		return;
 	}
 	if (message.type !== 'iq') return;
-	const bytes = new Uint8Array(message.data);
+	let bytes = new Uint8Array(message.data);
 	if (sampleFormat === 'i8') {
 		// HackRF delivers signed 8-bit IQ; the WASM core consumes centered u8.
 		for (let i = 0; i < bytes.length; i += 1) bytes[i] ^= 0x80;
+	} else if (sampleFormat === 'u16le12') {
+		// Airspy delivers 12-bit samples in little-endian uint16 words.
+		const source = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		const converted = new Uint8Array(Math.floor(bytes.byteLength / 2));
+		for (let i = 0; i < converted.length; i += 1) {
+			converted[i] = source.getUint16(i * 2, true) >> 4;
+		}
+		bytes = converted;
 	}
 	iqBlocks += 1;
 	ensureIqBuffer(bytes.byteLength);

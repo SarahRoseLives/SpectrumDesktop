@@ -8,6 +8,7 @@ const ui = {
 	sdrKind: $('sdr-kind'), rtlBiasField: $('rtl-bias-field'), hackrfControls: $('hackrf-controls'),
 	sourceRateRow: $('source-rate-row'), rtlPpmField: $('rtl-ppm-field'),
 	hackrfLna: $('hackrf-lna'), hackrfVga: $('hackrf-vga'), hackrfAmp: $('hackrf-amp'), hackrfAntenna: $('hackrf-antenna'),
+	airspyControls: $('airspy-controls'), airspyGain: $('airspy-gain'), airspyGainLabel: $('airspy-gain-label'),
 	lnaLabel: $('lna-label'), vgaLabel: $('vga-label'),
 	biasTee: $('bias-tee'), biasLabel: $('bias-label'), readBias: $('read-bias'),
 	squelch: $('squelch'),
@@ -21,10 +22,35 @@ const ui = {
 const WATERFALL_ROWS = 180;
 const WATERFALL_BINS = 1024;
 const MODES = ['AM', 'NFM', 'WFM'];
-const SDR_LABELS = { rtl: 'RTL-SDR', hackrf: 'HackRF' };
-const SAMPLE_RATES = {
-	rtl: [2400000, 2048000, 1024000],
-	hackrf: [20000000, 16000000, 10000000, 8000000, 5000000, 2400000, 2048000]
+const SDR_SOURCES = {
+	rtl: {
+		kind: 'rtl',
+		label: 'RTL-SDR',
+		rates: [2400000, 2048000, 1024000],
+		minHz: 100000,
+		maxHz: 1766000000
+	},
+	hackrf: {
+		kind: 'hackrf',
+		label: 'HackRF',
+		rates: [20000000, 16000000, 10000000, 8000000, 5000000, 2400000, 2048000],
+		minHz: 100000,
+		maxHz: 6000000000
+	},
+	'airspy-r2': {
+		kind: 'airspy',
+		label: 'Airspy R2',
+		rates: [10000000, 2500000],
+		minHz: 24000000,
+		maxHz: 1750000000
+	},
+	'airspy-mini': {
+		kind: 'airspy',
+		label: 'Airspy Mini',
+		rates: [6000000, 3000000],
+		minHz: 24000000,
+		maxHz: 1750000000
+	}
 };
 
 let bridgePort = null;
@@ -40,6 +66,7 @@ let sampleRate = 2400000;
 let mode = 0;
 let bandwidth = 10000;
 let ppm = 0;
+let sdrSource = 'rtl';
 let sdrKind = 'rtl';
 let sdrFormat = 'u8';
 let squelchOn = false;
@@ -97,9 +124,13 @@ function setRunning(value) {
 	updateBiasReadout();
 }
 
-function populateSampleRates() {
-	const rates = SAMPLE_RATES[sdrKind] ?? SAMPLE_RATES.rtl;
-	const current = Number(ui.sampleRate.value);
+function sourceConfig() {
+	return SDR_SOURCES[sdrSource] ?? SDR_SOURCES.rtl;
+}
+
+function populateSampleRates(explicitRates, preferredRate) {
+	const rates = explicitRates?.length ? explicitRates : sourceConfig().rates;
+	const current = Number(preferredRate ?? ui.sampleRate.value);
 	const next = rates.includes(current) ? current : rates[0];
 	ui.sampleRate.replaceChildren(
 		...rates.map((rate) => new Option(rateLabel(rate), String(rate)))
@@ -114,20 +145,24 @@ function populateSampleRates() {
 }
 
 function updateSourceControls() {
-	const rtl = sdrKind === 'rtl';
-	ui.rtlBiasField.hidden = !rtl;
-	ui.rtlPpmField.hidden = !rtl;
-	ui.sourceRateRow.classList.toggle('single', !rtl);
-	ui.hackrfControls.hidden = rtl;
-	ui.frequency.max = rtl ? '1766' : '6000';
-	ui.sourceMeta.textContent = `${SDR_LABELS[sdrKind]} · ${(sampleRate / 1e6).toFixed(3)} MS/s`;
+	const source = sourceConfig();
+	ui.rtlBiasField.hidden = source.kind === 'hackrf';
+	ui.rtlPpmField.hidden = source.kind !== 'rtl';
+	ui.sourceRateRow.classList.toggle('single', source.kind !== 'rtl');
+	ui.hackrfControls.hidden = source.kind !== 'hackrf';
+	ui.airspyControls.hidden = source.kind !== 'airspy';
+	ui.frequency.min = (source.minHz / 1e6).toString();
+	ui.frequency.max = (source.maxHz / 1e6).toString();
+	ui.sourceMeta.textContent = `${source.label} · ${(sampleRate / 1e6).toFixed(3)} MS/s`;
 	ui.sdrKind.disabled = running || starting;
 	ui.hackrfLna.disabled = running || starting;
 	ui.hackrfVga.disabled = running || starting;
 	ui.hackrfAmp.disabled = running || starting;
 	ui.hackrfAntenna.disabled = running || starting;
+	ui.airspyGain.disabled = running || starting;
 	ui.lnaLabel.textContent = `${ui.hackrfLna.value} dB`;
 	ui.vgaLabel.textContent = `${ui.hackrfVga.value} dB`;
+	ui.airspyGainLabel.textContent = ui.airspyGain.value;
 }
 
 function rateLabel(rate) {
@@ -149,7 +184,7 @@ function updateReadouts() {
 	ui.readFft.textContent = `${fftSize} bins`;
 	ui.squelchLabel.textContent = squelchOn ? `${ui.squelch.value} dBFS` : 'off';
 	ui.volumeLabel.textContent = `${ui.volume.value}%`;
-	ui.sourceMeta.textContent = `${SDR_LABELS[sdrKind]} · ${(sampleRate / 1e6).toFixed(3)} MS/s`;
+	ui.sourceMeta.textContent = `${sourceConfig().label} · ${(sampleRate / 1e6).toFixed(3)} MS/s`;
 	ui.radioMeta.textContent = `${MODES[mode]} · ${(bandwidth / 1000).toFixed(bandwidth % 1000 ? 1 : 0)} kHz`;
 }
 
@@ -519,15 +554,16 @@ async function start() {
 				frequencyHz: centerHz,
 				sampleRateHz: sampleRate,
 				ppm: sdrKind === 'rtl' ? ppm : 0,
-				biasTee: sdrKind === 'rtl' ? biasTeeOn : false,
+				biasTee: sdrKind === 'hackrf' ? false : biasTeeOn,
+				gainDb: Number(ui.airspyGain.value),
 				lnaGain: Number(ui.hackrfLna.value),
 				vgaGain: Number(ui.hackrfVga.value),
 				amp: ui.hackrfAmp.checked,
 				antenna: ui.hackrfAntenna.checked,
-				blockBytes: sdrKind === 'hackrf' ? 262144 : 8192
+				blockBytes: sdrKind === 'rtl' ? 8192 : 262144
 			}
 		});
-		ui.notice.textContent = 'Opening RTL-SDR…';
+		ui.notice.textContent = `Opening ${sourceConfig().label}…`;
 	} catch (error) {
 		starting = false;
 		ui.start.disabled = false;
@@ -545,27 +581,45 @@ function stop() {
 function requestDevice() {
 	clearError();
 	send('forge:sdr:request-device', { kind: sdrKind });
-	ui.notice.textContent = 'Approve RTL-SDR access in the shell prompt.';
+	ui.notice.textContent = `Approve ${sourceConfig().label} access in the shell prompt.`;
 }
 
 function fmtDevice(info) {
 	if (!info) return 'no device';
-	return `${info.name || 'RTL-SDR'} · ${info.serialNumber || 'no serial'}`;
+	const label = info?.model ? `${info.name || 'Airspy'} ${info.model}` : info?.name || sourceConfig().label;
+	return `${label} · ${info?.serialNumber || 'no serial'}`;
 }
 
 function handleBridge(event) {
 	const data = event.data ?? {};
 	if (data.type === 'forge:sdr:started') {
 		granted = true;
-		if (data.kind === 'rtl' || data.kind === 'hackrf') sdrKind = data.kind;
-		ui.sdrKind.value = sdrKind;
-		sdrFormat = data.sampleFormat === 'i8' ? 'i8' : 'u8';
+		if (data.kind === 'rtl' || data.kind === 'hackrf') {
+			sdrKind = data.kind;
+		} else if (data.kind === 'airspy') {
+			sdrKind = 'airspy';
+			if (data.model === 'Mini') sdrSource = 'airspy-mini';
+			else if (data.model === 'R2') sdrSource = 'airspy-r2';
+			if (Array.isArray(data.sampleRates) && data.sampleRates.length) {
+				populateSampleRates(
+					data.sampleRates.filter((rate) => Number.isFinite(rate) && rate >= 1000000),
+					data.sampleRateHz
+				);
+			}
+		}
+		ui.sdrKind.value = sdrSource;
+		sdrFormat =
+			data.sampleFormat === 'i8'
+				? 'i8'
+				: data.sampleFormat === 'u16le12'
+					? 'u16le12'
+					: 'u8';
 		worker?.postMessage({ type: 'format', format: sdrFormat });
 		if (typeof data.biasTee === 'boolean') biasTeeOn = data.biasTee;
 		ui.biasTee.checked = biasTeeOn;
 		setRunning(true);
 		ui.device.textContent = fmtDevice(data.info);
-		ui.notice.textContent = `${SDR_LABELS[sdrKind]} · ${sdrFormat} IQ · ${(data.sampleRateHz ?? sampleRate) / 1e6} MS/s`;
+		ui.notice.textContent = `${sourceConfig().label} · ${sdrFormat} IQ · ${(data.sampleRateHz ?? sampleRate) / 1e6} MS/s`;
 		return;
 	}
 	if (data.type === 'forge:sdr:iq' && data.data) {
@@ -603,11 +657,14 @@ function handleBridge(event) {
 	}
 	if (data.type === 'forge:sdr:device-granted') {
 		granted = true;
-		if (data.kind === 'rtl' || data.kind === 'hackrf') sdrKind = data.kind;
-		ui.sdrKind.value = sdrKind;
+		if (data.kind === 'rtl' || data.kind === 'hackrf') {
+			sdrKind = data.kind;
+		} else if (data.kind === 'airspy') {
+			sdrKind = 'airspy';
+		}
 		updateSourceControls();
 		ui.device.textContent = fmtDevice(data.info);
-		ui.notice.textContent = `${SDR_LABELS[sdrKind]} connected. Press Start.`;
+		ui.notice.textContent = `${sourceConfig().label} connected. Press Start.`;
 		clearError();
 	}
 }
@@ -615,7 +672,7 @@ function handleBridge(event) {
 window.addEventListener('message', (event) => {
 	const data = event.data ?? {};
 	if (data.type === 'forge:init') {
-		ui.notice.textContent = `Signed in as ${data.session?.name ?? 'operator'}. Connect an RTL-SDR.`;
+		ui.notice.textContent = `Signed in as ${data.session?.name ?? 'operator'}. Select and connect an SDR.`;
 		return;
 	}
 	if (data.type === 'forge:port') {
@@ -626,13 +683,10 @@ window.addEventListener('message', (event) => {
 	}
 });
 
-function maxFrequency() {
-	return sdrKind === 'hackrf' ? 6000000000 : 1766000000;
-}
-
 function clampFrequency(value) {
 	if (!Number.isFinite(value)) return centerHz;
-	return Math.max(100000, Math.min(maxFrequency(), value));
+	const source = sourceConfig();
+	return Math.max(source.minHz, Math.min(source.maxHz, value));
 }
 
 function vfoOffset() {
@@ -828,14 +882,15 @@ function wireControls() {
 	ui.start.addEventListener('click', () => void start());
 	ui.stop.addEventListener('click', stop);
 	ui.sdrKind.addEventListener('change', () => {
-		sdrKind = ui.sdrKind.value === 'hackrf' ? 'hackrf' : 'rtl';
+		sdrSource = SDR_SOURCES[ui.sdrKind.value] ? ui.sdrKind.value : 'rtl';
+		sdrKind = sourceConfig().kind;
 		granted = false;
 		populateSampleRates();
 		centerHz = clampFrequency(centerHz);
 		vfoHz = clampFrequency(vfoHz);
 		ui.frequency.value = (vfoHz / 1e6).toFixed(3);
 		ui.device.textContent = 'no device';
-		ui.notice.textContent = `Select a ${SDR_LABELS[sdrKind]} source and press Connect.`;
+		ui.notice.textContent = `Select a ${sourceConfig().label} source and press Connect.`;
 		updateSourceControls();
 		updateReadouts();
 		postVfo();
@@ -843,6 +898,7 @@ function wireControls() {
 	});
 	ui.hackrfLna.addEventListener('input', updateSourceControls);
 	ui.hackrfVga.addEventListener('input', updateSourceControls);
+	ui.airspyGain.addEventListener('input', updateSourceControls);
 	ui.biasTee.addEventListener('change', () => {
 		biasTeeOn = ui.biasTee.checked;
 		updateBiasReadout();

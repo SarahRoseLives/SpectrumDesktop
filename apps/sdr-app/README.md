@@ -2,12 +2,12 @@
 
 Proprietary SDR client for SpectrumDesktop's dynamic app catalog.
 
-- RTL-SDR (`sdr.rtl`) and HackRF (`sdr.hackrf`) through the shell DeviceBroker
-- Source dropdown for RTL-SDR or HackRF, with HackRF LNA/VGA gain, RF amp, and antenna power controls.
-- HackRF sample rates from 5 to 20 MS/s, plus 2.4 and 2.048 MS/s; RTL-SDR keeps 2.4, 2.048, and 1.024 MS/s.
+- RTL-SDR (`sdr.rtl`), HackRF (`sdr.hackrf`), and Airspy R2/Mini (`sdr.airspy`) through the shell DeviceBroker
+- Source dropdown for RTL-SDR, HackRF, Airspy R2, or Airspy Mini, with source-specific controls.
+- HackRF sample rates from 5 to 20 MS/s, plus 2.4 and 2.048 MS/s; Airspy firmware rates (R2 10/2.5 MS/s, Mini 6/3 MS/s); RTL-SDR 2.4, 2.048, and 1.024 MS/s.
 - HackRF uses larger USB/worker blocks to sustain higher sample rates.
-- Live RTL bias tee control through the DeviceBroker; off by default, with a 5 V antenna-port warning.
-- Signed HackRF i8 IQ is converted to the DSP core’s centered u8 format in the audio worker.
+- Live RTL and Airspy bias tee control through the DeviceBroker; off by default, with a 5 V antenna-port warning.
+- Signed HackRF i8 and Airspy 12-bit u16 IQ are converted to the DSP core’s centered u8 format in the audio worker.
 - Dear ImGui-style Source and Radio drawers with radio-button mode selection for the implemented AM, NFM, and WFM demodulators.
 - Waterfall panning shifts the visible FFT immediately and coalesces hardware retunes so the display catches up instead of replaying a drag backlog.
 - RTL IQ is streamed over a MessagePort; the app never opens WebUSB directly.

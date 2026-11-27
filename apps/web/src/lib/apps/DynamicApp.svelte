@@ -4,6 +4,7 @@
 	import {
 		DeviceBroker,
 		DEVICE_BROKER_CONTEXT,
+		type AirspyLease,
 		type HackrfLease,
 		type RtlLease,
 		type TncLease
@@ -14,7 +15,7 @@
 		session: Session;
 	}
 
-	type SdrKind = 'rtl' | 'hackrf';
+	type SdrKind = 'rtl' | 'hackrf' | 'airspy';
 
 	type TncOptions =
 		| {
@@ -52,7 +53,7 @@
 	let frame = $state<HTMLIFrameElement | null>(null);
 	let ready = $state(false);
 	let appPort: MessagePort | null = null;
-	let lease: RtlLease | HackrfLease | null = null;
+	let lease: RtlLease | HackrfLease | AirspyLease | null = null;
 	let streaming = false;
 	let deviceRequest = $state<SdrKind | null>(null);
 	let pendingStream: StreamOptions | null = null;
@@ -205,7 +206,7 @@
 				void startStream(data.options as StreamOptions);
 			else if (data?.type === 'forge:sdr:stop') void stopStream();
 			else if (data?.type === 'forge:sdr:request-device') {
-				const kind = data.kind === 'hackrf' ? 'hackrf' : 'rtl';
+				const kind = data.kind === 'hackrf' ? 'hackrf' : data.kind === 'airspy' ? 'airspy' : 'rtl';
 				deviceRequest = kind;
 			} else if (data?.type === 'forge:tnc:start' && data.options) {
 				void requestTnc(data.options as TncOptions);
@@ -222,13 +223,17 @@
 					void lease.driver.tune(data.frequencyHz).catch((error) => {
 						sendError(error instanceof Error ? error.message : String(error));
 					});
+				} else if (lease?.kind === 'airspy') {
+					void lease.driver.tune(data.frequencyHz).catch((error) => {
+						sendError(error instanceof Error ? error.message : String(error));
+					});
 				}
 			} else if (data?.type === 'forge:sdr:bias-tee' && typeof data.enabled === 'boolean') {
-				if (lease?.kind !== 'rtl') {
+				if (lease?.kind !== 'rtl' && lease?.kind !== 'airspy') {
 					appPort?.postMessage({
 						type: 'forge:sdr:bias-tee',
 						enabled: false,
-						error: 'bias tee control requires an active RTL-SDR'
+						error: 'bias tee control requires an active RTL-SDR or Airspy'
 					});
 					return;
 				}
@@ -358,6 +363,43 @@
 							frequencyHz: options.frequencyHz,
 							sampleRateHz: options.sampleRateHz,
 							blockBytes: options.blockBytes ?? 8192
+						}
+					)
+					.catch((error) => {
+						if (streaming) sendError(error instanceof Error ? error.message : String(error));
+					})
+					.finally(() => {
+						streaming = false;
+						void closeLease();
+						appPort?.postMessage({ type: 'forge:sdr:stopped' });
+					});
+			} else if (kind === 'airspy') {
+				lease = await broker.openAirspy(device.key);
+				const sampleRateHz = lease.info.sampleRates.includes(options.sampleRateHz)
+					? options.sampleRateHz
+					: lease.info.sampleRates[0];
+				appPort?.postMessage({
+					type: 'forge:sdr:started',
+					kind: 'airspy',
+					info: lease.info,
+					sampleFormat: 'u16le12',
+					sampleRateHz,
+					sampleRates: lease.info.sampleRates,
+					model: lease.info.model,
+					biasTee: options.biasTee === true
+				});
+				void lease.driver
+					.startReceive(
+						(data) => {
+							const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+							appPort?.postMessage({ type: 'forge:sdr:iq', data: buffer }, [buffer]);
+						},
+						{
+							frequencyHz: options.frequencyHz,
+							sampleRateHz,
+							gain: options.gainDb ?? 10,
+							biasTee: options.biasTee === true,
+							blockBytes: options.blockBytes ?? 262144
 						}
 					)
 					.catch((error) => {

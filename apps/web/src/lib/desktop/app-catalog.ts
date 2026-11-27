@@ -34,6 +34,7 @@ export interface HardwareSupport {
 const KNOWN_HARDWARE: Record<string, HardwareSupport> = {
 	'sdr.rtl': { id: 'sdr.rtl', short: 'RTL', label: 'RTL-SDR', tone: 'cyan' },
 	'sdr.hackrf': { id: 'sdr.hackrf', short: 'HACKRF', label: 'HackRF', tone: 'violet' },
+	'sdr.airspy': { id: 'sdr.airspy', short: 'AIRSPY', label: 'Airspy', tone: 'green' },
 	serial: { id: 'serial', short: 'SERIAL', label: 'Serial', tone: 'amber' },
 	bluetooth: { id: 'bluetooth', short: 'BLE', label: 'Bluetooth LE', tone: 'green' }
 };
