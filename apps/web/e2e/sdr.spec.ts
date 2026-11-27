@@ -83,6 +83,13 @@ test('Spectrum SDR VFO, waterfall pan, adjustable FFT, and rendering work on har
 	await expect(frame.locator('#status')).toHaveText('receiving', { timeout: 15000 });
 	await expect(frame.locator('#read-audio')).not.toHaveText('off');
 
+	// Switching workspaces must hide, not unmount, the running app.
+	await page.locator('nav.workspaces button').nth(1).click();
+	await expect(win).not.toBeVisible();
+	await page.waitForTimeout(1200);
+	await page.locator('nav.workspaces button').nth(0).click();
+	await expect(frame.locator('#status')).toHaveText('receiving');
+
 	const beforeCenter = await frame.locator('#read-center').innerText();
 	const beforeVfo = await frame.locator('#read-vfo').innerText();
 	const spectrum = frame.locator('#spectrum');

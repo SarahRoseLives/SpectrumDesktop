@@ -46,7 +46,8 @@ export default defineConfig({
 			timeout: 120_000,
 			env: {
 				...process.env,
-				FORGE_ALLOW_FREE_SIGNUP: '1'
+				FORGE_ALLOW_FREE_SIGNUP: '1',
+				FORGE_GUEST_DAILY_BYPASS: '1'
 			}
 		}
 	]

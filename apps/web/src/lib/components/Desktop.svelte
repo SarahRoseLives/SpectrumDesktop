@@ -2,11 +2,18 @@
 	import { onMount, setContext } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { Session } from '../api';
-	import { getCatalog, getDesktopLayout, getSystemVersion, saveDesktopLayout } from '../api';
+	import {
+		getCatalog,
+		getDesktopLayout,
+		getSystemVersion,
+		saveDesktopLayout,
+		type CatalogApp
+	} from '../api';
 	import { DesktopStore } from '../desktop/desktop.svelte';
 	import { DeviceBroker, DEVICE_BROKER_CONTEXT } from '../devices/device-broker';
 	import type { DesktopLayoutPayload, ResizeDirection } from '../desktop/window-types';
 	import {
+		collectRects,
 		dropEdge,
 		resizeRatioFromPointer,
 		type Divider,
@@ -45,6 +52,9 @@
 	let updateAvailable = $state(false);
 	let releaseVersion = $state('dev');
 	let initialVersion = '';
+	let catalogUpdate = $state<{ name: string; version: string } | null>(null);
+	let previousCatalog = new Map<string, CatalogApp>();
+	let catalogLoaded = false;
 
 	type DragState =
 		| {
@@ -85,18 +95,35 @@
 	let drag = $state<DragState | null>(null);
 	let ghost = $state<Ghost | null>(null);
 
+	let allWindowItems = $derived.by(() => {
+		const items: Array<{
+			workspace: (typeof store.workspaces)[number];
+			win: (typeof store.windows)[number];
+		}> = [];
+		for (const workspace of store.workspaces) {
+			for (const win of workspace.windows) items.push({ workspace, win });
+		}
+		return items;
+	});
+
 	let windowRects = $derived.by(() => {
 		const map = new SvelteMap<string, Rect>();
-		for (const win of store.windows) {
-			let rect: Rect | undefined;
-			if (win.maximized) {
-				rect = { x: 0, y: 0, w: width, h: height };
-			} else if (store.mode === 'windowed' || win.float) {
-				rect = win.floating;
-			} else {
-				rect = store.tiledRects.get(win.id) ?? win.floating;
+		for (const workspace of store.workspaces) {
+			const tiled =
+				workspace.mode === 'windowed'
+					? new Map<string, Rect>()
+					: new SvelteMap(collectRects(workspace.tree, store.bounds, 8));
+			for (const win of workspace.windows) {
+				let rect: Rect | undefined;
+				if (win.maximized) {
+					rect = { x: 0, y: 0, w: width, h: height };
+				} else if (workspace.mode === 'windowed' || win.float) {
+					rect = win.floating;
+				} else {
+					rect = tiled.get(win.id) ?? win.floating;
+				}
+				if (rect) map.set(win.id, rect);
 			}
-			if (rect) map.set(win.id, rect);
 		}
 		return map;
 	});
@@ -215,7 +242,27 @@
 
 		const loadCatalog = async () => {
 			try {
-				store.setCatalogApps(await getCatalog());
+				const apps = await getCatalog();
+				if (catalogLoaded) {
+					const current = new Map(apps.map((app) => [app.id, app]));
+					const changed = apps.find((app) => {
+						const previous = previousCatalog.get(app.id);
+						return (
+							!previous ||
+							previous.version !== app.version ||
+							previous.visibility !== app.visibility ||
+							previous.rolloutPercent !== app.rolloutPercent
+						);
+					});
+					previousCatalog = current;
+					if (changed) {
+						catalogUpdate = { name: changed.name, version: changed.version };
+					}
+				} else {
+					previousCatalog = new Map(apps.map((app) => [app.id, app]));
+					catalogLoaded = true;
+				}
+				store.setCatalogApps(apps);
 			} catch {
 				return;
 			}
@@ -224,7 +271,7 @@
 		void checkVersion();
 		void loadCatalog();
 		const versionTimer = setInterval(() => void checkVersion(), 30000);
-		const catalogTimer = setInterval(() => void loadCatalog(), 60000);
+		const catalogTimer = setInterval(() => void loadCatalog(), 15000);
 		const onVisibility = () => {
 			if (document.visibilityState === 'visible') {
 				void checkVersion();
@@ -452,6 +499,7 @@
 		{apiOnline}
 		{updateAvailable}
 		{releaseVersion}
+		{catalogUpdate}
 		{layoutStatus}
 		onRestart={restart}
 		{onLogout}
@@ -491,15 +539,17 @@
 			</div>
 		{/if}
 
-		{#each store.windows as win (win.id)}
-			{@const rect = windowRects.get(win.id)}
+		{#each allWindowItems as item (item.win.id)}
+			{@const rect = windowRects.get(item.win.id)}
 			{#if rect}
 				<WindowFrame
-					window={win}
+					window={item.win}
 					{rect}
-					active={store.activeWindowId === win.id}
-					dragging={draggingId === win.id}
-					mode={store.mode}
+					active={item.workspace.id === store.activeWorkspace &&
+						store.activeWindowId === item.win.id}
+					dragging={draggingId === item.win.id}
+					hidden={item.workspace.id !== store.activeWorkspace}
+					mode={item.workspace.mode}
 					onFocus={(id: string) => store.focusWindow(id)}
 					onClose={(id: string) => store.closeWindow(id)}
 					onMaximize={(id: string) => store.toggleMaximize(id)}
@@ -507,7 +557,7 @@
 					onTitlePointerDown={startTitleDrag}
 					onResizePointerDown={startResize}
 				>
-					<AppSurface appId={win.appId} {store} {session} onOpen={openApp} />
+					<AppSurface appId={item.win.appId} {store} {session} onOpen={openApp} />
 				</WindowFrame>
 			{/if}
 		{/each}
@@ -567,6 +617,14 @@
 				<div>
 					<span class="mono">[ update ready ]</span>
 					<strong>Release {releaseVersion} is available</strong>
+				</div>
+				<button class="mono" onclick={restart}>[ restart ]</button>
+			</div>
+		{:else if catalogUpdate}
+			<div class="update-toast" role="status">
+				<div>
+					<span class="mono">[ app update ready ]</span>
+					<strong>{catalogUpdate.name} {catalogUpdate.version} is live</strong>
 				</div>
 				<button class="mono" onclick={restart}>[ restart ]</button>
 			</div>

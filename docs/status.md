@@ -4,19 +4,19 @@ Last updated: 2026-11-27
 
 ## Current phase
 
-| Field            | Value                                                                                                                      |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Phase            | 0 - Spikes and decisions (`in progress`)                                                                                   |
-| Early scaffold   | Phase 1 foundation (`in progress`)                                                                                         |
-| Auth milestone   | Phase 2 Postgres-backed accounts and guest sessions (`in progress`)                                                        |
-| App milestone    | Phase 5 app catalog and hot publishing (`in progress`)                                                                     |
-| Layout milestone | Phase 3b account layout persistence (`in progress`)                                                                        |
-| SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                                                              |
-| DECT milestone   | Phase 7 DeDECTive dynamic catalog app (`in progress`)                                                                      |
-| Implementation   | Local stack plus blue/green deploy, release notices, hot app catalog, layouts, hardware tests, and a live dynamic DECT app |
-| Local URL        | http://127.0.0.1:5173                                                                                                      |
-| API URL          | http://127.0.0.1:8080                                                                                                      |
-| Database         | Postgres at 127.0.0.1:5432                                                                                                 |
+| Field            | Value                                                                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase            | 0 - Spikes and decisions (`in progress`)                                                                                                                        |
+| Early scaffold   | Phase 1 foundation (`in progress`)                                                                                                                              |
+| Auth milestone   | Phase 2 Postgres-backed accounts and guest sessions (`in progress`)                                                                                             |
+| App milestone    | Phase 5 app catalog and hot publishing (`in progress`)                                                                                                          |
+| Layout milestone | Phase 3b account layout persistence (`in progress`)                                                                                                             |
+| SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                                                                                                   |
+| DECT milestone   | Phase 7 DeDECTive dynamic catalog app (`in progress`)                                                                                                           |
+| Implementation   | Production blue/green deploy with persistent cross-workspace apps, customer plans, daily guest quota, app updates, hot catalog, layouts, and live SDR/DECT apps |
+| Local URL        | http://127.0.0.1:5173                                                                                                                                           |
+| API URL          | http://127.0.0.1:8080                                                                                                                                           |
+| Database         | Postgres at 127.0.0.1:5432                                                                                                                                      |
 
 ## Compact snapshot
 
@@ -24,19 +24,23 @@ Last updated: 2026-11-27
 - Production is live at https://spectrumdesktop.com on `155.138.217.28` (Debian 13, Docker Compose, Caddy automatic HTTPS). App bundles use `https://www.spectrumdesktop.com` as the separate app origin. The server keeps deploy assets and app data only; development source stays local.
 - RTL-SDR Blog V4 is attached; Spectrum SDR hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
-- Sarah's account `sarah@giddings.me` is `admin`; do not delete it.
-- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. **Spectrum SDR** is published on production as an admin-only DEV dynamic app (`spectrum-sdr@0.2.2`, rollout 0%) with the left-sidebar/right-spectrum layout; it streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. DeDECTive is a dynamic catalog app, currently live to all users.
+- Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
+- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. **Spectrum SDR** is live on production (`spectrum-sdr@0.2.2`, all users, 100%) with the left-sidebar/right-spectrum layout; it streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. DeDECTive is a dynamic catalog app, currently live to all users.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
 - The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
-- The production admin account is `sarah@giddings.me`; the former `sarahroselives@protonmail.com` account was removed.
+- Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
+- Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, and session revocation.
+- Guest access is deployed as one 15-minute grant per IP per UTC day, stored in Postgres, with no renewal. `FORGE_GUEST_DAILY_BYPASS` is unset in production and set only for local/E2E.
+- The customer app iframe issue at `www.spectrumdesktop.com` was resolved by Sarah; customer sessions can open catalog apps.
+- Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is available for encrypted email credentials and test sends; Resend credentials are not configured yet.
-- Production release marker `spectrum-20261127-09` is published; the active color is green. DeDECTive 1.0.0 is live/all/100%; Spectrum SDR 0.2.2 is admin-only/0% until reviewed. Future DEV releases can be promoted without a shell deploy.
+- Production release marker `spectrum-20261127-10` is published; the active color is blue. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. The 15-second catalog poll, app-update notification, customer billing, and daily guest quota are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - Playwright is 11 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: review the production admin-only Spectrum SDR 0.2.2 release with the RTL-SDR, then promote it to LIVE when approved. Then port the DeDECTive ImGui/SDL2 UI.
+- Immediate next step: deploy the login capability panel, Settings narrow-window navigation, and cross-workspace app persistence fixes; use Admin → Sync on `sarahroselives@protonmail.com` to populate its renewal date.
 
 ## What was completed
 
@@ -51,7 +55,7 @@ Last updated: 2026-11-27
   - embedded migrations that run on API startup
   - Argon2id password hashing
   - opaque session tokens with only SHA-256 hashes stored
-  - signup, login, logout, session lookup, guest creation, and one guest renewal
+  - signup, login, logout, session lookup, and one daily guest grant
   - Origin checks on mutations and per-IP in-memory rate limits
 - Reworked the login screen for real login and account creation; removed the local-storage demo fallback.
 - Added a real Forge Console backed by admin/account APIs; removed the fake terminal.
@@ -144,7 +148,7 @@ Last updated: 2026-11-27
 
 ## In progress
 
-- Email verification, password reset, passkeys, plans, and entitlements are not implemented.
+- Email verification, password reset, passkeys, a full plans/entitlements matrix, and dunning are not implemented. Customer billing and the daily guest quota are deployed.
 - The blue/green Compose stack has not been run end-to-end in this environment because Docker bridge networking is unavailable. Images build, Compose config validates, the Caddyfile validates, and the scripts pass syntax checks; validate deploy and rollback on the VPS or a bridge-capable host.
 - Rate limiting is in-memory and per-process. Move it to Postgres or Redis before running multiple API instances.
 - Account-scoped files and general settings sync are still Phase 4 work. Desktop layout persistence is implemented.
@@ -178,7 +182,7 @@ Last updated: 2026-11-27
 16. Port the full DeDECTive ImGui/SDL2 UI.
 17. Optimize full-band DECT scanning with WASM threads/SIMD.
 18. Enter Resend credentials in the admin-only Resend app, then wire verification/password-reset email flows.
-19. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www`.
+19. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
 20. Add production monitoring, backup verification, and cert-renewal checks.
 
 ## Blockers and risks
@@ -267,12 +271,51 @@ Web       http://127.0.0.1:5173
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
 
+### 2026-11-27 - Login capability panel and cross-workspace app persistence
+
+- Removed the `sarah@spectrum` prompt from the login header.
+- Replaced the static Hardware/Admin/Postgres cards with live WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer checks plus a ready/limited summary.
+- Windows from inactive workspaces stay mounted and hidden, preserving app iframes, workers, WebUSB leases, and audio across workspace switches. Added hardware coverage for Spectrum SDR remaining in `receiving`.
+- Settings navigation now becomes horizontal tabs below 620px, keeping the Plan tab reachable in narrow customer windows.
+
+### 2026-11-27 - Persistent apps across workspaces
+
+- Windows from inactive workspaces now stay mounted and are hidden rather than destroyed/detached. App iframes, workers, WebUSB leases, and audio continue when switching workspaces.
+- Window rects are computed per workspace; only the active workspace receives input and visibility.
+- Added hardware coverage that switches away from a running Spectrum SDR and back, verifying it remains in `receiving`.
+- Settings navigation now becomes horizontal tabs below 620px, so the Plan tab remains reachable in narrow windows.
+
+### 2026-11-27 - Production release 10: customer billing and daily guest quota
+
+- Deployed `spectrum-20261127-10`; blue is active and green is retained for rollback.
+- Migrations `0007_guest_daily_access` and `0008_customer_billing` applied on production.
+- Customer billing UI, Stripe Billing Portal/cancel/resume/reactivation, inactive billing-only access, admin customer tools, the daily guest quota, 15-second catalog polling, and app-update notifications are live.
+- Verified production health, HTTPS, and the expected user rows. `FORGE_GUEST_DAILY_BYPASS` is not set in production.
+- The demo customer's period end is still null until an admin Stripe sync runs. The customer app iframe issue was subsequently resolved.
+
+### 2026-11-27 - Customer billing, guest daily quota, and admin customer tools
+
+- Added one-per-IP-per-UTC-day guest access in `guest_daily_access`; removed guest renewal. Added `FORGE_GUEST_DAILY_BYPASS=1` for local/E2E only.
+- Inactive customers now authenticate into a billing-only screen instead of being rejected at login. Catalog and desktop-layout APIs require entitlement; billing/session/logout remain available.
+- Added account plan status, Stripe Billing Portal, in-app cancel/resume, and reactivation Checkout endpoints.
+- Added admin customer search, plan status/renewal, Stripe resync, cancel/resume, and session revocation. Admin accounts are excluded from plans and customer management.
+- Added billing fields (`subscription_cancel_at_period_end`, `subscription_updated_at`) and subscription-created/reactivation webhook reconciliation.
+- Go integration tests, HTTP tests, Svelte checks, build, and 11 headless Playwright tests pass.
+- This was not deployed at the time; the customer app iframe issue was subsequently resolved.
+
+### 2026-11-27 - Spectrum SDR live and app-update notification
+
+- Sarah promoted `spectrum-sdr@0.2.2` to live/all/100% in production.
+- Added a client-side app-update notification: the shell compares visible catalog versions/visibility and shows an app-update toast and notification entry with a restart action.
+- Reduced catalog polling from 60 seconds to 15 seconds for app visibility/version changes; shell release notices still poll every 30 seconds.
+- Local two-session verification: a guest saw the catalog tile and the app-update toast after a local promotion. This working-tree shell change is not deployed yet.
+
 ### 2026-11-27 - Production release 09 and Spectrum SDR deploy
 
 - Committed and pushed `e5ec48d` (`Add Spectrum SDR tuning and remove app minimizing`).
 - Deployed `spectrum-20261127-09` from local images through `sshm`; green is active, blue is retained for rollback.
 - Verified public health and release status; containers are healthy behind Caddy.
-- Published `spectrum-sdr@0.2.2` to the production catalog as admin-only/rollout 0%; it still requires promotion to LIVE.
+- Published `spectrum-sdr@0.2.2` to the production catalog; it has since been promoted by Sarah to live/all/100%.
 - Production still has DeDECTive 1.0.0 at live/all/100%; no subscription or email configuration changed in this release.
 
 ### 2026-11-27 - Resend admin app
@@ -287,7 +330,7 @@ Web       http://127.0.0.1:5173
 - Added `$15/month` Stripe Checkout registration, server-side checkout completion, and signed webhook reconciliation for subscriptions.
 - Added subscription status to users and login gating for non-admin accounts; existing admins remain exempt.
 - Added `FORGE_ALLOW_FREE_SIGNUP=1` for local tests only; production registration requires Stripe configuration.
-- Removed `sarahroselives@protonmail.com` and its sessions/audit references from production; `sarah@giddings.me` remains the admin.
+- `sarah@giddings.me` remains the admin. `sarahroselives@protonmail.com` is now the active demo customer account.
 
 ### 2026-11-27 - Local-only development and database migration
 
@@ -305,7 +348,7 @@ Web       http://127.0.0.1:5173
 - Added production Caddy configuration: automatic Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTP-to-HTTPS redirects, app-assets routing, and the separate app origin.
 - Deployed blue release `spectrum-20261126-01` with Postgres, Go API, SvelteKit web, and Caddy; verified health, TLS, the shell, and the app origin.
 - Published `dedective@1.0.0` live/all/100% and `forge.notes@1.0.0` (displayed as Spectrum Notes) admin/0%.
-- `sarah@giddings.me` remains the only production admin; `sarahroselives@protonmail.com` was removed.
+- `sarah@giddings.me` remains the only production admin; `sarahroselives@protonmail.com` is the demo customer.
 - The local account `sarah@giddings.me` and its desktop layout were imported into production; the server app catalog/release state remains independent.
 
 ### 2026-11-26 - SpectrumDesktop rebrand
@@ -345,7 +388,7 @@ Web       http://127.0.0.1:5173
 ### 2026-11-26 - Postgres auth and Docker foundation
 
 - Replaced the demo session with Postgres-backed users, sessions, and audit data.
-- Added migrations, Argon2id hashing, opaque hashed session tokens, guest renewal, Origin checks, and rate limits.
+- Added migrations, Argon2id hashing, opaque hashed session tokens, guest daily grants, Origin checks, and rate limits.
 - Reworked the login screen for signup/login; removed the local demo fallback.
 - Added Playwright account signup/logout/login and updated the suite.
 - Added Postgres auth integration tests.
@@ -475,4 +518,4 @@ Web       http://127.0.0.1:5173
 
 Read `AGENTS.md`, then this file, `roadmap.md`, `decisions.md`, and the domain document for the task.
 
-The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test and HackRF Test are real hardware code behind DeviceBroker. Admin, release, app-catalog, account-layout, RTL, and HackRF diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Spectrum Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: review the production admin-only Spectrum SDR 0.2.2 release with the RTL-SDR, then promote it to LIVE when approved; port the full DeDECTive UI, validate voice/audio, then add email/entitlements, marketing content admin, and VFS.
+The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test and HackRF Test are real hardware code behind DeviceBroker. Admin, release, app-catalog, account-layout, RTL, and HackRF diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Spectrum Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: sync the demo customer from Stripe, validate cancel/resume/portal with that account, and port the DeDECTive ImGui/SDL2 UI.

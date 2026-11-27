@@ -46,6 +46,7 @@ func main() {
 	}
 
 	authService := auth.New(pool, cfg.SessionSecret)
+	authService.SetGuestDailyBypass(cfg.GuestDailyBypass)
 	catalogService := catalog.New(pool, cfg.AppsDir, cfg.AppOrigin)
 	desktopService := desktop.New(pool)
 	billingService := billing.New(pool, cfg.SessionSecret, cfg.PublicOrigin)

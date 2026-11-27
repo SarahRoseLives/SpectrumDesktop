@@ -33,10 +33,10 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 
 ## Trial model
 
-- Account registration is a `$15/month` Stripe subscription; guests remain limited to 15 minutes, enforced server-side.
+- Account registration is a `$15/month` Stripe subscription. Guests get one 15-minute grant per IP per UTC day, enforced server-side, with no renewal.
 - Guests get a demo desktop, demo apps, and bundled IQ recordings so SDR can be demonstrated without hardware.
 - Guest data and layout are ephemeral and purged on expiry.
-- Guest abuse is controlled with rate limits and Turnstile.
+- Guest abuse is controlled by the daily IP grant, rate limits, and a future Turnstile gate.
 - Paid accounts get persistence, entitlements, and the full catalog.
 
 ## Software ecosystem

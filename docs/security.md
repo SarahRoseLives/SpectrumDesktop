@@ -52,7 +52,10 @@ App origin:
 - Passwords use Argon2id with a random 16-byte salt. The demo cookie/local-storage fallback has been removed.
 - Self-service password change verifies the current password and records an audit event.
 - Admin APIs require `users.role = 'admin'`. Self-demotion and removing the last admin are blocked.
-- Admin actions for role changes, session revocation, and release notices are audited.
+- Admin actions for role changes, session revocation, customer plan sync/cancel/resume, and release notices are audited.
+- Customer billing is read from Postgres, reconciled from Stripe webhooks, and refreshed by an admin sync action. Stripe Billing Portal handles payment/invoice changes; direct cancel/resume uses the Stripe subscription API.
+- Inactive customers can authenticate into a billing-only screen. Catalog and desktop-layout APIs return 402 until the account is entitled again.
+- Administrator accounts are exempt from plans and are excluded from customer-management views.
 - Release notices are admin-only writes; clients read the public version endpoint and must still restart to load deployed assets.
 - Account desktop layouts require an account session (not guest), are scoped to `sessions.user_id`, are capped at 256 KiB, and are validated before JSONB storage.
 - RTL Test is trusted shell code and requests WebUSB through the browser chooser. Dynamic app iframes never receive direct USB access; DeviceBroker capability grants are required before that changes.
@@ -61,8 +64,9 @@ App origin:
 ## Guest abuse controls
 
 - Server-enforced 15-minute expiry.
-- One optional renewal through the server renewal endpoint.
-- IP hash and rate limits.
+- One 15-minute grant per IP per UTC day, stored in `guest_daily_access`; no renewal.
+- IP hash and rate limits; the daily row is the authoritative quota across API colors.
+- `FORGE_GUEST_DAILY_BYPASS=1` exists only for local/E2E isolation and must not be set in production.
 - Coarse device signals and Turnstile are still pending.
 - No persistent server files for guests.
 - Guest app allowlist and demo-only catalog are still pending.

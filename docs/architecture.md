@@ -129,9 +129,9 @@ Current auth behavior:
 
 1. Signup or login creates a random session token and stores only its SHA-256 hash in Postgres.
 2. The cookie carries the opaque token with HttpOnly and SameSite=Lax.
-3. Session lookup joins the user record and rejects expired rows.
+3. Session lookup joins the user record and rejects expired rows. Account sessions carry `subscription_status`/`entitled`; inactive customers are routed to the billing-only screen.
 4. Logout deletes the session row.
-5. Guest sessions expire in 15 minutes and can be renewed once.
+5. Guest sessions expire in 15 minutes. A `guest_daily_access` row grants one session per IP hash per UTC day; there is no renewal.
 
 ### App launch
 

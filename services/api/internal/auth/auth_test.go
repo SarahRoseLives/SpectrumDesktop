@@ -77,7 +77,12 @@ func TestAuthIntegration(t *testing.T) {
 		t.Fatalf("login with new password: %v", err)
 	}
 
-	guest, guestToken, err := service.CreateGuest(ctx, "127.0.0.1", "test")
+	guestIP := fmt.Sprintf("198.51.100.%d", time.Now().UnixNano()%200+1)
+	otherIP := fmt.Sprintf("198.51.100.%d", time.Now().UnixNano()%200+101)
+	defer func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM guest_daily_access WHERE ip_hash = $1 OR ip_hash = $2`, service.ipHash(guestIP), service.ipHash(otherIP))
+	}()
+	guest, guestToken, err := service.CreateGuest(ctx, guestIP, "test")
 	if err != nil {
 		t.Fatalf("guest: %v", err)
 	}
@@ -85,15 +90,21 @@ func TestAuthIntegration(t *testing.T) {
 	if guest.Mode != "guest" || guestToken == "" {
 		t.Fatalf("unexpected guest session: %+v", guest)
 	}
-	renewed, err := service.RenewGuest(ctx, guestToken, "127.0.0.1")
-	if err != nil {
-		t.Fatalf("renew guest: %v", err)
+	if time.Until(guest.ExpiresAt) > GuestSessionTTL+time.Second {
+		t.Fatalf("guest session is longer than the daily grant: %+v", guest)
 	}
-	if renewed.RenewedCount != 1 || !renewed.ExpiresAt.After(guest.ExpiresAt) {
-		t.Fatalf("unexpected renewed guest session: %+v", renewed)
-	}
-	if _, err := service.RenewGuest(ctx, guestToken, "127.0.0.1"); !errors.Is(err, ErrGuestRenewal) {
+	if _, err := service.RenewGuest(ctx, guestToken, guestIP); !errors.Is(err, ErrGuestRenewal) {
 		t.Fatalf("expected ErrGuestRenewal, got %v", err)
+	}
+	if _, _, err := service.CreateGuest(ctx, guestIP, "test"); !errors.Is(err, ErrGuestDailyLimit) {
+		t.Fatalf("expected ErrGuestDailyLimit, got %v", err)
+	}
+	other, otherToken, err := service.CreateGuest(ctx, otherIP, "test")
+	if err != nil || otherToken == "" || other.Mode != "guest" {
+		t.Fatalf("expected another IP to get a guest session: %+v %v", other, err)
+	}
+	if err := service.DeleteSession(ctx, otherToken); err != nil {
+		t.Fatalf("delete other guest session: %v", err)
 	}
 
 	if err := service.DeleteSession(ctx, token); err != nil {

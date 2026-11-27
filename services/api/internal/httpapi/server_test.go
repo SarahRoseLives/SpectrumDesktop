@@ -30,13 +30,14 @@ type fakeAuth struct {
 func newFakeAuth() *fakeAuth {
 	return &fakeAuth{
 		session: auth.Session{
-			ID:        "session-1",
-			UserID:    "user-1",
-			Email:     "sarah@forge.local",
-			Mode:      "account",
-			Name:      "sarah",
-			Role:      "owner",
-			ExpiresAt: time.Now().Add(time.Hour),
+			ID:                 "session-1",
+			UserID:             "user-1",
+			Email:              "sarah@forge.local",
+			Mode:               "account",
+			Name:               "sarah",
+			Role:               "admin",
+			SubscriptionStatus: "active",
+			ExpiresAt:          time.Now().Add(time.Hour),
 		},
 	}
 }
@@ -110,6 +111,24 @@ func (f *fakeBilling) CompleteRegistration(context.Context, string) (string, err
 	return f.userID, f.err
 }
 func (f *fakeBilling) HandleWebhook(context.Context, []byte, string) error { return f.err }
+func (f *fakeBilling) AccountBilling(context.Context, string) (billing.AccountBilling, error) {
+	return billing.AccountBilling{PlanName: billing.PlanName, PriceCents: billing.PriceCents, Currency: billing.Currency, Status: "active", CanManage: true}, f.err
+}
+func (f *fakeBilling) CreatePortalSession(context.Context, string) (billing.PortalResult, error) {
+	return billing.PortalResult{URL: "https://billing.stripe.test/session"}, f.err
+}
+func (f *fakeBilling) CancelSubscription(context.Context, string, string, string) (billing.AccountBilling, error) {
+	return f.AccountBilling(context.Background(), "")
+}
+func (f *fakeBilling) ResumeSubscription(context.Context, string, string, string) (billing.AccountBilling, error) {
+	return f.AccountBilling(context.Background(), "")
+}
+func (f *fakeBilling) SyncSubscription(context.Context, string, string, string) (billing.AccountBilling, error) {
+	return f.AccountBilling(context.Background(), "")
+}
+func (f *fakeBilling) StartReactivation(context.Context, string) (billing.CheckoutResult, error) {
+	return f.checkout, f.err
+}
 
 type fakeEmail struct {
 	err      error
@@ -502,5 +521,66 @@ func TestDesktopLayoutRejectsGuests(t *testing.T) {
 	testServer(fake).Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403, got %d", rec.Code)
+	}
+}
+
+func TestGuestDailyLimitReturnsTooManyRequests(t *testing.T) {
+	fake := newFakeAuth()
+	fake.err = auth.ErrGuestDailyLimit
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/guest", nil)
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestInactiveCustomerCannotLoadCatalog(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Role = "member"
+	fake.session.SubscriptionStatus = "canceled"
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/catalog", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusPaymentRequired {
+		t.Fatalf("expected 402, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAccountBillingDoesNotRequireEntitlement(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Role = "member"
+	fake.session.SubscriptionStatus = "canceled"
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/billing", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAdminCanSyncCustomerBilling(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Role = "admin"
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/customers/user-2/billing/sync", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestNonAdminCannotSyncCustomerBilling(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Role = "member"
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/customers/user-2/billing/sync", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
 	}
 }

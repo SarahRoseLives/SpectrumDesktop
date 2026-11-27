@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { AuthInput, AuthMode } from '../api';
 	import Icon from './Icon.svelte';
@@ -22,6 +23,59 @@
 	let name = $state('');
 	let email = $state('');
 	let password = $state('');
+
+	type CapabilityCheck = {
+		id: 'webusb' | 'webserial' | 'webassembly' | 'sharedarraybuffer';
+		label: string;
+		detail: string;
+		icon: string;
+		supported: boolean;
+	};
+
+	let capabilityChecks = $state<CapabilityCheck[]>([
+		{ id: 'webusb', label: 'WebUSB', detail: 'SDR hardware', icon: 'radio', supported: false },
+		{
+			id: 'webserial',
+			label: 'WebSerial',
+			detail: 'radio programming',
+			icon: 'terminal',
+			supported: false
+		},
+		{
+			id: 'webassembly',
+			label: 'WebAssembly',
+			detail: 'DSP + decoding',
+			icon: 'cpu',
+			supported: false
+		},
+		{
+			id: 'sharedarraybuffer',
+			label: 'SharedArrayBuffer',
+			detail: 'real-time buffers',
+			icon: 'wave',
+			supported: false
+		}
+	]);
+	let capabilitiesReady = $state(false);
+	let allCapabilitiesReady = $derived(
+		capabilitiesReady && capabilityChecks.every((check) => check.supported)
+	);
+
+	onMount(() => {
+		const nav = navigator as Navigator & { usb?: unknown; serial?: unknown };
+		capabilityChecks = capabilityChecks.map((check) => ({
+			...check,
+			supported:
+				check.id === 'webusb'
+					? Boolean(nav.usb)
+					: check.id === 'webserial'
+						? Boolean(nav.serial)
+						: check.id === 'webassembly'
+							? typeof WebAssembly === 'object'
+							: typeof SharedArrayBuffer !== 'undefined' && window.crossOriginIsolated
+		}));
+		capabilitiesReady = true;
+	});
 
 	function errorMessage(err: unknown) {
 		if (err instanceof TypeError) return 'authentication service is unreachable';
@@ -84,9 +138,6 @@
 	<div class="ember ember-b" aria-hidden="true"></div>
 
 	<header class="login-top mono">
-		<div class="prompt">
-			<span>sarah@spectrum</span><span class="dim">:~</span><span class="caret">_</span>
-		</div>
 		<div class="system-state">
 			<span class:online={apiOnline} class="state-dot"></span>
 			<span>{apiOnline ? 'api online' : 'api offline'}</span>
@@ -105,34 +156,45 @@
 				workspaces. Real hardware. No install.
 			</p>
 
-			<div class="capabilities">
-				<div class="capability">
-					<Icon name="radio" size={16} />
-					<div>
-						<strong>Hardware</strong>
-						<span>WebUSB &amp; WebSerial</span>
-					</div>
-				</div>
-				<div class="capability">
-					<Icon name="terminal" size={16} />
-					<div>
-						<strong>Admin</strong>
-						<span>users, sessions, audit</span>
-					</div>
-				</div>
-				<div class="capability">
-					<Icon name="cpu" size={16} />
-					<div>
-						<strong>Postgres</strong>
-						<span>accounts &amp; sessions</span>
-					</div>
-				</div>
+			<div class="capability-head mono">
+				<span>[ browser capability ]</span>
+				{#if !capabilitiesReady}
+					<span class="dim">checking...</span>
+				{:else if allCapabilitiesReady}
+					<span class="ok">[ ready ]</span>
+				{:else}
+					<span class="warn">[ limited browser ]</span>
+				{/if}
 			</div>
 
-			<div class="boot-note mono">
-				<span class="ok">[ ok ]</span> spectrum-kernel linked
-				<span class="ok">[ ok ]</span> device broker ready
+			<div class="capabilities">
+				{#each capabilityChecks as check (check.id)}
+					<div
+						class="capability"
+						class:ok={capabilitiesReady && check.supported}
+						class:missing={capabilitiesReady && !check.supported}
+					>
+						<Icon name={check.icon} size={16} />
+						<div>
+							<strong>{check.label}</strong>
+							<span>{check.detail}</span>
+						</div>
+						<span class="cap-state mono">
+							{!capabilitiesReady ? 'checking' : check.supported ? 'ready' : 'missing'}
+						</span>
+					</div>
+				{/each}
 			</div>
+
+			<p class="compat-note mono" class:ready={allCapabilitiesReady}>
+				{#if !capabilitiesReady}
+					[ checking browser APIs ]
+				{:else if allCapabilitiesReady}
+					[ browser ready for SpectrumDesktop ]
+				{:else}
+					[ some hardware features are unavailable; Chromium or Edge is recommended ]
+				{/if}
+			</p>
 		</div>
 
 		<div class="auth-pane">
@@ -221,12 +283,12 @@
 					{#if busy === 'guest'}
 						<span class="spinner"></span> starting guest session
 					{:else}
-						Continue as guest <span class="guest-time mono">15 min</span>
+						Continue as guest <span class="guest-time mono">15 min/day</span>
 					{/if}
 				</button>
 
 				<p class="auth-foot mono">
-					<span class="dim">guest session:</span> ephemeral layout, no persistence
+					<span class="dim">guest session:</span> one 15-minute grant per network per day
 				</p>
 			</form>
 
@@ -308,21 +370,12 @@
 
 	.login-top {
 		display: flex;
-		justify-content: space-between;
+		justify-content: flex-end;
 		align-items: center;
 		height: 38px;
 		border-bottom: 1px solid var(--forge-border-soft);
 		font-size: 11px;
 		letter-spacing: 0.04em;
-	}
-
-	.prompt span:first-child {
-		color: var(--forge-green);
-	}
-
-	.caret {
-		color: var(--forge-cyan);
-		animation: forge-pulse 1.3s steps(2, start) infinite;
 	}
 
 	.system-state {
@@ -412,11 +465,30 @@
 		line-height: 1.65;
 	}
 
+	.capability-head {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		max-width: 560px;
+		margin-top: 26px;
+		color: var(--forge-text-dim);
+		font-size: 10px;
+	}
+
+	.capability-head .ok,
+	.compat-note.ready {
+		color: var(--forge-green);
+	}
+
+	.capability-head .warn {
+		color: var(--forge-amber);
+	}
+
 	.capabilities {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px;
-		margin-top: 28px;
+		margin-top: 8px;
 		max-width: 560px;
 	}
 
@@ -428,6 +500,14 @@
 		border: 1px solid var(--forge-border-soft);
 		background: rgba(22, 25, 31, 0.5);
 		color: var(--forge-cyan);
+	}
+
+	.capability.ok {
+		border-color: rgba(16, 185, 129, 0.3);
+	}
+
+	.capability.missing {
+		border-color: rgba(251, 191, 36, 0.28);
 	}
 
 	.capability div {
@@ -448,14 +528,29 @@
 		color: var(--forge-text-dim);
 	}
 
-	.boot-note {
-		margin-top: 26px;
-		font-size: 11px;
-		color: var(--forge-text-dim);
+	.capability .cap-state {
+		margin-left: auto;
+		padding: 2px 4px;
+		border: 1px solid var(--forge-border-soft);
+		font-size: 8px;
+		text-transform: uppercase;
 	}
 
-	.boot-note .ok {
+	.capability.ok .cap-state {
+		border-color: rgba(16, 185, 129, 0.3);
 		color: var(--forge-green);
+	}
+
+	.capability.missing .cap-state {
+		border-color: rgba(251, 191, 36, 0.3);
+		color: var(--forge-amber);
+	}
+
+	.compat-note {
+		max-width: 560px;
+		margin-top: 10px;
+		color: var(--forge-amber);
+		font-size: 10px;
 	}
 
 	.auth-pane {
@@ -727,6 +822,11 @@
 
 		.capabilities {
 			grid-template-columns: 1fr;
+		}
+
+		.capability-head,
+		.compat-note {
+			max-width: none;
 		}
 	}
 

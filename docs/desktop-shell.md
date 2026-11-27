@@ -117,6 +117,7 @@ Closing a tiled window collapses its split and promotes its sibling.
 - Toggling back re-tiles using the preserved split tree.
 - New windows open floating while the mode is active.
 - Floating windows support move, eight resize handles, edge/quarter snapping, z-order on focus, and maximize. Apps cannot be minimized; they are closed or switched with workspaces.
+- Windows from inactive workspaces remain mounted but hidden, so app workers, iframes, and audio continue running when switching workspaces.
 - Per-window float overrides remain available in tiling mode.
 - Dragging a floating window onto a tiled edge re-tiles it.
 
@@ -127,6 +128,8 @@ Closing a tiled window collapses its split and promotes its sibling.
 - Switch by click, keyboard, or moving a window to a workspace number.
 - Empty workspace shows a launcher and recent apps.
 - Guest layouts are ephemeral; paid layouts persist.
+
+The login screen no longer shows a local `sarah@spectrum` host prompt. It reports the browser capabilities that matter before entry: WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer, with a ready/limited summary.
 
 ## Persistence
 

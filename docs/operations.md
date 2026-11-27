@@ -107,8 +107,10 @@ Release workflow:
 
 1. `pnpm deploy [release]` builds the images locally, transfers them to the server, switches Caddy, drains the old color, and publishes the release notice automatically. The server runs with `FORGE_SKIP_BUILD=1`.
 2. For a manually deployed or content-only update, open the Admin app and publish a version, or run `forge-admin release <version>` after the assets are live.
-3. Connected clients poll `/api/v1/system/version` every 30 seconds, on visibility change, and immediately when an admin publishes.
-4. The client shows the update bell, notification panel, and restart toast. Restart reloads the shell and shows the boot sequence.
+3. Connected clients poll `/api/v1/system/version` every 30 seconds, on visibility change, and immediately when an admin publishes. The catalog polls every 15 seconds in the working tree; deployed release 09 still uses 60 seconds.
+4. The client shows the update bell, notification panel, and restart toast. App-only catalog changes also raise an app-update notification with a restart action. Restart reloads the shell and shows the boot sequence.
+5. Customer plans are visible in Settings. Stripe Billing Portal handles payment methods/invoices; in-app cancel/resume calls the Stripe subscription API. Inactive customers get a billing-only screen and can reactivate through Checkout.
+6. Admins can search customers by name/email, inspect plan status and renewal date, sync from Stripe, cancel/resume at period end, and revoke sessions from the Admin app.
 
 Do not publish a release notice before the new assets are live. The version is stored in `system_settings` and starts at `dev`.
 
@@ -167,7 +169,7 @@ This environment can build both Docker images but cannot launch bridge networks.
 - App origin: `https://www.spectrumdesktop.com` until a dedicated app hostname has DNS
 - Provider/VPS: `155.138.217.28`, Debian 13
 - Source: kept locally only; the server has deployment assets in `/srv/forge/deploy` and no application source checkout
-- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-08`
+- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-10`
 - TLS: Caddy automatic Let's Encrypt certificates, account email `sarahroselives@protonmail.com`
 - Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, and 443/udp
 - App data: `/srv/forge/apps`, owned by the API container UID `10001`
@@ -187,11 +189,11 @@ The remote deploy script builds images locally, streams them to the server with 
 
 ## Environments
 
-| Environment | Purpose | Data |
-|---|---|---|
-| Local | Development and spikes | Local Postgres, disposable demo data |
-| Staging | Production-like validation | Separate database and disk, test Stripe |
-| Production | Paid service | VPS, Postgres, local disk, provider backups |
+| Environment | Purpose                    | Data                                        |
+| ----------- | -------------------------- | ------------------------------------------- |
+| Local       | Development and spikes     | Local Postgres, disposable demo data        |
+| Staging     | Production-like validation | Separate database and disk, test Stripe     |
+| Production  | Paid service               | VPS, Postgres, local disk, provider backups |
 
 Staging should mirror production topology closely enough to test Caddy routing, cookies, app origin, publish, and restore.
 

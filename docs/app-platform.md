@@ -17,7 +17,7 @@ The first real app-catalog slice is live:
 - A publisher CLI validates `forge.app.json`, hashes the bundle, writes immutable files under `FORGE_APPS_DIR/<id>/<version>/<sha256>/`, and publishes as `admin` by default.
 - The Admin app lists catalog apps and releases, promotes `admin` releases to `all/100%`, restricts them back to admin-only, disables/enables releases, and disables an entire app.
 - `/api/v1/catalog` returns the latest eligible release per app. Admins see admin-only releases; other sessions see only `all` releases that pass the rollout hash.
-- The shell polls the catalog, merges dynamic apps into the launcher, and opens them in a sandboxed cross-origin iframe.
+- The shell polls the catalog every 15 seconds in the working tree, merges dynamic apps into the launcher, and opens them in a sandboxed cross-origin iframe. Version/visibility changes raise an app-update notification with a restart action; production release 09 still uses the previous 60-second poll.
 - The example `examples/forge-notes` app (display name `Spectrum Notes`) is published admin-only by default so Sarah can test it, then promote it to everyone from the Admin app.
 - App bundles are immutable and served with long-lived cache headers from the app origin.
 

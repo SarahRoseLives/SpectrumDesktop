@@ -10,6 +10,7 @@
 		apiOnline: boolean;
 		updateAvailable: boolean;
 		releaseVersion: string;
+		catalogUpdate: { name: string; version: string } | null;
 		layoutStatus: 'loading' | 'saving' | 'saved' | 'error' | 'guest';
 		onRestart: () => void;
 		onLogout: () => void;
@@ -22,6 +23,7 @@
 		apiOnline,
 		updateAvailable,
 		releaseVersion,
+		catalogUpdate,
 		layoutStatus,
 		onRestart,
 		onLogout,
@@ -184,7 +186,7 @@
 			aria-expanded={notificationsOpen}
 		>
 			<Icon name="bell" size={14} />
-			{#if updateAvailable}<span class="notify-dot"></span>{/if}
+			{#if updateAvailable || catalogUpdate}<span class="notify-dot"></span>{/if}
 		</button>
 
 		<span class="clock">{clock}</span>
@@ -273,7 +275,7 @@
 	<button class="menu-backdrop" onclick={closeMenus} aria-label="Close notifications"></button>
 	<section class="notify-panel" aria-label="Notifications">
 		<div class="panel-head mono">
-			<span>[ notifications ]</span><span>{updateAvailable ? 1 : 0}</span>
+			<span>[ notifications ]</span><span>{updateAvailable || catalogUpdate ? 1 : 0}</span>
 		</div>
 		{#if updateAvailable}
 			<div class="notify-item">
@@ -281,6 +283,18 @@
 				<div>
 					<strong>System update ready</strong>
 					<p>Release {releaseVersion} is available. Restart SpectrumDesktop to load it.</p>
+				</div>
+			</div>
+			<button class="restart-button mono" onclick={onRestart}>[ restart now ]</button>
+		{:else if catalogUpdate}
+			<div class="notify-item">
+				<span class="notify-mark ok"></span>
+				<div>
+					<strong>App update ready</strong>
+					<p>
+						{catalogUpdate.name}
+						{catalogUpdate.version} is live. Restart SpectrumDesktop to refresh the catalog.
+					</p>
 				</div>
 			</div>
 			<button class="restart-button mono" onclick={onRestart}>[ restart now ]</button>

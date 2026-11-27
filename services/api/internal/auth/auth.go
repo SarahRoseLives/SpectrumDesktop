@@ -32,6 +32,7 @@ var (
 	ErrWeakPassword       = errors.New("password is too short")
 	ErrSessionNotFound    = errors.New("session not found")
 	ErrGuestRenewal       = errors.New("guest session cannot be renewed")
+	ErrGuestDailyLimit    = errors.New("guest daily access limit reached")
 	ErrSubscription       = errors.New("an active subscription is required")
 )
 
@@ -42,30 +43,33 @@ type SignupInput struct {
 }
 
 type User struct {
-	ID        string
-	Email     string
-	Name      string
-	Role      string
-	CreatedAt time.Time
+	ID                 string
+	Email              string
+	Name               string
+	Role               string
+	SubscriptionStatus string
+	CreatedAt          time.Time
 }
 
 type Session struct {
-	ID           string
-	UserID       string
-	Email        string
-	Mode         string
-	Name         string
-	Role         string
-	RenewedCount int
-	CreatedAt    time.Time
-	ExpiresAt    time.Time
+	ID                 string
+	UserID             string
+	Email              string
+	Mode               string
+	Name               string
+	Role               string
+	SubscriptionStatus string
+	RenewedCount       int
+	CreatedAt          time.Time
+	ExpiresAt          time.Time
 }
 
 type Service struct {
-	pool   *pgxpool.Pool
-	hasher *PasswordHasher
-	ipKey  []byte
-	now    func() time.Time
+	pool             *pgxpool.Pool
+	hasher           *PasswordHasher
+	ipKey            []byte
+	now              func() time.Time
+	guestDailyBypass bool
 }
 
 func New(pool *pgxpool.Pool, sessionSecret []byte) *Service {
@@ -75,6 +79,10 @@ func New(pool *pgxpool.Pool, sessionSecret []byte) *Service {
 		ipKey:  sessionSecret,
 		now:    time.Now,
 	}
+}
+
+func (s *Service) SetGuestDailyBypass(bypass bool) {
+	s.guestDailyBypass = bypass
 }
 
 func (s *Service) Ping(ctx context.Context) error {
@@ -119,6 +127,7 @@ func (s *Service) Signup(ctx context.Context, input SignupInput, ip, userAgent s
 		}
 		return Session{}, "", fmt.Errorf("create user: %w", err)
 	}
+	user.SubscriptionStatus = "active"
 
 	session, token, err := s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
 	if err != nil {
@@ -135,12 +144,12 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 	}
 
 	var user User
-	var passwordHash, subscriptionStatus string
+	var passwordHash string
 	err = s.pool.QueryRow(ctx, `
 		SELECT id::text, email, name, role, password_hash, subscription_status, created_at
 		FROM users
 		WHERE lower(email) = $1
-	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &subscriptionStatus, &user.CreatedAt)
+	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &user.SubscriptionStatus, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrInvalidCredentials
@@ -149,9 +158,6 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 	}
 	if !s.hasher.Verify(password, passwordHash) {
 		return Session{}, "", ErrInvalidCredentials
-	}
-	if user.Role != "admin" && subscriptionStatus != "active" && subscriptionStatus != "trialing" {
-		return Session{}, "", ErrSubscription
 	}
 
 	session, token, err := s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
@@ -164,25 +170,56 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 
 func (s *Service) CreateSessionForUser(ctx context.Context, userID, ip, userAgent string) (Session, string, error) {
 	var user User
-	var subscriptionStatus string
 	err := s.pool.QueryRow(ctx, `
 		SELECT id::text, email, name, role, subscription_status, created_at
 		FROM users WHERE id = $1::uuid
-	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &subscriptionStatus, &user.CreatedAt)
+	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrUserNotFound
 		}
 		return Session{}, "", fmt.Errorf("find user for session: %w", err)
 	}
-	if user.Role != "admin" && subscriptionStatus != "active" && subscriptionStatus != "trialing" {
-		return Session{}, "", ErrSubscription
-	}
 	return s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
 }
 
 func (s *Service) CreateGuest(ctx context.Context, ip, userAgent string) (Session, string, error) {
-	return s.createSession(ctx, nil, "guest", "guest", "guest", ip, userAgent)
+	if s.guestDailyBypass {
+		return s.createSession(ctx, nil, "guest", "guest", "guest", ip, userAgent)
+	}
+	now := s.now().UTC()
+	ipHash := s.ipHash(ip)
+	if len(ipHash) == 0 {
+		ipHash = s.ipHash("unknown")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Session{}, "", fmt.Errorf("begin guest session: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO guest_daily_access (ip_hash, usage_date)
+		VALUES ($1, $2)
+		ON CONFLICT (ip_hash, usage_date) DO NOTHING
+	`, ipHash, now.Format("2006-01-02"))
+	if err != nil {
+		return Session{}, "", fmt.Errorf("reserve guest access: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return Session{}, "", ErrGuestDailyLimit
+	}
+	session, token, err := s.insertSession(ctx, tx, nil, "guest", "guest", "guest", ip, userAgent, GuestSessionTTL)
+	if err != nil {
+		return Session{}, "", err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE guest_daily_access SET session_id = $1::uuid WHERE ip_hash = $2 AND usage_date = $3`, session.ID, ipHash, now.Format("2006-01-02")); err != nil {
+		return Session{}, "", fmt.Errorf("link guest access: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Session{}, "", fmt.Errorf("commit guest session: %w", err)
+	}
+	return session, token, nil
 }
 
 func (s *Service) LookupSession(ctx context.Context, token string) (Session, error) {
@@ -193,7 +230,8 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 	var session Session
 	err := s.pool.QueryRow(ctx, `
 		SELECT s.id::text, COALESCE(s.user_id::text, ''), COALESCE(u.email, ''),
-		       s.mode, s.name, s.role, s.renewed_count, s.created_at, s.expires_at
+		       s.mode, s.name, s.role, COALESCE(u.subscription_status, ''),
+		       s.renewed_count, s.created_at, s.expires_at
 		FROM sessions s
 		LEFT JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1 AND s.expires_at > $2
@@ -204,6 +242,7 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		&session.Mode,
 		&session.Name,
 		&session.Role,
+		&session.SubscriptionStatus,
 		&session.RenewedCount,
 		&session.CreatedAt,
 		&session.ExpiresAt,
@@ -218,25 +257,8 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 	return session, nil
 }
 
-func (s *Service) RenewGuest(ctx context.Context, token, ip string) (Session, error) {
-	session, err := s.LookupSession(ctx, token)
-	if err != nil {
-		return Session{}, err
-	}
-	if session.Mode != "guest" || session.RenewedCount > 0 {
-		return Session{}, ErrGuestRenewal
-	}
-	expires := s.now().UTC().Add(GuestSessionTTL)
-	err = s.pool.QueryRow(ctx, `
-		UPDATE sessions
-		SET expires_at = $1, renewed_count = renewed_count + 1, last_seen_at = now(), ip_hash = $2
-		WHERE id = $3::uuid
-		RETURNING expires_at, renewed_count
-	`, expires, s.ipHash(ip), session.ID).Scan(&session.ExpiresAt, &session.RenewedCount)
-	if err != nil {
-		return Session{}, fmt.Errorf("renew guest session: %w", err)
-	}
-	return session, nil
+func (s *Service) RenewGuest(context.Context, string, string) (Session, error) {
+	return Session{}, ErrGuestRenewal
 }
 
 func (s *Service) DeleteSession(ctx context.Context, token string) error {
@@ -251,32 +273,46 @@ func (s *Service) DeleteSession(ctx context.Context, token string) error {
 }
 
 func (s *Service) DeleteExpired(ctx context.Context) error {
-	_, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE expires_at <= $1`, s.now().UTC())
-	if err != nil {
+	now := s.now().UTC()
+	if _, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE expires_at <= $1`, now); err != nil {
 		return fmt.Errorf("delete expired sessions: %w", err)
+	}
+	if _, err := s.pool.Exec(ctx, `DELETE FROM guest_daily_access WHERE usage_date < $1::date`, now.AddDate(0, 0, -2).Format("2006-01-02")); err != nil {
+		return fmt.Errorf("delete old guest access: %w", err)
 	}
 	return nil
 }
 
 func (s *Service) createSession(ctx context.Context, user *User, mode, name, role, ip, userAgent string) (Session, string, error) {
-	token, hash, err := newSessionToken()
-	if err != nil {
-		return Session{}, "", err
-	}
 	ttl := AccountSessionTTL
 	if mode == "guest" {
 		ttl = GuestSessionTTL
 	}
+	return s.insertSession(ctx, s.pool, user, mode, name, role, ip, userAgent, ttl)
+}
+
+type sessionQuerier interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *User, mode, name, role, ip, userAgent string, ttl time.Duration) (Session, string, error) {
+	token, hash, err := newSessionToken()
+	if err != nil {
+		return Session{}, "", err
+	}
 	expires := s.now().UTC().Add(ttl)
 	userID := ""
 	email := ""
+	subscriptionStatus := ""
 	if user != nil {
 		userID = user.ID
 		email = user.Email
+		subscriptionStatus = user.SubscriptionStatus
 	}
 
 	var session Session
-	err = s.pool.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO sessions (user_id, token_hash, mode, name, role, ip_hash, user_agent, expires_at)
 		VALUES (NULLIF($1, '')::uuid, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id::text, created_at, expires_at
@@ -293,6 +329,7 @@ func (s *Service) createSession(ctx context.Context, user *User, mode, name, rol
 	session.Mode = mode
 	session.Name = name
 	session.Role = role
+	session.SubscriptionStatus = subscriptionStatus
 	return session, token, nil
 }
 
@@ -341,20 +378,28 @@ func tokenHash(token string) []byte {
 }
 
 type AdminOverview struct {
-	Users       int64 `json:"users"`
-	Admins      int64 `json:"admins"`
-	Sessions    int64 `json:"sessions"`
-	Guests      int64 `json:"guests"`
-	AuditEvents int64 `json:"auditEvents"`
+	Users           int64 `json:"users"`
+	Admins          int64 `json:"admins"`
+	Customers       int64 `json:"customers"`
+	ActiveCustomers int64 `json:"activeCustomers"`
+	PastDue         int64 `json:"pastDue"`
+	Sessions        int64 `json:"sessions"`
+	Guests          int64 `json:"guests"`
+	AuditEvents     int64 `json:"auditEvents"`
 }
 
 type AdminUser struct {
-	ID           string    `json:"id"`
-	Email        string    `json:"email"`
-	Name         string    `json:"name"`
-	Role         string    `json:"role"`
-	CreatedAt    time.Time `json:"createdAt"`
-	SessionCount int64     `json:"sessionCount"`
+	ID                 string     `json:"id"`
+	Email              string     `json:"email"`
+	Name               string     `json:"name"`
+	Role               string     `json:"role"`
+	SubscriptionStatus string     `json:"subscriptionStatus"`
+	CurrentPeriodEnd   *time.Time `json:"currentPeriodEnd,omitempty"`
+	CancelAtPeriodEnd  bool       `json:"cancelAtPeriodEnd"`
+	StripeLinked       bool       `json:"stripeLinked"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	LastSeenAt         *time.Time `json:"lastSeenAt,omitempty"`
+	SessionCount       int64      `json:"sessionCount"`
 }
 
 type AuditEvent struct {
@@ -399,10 +444,13 @@ func (s *Service) AdminOverview(ctx context.Context) (AdminOverview, error) {
 		SELECT
 			(SELECT count(*) FROM users),
 			(SELECT count(*) FROM users WHERE role = 'admin'),
+			(SELECT count(*) FROM users WHERE role = 'member'),
+			(SELECT count(*) FROM users WHERE role = 'member' AND subscription_status IN ('active', 'trialing')),
+			(SELECT count(*) FROM users WHERE role = 'member' AND subscription_status = 'past_due'),
 			(SELECT count(*) FROM sessions),
 			(SELECT count(*) FROM sessions WHERE mode = 'guest'),
 			(SELECT count(*) FROM audit_log)
-	`).Scan(&overview.Users, &overview.Admins, &overview.Sessions, &overview.Guests, &overview.AuditEvents)
+	`).Scan(&overview.Users, &overview.Admins, &overview.Customers, &overview.ActiveCustomers, &overview.PastDue, &overview.Sessions, &overview.Guests, &overview.AuditEvents)
 	if err != nil {
 		return AdminOverview{}, fmt.Errorf("admin overview: %w", err)
 	}
@@ -411,7 +459,10 @@ func (s *Service) AdminOverview(ctx context.Context) (AdminOverview, error) {
 
 func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT u.id::text, u.email, u.name, u.role, u.created_at, count(s.id)
+		SELECT u.id::text, u.email, u.name, u.role, u.subscription_status,
+		       u.subscription_current_period_end, u.subscription_cancel_at_period_end,
+		       (u.stripe_customer_id IS NOT NULL AND u.stripe_subscription_id IS NOT NULL),
+		       u.created_at, max(s.last_seen_at), count(s.id)
 		FROM users u
 		LEFT JOIN sessions s ON s.user_id = u.id
 		GROUP BY u.id
@@ -425,7 +476,11 @@ func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 	var users []AdminUser
 	for rows.Next() {
 		var user AdminUser
-		if err := rows.Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.CreatedAt, &user.SessionCount); err != nil {
+		if err := rows.Scan(
+			&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
+			&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd, &user.StripeLinked,
+			&user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
+		); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
 		users = append(users, user)
@@ -513,12 +568,19 @@ func (s *Service) ListAudit(ctx context.Context, limit int) ([]AuditEvent, error
 func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, error) {
 	var user AdminUser
 	err := s.pool.QueryRow(ctx, `
-		SELECT u.id::text, u.email, u.name, u.role, u.created_at, count(s.id)
+		SELECT u.id::text, u.email, u.name, u.role, u.subscription_status,
+		       u.subscription_current_period_end, u.subscription_cancel_at_period_end,
+		       (u.stripe_customer_id IS NOT NULL AND u.stripe_subscription_id IS NOT NULL),
+		       u.created_at, max(s.last_seen_at), count(s.id)
 		FROM users u
 		LEFT JOIN sessions s ON s.user_id = u.id
 		WHERE u.id = $1::uuid
 		GROUP BY u.id
-	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.CreatedAt, &user.SessionCount)
+	`, userID).Scan(
+		&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
+		&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd, &user.StripeLinked,
+		&user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
+	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return AdminUser{}, ErrUserNotFound

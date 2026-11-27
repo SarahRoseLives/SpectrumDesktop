@@ -38,15 +38,19 @@ const (
 )
 
 var (
-	ErrNotConfigured    = errors.New("stripe billing is not configured")
-	ErrEmailTaken       = errors.New("email already registered")
-	ErrInvalidEmail     = errors.New("invalid email address")
-	ErrWeakPassword     = errors.New("password is too short")
-	ErrPaymentPending   = errors.New("payment is not complete")
-	ErrRegistrationGone = errors.New("registration is missing or expired")
-	ErrRegistrationUsed = errors.New("registration is already complete")
-	ErrWebhookSignature = errors.New("invalid stripe webhook signature")
-	ErrStripe           = errors.New("stripe request failed")
+	ErrNotConfigured     = errors.New("stripe billing is not configured")
+	ErrEmailTaken        = errors.New("email already registered")
+	ErrInvalidEmail      = errors.New("invalid email address")
+	ErrWeakPassword      = errors.New("password is too short")
+	ErrPaymentPending    = errors.New("payment is not complete")
+	ErrRegistrationGone  = errors.New("registration is missing or expired")
+	ErrRegistrationUsed  = errors.New("registration is already complete")
+	ErrWebhookSignature  = errors.New("invalid stripe webhook signature")
+	ErrStripe            = errors.New("stripe request failed")
+	ErrNoSubscription    = errors.New("no stripe subscription is attached")
+	ErrNoCustomer        = errors.New("no stripe customer is attached")
+	ErrCustomerOnly      = errors.New("only customer accounts can be managed")
+	ErrAlreadySubscribed = errors.New("an active subscription already exists")
 )
 
 type Service struct {
@@ -110,6 +114,31 @@ type subscription struct {
 	Status            string `json:"status"`
 	CurrentPeriodEnd  int64  `json:"current_period_end"`
 	CancelAtPeriodEnd bool   `json:"cancel_at_period_end"`
+}
+
+type AccountBilling struct {
+	PlanName          string     `json:"planName"`
+	PriceCents        int        `json:"priceCents"`
+	Currency          string     `json:"currency"`
+	Status            string     `json:"status"`
+	CurrentPeriodEnd  *time.Time `json:"currentPeriodEnd,omitempty"`
+	CancelAtPeriodEnd bool       `json:"cancelAtPeriodEnd"`
+	CanManage         bool       `json:"canManage"`
+}
+
+type PortalResult struct {
+	URL string `json:"url"`
+}
+
+type userBilling struct {
+	ID                   string
+	Email                string
+	Role                 string
+	Status               string
+	CurrentPeriodEnd     *time.Time
+	CancelAtPeriodEnd    bool
+	StripeCustomerID     string
+	StripeSubscriptionID string
 }
 
 type stripeEvent struct {
@@ -198,6 +227,222 @@ func (s *Service) TestConnection(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return account.ID, nil
+}
+
+func (s *Service) AccountBilling(ctx context.Context, userID string) (AccountBilling, error) {
+	user, err := s.loadUserBilling(ctx, userID)
+	if err != nil {
+		return AccountBilling{}, err
+	}
+	return accountBilling(user), nil
+}
+
+func (s *Service) CreatePortalSession(ctx context.Context, userID string) (PortalResult, error) {
+	user, err := s.loadUserBilling(ctx, userID)
+	if err != nil {
+		return PortalResult{}, err
+	}
+	if user.StripeCustomerID == "" {
+		return PortalResult{}, ErrNoCustomer
+	}
+	current, err := s.loadSettings(ctx)
+	if err != nil {
+		return PortalResult{}, err
+	}
+	if len(current.SecretKey) == 0 {
+		return PortalResult{}, ErrNotConfigured
+	}
+	values := url.Values{}
+	values.Set("customer", user.StripeCustomerID)
+	values.Set("return_url", s.publicOrigin+"/?billing=return")
+	var session struct {
+		URL string `json:"url"`
+	}
+	if err := s.stripeForm(ctx, string(current.SecretKey), "/v1/billing_portal/sessions", values, &session); err != nil {
+		return PortalResult{}, err
+	}
+	if session.URL == "" {
+		return PortalResult{}, fmt.Errorf("%w: stripe did not return a portal url", ErrStripe)
+	}
+	return PortalResult{URL: session.URL}, nil
+}
+
+func (s *Service) CancelSubscription(ctx context.Context, actorID, userID, auditAction string) (AccountBilling, error) {
+	return s.setSubscriptionCancellation(ctx, actorID, userID, true, auditAction)
+}
+
+func (s *Service) ResumeSubscription(ctx context.Context, actorID, userID, auditAction string) (AccountBilling, error) {
+	return s.setSubscriptionCancellation(ctx, actorID, userID, false, auditAction)
+}
+
+func (s *Service) setSubscriptionCancellation(ctx context.Context, actorID, userID string, cancel bool, auditAction string) (AccountBilling, error) {
+	user, err := s.loadUserBilling(ctx, userID)
+	if err != nil {
+		return AccountBilling{}, err
+	}
+	if user.Role != "member" {
+		return AccountBilling{}, ErrCustomerOnly
+	}
+	if user.StripeSubscriptionID == "" {
+		return AccountBilling{}, ErrNoSubscription
+	}
+	current, err := s.loadSettings(ctx)
+	if err != nil {
+		return AccountBilling{}, err
+	}
+	if len(current.SecretKey) == 0 {
+		return AccountBilling{}, ErrNotConfigured
+	}
+	values := url.Values{}
+	values.Set("cancel_at_period_end", strconv.FormatBool(cancel))
+	var sub subscription
+	if err := s.stripeForm(ctx, string(current.SecretKey), "/v1/subscriptions/"+url.PathEscape(user.StripeSubscriptionID), values, &sub); err != nil {
+		return AccountBilling{}, err
+	}
+	if err := s.updateUserSubscription(ctx, userID, sub); err != nil {
+		return AccountBilling{}, err
+	}
+	s.audit(ctx, actorID, auditAction, user.Email)
+	return s.AccountBilling(ctx, userID)
+}
+
+func (s *Service) SyncSubscription(ctx context.Context, actorID, userID, auditAction string) (AccountBilling, error) {
+	user, err := s.loadUserBilling(ctx, userID)
+	if err != nil {
+		return AccountBilling{}, err
+	}
+	if user.Role != "member" {
+		return AccountBilling{}, ErrCustomerOnly
+	}
+	if user.StripeSubscriptionID == "" {
+		return AccountBilling{}, ErrNoSubscription
+	}
+	current, err := s.loadSettings(ctx)
+	if err != nil {
+		return AccountBilling{}, err
+	}
+	if len(current.SecretKey) == 0 {
+		return AccountBilling{}, ErrNotConfigured
+	}
+	var sub subscription
+	if err := s.stripeGet(ctx, string(current.SecretKey), "/v1/subscriptions/"+url.PathEscape(user.StripeSubscriptionID), &sub); err != nil {
+		return AccountBilling{}, err
+	}
+	if err := s.updateUserSubscription(ctx, userID, sub); err != nil {
+		return AccountBilling{}, err
+	}
+	s.audit(ctx, actorID, auditAction, user.Email)
+	return s.AccountBilling(ctx, userID)
+}
+
+func (s *Service) StartReactivation(ctx context.Context, userID string) (CheckoutResult, error) {
+	user, err := s.loadUserBilling(ctx, userID)
+	if err != nil {
+		return CheckoutResult{}, err
+	}
+	if user.Role != "member" {
+		return CheckoutResult{}, ErrCustomerOnly
+	}
+	if user.Status == "active" || user.Status == "trialing" || user.Status == "past_due" {
+		return CheckoutResult{}, ErrAlreadySubscribed
+	}
+	current, err := s.loadSettings(ctx)
+	if err != nil {
+		return CheckoutResult{}, err
+	}
+	if len(current.SecretKey) == 0 {
+		return CheckoutResult{}, ErrNotConfigured
+	}
+	values := url.Values{}
+	values.Set("mode", "subscription")
+	values.Set("managed_payments[enabled]", "false")
+	values.Set("client_reference_id", userID)
+	values.Set("success_url", s.publicOrigin+"/?reactivate=success")
+	values.Set("cancel_url", s.publicOrigin+"/?reactivate=cancelled")
+	values.Set("line_items[0][quantity]", "1")
+	values.Set("line_items[0][price_data][currency]", Currency)
+	values.Set("line_items[0][price_data][unit_amount]", strconv.Itoa(PriceCents))
+	values.Set("line_items[0][price_data][recurring][interval]", "month")
+	values.Set("line_items[0][price_data][product_data][name]", PlanName)
+	values.Set("metadata[reactivation_user_id]", userID)
+	if user.StripeCustomerID != "" {
+		values.Set("customer", user.StripeCustomerID)
+	} else {
+		values.Set("customer_email", user.Email)
+	}
+	var session checkoutSession
+	if err := s.stripeForm(ctx, string(current.SecretKey), "/v1/checkout/sessions", values, &session); err != nil {
+		return CheckoutResult{}, err
+	}
+	if session.URL == "" {
+		return CheckoutResult{}, fmt.Errorf("%w: stripe did not return a checkout url", ErrStripe)
+	}
+	return CheckoutResult{URL: session.URL, SessionID: session.ID}, nil
+}
+
+func accountBilling(user userBilling) AccountBilling {
+	return AccountBilling{
+		PlanName:          PlanName,
+		PriceCents:        PriceCents,
+		Currency:          Currency,
+		Status:            user.Status,
+		CurrentPeriodEnd:  user.CurrentPeriodEnd,
+		CancelAtPeriodEnd: user.CancelAtPeriodEnd,
+		CanManage:         user.StripeCustomerID != "",
+	}
+}
+
+func (s *Service) loadUserBilling(ctx context.Context, userID string) (userBilling, error) {
+	var user userBilling
+	err := s.pool.QueryRow(ctx, `
+		SELECT id::text, email, role, subscription_status,
+		       subscription_current_period_end, subscription_cancel_at_period_end,
+		       COALESCE(stripe_customer_id, ''), COALESCE(stripe_subscription_id, '')
+		FROM users WHERE id = $1::uuid
+	`, userID).Scan(
+		&user.ID, &user.Email, &user.Role, &user.Status,
+		&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd,
+		&user.StripeCustomerID, &user.StripeSubscriptionID,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return userBilling{}, auth.ErrUserNotFound
+		}
+		return userBilling{}, fmt.Errorf("load user billing: %w", err)
+	}
+	return user, nil
+}
+
+func (s *Service) updateUserSubscription(ctx context.Context, userID string, sub subscription) error {
+	status := sub.Status
+	if status == "" {
+		status = "inactive"
+	}
+	_, err := s.pool.Exec(ctx, `
+		UPDATE users
+		SET subscription_status = $1,
+		    stripe_customer_id = COALESCE(NULLIF($2, ''), stripe_customer_id),
+		    stripe_subscription_id = COALESCE(NULLIF($3, ''), stripe_subscription_id),
+		    subscription_current_period_end = CASE WHEN $4 > 0 THEN to_timestamp($4) ELSE subscription_current_period_end END,
+		    subscription_cancel_at_period_end = $5,
+		    subscription_updated_at = now(),
+		    updated_at = now()
+		WHERE id = $6::uuid
+	`, status, sub.Customer, sub.ID, sub.CurrentPeriodEnd, sub.CancelAtPeriodEnd, userID)
+	if err != nil {
+		return fmt.Errorf("update user subscription: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) audit(ctx context.Context, actorID, action, subject string) {
+	if action == "" {
+		return
+	}
+	_, _ = s.pool.Exec(ctx, `
+		INSERT INTO audit_log (actor_user_id, action, subject)
+		VALUES (NULLIF($1, '')::uuid, $2, $3)
+	`, actorID, action, subject)
 }
 
 func (s *Service) StartRegistration(ctx context.Context, input RegistrationInput) (CheckoutResult, error) {
@@ -323,6 +568,9 @@ func (s *Service) HandleWebhook(ctx context.Context, payload []byte, signature s
 		if session.PaymentStatus != "paid" && session.PaymentStatus != "no_payment_required" {
 			return nil
 		}
+		if userID := session.Metadata["reactivation_user_id"]; userID != "" {
+			return s.fulfillReactivation(ctx, userID, session)
+		}
 		token := session.ClientReferenceID
 		if token == "" {
 			token = session.Metadata["registration_token"]
@@ -335,7 +583,7 @@ func (s *Service) HandleWebhook(ctx context.Context, payload []byte, signature s
 			return nil
 		}
 		return err
-	case "customer.subscription.updated", "customer.subscription.deleted":
+	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
 		var sub subscription
 		if err := json.Unmarshal(event.Data.Object, &sub); err != nil {
 			return fmt.Errorf("decode subscription: %w", err)
@@ -356,13 +604,59 @@ func (s *Service) updateSubscription(ctx context.Context, sub subscription) erro
 		SET subscription_status = $1,
 		    stripe_subscription_id = COALESCE(NULLIF($2, ''), stripe_subscription_id),
 		    subscription_current_period_end = CASE WHEN $3 > 0 THEN to_timestamp($3) ELSE subscription_current_period_end END,
+		    subscription_cancel_at_period_end = $5,
+		    subscription_updated_at = now(),
 		    updated_at = now()
 		WHERE stripe_customer_id = $4 OR stripe_subscription_id = $2
-	`, status, sub.ID, sub.CurrentPeriodEnd, sub.Customer)
+	`, status, sub.ID, sub.CurrentPeriodEnd, sub.Customer, sub.CancelAtPeriodEnd)
 	if err != nil {
 		return fmt.Errorf("update subscription: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) fulfillReactivation(ctx context.Context, userID string, session checkoutSession) error {
+	var email string
+	err := s.pool.QueryRow(ctx, `SELECT email FROM users WHERE id = $1::uuid`, userID).Scan(&email)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return fmt.Errorf("find reactivation user: %w", err)
+	}
+	if _, err := s.pool.Exec(ctx, `
+		UPDATE users
+		SET subscription_status = 'active',
+		    stripe_customer_id = COALESCE(NULLIF($1, ''), stripe_customer_id),
+		    stripe_subscription_id = COALESCE(NULLIF($2, ''), stripe_subscription_id),
+		    subscription_cancel_at_period_end = false,
+		    subscription_updated_at = now(),
+		    updated_at = now()
+		WHERE id = $3::uuid
+	`, session.Customer, session.Subscription, userID); err != nil {
+		return fmt.Errorf("reactivate subscription: %w", err)
+	}
+	s.audit(ctx, userID, "billing.reactivate", email)
+	s.refreshSubscription(ctx, userID, session.Subscription)
+	return nil
+}
+
+func (s *Service) refreshSubscription(ctx context.Context, userID, subscriptionID string) {
+	if subscriptionID == "" {
+		return
+	}
+	current, err := s.loadSettings(ctx)
+	if err != nil || len(current.SecretKey) == 0 {
+		return
+	}
+	var sub subscription
+	if err := s.stripeGet(ctx, string(current.SecretKey), "/v1/subscriptions/"+url.PathEscape(subscriptionID), &sub); err != nil {
+		slog.Warn("refresh subscription failed", "user_id", userID, "error", err)
+		return
+	}
+	if err := s.updateUserSubscription(ctx, userID, sub); err != nil {
+		slog.Warn("save refreshed subscription failed", "user_id", userID, "error", err)
+	}
 }
 
 func (s *Service) fulfillRegistration(ctx context.Context, token string, session checkoutSession) (string, error) {
@@ -427,6 +721,7 @@ func (s *Service) fulfillRegistration(ctx context.Context, token string, session
 	if err := tx.Commit(ctx); err != nil {
 		return "", fmt.Errorf("commit registration: %w", err)
 	}
+	s.refreshSubscription(ctx, userID, session.Subscription)
 	return userID, nil
 }
 

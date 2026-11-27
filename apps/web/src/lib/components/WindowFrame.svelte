@@ -11,6 +11,7 @@
 		rect: Rect;
 		active: boolean;
 		dragging: boolean;
+		hidden?: boolean;
 		mode: LayoutMode;
 		onFocus: (id: string) => void;
 		onClose: (id: string) => void;
@@ -26,6 +27,7 @@
 		rect,
 		active,
 		dragging,
+		hidden = false,
 		mode,
 		onFocus,
 		onClose,
@@ -43,6 +45,7 @@
 <article
 	class:active
 	class:dragging
+	class:hidden
 	class:floating
 	class:maximized={window.maximized}
 	class="window"
@@ -53,6 +56,8 @@
 	style:z-index={window.z}
 	style:--accent={accent}
 	aria-label={window.title}
+	aria-hidden={hidden}
+	inert={hidden}
 	onpointerdown={() => onFocus(window.id)}
 >
 	<header
@@ -169,6 +174,11 @@
 
 	.window.maximized {
 		transition: none;
+	}
+
+	.window.hidden {
+		visibility: hidden;
+		pointer-events: none;
 	}
 
 	.titlebar {

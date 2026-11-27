@@ -70,6 +70,12 @@ type BillingService interface {
 	StartRegistration(ctx context.Context, input billing.RegistrationInput) (billing.CheckoutResult, error)
 	CompleteRegistration(ctx context.Context, sessionID string) (string, error)
 	HandleWebhook(ctx context.Context, payload []byte, signature string) error
+	AccountBilling(ctx context.Context, userID string) (billing.AccountBilling, error)
+	CreatePortalSession(ctx context.Context, userID string) (billing.PortalResult, error)
+	CancelSubscription(ctx context.Context, actorID, userID, auditAction string) (billing.AccountBilling, error)
+	ResumeSubscription(ctx context.Context, actorID, userID, auditAction string) (billing.AccountBilling, error)
+	SyncSubscription(ctx context.Context, actorID, userID, auditAction string) (billing.AccountBilling, error)
+	StartReactivation(ctx context.Context, userID string) (billing.CheckoutResult, error)
 }
 
 type Server struct {
@@ -94,10 +100,12 @@ type User struct {
 }
 
 type SessionResponse struct {
-	User      User   `json:"user"`
-	Mode      string `json:"mode"`
-	ExpiresAt string `json:"expiresAt"`
-	ServerNow string `json:"serverNow"`
+	User               User   `json:"user"`
+	Mode               string `json:"mode"`
+	SubscriptionStatus string `json:"subscriptionStatus"`
+	Entitled           bool   `json:"entitled"`
+	ExpiresAt          string `json:"expiresAt"`
+	ServerNow          string `json:"serverNow"`
 }
 
 type signupRequest struct {
@@ -123,7 +131,7 @@ func New(cfg config.Config, authService AuthService, catalogService CatalogServi
 		now:         time.Now,
 		loginLimit:  ratelimit.New(30, time.Minute),
 		signupLimit: ratelimit.New(20, time.Hour),
-		guestLimit:  ratelimit.New(60, time.Hour),
+		guestLimit:  ratelimit.New(10, time.Hour),
 	}
 }
 
@@ -139,10 +147,18 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/account/password", s.handleChangePassword)
 	mux.HandleFunc("GET /api/v1/account/desktop", s.handleGetDesktopLayout)
 	mux.HandleFunc("PUT /api/v1/account/desktop", s.handlePutDesktopLayout)
+	mux.HandleFunc("GET /api/v1/account/billing", s.handleAccountBilling)
+	mux.HandleFunc("POST /api/v1/account/billing/portal", s.handleAccountBillingPortal)
+	mux.HandleFunc("POST /api/v1/account/billing/cancel", s.handleAccountBillingCancel)
+	mux.HandleFunc("POST /api/v1/account/billing/resume", s.handleAccountBillingResume)
+	mux.HandleFunc("POST /api/v1/account/billing/reactivate", s.handleAccountBillingReactivate)
 	mux.HandleFunc("GET /api/v1/admin/overview", s.handleAdminOverview)
 	mux.HandleFunc("GET /api/v1/admin/users", s.handleAdminUsers)
 	mux.HandleFunc("PATCH /api/v1/admin/users/{id}", s.handleAdminUpdateUser)
 	mux.HandleFunc("POST /api/v1/admin/users/{id}/sessions/revoke", s.handleAdminRevokeSessions)
+	mux.HandleFunc("POST /api/v1/admin/customers/{id}/billing/sync", s.handleAdminCustomerBillingSync)
+	mux.HandleFunc("POST /api/v1/admin/customers/{id}/billing/cancel", s.handleAdminCustomerBillingCancel)
+	mux.HandleFunc("POST /api/v1/admin/customers/{id}/billing/resume", s.handleAdminCustomerBillingResume)
 	mux.HandleFunc("GET /api/v1/admin/audit", s.handleAdminAudit)
 	mux.HandleFunc("GET /api/v1/admin/billing", s.handleAdminBilling)
 	mux.HandleFunc("PUT /api/v1/admin/billing", s.handleAdminBillingUpdate)
@@ -241,7 +257,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGuest(w http.ResponseWriter, r *http.Request) {
-	if !s.guestLimit.Allow(s.clientIP(r)) {
+	if !s.cfg.GuestDailyBypass && !s.guestLimit.Allow(s.clientIP(r)) {
 		writeError(w, http.StatusTooManyRequests, "too many guest sessions")
 		return
 	}
@@ -255,18 +271,7 @@ func (s *Server) handleGuest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRenewGuest(w http.ResponseWriter, r *http.Request) {
-	token, ok := s.sessionToken(r)
-	if !ok {
-		writeError(w, http.StatusUnauthorized, "no active session")
-		return
-	}
-	session, err := s.auth.RenewGuest(r.Context(), token, s.clientIP(r))
-	if err != nil {
-		s.writeAuthError(w, err)
-		return
-	}
-	s.setSessionCookie(w, token, session)
-	s.writeSession(w, http.StatusOK, session)
+	writeError(w, http.StatusGone, "guest sessions cannot be renewed; guest access is limited to 15 minutes per IP per day")
 }
 
 func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
@@ -379,6 +384,10 @@ func (s *Server) handleGetDesktopLayout(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	if !sessionEntitled(session) {
+		writeError(w, http.StatusPaymentRequired, "an active subscription is required")
+		return
+	}
 	layout, found, err := s.desktop.GetLayout(r.Context(), session.UserID)
 	if err != nil {
 		slog.Error("load desktop layout failed", "error", err)
@@ -397,6 +406,10 @@ func (s *Server) handleGetDesktopLayout(w http.ResponseWriter, r *http.Request) 
 func (s *Server) handlePutDesktopLayout(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.requireAccount(w, r)
 	if !ok {
+		return
+	}
+	if !sessionEntitled(session) {
+		writeError(w, http.StatusPaymentRequired, "an active subscription is required")
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, desktop.MaxLayoutBytes))
@@ -426,6 +439,10 @@ func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !sessionEntitled(session) {
+		writeError(w, http.StatusPaymentRequired, "an active subscription is required")
+		return
+	}
 	apps, err := s.catalog.ListCatalog(r.Context(), session)
 	if err != nil {
 		slog.Error("catalog failed", "error", err)
@@ -433,6 +450,110 @@ func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"apps": apps})
+}
+
+func (s *Server) handleAccountBilling(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	billingInfo, err := s.billing.AccountBilling(r.Context(), session.UserID)
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, billingInfo)
+}
+
+func (s *Server) handleAccountBillingPortal(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	portal, err := s.billing.CreatePortalSession(r.Context(), session.UserID)
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, portal)
+}
+
+func (s *Server) handleAccountBillingCancel(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	result, err := s.billing.CancelSubscription(r.Context(), session.UserID, session.UserID, "account.billing.cancel")
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleAccountBillingResume(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	result, err := s.billing.ResumeSubscription(r.Context(), session.UserID, session.UserID, "account.billing.resume")
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleAccountBillingReactivate(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	result, err := s.billing.StartReactivation(r.Context(), session.UserID)
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, result)
+}
+
+func (s *Server) handleAdminCustomerBillingSync(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	result, err := s.billing.SyncSubscription(r.Context(), session.UserID, r.PathValue("id"), "admin.customer.billing.sync")
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleAdminCustomerBillingCancel(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	result, err := s.billing.CancelSubscription(r.Context(), session.UserID, r.PathValue("id"), "admin.customer.billing.cancel")
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleAdminCustomerBillingResume(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	result, err := s.billing.ResumeSubscription(r.Context(), session.UserID, r.PathValue("id"), "admin.customer.billing.resume")
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) handleAdminBilling(w http.ResponseWriter, r *http.Request) {
@@ -595,6 +716,16 @@ func (s *Server) writeBillingError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusGone, "registration is missing or expired")
 	case errors.Is(err, billing.ErrWebhookSignature):
 		writeError(w, http.StatusBadRequest, "invalid stripe webhook signature")
+	case errors.Is(err, billing.ErrNoCustomer):
+		writeError(w, http.StatusConflict, "no Stripe customer is linked to this account")
+	case errors.Is(err, billing.ErrNoSubscription):
+		writeError(w, http.StatusConflict, "no Stripe subscription is linked to this account")
+	case errors.Is(err, billing.ErrCustomerOnly):
+		writeError(w, http.StatusForbidden, "only customer accounts can be managed here")
+	case errors.Is(err, billing.ErrAlreadySubscribed):
+		writeError(w, http.StatusConflict, "an active subscription already exists")
+	case errors.Is(err, auth.ErrUserNotFound):
+		writeError(w, http.StatusNotFound, "customer not found")
 	case errors.Is(err, billing.ErrStripe):
 		slog.Warn("stripe request failed", "error", err)
 		writeError(w, http.StatusBadGateway, "stripe request failed")
@@ -846,8 +977,10 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "enter a valid email address")
 	case errors.Is(err, auth.ErrWeakPassword):
 		writeError(w, http.StatusBadRequest, "password must be at least 8 characters")
+	case errors.Is(err, auth.ErrGuestDailyLimit):
+		writeError(w, http.StatusTooManyRequests, "guest access is used up for today; try again tomorrow")
 	case errors.Is(err, auth.ErrGuestRenewal):
-		writeError(w, http.StatusConflict, "guest session cannot be renewed")
+		writeError(w, http.StatusGone, "guest sessions cannot be renewed")
 	case errors.Is(err, auth.ErrSubscription):
 		writeError(w, http.StatusPaymentRequired, "an active $15/month subscription is required")
 	case errors.Is(err, auth.ErrSessionNotFound):
@@ -858,12 +991,21 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 	}
 }
 
+func sessionEntitled(session auth.Session) bool {
+	if session.Mode == "guest" || session.Role == "admin" {
+		return true
+	}
+	return session.SubscriptionStatus == "active" || session.SubscriptionStatus == "trialing"
+}
+
 func (s *Server) writeSession(w http.ResponseWriter, status int, session auth.Session) {
 	writeJSON(w, status, SessionResponse{
-		User:      User{ID: session.UserID, Name: session.Name, Role: session.Role, Email: session.Email},
-		Mode:      session.Mode,
-		ExpiresAt: session.ExpiresAt.UTC().Format(time.RFC3339),
-		ServerNow: s.now().UTC().Format(time.RFC3339),
+		User:               User{ID: session.UserID, Name: session.Name, Role: session.Role, Email: session.Email},
+		Mode:               session.Mode,
+		SubscriptionStatus: session.SubscriptionStatus,
+		Entitled:           sessionEntitled(session),
+		ExpiresAt:          session.ExpiresAt.UTC().Format(time.RFC3339),
+		ServerNow:          s.now().UTC().Format(time.RFC3339),
 	})
 }
 

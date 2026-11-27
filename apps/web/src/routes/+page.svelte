@@ -6,6 +6,7 @@
 	import BootScreen from '../lib/components/BootScreen.svelte';
 	import LoginScreen from '../lib/components/LoginScreen.svelte';
 	import Desktop from '../lib/components/Desktop.svelte';
+	import BillingGate from '../lib/components/BillingGate.svelte';
 
 	type Phase = 'boot' | 'login' | 'desktop';
 
@@ -100,5 +101,9 @@
 		onGuest={handleGuest}
 	/>
 {:else if session}
-	<Desktop {session} {apiOnline} onLogout={handleLogout} onExpire={handleExpire} />
+	{#if session.mode === 'account' && !session.entitled}
+		<BillingGate {session} onLogout={handleLogout} />
+	{:else}
+		<Desktop {session} {apiOnline} onLogout={handleLogout} onExpire={handleExpire} />
+	{/if}
 {/if}

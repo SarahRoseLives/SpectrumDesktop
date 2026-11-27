@@ -13,6 +13,8 @@ export interface SessionUser {
 export interface Session {
 	user: SessionUser;
 	mode: SessionMode;
+	subscriptionStatus: string;
+	entitled: boolean;
 	expiresAt: string;
 	serverNow: string;
 }
@@ -90,16 +92,6 @@ export async function completeBillingCheckout(token: string): Promise<Session> {
 
 export async function startGuestSession(): Promise<Session> {
 	const response = await fetch('/api/v1/auth/guest', {
-		method: 'POST',
-		credentials: 'include',
-		headers: { 'Content-Type': 'application/json' },
-		body: '{}'
-	});
-	return readJSON<Session>(response);
-}
-
-export async function renewGuestSession(): Promise<Session> {
-	const response = await fetch('/api/v1/auth/guest/renew', {
 		method: 'POST',
 		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
@@ -199,6 +191,9 @@ export async function testAdminEmail(to: string): Promise<{ ok: boolean }> {
 export interface AdminOverview {
 	users: number;
 	admins: number;
+	customers: number;
+	activeCustomers: number;
+	pastDue: number;
 	sessions: number;
 	guests: number;
 	auditEvents: number;
@@ -209,7 +204,12 @@ export interface AdminUser {
 	email: string;
 	name: string;
 	role: 'admin' | 'member';
+	subscriptionStatus: string;
+	currentPeriodEnd?: string;
+	cancelAtPeriodEnd: boolean;
+	stripeLinked: boolean;
 	createdAt: string;
+	lastSeenAt?: string;
 	sessionCount: number;
 }
 
@@ -271,6 +271,90 @@ export async function setReleaseVersion(version?: string): Promise<SystemVersion
 		body: JSON.stringify({ version: version ?? '' })
 	});
 	return readJSON<SystemVersion>(response);
+}
+
+export interface AccountBilling {
+	planName: string;
+	priceCents: number;
+	currency: string;
+	status: string;
+	currentPeriodEnd?: string;
+	cancelAtPeriodEnd: boolean;
+	canManage: boolean;
+}
+
+export interface BillingPortal {
+	url: string;
+}
+
+export async function getAccountBilling(): Promise<AccountBilling> {
+	const response = await fetch('/api/v1/account/billing', { credentials: 'include' });
+	return readJSON<AccountBilling>(response);
+}
+
+export async function createBillingPortal(): Promise<BillingPortal> {
+	const response = await fetch('/api/v1/account/billing/portal', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<BillingPortal>(response);
+}
+
+export async function cancelAccountPlan(): Promise<AccountBilling> {
+	const response = await fetch('/api/v1/account/billing/cancel', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<AccountBilling>(response);
+}
+
+export async function resumeAccountPlan(): Promise<AccountBilling> {
+	const response = await fetch('/api/v1/account/billing/resume', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<AccountBilling>(response);
+}
+
+export async function reactivateAccount(): Promise<CheckoutStart> {
+	const response = await fetch('/api/v1/account/billing/reactivate', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<CheckoutStart>(response);
+}
+
+export async function syncCustomerBilling(userId: string): Promise<AccountBilling> {
+	const response = await fetch(
+		`/api/v1/admin/customers/${encodeURIComponent(userId)}/billing/sync`,
+		{
+			method: 'POST',
+			credentials: 'include'
+		}
+	);
+	return readJSON<AccountBilling>(response);
+}
+
+export async function cancelCustomerBilling(userId: string): Promise<AccountBilling> {
+	const response = await fetch(
+		`/api/v1/admin/customers/${encodeURIComponent(userId)}/billing/cancel`,
+		{
+			method: 'POST',
+			credentials: 'include'
+		}
+	);
+	return readJSON<AccountBilling>(response);
+}
+
+export async function resumeCustomerBilling(userId: string): Promise<AccountBilling> {
+	const response = await fetch(
+		`/api/v1/admin/customers/${encodeURIComponent(userId)}/billing/resume`,
+		{
+			method: 'POST',
+			credentials: 'include'
+		}
+	);
+	return readJSON<AccountBilling>(response);
 }
 
 export async function getDesktopLayout(): Promise<DesktopLayoutPayload | null> {

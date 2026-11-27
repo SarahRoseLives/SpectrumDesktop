@@ -92,8 +92,8 @@ Goal: account and trial foundations without the email backend.
 - [x] Add self-service password change.
 - [ ] Add session listing and email-based password reset.
 - [x] Add CSRF/origin checks and auth rate limiting. Rate limiting is currently in-memory.
-- [x] Add server-enforced 15-minute guest sessions with one renewal.
-- [x] Add guest IP/rate limits.
+- [x] Add server-enforced 15-minute guest sessions with one grant per IP per UTC day and no renewal.
+- [x] Add database-backed guest daily IP quotas and rate limits.
 - [ ] Add Turnstile and coarse device signals.
 - [ ] Add plans and entitlements data model.
 - [x] Add account settings and guest countdown UI.
@@ -234,7 +234,7 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [x] Add the Spectrum SDR DSP worker/WASM module and dynamic app (local DEV).
 - [x] Validate Spectrum SDR IQ streaming on RTL-SDR hardware (Blog V4; FFT/waterfall/audio, AM/NFM/WFM, draggable software VFO).
 - [x] Add a draggable VFO on the spectrum, drag-to-pan center tuning on the waterfall, user-resizable FFT height/dB zoom, and smooth incremental waterfall rendering.
-- [ ] Publish Spectrum SDR LIVE after review.
+- [x] Publish Spectrum SDR LIVE after review.
 - [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
 - [ ] Implement WebGPU spectrum/waterfall with WebGL2/WASM fallback.
 - [x] Implement WebAudio/AudioWorklet demod audio in Spectrum SDR (local DEV).
@@ -283,7 +283,9 @@ Exit criteria:
 Goal: ready to charge and operate.
 
 - [x] Add Stripe Checkout, $15/month registration, encrypted admin credentials, and signed webhook handling.
-- [ ] Add the Stripe Billing Portal and subscription-management UI.
+- [x] Add the Stripe Billing Portal, in-app cancel/resume, and subscription-status UI.
+- [x] Add inactive-customer billing-only access and reactivation Checkout.
+- [x] Add admin customer search, plan status, Stripe resync, cancel/resume, and session revocation.
 - [ ] Add a full plans/entitlements matrix; registration is currently gated by subscription status.
 - [ ] Add grace periods, dunning states, and subscription status UI.
 - [ ] Add the email provider and verification/password reset flows.

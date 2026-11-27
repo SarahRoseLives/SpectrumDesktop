@@ -6,6 +6,9 @@
 		getAdminOverview,
 		getAdminUsers,
 		getSystemVersion,
+		cancelCustomerBilling,
+		resumeCustomerBilling,
+		syncCustomerBilling,
 		revokeUserSessions,
 		setAppEnabled,
 		setReleaseVersion,
@@ -32,6 +35,8 @@
 	let events = $state<AuditEvent[]>([]);
 	let release = $state<SystemVersion | null>(null);
 	let releaseInput = $state('');
+	let customerQuery = $state('');
+	let customerFilter = $state<'all' | 'active' | 'past_due' | 'inactive'>('all');
 	let error = $state('');
 	let message = $state('');
 	let busy = $state('');
@@ -40,6 +45,58 @@
 	onMount(() => {
 		void load();
 	});
+
+	let admins = $derived(users.filter((user) => user.role === 'admin'));
+	let customers = $derived(users.filter((user) => user.role === 'member'));
+	let filteredCustomers = $derived.by(() => {
+		const query = customerQuery.trim().toLowerCase();
+		return customers.filter((user) => {
+			if (query && !`${user.name} ${user.email}`.toLowerCase().includes(query)) return false;
+			if (customerFilter === 'all') return true;
+			return customerState(user) === customerFilter;
+		});
+	});
+
+	function customerState(user: AdminUser): 'active' | 'past_due' | 'inactive' {
+		if (user.subscriptionStatus === 'active' || user.subscriptionStatus === 'trialing')
+			return 'active';
+		if (user.subscriptionStatus === 'past_due') return 'past_due';
+		return 'inactive';
+	}
+
+	function customerDate(value?: string) {
+		return value ? new Date(value).toLocaleDateString() : 'not synced';
+	}
+
+	function customerLastSeen(value?: string) {
+		return value ? new Date(value).toLocaleString() : 'never';
+	}
+
+	async function customerAction(user: AdminUser, action: 'sync' | 'cancel' | 'resume') {
+		if (action === 'cancel' && !window.confirm(`Cancel ${user.email}'s plan at period end?`)) {
+			return;
+		}
+		busy = user.id;
+		error = '';
+		message = '';
+		try {
+			if (action === 'sync') {
+				await syncCustomerBilling(user.id);
+				message = `synced ${user.email} from Stripe`;
+			} else if (action === 'cancel') {
+				await cancelCustomerBilling(user.id);
+				message = `${user.email} will cancel at period end`;
+			} else {
+				await resumeCustomerBilling(user.id);
+				message = `${user.email} will resume automatic renewal`;
+			}
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not update customer';
+		} finally {
+			busy = '';
+		}
+	}
 
 	function builtinRelease(appId: string) {
 		return catalogApps.find((app) => app.id === appId)?.releases[0] ?? null;
@@ -236,6 +293,15 @@
 				<span class="mono">admins</span><strong>{overview?.admins ?? '-'}</strong>
 			</div>
 			<div class="stat">
+				<span class="mono">customers</span><strong>{overview?.customers ?? '-'}</strong>
+			</div>
+			<div class="stat">
+				<span class="mono">active</span><strong>{overview?.activeCustomers ?? '-'}</strong>
+			</div>
+			<div class="stat">
+				<span class="mono">past due</span><strong>{overview?.pastDue ?? '-'}</strong>
+			</div>
+			<div class="stat">
 				<span class="mono">sessions</span><strong>{overview?.sessions ?? '-'}</strong>
 			</div>
 			<div class="stat">
@@ -247,35 +313,103 @@
 		</section>
 
 		<section class="panel">
-			<div class="panel-head mono"><span>[ users ]</span><span>{users.length}</span></div>
+			<div class="panel-head mono">
+				<span>[ customers ]</span><span>{filteredCustomers.length} / {customers.length}</span>
+			</div>
+			<div class="customer-controls">
+				<input
+					class="customer-search mono"
+					bind:value={customerQuery}
+					placeholder="search name or email"
+					spellcheck="false"
+				/>
+				<select class="customer-filter mono" bind:value={customerFilter}>
+					<option value="all">all plans</option>
+					<option value="active">active</option>
+					<option value="past_due">past due</option>
+					<option value="inactive">inactive</option>
+				</select>
+			</div>
+			<div class="customer-list">
+				{#each filteredCustomers as user (user.id)}
+					<div class="customer-row">
+						<span class="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+						<div class="user-meta">
+							<strong>{user.name}</strong>
+							<span class="mono">{user.email}</span>
+						</div>
+						<span class="plan-status mono {customerState(user)}">{customerState(user)}</span>
+						<span class="plan-meta mono">
+							{user.cancelAtPeriodEnd ? 'cancels' : 'renews'}
+							{customerDate(user.currentPeriodEnd)}
+						</span>
+						<span class="sessions mono">
+							{user.sessionCount} sess · {customerLastSeen(user.lastSeenAt)}
+						</span>
+						<div class="user-actions">
+							{#if user.stripeLinked}
+								<button
+									class="action mono"
+									disabled={busy === user.id}
+									onclick={() => customerAction(user, 'sync')}
+								>
+									[ sync ]
+								</button>
+								{#if user.cancelAtPeriodEnd}
+									<button
+										class="action mono"
+										disabled={busy === user.id}
+										onclick={() => customerAction(user, 'resume')}
+									>
+										[ resume ]
+									</button>
+								{:else if customerState(user) === 'active'}
+									<button
+										class="action danger mono"
+										disabled={busy === user.id}
+										onclick={() => customerAction(user, 'cancel')}
+									>
+										[ cancel ]
+									</button>
+								{/if}
+							{:else}
+								<span class="mono unavailable">no stripe</span>
+							{/if}
+							<button
+								class="action danger mono"
+								disabled={busy === user.id}
+								onclick={() => revoke(user)}
+							>
+								[ revoke sessions ]
+							</button>
+						</div>
+					</div>
+				{:else}
+					<p class="empty mono">no matching customers</p>
+				{/each}
+			</div>
+		</section>
+
+		<section class="panel">
+			<div class="panel-head mono"><span>[ admins ]</span><span>{admins.length}</span></div>
 			<div class="user-list">
-				{#each users as user (user.id)}
+				{#each admins as user (user.id)}
 					<div class="user-row">
 						<span class="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
 						<div class="user-meta">
 							<strong>{user.name}{user.id === session.user.id ? ' (you)' : ''}</strong>
 							<span class="mono">{user.email}</span>
 						</div>
-						<span class:privileged={user.role === 'admin'} class="role mono">{user.role}</span>
+						<span class="role privileged mono">admin</span>
 						<span class="sessions mono">{user.sessionCount} sess</span>
 						<div class="user-actions">
-							{#if user.role === 'admin'}
-								<button
-									class="action mono"
-									disabled={busy === user.id || user.id === session.user.id}
-									onclick={() => changeRole(user, 'member')}
-								>
-									[ demote ]
-								</button>
-							{:else}
-								<button
-									class="action mono"
-									disabled={busy === user.id}
-									onclick={() => changeRole(user, 'admin')}
-								>
-									[ promote ]
-								</button>
-							{/if}
+							<button
+								class="action mono"
+								disabled={busy === user.id || user.id === session.user.id}
+								onclick={() => changeRole(user, 'member')}
+							>
+								[ demote ]
+							</button>
 							<button
 								class="action danger mono"
 								disabled={busy === user.id}
@@ -518,7 +652,7 @@
 
 	.stats {
 		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 7px;
 		margin-bottom: 10px;
 	}
@@ -559,9 +693,80 @@
 	}
 
 	.user-list,
-	.audit-list {
+	.audit-list,
+	.customer-list {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.customer-controls {
+		display: grid;
+		grid-template-columns: minmax(180px, 1fr) 130px;
+		gap: 7px;
+		padding: 8px 9px;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.customer-search,
+	.customer-filter {
+		height: 27px;
+		padding: 4px 7px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-bg);
+		color: var(--forge-text);
+		font-size: 9px;
+	}
+
+	.customer-search:focus,
+	.customer-filter:focus {
+		outline: none;
+		border-color: var(--forge-cyan);
+	}
+
+	.customer-row {
+		display: grid;
+		grid-template-columns: 28px minmax(150px, 1.2fr) 70px 92px minmax(110px, 1fr) auto;
+		align-items: center;
+		gap: 9px;
+		padding: 8px 9px;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.customer-row:last-child {
+		border-bottom: 0;
+	}
+
+	.plan-status {
+		padding: 3px 5px;
+		border: 1px solid var(--forge-border);
+		font-size: 8px;
+		text-transform: uppercase;
+		text-align: center;
+	}
+
+	.plan-status.active {
+		border-color: rgba(16, 185, 129, 0.4);
+		color: var(--forge-green);
+	}
+
+	.plan-status.past_due {
+		border-color: rgba(251, 191, 36, 0.4);
+		color: var(--forge-amber);
+	}
+
+	.plan-status.inactive {
+		border-color: rgba(239, 68, 68, 0.4);
+		color: var(--forge-red);
+	}
+
+	.plan-meta {
+		font-size: 8px;
+		color: var(--forge-text-dim);
+	}
+
+	.unavailable {
+		font-size: 8px;
+		color: var(--forge-text-dim);
 	}
 
 	.user-row {

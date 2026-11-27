@@ -3,6 +3,7 @@
 	import { changePassword, type Session } from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import Icon from '../components/Icon.svelte';
+	import BillingPanel from '../components/BillingPanel.svelte';
 
 	interface Props {
 		store: DesktopStore;
@@ -11,7 +12,7 @@
 	}
 
 	let { store, session, onOpen }: Props = $props();
-	const sections = ['desktop', 'devices', 'account'] as const;
+	const sections = ['desktop', 'devices', 'plan', 'account'] as const;
 	let section = $state<(typeof sections)[number]>('desktop');
 	let webusb = $state(false);
 	let webserial = $state(false);
@@ -61,13 +62,15 @@
 		<aside class="settings-nav">
 			<div class="nav-head mono">[ settings ]</div>
 			{#each sections as item (item)}
-				<button
-					class:active={section === item}
-					class="nav-item mono"
-					onclick={() => (section = item)}
-				>
-					<span class="nav-bracket">[</span>{item}<span class="nav-bracket">]</span>
-				</button>
+				{#if item !== 'plan' || (session.mode === 'account' && session.user.role !== 'admin')}
+					<button
+						class:active={section === item}
+						class="nav-item mono"
+						onclick={() => (section = item)}
+					>
+						<span class="nav-bracket">[</span>{item}<span class="nav-bracket">]</span>
+					</button>
+				{/if}
 			{/each}
 			<div class="nav-foot mono">spectrum 0.3.0</div>
 		</aside>
@@ -163,6 +166,13 @@
 				<p class="device-note mono">
 					No SDR driver is installed yet. The capability probe is the real device check.
 				</p>
+			{:else if section === 'plan'}
+				<div class="section-head">
+					<p class="eyebrow mono">[ plan ]</p>
+					<h2>Subscription</h2>
+					<p>Manage your SpectrumDesktop plan and billing.</p>
+				</div>
+				<BillingPanel admin={session.user.role === 'admin'} />
 			{:else}
 				<div class="section-head">
 					<p class="eyebrow mono">[ account ]</p>
@@ -522,10 +532,42 @@
 	@container (max-width: 620px) {
 		.settings {
 			grid-template-columns: 1fr;
+			grid-template-rows: auto minmax(0, 1fr);
 		}
 
 		.settings-nav {
+			flex-direction: row;
+			overflow-x: auto;
+			border-right: 0;
+			border-bottom: 1px solid var(--forge-border-soft);
+			scrollbar-width: none;
+		}
+
+		.settings-nav::-webkit-scrollbar {
 			display: none;
+		}
+
+		.nav-head,
+		.nav-foot {
+			display: none;
+		}
+
+		.nav-item {
+			flex: 0 0 auto;
+			padding: 9px 11px;
+			border-left: 0;
+			border-bottom: 2px solid transparent;
+			text-align: center;
+			white-space: nowrap;
+		}
+
+		.nav-item.active {
+			border-left-color: transparent;
+			border-bottom-color: var(--forge-cyan);
+		}
+
+		.settings-body {
+			min-height: 0;
 		}
 	}
 </style>

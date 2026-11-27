@@ -4,12 +4,14 @@ async function enterAsGuest(page: Page) {
 	await page.goto('/?boot=skip');
 	await page.getByRole('button', { name: /continue as guest/i }).click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.locator('.window:visible')).toHaveCount(2);
 	await page.waitForTimeout(300);
 }
 
 function windowByTitle(page: Page, title: string) {
-	return page.locator('.window').filter({ has: page.locator('.title', { hasText: title }) });
+	return page
+		.locator('.window:visible')
+		.filter({ has: page.locator('.title', { hasText: title }) });
 }
 
 async function waitForLayoutSaved(page: Page) {
@@ -28,7 +30,7 @@ async function signupAccount(page: Page): Promise<string> {
 	await page.locator('input[name="password"]').fill(password);
 	await page.locator('button.primary-button').click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.locator('.window:visible')).toHaveCount(2);
 	await waitForLayoutSaved(page);
 	return email;
 }
@@ -40,9 +42,19 @@ test('boot splash reaches login and guest desktop', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible();
 	await page.getByRole('button', { name: /continue as guest/i }).click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.locator('.window:visible')).toHaveCount(2);
 	await expect(page.locator('.forge-name')).toHaveText('SPECTRUM');
 	await expect(page.locator('.status-icons')).toHaveCount(0);
+});
+
+test('login shows browser capabilities and no host prompt', async ({ page }) => {
+	await page.goto('/?boot=skip');
+	await expect(page.locator('.prompt')).toHaveCount(0);
+	await expect(page.locator('.capability')).toHaveCount(4);
+	await expect(page.locator('.capability', { hasText: 'WebUSB' })).toBeVisible();
+	await expect(page.locator('.capability', { hasText: 'WebSerial' })).toBeVisible();
+	await expect(page.locator('.capability', { hasText: 'WebAssembly' })).toBeVisible();
+	await expect(page.locator('.capability', { hasText: 'SharedArrayBuffer' })).toBeVisible();
 });
 
 test('guest entry starts a timed demo session', async ({ page }) => {
@@ -62,7 +74,7 @@ test('account signup, logout, and login', async ({ page }) => {
 	await page.locator('input[name="password"]').fill(password);
 	await page.locator('button.primary-button').click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.locator('.window:visible')).toHaveCount(2);
 
 	await page.locator('.user-button').click();
 	await page.getByRole('button', { name: /sign out/i }).click();
@@ -72,7 +84,7 @@ test('account signup, logout, and login', async ({ page }) => {
 	await page.locator('input[name="password"]').fill(password);
 	await page.locator('button.primary-button').click();
 	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.locator('.window:visible')).toHaveCount(2);
 });
 
 test('tiling and windowed mode restore the same windows', async ({ page }) => {
@@ -81,18 +93,28 @@ test('tiling and windowed mode restore the same windows', async ({ page }) => {
 	await expect(toggle).toContainText('TILING');
 	await toggle.click();
 	await expect(toggle).toContainText('WINDOWED');
-	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.locator('.window:visible')).toHaveCount(2);
 	await toggle.click();
 	await expect(toggle).toContainText('TILING');
-	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.locator('.window:visible')).toHaveCount(2);
+});
+
+test('settings navigation remains available in narrow windows', async ({ page }) => {
+	await enterAsGuest(page);
+	await page.setViewportSize({ width: 640, height: 800 });
+	const settings = windowByTitle(page, 'Settings');
+	await expect(settings.locator('.settings-nav')).toBeVisible();
+	await expect(settings.locator('.nav-item')).toHaveCount(3);
+	await settings.locator('.nav-item', { hasText: 'devices' }).click();
+	await expect(settings.getByRole('heading', { name: /browser hardware support/i })).toBeVisible();
 });
 
 test('windows cannot be minimized', async ({ page }) => {
 	await enterAsGuest(page);
-	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.locator('.window:visible')).toHaveCount(2);
 	await expect(page.getByTitle('Minimize window')).toHaveCount(0);
 	await page.getByTitle('Float window').first().click();
-	await expect(page.locator('.window')).toHaveCount(2);
+	await expect(page.locator('.window:visible')).toHaveCount(2);
 	await expect(page.getByTitle('Minimize window')).toHaveCount(0);
 });
 
@@ -166,16 +188,16 @@ test('account workspaces and floating windows survive reload', async ({ page }) 
 	await expect(page.locator('.topbar')).toBeVisible();
 	await waitForLayoutSaved(page);
 	await expect(page.locator('.workspace.active')).toHaveText('3');
-	await expect(page.locator('.window')).toHaveCount(0);
+	await expect(page.locator('.window:visible')).toHaveCount(0);
 	await expect(page.locator('.empty-workspace')).toBeVisible();
 
 	await page.locator('nav.workspaces button').nth(1).click();
-	await expect(page.locator('.window')).toHaveCount(1);
+	await expect(page.locator('.window:visible')).toHaveCount(1);
 	const settings = windowByTitle(page, 'Settings');
 	await expect(settings.locator('.title-mode')).toHaveText('FLOAT');
 
 	await page.locator('nav.workspaces button').nth(0).click();
-	await expect(page.locator('.window')).toHaveCount(1);
+	await expect(page.locator('.window:visible')).toHaveCount(1);
 	const restoredWelcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
 	await expect(restoredWelcome.locator('.title-mode')).toHaveText('FLOAT');
 	const restored = await restoredWelcome.boundingBox();
