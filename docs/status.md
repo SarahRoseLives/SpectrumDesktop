@@ -33,8 +33,8 @@ Last updated: 2026-11-27
 - Account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Free and premium accounts both persist.
 - Settings -> Accessibility provides account-scoped 90-150% display scaling. It applies immediately, persists in `account_preferences.ui_scale`, survives reload/session restore, and normalizes drag/drop/divider coordinates.
 - The SPECTRUM catalog groups apps by function, derives RTL/HackRF badges from capabilities, supports multi-hardware apps, and uses a compact searchable scroll area. The empty desktop is a flat, non-scrolling grid showing the account's top 10 used apps. Deployed in release 28.
-- KissConsole is a built-in control app for AX.25 UI over KISS through Web Serial and Bluetooth LE. Serial/BLE transport is mocked in tests; real TNC hardware is not yet validated. Not deployed.
-- Predict is a local dynamic track app using satellite.js and Leaflet, with a 24-hour in-memory server cache for Celestrak amateur TLEs. It defaults to ISS and SO-50, supports observer grid-square/browser location and per-account tracked-satellite selection, and renders map, sky, pass, and tracking data. Tracking config is localStorage-only per browser/account; not deployed.
+- KissConsole is a built-in control app for AX.25 UI over KISS through Web Serial and Bluetooth LE. It is deployed in release 29; serial/BLE transport is mocked in tests and real TNC hardware is not yet validated.
+- Predict 0.1.2 is an admin-only dynamic track candidate using satellite.js and Leaflet, with a live 24-hour in-memory server cache for Celestrak amateur TLEs. It defaults to ISS and SO-50, supports observer grid-square/browser location and per-account tracked-satellite selection, and renders map, sky, pass, and tracking data. Tracking config is localStorage-only per browser/account; it is not promoted to all users.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -46,10 +46,10 @@ Last updated: 2026-11-27
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Free account registration needs no payment. Premium is an optional `$15/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
-- Production release marker `spectrum-20261127-28` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and the OpenITC admin candidate are deployed.
+- Production release marker `spectrum-20261127-29` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, KissConsole, and the OpenITC/Predict admin candidates are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - Playwright is 34 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, and desktop-layout tests pass against Postgres.
-- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC admin candidate, catalog organization/search, accessibility scaling, top-used apps, lock screen, and PWA installability are in the working tree; KissConsole is also in the working tree but not deployed or hardware-validated.
+- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC/Predict admin candidates, catalog organization/search, accessibility scaling, top-used apps, KissConsole, lock screen, and PWA installability are live in release 29.
 
 ## What was completed
 
@@ -250,8 +250,9 @@ FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
-./scripts/deploy-remote.sh spectrum-20261127-28
+./scripts/deploy-remote.sh spectrum-20261127-29
 ./scripts/publish-app-remote.sh apps/openitc-app --visibility admin --rollout 0
+./scripts/publish-app-remote.sh apps/predict-app --visibility admin --rollout 0
 sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/backup.sh'
 curl -fsS https://spectrumdesktop.com/api/v1/health
 curl -fsS https://spectrumdesktop.com/
@@ -261,7 +262,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 34 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-28` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, OpenITC 0.1.0 is published admin-only at 0% and its assets return 200; migrations 0015-0017 applied; app categories are receive/decode/utilities; the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 34 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-29` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, OpenITC 0.1.0 and Predict 0.1.2 are published admin-only at 0% and their assets return 200; the TLE proxy returns a 24-hour cache header; migrations 0015-0017 applied; app categories include receive/decode/track/utilities; the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -297,6 +298,16 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Release 29: KissConsole and Predict
+
+- Committed and pushed `08022e8` (`Add KissConsole and Predict apps`).
+- Deployed `spectrum-20261127-29`; green is active, blue is retained for rollback, and the release notice is live.
+- KissConsole is live as a built-in control app with Web Serial/BLE KISS transports, AX.25 UI framing, and console logging.
+- Published Predict `0.1.2` admin-only at 0%; the bundle is 296 KB and HTML/JS/WASM/Leaflet assets return 200.
+- Deployed the fixed Celestrak amateur TLE proxy with a 24-hour server cache, stale fallback, and public CORS.
+- Verified health/version, TLE cache headers, and production categories including Predict under `track`.
+- Real TNC and independent orbital/pass validation remain pending.
 
 ### 2026-11-27 - Predict
 

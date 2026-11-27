@@ -20,7 +20,7 @@ The first real app-catalog slice is live:
 - The shell polls the catalog every 15 seconds in the working tree, groups apps by category in the compact searchable SPECTRUM launcher, and opens them in a sandboxed cross-origin iframe. Version/visibility changes raise an app-update notification with a restart action; production release 09 still uses the previous 60-second poll.
 - The example `examples/forge-notes` app (display name `Spectrum Notes`) is published admin-only by default so Sarah can test it, then promote it to everyone from the Admin app.
 - `openitc@0.1.0` is a proprietary dynamic SDR app with `sdr.rtl`, published to production admin-only at 0%.
-- Predict is a proprietary dynamic `track` app using satellite.js (MIT) and Leaflet (BSD-2-Clause), with server-proxied 24-hour amateur TLEs. It defaults to ISS and SO-50; each account can add/remove tracked satellites, and the list is stored in app localStorage keyed by account id.
+- Predict is a proprietary dynamic `track` app using satellite.js (MIT) and Leaflet (BSD-2-Clause), with server-proxied 24-hour amateur TLEs. Version 0.1.2 is published admin-only at 0%. It defaults to ISS and SO-50; each account can add/remove tracked satellites, and the list is stored in app localStorage keyed by account id.
 - KissConsole is a trusted built-in `control` app for Web Serial and Bluetooth LE KISS TNCs. It reads/writes AX.25 UI frames through KISS and never receives raw browser serial/Bluetooth objects. It receives RTL IQ through the DeviceBroker, decodes ITC in a WebAssembly Worker, and renders a beacon map/WIU/frame dashboard. Its core builds with `bash apps/openitc-core/build_web.sh`.
 - App bundles are immutable and served with long-lived cache headers from the app origin.
 
