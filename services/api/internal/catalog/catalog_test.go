@@ -156,3 +156,12 @@ func writeCatalogApp(t *testing.T, appID, version string) string {
 	}
 	return source
 }
+
+func TestAssetBaseUsesRevision(t *testing.T) {
+	service := &Service{appOrigin: "https://apps.example"}
+	got := service.assetBase(filepath.Join("demo", "1.0.0", "abc"))
+	want := "https://apps.example/app-assets/" + AssetRevision + "/demo/1.0.0/abc/"
+	if got != want {
+		t.Fatalf("assetBase = %q, want %q", got, want)
+	}
+}

@@ -28,15 +28,28 @@ https://__PUBLIC_HOST__ {
 	}
 }
 
+https://__PUBLIC_HOST__:8443 {
+	encode zstd gzip
+
+	handle /app-assets/* {
+		reverse_proxy __API_UPSTREAM__
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
 https://__APP_HOST__ {
 	encode zstd gzip
 
 	handle /app-assets/* {
 		reverse_proxy __API_UPSTREAM__
-		header {
-			Cross-Origin-Resource-Policy "cross-origin"
-			X-Content-Type-Options "nosniff"
-		}
 	}
 
 	handle {

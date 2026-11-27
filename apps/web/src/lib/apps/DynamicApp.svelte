@@ -37,8 +37,82 @@
 	let lease: RtlLease | HackrfLease | null = null;
 	let streaming = false;
 	let deviceRequest = $state<SdrKind | null>(null);
+	let resolvedBase = $state<string | null>(null);
+	let usingFallback = $state(false);
+	let readyDeadline: ReturnType<typeof setTimeout> | undefined;
+	let resolving = false;
 
-	let appOrigin = $derived(new URL(app.assetBase).origin);
+	let appOrigin = $derived(new URL(resolvedBase ?? app.assetBase).origin);
+
+	function fallbackBase() {
+		// URL is parsed once for an origin fallback, not reactive state.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const fallback = new URL(app.assetBase);
+		if (window.location.protocol === 'https:' && window.location.port === '') {
+			fallback.protocol = 'https:';
+			fallback.hostname = window.location.hostname;
+			fallback.port = '8443';
+		} else {
+			fallback.protocol = window.location.protocol;
+			fallback.host = window.location.host;
+		}
+		return fallback.toString();
+	}
+
+	let sameOriginFallback = $derived(
+		usingFallback &&
+			resolvedBase !== null &&
+			new URL(resolvedBase).origin === window.location.origin
+	);
+
+	async function resolveBase() {
+		if (resolving) return;
+		resolving = true;
+		const primary = app.assetBase;
+		try {
+			const controller = new AbortController();
+			const timeout = setTimeout(() => controller.abort(), 3000);
+			try {
+				await fetch(`${primary}${app.entry}`, {
+					mode: 'no-cors',
+					cache: 'no-store',
+					signal: controller.signal
+				});
+			} finally {
+				clearTimeout(timeout);
+			}
+			resolvedBase = primary;
+			usingFallback = false;
+		} catch {
+			usingFallback = true;
+			resolvedBase = fallbackBase();
+		} finally {
+			resolving = false;
+			startReadyDeadline();
+		}
+	}
+
+	function useFallback() {
+		if (usingFallback) return;
+		usingFallback = true;
+		resolvedBase = fallbackBase();
+	}
+
+	function postTarget() {
+		return sameOriginFallback ? '*' : appOrigin;
+	}
+
+	function startReadyDeadline() {
+		if (readyDeadline) clearTimeout(readyDeadline);
+		readyDeadline = setTimeout(() => {
+			if (!ready && !usingFallback) useFallback();
+		}, 5000);
+	}
+
+	function acceptsEvent(event: MessageEvent) {
+		if (sameOriginFallback) return !frame || event.source === frame.contentWindow;
+		return event.origin === appOrigin;
+	}
 
 	function sendError(message: string) {
 		appPort?.postMessage({ type: 'forge:sdr:error', message });
@@ -58,7 +132,7 @@
 					expiresAt: session.expiresAt
 				}
 			},
-			appOrigin
+			postTarget()
 		);
 	}
 
@@ -91,12 +165,14 @@
 				}
 			}
 		};
-		frame.contentWindow.postMessage({ type: 'forge:port' }, appOrigin, [channel.port2]);
+		frame.contentWindow.postMessage({ type: 'forge:port' }, postTarget(), [channel.port2]);
 	}
 
 	function handshake() {
+		if (!resolvedBase) return;
 		sendInit();
 		attachPort();
+		startReadyDeadline();
 	}
 
 	async function startStream(options: StreamOptions) {
@@ -219,17 +295,19 @@
 
 	onMount(() => {
 		const onMessage = (event: MessageEvent) => {
-			if (event.origin !== appOrigin) return;
+			if (!acceptsEvent(event)) return;
 			const data = event.data as { type?: unknown } | null;
 			if (data?.type === 'forge:ready') {
 				ready = true;
+				if (readyDeadline) clearTimeout(readyDeadline);
 				sendInit();
 				attachPort();
 			}
 		};
 		window.addEventListener('message', onMessage);
+		void resolveBase();
 		const initTimer = setInterval(() => {
-			if (!ready) sendInit();
+			if (!ready && resolvedBase) sendInit();
 		}, 500);
 		const portTimer = setTimeout(() => {
 			if (!ready) attachPort();
@@ -238,6 +316,7 @@
 			window.removeEventListener('message', onMessage);
 			clearInterval(initTimer);
 			clearTimeout(portTimer);
+			if (readyDeadline) clearTimeout(readyDeadline);
 		};
 	});
 
@@ -264,13 +343,17 @@
 			</div>
 		</div>
 	{/if}
-	<iframe
-		bind:this={frame}
-		src={`${app.assetBase}${app.entry}`}
-		title={app.name}
-		sandbox="allow-scripts allow-same-origin allow-forms"
-		onload={handshake}
-	></iframe>
+	{#if resolvedBase}
+		<iframe
+			bind:this={frame}
+			src={`${resolvedBase}${app.entry}`}
+			title={app.name}
+			sandbox={sameOriginFallback
+				? 'allow-scripts allow-forms'
+				: 'allow-scripts allow-same-origin allow-forms'}
+			onload={handshake}
+		></iframe>
+	{/if}
 </div>
 
 <style>

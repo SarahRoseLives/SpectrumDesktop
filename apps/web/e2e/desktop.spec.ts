@@ -121,6 +121,21 @@ test('first login onboarding configures and persists the desktop', async ({ page
 	await expect(page.locator('.mode-toggle')).toContainText('WINDOWED');
 });
 
+test('customization can be changed again from Settings', async ({ page }) => {
+	await signupAccount(page);
+	await completeOnboarding(page);
+	const settings = windowByTitle(page, 'Settings');
+	await settings.locator('.nav-item', { hasText: 'customize' }).click();
+	await settings.getByRole('button', { name: 'WINDOWED' }).click();
+	await settings.locator('input[type="range"]').fill('12');
+	await settings.getByRole('button', { name: /save customization/i }).click();
+	await expect(settings.locator('.password-ok')).toContainText('customization saved');
+	await expect(page.locator('.mode-toggle')).toContainText('WINDOWED');
+	await page.reload();
+	await expect(page.locator('.onboarding')).toHaveCount(0);
+	await expect(page.locator('.mode-toggle')).toContainText('WINDOWED');
+});
+
 test('tiling and windowed mode restore the same windows', async ({ page }) => {
 	await enterAsGuest(page);
 	const toggle = page.locator('.mode-toggle');

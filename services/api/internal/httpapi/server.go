@@ -859,6 +859,7 @@ func (s *Server) handleAppAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	relative := strings.TrimPrefix(r.URL.Path, "/app-assets/")
+	relative = strings.TrimPrefix(relative, catalog.AssetRevision+"/")
 	if relative == "" || strings.HasSuffix(relative, "/") {
 		writeError(w, http.StatusNotFound, "not found")
 		return
@@ -880,8 +881,13 @@ func (s *Server) handleAppAsset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	cacheControl := "public, max-age=31536000, immutable"
+	if strings.EqualFold(filepath.Ext(info.Name()), ".html") {
+		cacheControl = "no-cache"
+	}
+	w.Header().Set("Cache-Control", cacheControl)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
 	w.Header().Set("Cross-Origin-Embedder-Policy", "require-corp")
 	w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")

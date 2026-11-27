@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { changePassword, type Session } from '../api';
+	import {
+		changePassword,
+		getAccountPreferences,
+		saveAccountPreferences,
+		type Session
+	} from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import Icon from '../components/Icon.svelte';
 	import BillingPanel from '../components/BillingPanel.svelte';
@@ -12,7 +17,7 @@
 	}
 
 	let { store, session, onOpen }: Props = $props();
-	const sections = ['desktop', 'devices', 'plan', 'account'] as const;
+	const sections = ['desktop', 'customize', 'devices', 'plan', 'account'] as const;
 	let section = $state<(typeof sections)[number]>('desktop');
 	let webusb = $state(false);
 	let webserial = $state(false);
@@ -23,13 +28,57 @@
 	let passwordBusy = $state(false);
 	let passwordMessage = $state('');
 	let passwordError = $state('');
+	let customizeMode = $state<'tiling' | 'windowed'>('tiling');
+	let customizeGap = $state(20);
+	let customizeAccent = $state('#22d3ee');
+	let customizeBusy = $state(false);
+	let customizeMessage = $state('');
+	let customizeError = $state('');
+	const accentOptions = ['#22d3ee', '#34d399', '#fbbf24', '#f472b6', '#818cf8'];
 
 	onMount(() => {
 		const nav = navigator as unknown as { usb?: unknown; serial?: unknown; gpu?: unknown };
 		webusb = Boolean(nav.usb);
 		webserial = Boolean(nav.serial);
 		webgpu = Boolean(nav.gpu);
+		customizeMode = session.desktopMode === 'windowed' ? 'windowed' : 'tiling';
+		customizeGap = session.desktopGap ?? 20;
+		customizeAccent = session.accent || '#22d3ee';
+		if (session.mode === 'account') void loadCustomization();
 	});
+
+	async function loadCustomization() {
+		try {
+			const preferences = await getAccountPreferences();
+			customizeMode = preferences.desktopMode;
+			customizeGap = preferences.desktopGap;
+			customizeAccent = preferences.accent;
+		} catch {
+			// Keep the session values when preferences are temporarily unavailable.
+		}
+	}
+
+	async function saveCustomization() {
+		customizeBusy = true;
+		customizeError = '';
+		customizeMessage = '';
+		try {
+			await saveAccountPreferences({
+				desktopMode: customizeMode,
+				desktopGap: customizeGap,
+				accent: customizeAccent,
+				onboardingCompleted: true
+			});
+			store.setAllModes(customizeMode);
+			store.setGap(customizeGap);
+			document.documentElement.style.setProperty('--forge-cyan', customizeAccent);
+			customizeMessage = 'customization saved';
+		} catch (err) {
+			customizeError = err instanceof Error ? err.message : 'could not save customization';
+		} finally {
+			customizeBusy = false;
+		}
+	}
 
 	async function updatePassword() {
 		passwordError = '';
@@ -62,7 +111,7 @@
 		<aside class="settings-nav">
 			<div class="nav-head mono">[ settings ]</div>
 			{#each sections as item (item)}
-				{#if item !== 'plan' || (session.mode === 'account' && session.user.role !== 'admin')}
+				{#if (item !== 'plan' || (session.mode === 'account' && session.user.role !== 'admin')) && (item !== 'customize' || session.mode === 'account')}
 					<button
 						class:active={section === item}
 						class="nav-item mono"
@@ -118,6 +167,79 @@
 						<button class="action mono" onclick={() => onOpen('admin')}>[ open ]</button>
 					</div>
 				{/if}
+			{:else if section === 'customize'}
+				<div class="section-head">
+					<p class="eyebrow mono">[ customize ]</p>
+					<h2>Desktop appearance</h2>
+					<p>Choose how your windows and controls look across all workspaces.</p>
+				</div>
+
+				<div class="customize-block">
+					<div class="setting-row">
+						<div>
+							<strong>Window layout</strong>
+							<span>Applied to every workspace</span>
+						</div>
+						<div class="segmented">
+							<button
+								class:selected={customizeMode === 'tiling'}
+								class="segment mono"
+								onclick={() => (customizeMode = 'tiling')}
+							>
+								TILED
+							</button>
+							<button
+								class:selected={customizeMode === 'windowed'}
+								class="segment mono"
+								onclick={() => (customizeMode = 'windowed')}
+							>
+								WINDOWED
+							</button>
+						</div>
+					</div>
+
+					<div class="setting-row">
+						<div>
+							<strong>Window gap</strong>
+							<span>Space between tiled windows</span>
+						</div>
+						<div class="range-control">
+							<input type="range" min="0" max="32" step="1" bind:value={customizeGap} />
+							<strong class="value mono">{customizeGap}px</strong>
+						</div>
+					</div>
+
+					<div class="setting-row">
+						<div>
+							<strong>Accent color</strong>
+							<span>Highlights controls and active surfaces</span>
+						</div>
+						<div class="accent-controls">
+							{#each accentOptions as color (color)}
+								<button
+									class="accent-swatch"
+									class:selected={customizeAccent.toLowerCase() === color}
+									style={`--swatch:${color}`}
+									title={color}
+									aria-label={`Use ${color} accent`}
+									onclick={() => (customizeAccent = color)}
+								></button>
+							{/each}
+							<input
+								class="accent-picker"
+								type="color"
+								bind:value={customizeAccent}
+								title="Custom accent color"
+							/>
+						</div>
+					</div>
+				</div>
+
+				{#if customizeError}<p class="password-error mono">[ error ] {customizeError}</p>{/if}
+				{#if customizeMessage}<p class="password-ok mono">[ ok ] {customizeMessage}</p>{/if}
+				<button class="cap-link mono" onclick={saveCustomization} disabled={customizeBusy}>
+					{customizeBusy ? '[ saving ]' : '[ save customization ]'}
+				</button>
 			{:else if section === 'devices'}
 				<div class="section-head">
 					<p class="eyebrow mono">[ devices ]</p>
@@ -364,6 +486,72 @@
 	.action:hover {
 		border-color: var(--forge-cyan);
 		color: var(--forge-white);
+	}
+
+	.customize-block {
+		border-top: 1px solid var(--forge-border-soft);
+	}
+
+	.segmented {
+		display: flex;
+		border: 1px solid var(--forge-border);
+	}
+
+	.segment {
+		padding: 6px 8px;
+		border: 0;
+		border-right: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-text-dim);
+		font-size: 8px;
+	}
+
+	.segment:last-child {
+		border-right: 0;
+	}
+
+	.segment.selected {
+		background: color-mix(in srgb, var(--forge-cyan) 12%, var(--forge-header));
+		color: var(--forge-cyan);
+	}
+
+	.range-control {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 180px;
+	}
+
+	.range-control input {
+		width: 130px;
+		accent-color: var(--forge-cyan);
+	}
+
+	.accent-controls {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.accent-swatch {
+		width: 22px;
+		height: 22px;
+		padding: 0;
+		border: 1px solid var(--forge-border);
+		background: var(--swatch);
+	}
+
+	.accent-swatch.selected {
+		border-color: var(--forge-white);
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--swatch) 35%, transparent);
+	}
+
+	.accent-picker {
+		width: 27px;
+		height: 24px;
+		padding: 0;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
 	}
 
 	.device-card {

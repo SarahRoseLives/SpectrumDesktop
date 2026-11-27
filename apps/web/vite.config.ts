@@ -25,6 +25,10 @@ export default defineConfig({
 			'/api': {
 				target: process.env.FORGE_API_ORIGIN ?? 'http://127.0.0.1:8080',
 				changeOrigin: false
+			},
+			'/app-assets': {
+				target: process.env.FORGE_API_ORIGIN ?? 'http://127.0.0.1:8080',
+				changeOrigin: false
 			}
 		}
 	}

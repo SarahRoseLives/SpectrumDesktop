@@ -136,6 +136,10 @@ This copies the bundle into the active API container, publishes it as admin-only
 
 App bundles are public at the app origin; do not put secrets in them. Visibility and rollout gate the catalog entry, not file secrecy.
 
+The app origin must send exactly one `Cross-Origin-Resource-Policy: cross-origin` header. Caddy must not duplicate the API header; duplicate CORP headers cause Chrome to block app iframes under COEP. The fallback app origin is `https://spectrumdesktop.com:8443`, exposed through Caddy and the host firewall.
+
+The API serves app frames under `/app-assets/_v2/...`; `_v2` is the cache-breaking revision. Change `catalog.AssetRevision` when app embedding headers change without changing bundle contents. HTML assets use `Cache-Control: no-cache`; content-addressed JS/WASM/CSS remain immutable.
+
 ### Customer invitations and onboarding
 
 - Admin → Invites generates a seven-day, single-use link for a complimentary customer account.
@@ -177,9 +181,9 @@ This environment can build both Docker images but cannot launch bridge networks.
 - App origin: `https://www.spectrumdesktop.com` until a dedicated app hostname has DNS
 - Provider/VPS: `155.138.217.28`, Debian 13
 - Source: kept locally only; the server has deployment assets in `/srv/forge/deploy` and no application source checkout
-- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-13`
+- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-16`
 - TLS: Caddy automatic Let's Encrypt certificates, account email `sarahroselives@protonmail.com`
-- Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, and 443/udp
+- Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, 443/udp, and 8443/tcp
 - App data: `/srv/forge/apps`, owned by the API container UID `10001`
 - Initial admin: `sarah@giddings.me`
 

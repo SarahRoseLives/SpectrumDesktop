@@ -30,6 +30,10 @@ var (
 	ErrReservedApp     = errors.New("app id is reserved")
 )
 
+// AssetRevision invalidates browser-cached app frames when response headers or
+// the embedding contract change without changing the bundle contents.
+const AssetRevision = "_v2"
+
 var safeID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{1,80}$`)
 
 var reservedIDs = map[string]bool{
@@ -396,7 +400,7 @@ func (s *Service) SetAppEnabled(ctx context.Context, actorID, appID string, enab
 }
 
 func (s *Service) assetBase(bundlePath string) string {
-	return s.appOrigin + "/app-assets/" + strings.ReplaceAll(bundlePath, string(filepath.Separator), "/") + "/"
+	return s.appOrigin + "/app-assets/" + AssetRevision + "/" + strings.ReplaceAll(bundlePath, string(filepath.Separator), "/") + "/"
 }
 
 func validateManifest(sourceDir string, manifest Manifest) error {

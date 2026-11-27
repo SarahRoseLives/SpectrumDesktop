@@ -139,7 +139,7 @@ New account sessions without a completed preference record get a three-step setu
 - window gap, defaulting to 20px
 - accent color, defaulting to cyan
 
-The choices are saved to `account_preferences`, the layout mode is applied across workspaces, and the gap/accent are applied to the shell. Existing accounts are backfilled as completed so they are not interrupted; new accounts and invitation signups get the wizard once.
+The choices are saved to `account_preferences`, the layout mode is applied across workspaces, and the gap/accent are applied to the shell. Settings → Customize exposes the same controls later. Existing accounts are backfilled as completed so they are not interrupted; new accounts and invitation signups get the wizard once.
 
 ## Persistence
 

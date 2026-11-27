@@ -85,7 +85,7 @@
 			<div>
 				<p class="eyebrow mono">[ first boot / setup ]</p>
 				<h1 id="onboarding-title">Make the spectrum yours.</h1>
-				<p class="sub">Three quick choices to shape your workspace.</p>
+				<p class="sub">Three quick choices. You can change them later in Settings → Customize.</p>
 			</div>
 			<div class="step-count mono">{String(step + 1).padStart(2, '0')} / 03</div>
 		</div>

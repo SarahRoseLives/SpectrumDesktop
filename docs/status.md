@@ -32,18 +32,18 @@ Last updated: 2026-11-27
 - The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
-- First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete.
+- First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
 - Windows in inactive workspaces remain mounted and hidden, so SDR apps, workers, WebUSB leases, and audio continue across workspace switches.
 - Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, and session revocation.
 - Guest access is deployed as one 15-minute grant per IP per UTC day, stored in Postgres, with no renewal. `FORGE_GUEST_DAILY_BYPASS` is unset in production and set only for local/E2E.
-- The customer app iframe issue at `www.spectrumdesktop.com` was resolved by Sarah; customer sessions can open catalog apps.
+- App frames now use a revised asset path (`/app-assets/_v2/...`) to bypass browser-cached responses from the duplicate-CORP era, and app HTML is served with `Cache-Control: no-cache`. Customer sessions load DeDECTive and Spectrum SDR from both `www.spectrumdesktop.com` and the `:8443` fallback.
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is available for encrypted email credentials and test sends; Resend credentials are not configured yet.
-- Production release marker `spectrum-20261127-13` is published; the active color is green. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, daily guest quota, 15-second catalog polling, app-update notifications, the new tower emblem, login capability checks, and cross-workspace app persistence are deployed.
+- Production release marker `spectrum-20261127-16` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, daily guest quota, 15-second catalog polling, app-update notifications, the new tower emblem, login capability checks, and cross-workspace app persistence are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - Playwright is 11 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: create a new production invitation and validate the billed invite signup, onboarding, and SEO preview; then sync the demo customer from Stripe and validate its billing flow.
+- Immediate next step: create a new production invitation and validate invite signup, onboarding, and SEO preview; then sync the demo customer from Stripe and validate its billing flow. The customer confirmed that app iframe loading is fixed on release 16.
 
 ## What was completed
 
@@ -273,6 +273,36 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Release 16: cache-busted app frames
+
+- Replaced the app asset path returned by the catalog with `/app-assets/_v2/...` so browsers that cached a failed frame from the duplicate-CORP period request a fresh URL.
+- Kept `/app-assets/...` working for compatibility; the API strips the revision prefix when reading bundles.
+- App HTML now returns `Cache-Control: no-cache`; hashed JS/WASM/CSS remain immutable.
+- Removed the remaining duplicate Caddy `X-Content-Type-Options` headers from app-asset handlers.
+- Deployed `spectrum-20261127-16`; blue is active and green is retained for rollback.
+- Production verification with a customer session: DeDECTive and Spectrum SDR load from `_v2` on `www`; DeDECTive loads on the forced `:8443` fallback; `crossOriginIsolated` remains true; loading overlays clear.
+- Sarah confirmed the customer app windows no longer show `refused to connect` after release 16.
+
+### 2026-11-27 - Release 15 and app iframe origin fix
+
+- Deployed `spectrum-20261127-15` with Settings customization and app-origin fallback support.
+- Confirmed the recurring `www.spectrumdesktop.com refused to connect` was caused by duplicate `Cross-Origin-Resource-Policy` headers from both Caddy and the API; Chrome blocked the app iframe under COEP.
+- Removed the duplicate Caddy CORP headers and reloaded Caddy. Verified Spectrum SDR's iframe now loads from `www.spectrumdesktop.com`.
+- Added a dedicated app fallback origin at `https://spectrumdesktop.com:8443`, exposed and firewalled, with independent-origin sandboxing so workers remain functional if the www origin fails.
+- Opened TCP 8443 and verified the fallback asset origin responds through Caddy.
+
+### 2026-11-27 - Production release 14: Settings customization
+
+- Deployed `spectrum-20261127-14`; blue is active and green is retained for rollback.
+- Settings → Customize is live with layout, gap, accent, and custom color controls.
+- Verified the production release, API health, deployed Settings code, and OG image.
+
+### 2026-11-27 - Settings customization
+
+- Added Settings → Customize with the same layout, gap, and accent controls as onboarding, plus loading/saving through the preferences API.
+- Saving applies the mode across all workspaces, updates the gap, and updates the shell accent.
+- Added Playwright coverage for changing preferences after onboarding and surviving reload.
 
 ### 2026-11-27 - Production release 13: onboarding, invitations, and SEO/AEO
 
