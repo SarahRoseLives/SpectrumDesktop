@@ -34,7 +34,7 @@ Last updated: 2026-11-27
 - Settings -> Accessibility provides account-scoped 90-150% display scaling. It applies immediately, persists in `account_preferences.ui_scale`, survives reload/session restore, and normalizes drag/drop/divider coordinates.
 - The SPECTRUM catalog groups apps by function, derives RTL/HackRF badges from capabilities, supports multi-hardware apps, and uses a compact searchable scroll area. The empty desktop is a flat, non-scrolling grid showing the account's top 10 used apps. Deployed in release 28.
 - KissConsole 0.1.0 is an admin-only dynamic `control` catalog app using the shell TNC MessagePort bridge. The old built-in app is removed. Serial/BLE transport is mocked in tests; real TNC hardware is not yet validated and the app is not promoted to all users.
-- Predict 0.1.2 remains LIVE and 0.1.3 is published admin-only with a per-account minimum pass elevation (default 35°), a 24-hour pass table for every tracked satellite, and activity hooks for tracking/pass completion. It is not published or promoted to all users; config remains localStorage-only per browser/account.
+- Predict 0.1.2 remains LIVE and 0.1.3 is published admin-only with minimum-elevation pass filtering, a 24-hour pass table, and activity hooks. The working tree bumps it to 0.1.4 with a Sky View visibility fix (the SVG tracking dot was hidden by CSS even when a satellite was above the horizon); 0.1.4 is not published or promoted to all users. Config remains localStorage-only per browser/account.
 - Spectrum Connect 0.1.0 is published admin-only at 0% as a group-first `social` catalog app. It includes profiles with optional unique callsigns/grids/avatars, public and invite-only private groups, discovery, roles, invitations, group chat, durable `connect_events` with SSE replay and polling fallback, private-by-default activity with previews/throttles, reporting, blocking, and an Admin moderation tab. Exact-origin credentialed CORS was added for the app origin; it is not promoted to all users.
 - The account-only public changelog is live on release 35: automatic shell/app entries, a top-bar history panel next to the bell, browser-local unread state, and Admin hide/delete corrections. Release 35 generated the first shell entry; no historical backfill was created.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
@@ -279,6 +279,13 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-27 - Predict Sky View visibility fix
+
+- Fixed the Sky View tracking dot: removing the inline `display:none` left the CSS rule in effect, so elevated satellites still rendered no dot.
+- The dot now switches to `display:inline` when elevation is at or above the horizon.
+- Added an E2E regression check that positions the observer under a propagated ISS subpoint, selects ISS, and verifies the sky dot is visible while the below-horizon label is hidden.
+- Bumped Predict to 0.1.4. Check, lint, and the Predict E2E test pass; not published or deployed.
 
 ### 2026-11-27 - Release 35: automatic public changelog
 

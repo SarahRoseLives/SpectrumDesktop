@@ -671,7 +671,7 @@ function renderSky(snapshot) {
 	const az = toRadians(snapshot.look.az);
 	const x = 160 + radius * Math.sin(az);
 	const y = 132 - radius * Math.cos(az);
-	ui.skyDot.style.display = '';
+	ui.skyDot.style.display = 'inline';
 	ui.skyDot.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
 	const label = ui.skyDot.querySelector('text');
 	if (label) label.textContent = snapshot.record.name.slice(0, 10);

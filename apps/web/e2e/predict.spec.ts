@@ -1,5 +1,40 @@
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { expect, test } from './test';
 import { enterAsFree } from './free-account';
+
+const ISS_LINE1 = '1 25544U 98067A   26331.13747498  .00006288  00000+0  11956-3 0  9996';
+const ISS_LINE2 = '2 25544  51.6313 213.6849 0007381  69.8495 290.3287 15.49629659597013';
+
+interface Vec3 {
+	x: number;
+	y: number;
+	z: number;
+}
+
+interface SatelliteLib {
+	twoline2satrec(line1: string, line2: string): unknown;
+	propagate(satrec: unknown, date: Date): { position: Vec3 | null };
+	gstime(date: Date): number;
+	eciToGeodetic(position: Vec3, gmst: number): { latitude: number; longitude: number };
+	degreesLat(value: number): number;
+	degreesLong(value: number): number;
+}
+
+function issSubpoint() {
+	vm.runInThisContext(readFileSync('apps/predict-app/vendor/satellite.js', 'utf8'));
+	const satellite = (globalThis as unknown as { satellite?: SatelliteLib }).satellite;
+	if (!satellite) throw new Error('satellite.js did not load');
+	const satrec = satellite.twoline2satrec(ISS_LINE1, ISS_LINE2);
+	const now = new Date();
+	const position = satellite.propagate(satrec, now).position;
+	if (!position) throw new Error('ISS position unavailable');
+	const geo = satellite.eciToGeodetic(position, satellite.gstime(now));
+	return {
+		lat: satellite.degreesLat(geo.latitude),
+		lon: satellite.degreesLong(geo.longitude)
+	};
+}
 
 const TLES = `ISS (ZARYA)
 1 25544U 98067A   26331.13747498  .00006288  00000+0  11956-3 0  9996
@@ -34,6 +69,14 @@ test('Predict loads TLEs and renders tracking data', async ({ page }) => {
 	await expect(app.locator('.sat-row')).toHaveCount(2);
 	await expect(app.locator('#details')).toContainText('ISS (ZARYA)');
 	await expect(app.locator('#details')).toContainText('Azimuth');
+
+	const subpoint = issSubpoint();
+	await app.locator('#obs-lat').fill(subpoint.lat.toFixed(4));
+	await app.locator('#obs-lon').fill(subpoint.lon.toFixed(4));
+	await app.locator('#obs-lon').dispatchEvent('change');
+	await app.locator('.sat-row', { hasText: 'ISS (ZARYA)' }).click();
+	await expect(app.locator('#sky-dot')).toBeVisible();
+	await expect(app.locator('#sky-below')).toBeHidden();
 
 	await app.locator('.sat-row', { hasText: 'SAUDISAT 1C (SO-50)' }).click();
 	await expect(app.locator('#details')).toContainText('SAUDISAT 1C (SO-50)');
