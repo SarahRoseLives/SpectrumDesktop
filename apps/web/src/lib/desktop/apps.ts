@@ -1,5 +1,4 @@
-export type AppId =
-	'welcome' | 'console' | 'admin' | 'settings' | 'rtltest' | 'hackrftest' | 'decttest';
+export type AppId = 'welcome' | 'console' | 'admin' | 'settings' | 'rtltest' | 'hackrftest';
 
 export type IconName =
 	'hammer' | 'radio' | 'terminal' | 'folder' | 'sliders' | 'wave' | 'satellite' | 'cpu' | 'shield';
@@ -22,10 +21,10 @@ export interface AppDefinition {
 export const APPS: Record<AppId, AppDefinition> = {
 	welcome: {
 		id: 'welcome',
-		name: 'Welcome to ForgeDesktop',
+		name: 'Welcome to SpectrumDesktop',
 		shortName: 'Welcome',
-		icon: 'hammer',
-		accent: 'var(--forge-pink)',
+		icon: 'wave',
+		accent: 'var(--forge-cyan)',
 		defaultWidth: 820,
 		defaultHeight: 560,
 		minWidth: 520,
@@ -35,7 +34,7 @@ export const APPS: Record<AppId, AppDefinition> = {
 	},
 	console: {
 		id: 'console',
-		name: 'Forge Console',
+		name: 'Spectrum Console',
 		shortName: 'Console',
 		icon: 'terminal',
 		accent: 'var(--forge-green)',
@@ -98,20 +97,6 @@ export const APPS: Record<AppId, AppDefinition> = {
 		minHeight: 460,
 		singleInstance: true,
 		preferredMode: 'tile'
-	},
-	decttest: {
-		id: 'decttest',
-		name: 'DeDECTive',
-		shortName: 'DeDECTive',
-		icon: 'radio',
-		accent: 'var(--forge-violet)',
-		defaultWidth: 980,
-		defaultHeight: 680,
-		minWidth: 680,
-		minHeight: 480,
-		singleInstance: true,
-		preferredMode: 'tile',
-		adminOnly: true
 	}
 };
 

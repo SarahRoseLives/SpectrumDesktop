@@ -265,6 +265,10 @@ export class DesktopStore {
 		this.catalogApps = apps;
 	}
 
+	hasCatalogApp(id: string): boolean {
+		return this.catalogApps.some((app) => app.id === id);
+	}
+
 	getApp(appId: string): AppDefinition | null {
 		const builtIn = APPS[appId as keyof typeof APPS];
 		if (builtIn) return builtIn;

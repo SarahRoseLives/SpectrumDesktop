@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import ForgeEmblem from './ForgeEmblem.svelte';
+	import SpectrumEmblem from './SpectrumEmblem.svelte';
 
 	interface Props {
 		onComplete: () => void;
@@ -9,11 +9,12 @@
 	let { onComplete }: Props = $props();
 
 	const logs = [
-		{ text: 'Loading Forge Kernel v0.3.0', at: 6 },
-		{ text: 'Connecting session store...', at: 24 },
-		{ text: 'Mounting account services...', at: 44 },
-		{ text: 'Starting UI compositor...', at: 64 },
-		{ text: 'Booting ForgeDesktop...', at: 84 }
+		{ text: 'Loading Spectrum Kernel v0.3.0', at: 6 },
+		{ text: 'Calibrating RF front-end...', at: 20 },
+		{ text: 'Connecting session store...', at: 38 },
+		{ text: 'Mounting account services...', at: 56 },
+		{ text: 'Starting UI compositor...', at: 72 },
+		{ text: 'Booting SpectrumDesktop...', at: 86 }
 	];
 
 	let progress = $state(0);
@@ -40,67 +41,76 @@
 
 <svelte:window onkeydown={finish} />
 
-<main class="boot" aria-label="ForgeDesktop boot sequence">
+<main class="boot" aria-label="SpectrumDesktop boot sequence">
 	<div class="boot-bg" aria-hidden="true"></div>
 	<div class="boot-grain" aria-hidden="true"></div>
 	<div class="boot-scanlines" aria-hidden="true"></div>
 
-	<svg class="deco waves" viewBox="0 0 180 180" aria-hidden="true">
-		<g fill="none" stroke="#7c3aed" stroke-width="2">
-			<path d="M30 122a52 52 0 0 1 0-74" opacity=".22" />
-			<path d="M56 136a86 86 0 0 1 0-102" opacity=".18" />
-			<path d="M82 150a120 120 0 0 1 0-130" opacity=".13" />
-			<circle cx="31" cy="85" r="8" opacity=".18" />
+	<svg class="deco rf-left" viewBox="0 0 220 220" aria-hidden="true">
+		<g fill="none" stroke="#22d3ee" stroke-width="2">
+			<path d="M34 156a76 76 0 0 1 0-108" opacity=".24" />
+			<path d="M62 172a112 112 0 0 1 0-156" opacity=".18" />
+			<circle cx="34" cy="102" r="7" opacity=".2" />
+			<path d="M34 102h44M78 92v20M86 86v32" opacity=".2" />
 		</g>
 	</svg>
 
-	<svg class="deco circuit tr" viewBox="0 0 240 190" aria-hidden="true">
-		<g fill="none" stroke="#8b5cf6" stroke-width="1">
-			<path d="M18 6h52v28h34v24h44" opacity=".25" />
-			<path d="M126 6v22h28v26h36" opacity=".2" />
-			<path d="M82 58v30h-24v34" opacity=".18" />
-			<path d="M160 54h32v22h28" opacity=".16" />
-			<circle cx="104" cy="34" r="4" fill="#8b5cf6" opacity=".3" />
-			<circle cx="82" cy="88" r="4" fill="#8b5cf6" opacity=".24" />
-			<circle cx="192" cy="76" r="4" fill="#8b5cf6" opacity=".22" />
-			<circle cx="220" cy="76" r="3" fill="#8b5cf6" opacity=".18" />
+	<svg class="deco waterfall tr" viewBox="0 0 300 200" aria-hidden="true">
+		<g fill="#22d3ee">
+			<rect x="14" y="148" width="7" height="24" opacity=".16" />
+			<rect x="28" y="136" width="7" height="36" opacity=".2" />
+			<rect x="42" y="112" width="7" height="60" opacity=".22" />
+			<rect x="56" y="92" width="7" height="80" opacity=".28" />
+			<rect x="70" y="118" width="7" height="54" opacity=".2" />
+			<rect x="84" y="78" width="7" height="94" opacity=".3" />
+			<rect x="98" y="102" width="7" height="70" opacity=".22" />
+			<rect x="112" y="124" width="7" height="48" opacity=".18" />
+			<rect x="126" y="88" width="7" height="84" opacity=".26" />
+			<rect x="140" y="116" width="7" height="56" opacity=".2" />
+		</g>
+		<g stroke="#34d399" stroke-width="1" opacity=".2">
+			<path d="M8 172h190M8 156h190M8 140h190M8 124h190M8 108h190" />
+			<path d="M14 102v76M42 102v76M70 102v76M98 102v76M126 102v76M154 102v76" />
+		</g>
+		<path d="M8 102h190" stroke="#fbbf24" stroke-width="1" opacity=".3" />
+	</svg>
+
+	<svg class="deco antenna" viewBox="0 0 260 260" aria-hidden="true">
+		<g fill="none" stroke="#22d3ee" stroke-width="1.5" opacity=".18">
+			<path
+				d="M118 216 150 40M166 216 150 40M150 40v-14M136 94h28M128 132h44M120 174h60M112 216h76"
+			/>
+			<circle cx="150" cy="42" r="4" fill="#22d3ee" stroke="none" />
+			<path
+				d="M174 52a38 38 0 0 1 0 62M188 38a54 54 0 0 1 0 90M202 24a70 70 0 0 1 0 118"
+				opacity=".55"
+			/>
 		</g>
 	</svg>
 
-	<svg class="deco gears" viewBox="0 0 250 230" aria-hidden="true">
-		<g fill="none" stroke="#7c3aed" stroke-width="1.5" opacity=".18">
-			<circle cx="78" cy="150" r="44" />
-			<circle cx="78" cy="150" r="29" />
-			<g>
-				<path
-					d="M78 99v12M78 189v12M27 150h12M117 150h12M42 114l8 8M106 178l8 8M42 186l8-8M106 122l8-8"
-				/>
-			</g>
-			<circle cx="158" cy="94" r="24" />
-			<circle cx="158" cy="94" r="13" />
-			<path d="M158 64v8M158 116v8M128 94h8M180 94h8" />
+	<svg class="deco spectrum br" viewBox="0 0 300 180" aria-hidden="true">
+		<g fill="none" stroke="#34d399" stroke-width="1" opacity=".17">
+			<path d="M12 146h276M12 128h276M12 110h276M12 92h276M12 74h276M12 56h276" />
+			<path d="M12 56v90M58 56v90M104 56v90M150 56v90M196 56v90M242 56v90M288 56v90" />
 		</g>
-	</svg>
-
-	<svg class="deco circuit br" viewBox="0 0 210 140" aria-hidden="true">
-		<g fill="none" stroke="#8b5cf6" stroke-width="1" opacity=".15">
-			<path d="M206 132H150v-22h-42v-24H62" />
-			<path d="M188 96h-28V70h-34V34" />
-			<circle cx="62" cy="86" r="3.5" fill="#8b5cf6" />
-			<circle cx="126" cy="34" r="3.5" fill="#8b5cf6" />
-		</g>
+		<path
+			d="M8 140 26 136 44 142 62 122 80 130 98 110 116 120 134 86 152 112 170 104 188 126 206 118 224 132 242 126 260 138 278 132 292 142"
+			stroke="#34d399"
+			stroke-width="2"
+			opacity=".3"
+		/>
+		<circle cx="134" cy="86" r="4" fill="none" stroke="#fbbf24" stroke-width="1.4" opacity=".55" />
 	</svg>
 
 	<button class="skip mono" onclick={finish}>[ skip ]</button>
 
 	<section class="boot-core">
 		<div class="logo-row">
-			<div class="emblem-wrap"><ForgeEmblem size={178} /></div>
-			<div class="prompt mono">sarah@forge:~</div>
+			<div class="emblem-wrap"><SpectrumEmblem size={178} /></div>
 		</div>
 
 		<h1 class="wordmark">
-			<span class="forge">Forge</span><span class="desktop">Desktop</span>
+			<span class="spectrum">Spectrum</span><span class="desktop">Desktop</span>
 		</h1>
 
 		<div class="progress-shell" aria-hidden="true">
@@ -126,7 +136,7 @@
 	</section>
 
 	<div class="boot-meta mono">
-		<span>forge.bios / 0.1.0</span>
+		<span>spectrum.bios / 0.1.0</span>
 		<span>{String(progress).padStart(3, '0')}%</span>
 	</div>
 </main>
@@ -138,7 +148,7 @@
 		display: grid;
 		place-items: center;
 		overflow: hidden;
-		background: #070711;
+		background: #050a0e;
 		color: var(--forge-text);
 		z-index: 60;
 	}
@@ -147,10 +157,10 @@
 		position: absolute;
 		inset: 0;
 		background:
-			radial-gradient(circle at 50% 38%, rgba(124, 58, 237, 0.18), transparent 27%),
-			radial-gradient(circle at 52% 60%, rgba(236, 72, 153, 0.08), transparent 32%),
-			radial-gradient(circle at 85% 82%, rgba(245, 158, 11, 0.04), transparent 22%),
-			linear-gradient(145deg, #090812, #070711 45%, #0a0814);
+			radial-gradient(circle at 50% 38%, rgba(34, 211, 238, 0.15), transparent 29%),
+			radial-gradient(circle at 52% 60%, rgba(52, 211, 153, 0.07), transparent 34%),
+			radial-gradient(circle at 85% 82%, rgba(244, 114, 182, 0.04), transparent 22%),
+			linear-gradient(145deg, #060d12, #050a0e 45%, #071018);
 	}
 
 	.boot-bg::before {
@@ -158,8 +168,8 @@
 		position: absolute;
 		inset: 0;
 		background-image:
-			linear-gradient(rgba(124, 58, 237, 0.06) 1px, transparent 1px),
-			linear-gradient(90deg, rgba(124, 58, 237, 0.06) 1px, transparent 1px);
+			linear-gradient(rgba(34, 211, 238, 0.055) 1px, transparent 1px),
+			linear-gradient(90deg, rgba(34, 211, 238, 0.055) 1px, transparent 1px);
 		background-size: 64px 64px;
 		mask-image: radial-gradient(circle at 50% 45%, black, transparent 78%);
 	}
@@ -190,29 +200,29 @@
 		pointer-events: none;
 	}
 
-	.waves {
+	.rf-left {
 		width: 230px;
 		height: 230px;
 		top: 4%;
 		left: 3%;
 	}
 
-	.circuit.tr {
+	.waterfall.tr {
 		width: 310px;
-		height: 240px;
+		height: 220px;
 		top: 3%;
 		right: 2%;
 	}
 
-	.gears {
-		width: 340px;
-		height: 320px;
+	.antenna {
+		width: 300px;
+		height: 300px;
 		left: -2%;
-		bottom: -2%;
+		bottom: -3%;
 	}
 
-	.circuit.br {
-		width: 280px;
+	.spectrum.br {
+		width: 300px;
 		height: 190px;
 		right: 2%;
 		bottom: 2%;
@@ -269,7 +279,7 @@
 		width: 150px;
 		height: 150px;
 		border-radius: 50%;
-		background: rgba(124, 58, 237, 0.15);
+		background: rgba(34, 211, 238, 0.13);
 		filter: blur(48px);
 	}
 
@@ -284,23 +294,12 @@
 		}
 	}
 
-	.prompt {
-		position: absolute;
-		left: calc(50% + 78px);
-		top: 59%;
-		white-space: nowrap;
-		color: rgba(196, 181, 253, 0.72);
-		font-size: clamp(14px, 1.7vw, 20px);
-		letter-spacing: 0.015em;
-		text-shadow: 0 0 16px rgba(139, 92, 246, 0.25);
-	}
-
 	.wordmark {
 		display: flex;
 		align-items: baseline;
 		margin: 0 0 22px;
 		font-family: var(--forge-font-sans);
-		font-size: clamp(46px, 7.2vw, 86px);
+		font-size: clamp(40px, 6.5vw, 78px);
 		font-weight: 800;
 		letter-spacing: -0.055em;
 		line-height: 0.95;
@@ -318,19 +317,19 @@
 		}
 	}
 
-	.forge {
+	.spectrum {
 		color: #f8fafc;
 		text-shadow:
 			0 0 22px rgba(255, 255, 255, 0.12),
-			0 0 60px rgba(139, 92, 246, 0.14);
+			0 0 60px rgba(34, 211, 238, 0.16);
 	}
 
 	.desktop {
-		background: linear-gradient(110deg, #c084fc 0%, #a855f7 42%, #8b5cf6 100%);
+		background: linear-gradient(110deg, #67e8f9 0%, #22d3ee 35%, #34d399 76%, #fbbf24 100%);
 		-webkit-background-clip: text;
 		background-clip: text;
 		color: transparent;
-		filter: drop-shadow(0 0 18px rgba(168, 85, 247, 0.38));
+		filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.32));
 	}
 
 	.progress-shell {
@@ -338,12 +337,12 @@
 		width: min(520px, 82vw);
 		height: 19px;
 		padding: 3px;
-		border: 1px solid rgba(168, 85, 247, 0.75);
+		border: 1px solid rgba(34, 211, 238, 0.7);
 		border-radius: 999px;
-		background: rgba(12, 9, 24, 0.9);
+		background: rgba(5, 14, 19, 0.92);
 		box-shadow:
-			0 0 0 1px rgba(124, 58, 237, 0.12),
-			0 0 24px rgba(124, 58, 237, 0.18);
+			0 0 0 1px rgba(34, 211, 238, 0.1),
+			0 0 24px rgba(34, 211, 238, 0.16);
 		overflow: hidden;
 	}
 
@@ -370,10 +369,10 @@
 		height: 100%;
 		min-width: 2%;
 		border-radius: 999px;
-		background: linear-gradient(90deg, #7c3aed 0%, #a855f7 48%, #f59e0b 100%);
+		background: linear-gradient(90deg, #22d3ee 0%, #34d399 48%, #fbbf24 76%, #f472b6 100%);
 		box-shadow:
-			0 0 12px rgba(168, 85, 247, 0.75),
-			0 0 26px rgba(245, 158, 11, 0.28);
+			0 0 12px rgba(34, 211, 238, 0.7),
+			0 0 26px rgba(251, 191, 36, 0.22);
 		transition: width 70ms linear;
 	}
 
@@ -383,8 +382,8 @@
 		font-size: clamp(10px, 1.1vw, 12px);
 		line-height: 1.46;
 		text-align: left;
-		color: rgba(196, 181, 253, 0.78);
-		min-height: 88px;
+		color: rgba(165, 243, 252, 0.78);
+		min-height: 104px;
 	}
 
 	.log-line {
@@ -432,7 +431,7 @@
 		justify-content: space-between;
 		font-size: 9px;
 		letter-spacing: 0.08em;
-		color: rgba(196, 181, 253, 0.26);
+		color: rgba(165, 243, 252, 0.3);
 	}
 
 	@media (max-width: 720px) {
@@ -445,18 +444,13 @@
 			height: 146px;
 		}
 
-		.prompt {
-			left: calc(50% + 58px);
-			font-size: 13px;
-		}
-
-		.waves,
-		.circuit.tr {
+		.rf-left,
+		.waterfall.tr {
 			opacity: 0.6;
 		}
 
-		.gears,
-		.circuit.br {
+		.antenna,
+		.spectrum.br {
 			opacity: 0.5;
 		}
 
@@ -466,16 +460,12 @@
 	}
 
 	@media (max-width: 480px) {
-		.prompt {
-			display: none;
-		}
-
 		.logo-row {
 			height: 132px;
 		}
 
 		.wordmark {
-			font-size: 42px;
+			font-size: 34px;
 		}
 	}
 </style>

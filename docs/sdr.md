@@ -1,4 +1,4 @@
-# ForgeDesktop SDR
+# SpectrumDesktop SDR
 
 ## Scope
 

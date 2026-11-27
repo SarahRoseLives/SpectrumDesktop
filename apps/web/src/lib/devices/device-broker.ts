@@ -279,7 +279,7 @@ export class DeviceBroker {
 		this.pendingLocks.delete(key);
 		if (!got) {
 			finish();
-			throw new DeviceError('busy', 'device is in use by another ForgeDesktop tab');
+			throw new DeviceError('busy', 'device is in use by another SpectrumDesktop tab');
 		}
 		return {
 			release: () => {

@@ -1,10 +1,10 @@
-# ForgeDesktop Product
+# SpectrumDesktop Product
 
 ## Vision
 
-ForgeDesktop is a premium, subscription-based web desktop environment for radio and technical software. A user logs in from a browser, receives a persistent desktop, and runs real tools that would normally require a local install: SDR receivers, satellite decoders, radio programmers, tracking tools, and utilities.
+SpectrumDesktop is a premium, subscription-based web desktop environment for radio and technical software. A user logs in from a browser, receives a persistent desktop, and runs real tools that would normally require a local install: SDR receivers, satellite decoders, radio programmers, tracking tools, and utilities.
 
-The product is not a Windows or macOS clone. It extends the visual identity of `sarahsforge.dev`: tiled panes, a polybar-style workspace bar, monospace labels, dark forged surfaces, and restrained signal-color accents. The website already looks like a desktop; ForgeDesktop makes that metaphor real.
+The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` desktop language with a radio-spectrum identity: tiled panes, a polybar-style workspace bar, monospace labels, dark RF-console surfaces, spectrum-wave accents, and a radio-tower mark. The public brand is SpectrumDesktop; the repository and internal service names may retain `ForgeDesktop`/`forge`.
 
 ## Audience
 
@@ -28,7 +28,7 @@ The product is not a Windows or macOS clone. It extends the visual identity of `
 3. **Hardware access.** Local USB and serial devices through a permissioned device broker.
 4. **Persistence.** Files, layouts, settings, and installed apps belong to the account.
 5. **Continuous catalog.** Apps and marketing content are published without downtime.
-6. **Forge identity.** A coherent visual and interaction language derived from the existing site.
+6. **Spectrum identity.** A coherent radio-spectrum visual language derived from the existing site.
 7. **No mock features.** A feature is either backed by real state and APIs or it is not in the desktop.
 
 ## Trial model
@@ -75,4 +75,4 @@ Phase 7 ordering is deferred until Phase 5 and Phase 6 are complete and measured
 - Pricing and tier structure.
 - Which apps define the first paid release.
 - Whether blog comments, community features, or support tooling are in scope.
-- Whether existing `sarahsforge.dev` accounts and purchases merge into ForgeDesktop accounts.
+- Whether existing `sarahsforge.dev` accounts and purchases merge into SpectrumDesktop accounts.

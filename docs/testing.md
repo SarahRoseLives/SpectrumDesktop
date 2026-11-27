@@ -1,4 +1,4 @@
-# ForgeDesktop Testing
+# SpectrumDesktop Testing
 
 ## Principles
 
@@ -9,24 +9,24 @@
 
 ## Current test state
 
-Run on 2026-11-26:
+Run on 2026-11-26 with no SDR attached:
 
-| Check | Result |
-|---|---|
-| `pnpm check` | Pass, 0 errors and 0 warnings |
-| `pnpm lint` | Pass |
-| `pnpm build` | Pass |
-| `pnpm test:e2e` | Pass, 9 Chromium tests; both hardware tests skipped by default |
-| `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed` | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D |
-| `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One |
-| `FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed` | Pass, 1 live packet-decode test with HackRF + DECT signal |
-| `TEST_DATABASE_URL=... go test ./services/api/...` | Pass, including auth, catalog, and desktop-layout integration |
-| `go vet ./services/api/...` | Pass |
-| Docker image builds | API and web images build |
-| Compose config | Valid for blue/green profiles |
-| Deploy scripts | `bash -n` pass |
-| Caddyfile | `caddy validate` pass |
-| Firefox capability probe | Run via geckodriver; WebUSB and WebGPU absent on `160.0.1`, WebSerial and isolation present |
+| Check                                                                 | Result                                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
+| `pnpm lint`                                                           | Pass                                                                                        |
+| `pnpm build`                                                          | Pass                                                                                        |
+| `pnpm test:e2e`                                                       | Pass, 10 Chromium tests; 3 hardware tests skipped by default                                |
+| `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
+| `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
+| `FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed`   | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
+| `TEST_DATABASE_URL=... go test ./services/api/...`                    | Pass, including auth, catalog, and desktop-layout integration                               |
+| `go vet ./services/api/...`                                           | Pass                                                                                        |
+| Docker image builds                                                   | API and web images build                                                                    |
+| Compose config                                                        | Valid for blue/green profiles                                                               |
+| Deploy scripts                                                        | `bash -n` pass                                                                              |
+| Caddyfile                                                             | `caddy validate` pass                                                                       |
+| Firefox capability probe                                              | Run via geckodriver; WebUSB and WebGPU absent on `160.0.1`, WebSerial and isolation present |
 
 Playwright covers:
 
@@ -41,7 +41,7 @@ Playwright covers:
 - divider resize
 - capability probe API rows and COOP/COEP isolation
 - RTL Test and HackRF Test WebUSB selection and real IQ sample capture through DeviceBroker (hardware-gated, headed)
-- DeDECTive narrowband live packet decode through DeviceBroker (hardware-gated, headed)
+- DeDECTive dynamic catalog app loads from the catalog and decodes narrowband packets through the DeviceBroker bridge (hardware-gated, headed)
 
 Go integration coverage:
 
@@ -55,6 +55,7 @@ Go integration coverage:
 - catalog publishing, admin-only visibility, promotion, and kill switch
 - desktop layout save/load, tamper rejection, guest rejection, and user cascade cleanup
 - DeviceBroker lease/open/close paths, exercised through both hardware diagnostics
+- Dynamic app catalog loading and the DeviceBroker MessagePort error path (no-device start)
 - RTL/HackRF driver helper logic is covered by hardware end-to-end tests; unit tests for protocol math are pending
 
 Not yet covered: visual regression, keyboard workspace switching, RTL/HackRF variants, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host.
@@ -67,7 +68,7 @@ pnpm test:e2e:ui
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 ```
 
-Playwright `globalSetup` starts the local Postgres helper and publishes `examples/forge-notes` as admin-only unless `FORGE_SKIP_DB=1` is set. `globalTeardown` removes Playwright/e2e test accounts, guest sessions, test audit entries, dynamic test apps, and resets the release version and Forge Notes visibility. The admin test promotes a disposable account through the local Docker Postgres fixture.
+Playwright `globalSetup` starts the local Postgres helper and publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only unless `FORGE_SKIP_DB=1` is set. `globalTeardown` removes Playwright/e2e test accounts, guest sessions, test audit entries, dynamic test apps, and resets the release version and Spectrum Notes visibility. The admin test promotes a disposable account through the local Docker Postgres fixture.
 
 Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 

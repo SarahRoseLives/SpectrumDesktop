@@ -20,7 +20,7 @@ DEDECTIVE_SRC=/path/to/DeDECTive bash apps/dect-core/build_web.sh
 ```
 
 The generated `dect_core.mjs` and `dect_core.wasm` are copied to
-`apps/web/static/dect/` for the app.
+`apps/dect-app/` for publishing.
 
 ## License
 

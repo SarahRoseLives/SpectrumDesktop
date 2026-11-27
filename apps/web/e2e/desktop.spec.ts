@@ -36,11 +36,13 @@ async function signupAccount(page: Page): Promise<string> {
 test('boot splash reaches login and guest desktop', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.locator('main.boot')).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'ForgeDesktop' })).toBeVisible();
-	await expect(page.getByRole('heading', { name: /enter the forge/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'SpectrumDesktop' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible();
 	await page.getByRole('button', { name: /continue as guest/i }).click();
 	await expect(page.locator('.topbar')).toBeVisible();
 	await expect(page.locator('.window')).toHaveCount(3);
+	await expect(page.locator('.forge-name')).toHaveText('SPECTRUM');
+	await expect(page.locator('.status-icons')).toHaveCount(0);
 });
 
 test('guest entry starts a timed demo session', async ({ page }) => {
@@ -64,7 +66,7 @@ test('account signup, logout, and login', async ({ page }) => {
 
 	await page.locator('.user-button').click();
 	await page.getByRole('button', { name: /sign out/i }).click();
-	await expect(page.getByRole('heading', { name: /enter the forge/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible();
 
 	await page.locator('input[name="email"]').fill(email);
 	await page.locator('input[name="password"]').fill(password);
@@ -87,8 +89,8 @@ test('tiling and windowed mode restore the same windows', async ({ page }) => {
 
 test('dragging a titlebar swaps two tiled windows', async ({ page }) => {
 	await enterAsGuest(page);
-	const terminal = windowByTitle(page, 'Forge Console');
-	const welcome = windowByTitle(page, 'Welcome to ForgeDesktop');
+	const terminal = windowByTitle(page, 'Spectrum Console');
+	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
 	const start = await terminal.locator('.titlebar').boundingBox();
 	const target = await welcome.locator('.content').boundingBox();
 	expect(start).not.toBeNull();
@@ -106,7 +108,7 @@ test('dragging a titlebar swaps two tiled windows', async ({ page }) => {
 
 test('divider drag resizes the master tile', async ({ page }) => {
 	await enterAsGuest(page);
-	const welcome = windowByTitle(page, 'Welcome to ForgeDesktop');
+	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
 	const before = await welcome.boundingBox();
 	const divider = page.locator('.divider.horizontal').first();
 	const box = await divider.boundingBox();
@@ -127,8 +129,8 @@ test('divider drag resizes the master tile', async ({ page }) => {
 test('account workspaces and floating windows survive reload', async ({ page }) => {
 	await signupAccount(page);
 
-	const welcome = windowByTitle(page, 'Welcome to ForgeDesktop');
-	const consoleWindow = windowByTitle(page, 'Forge Console');
+	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
+	const consoleWindow = windowByTitle(page, 'Spectrum Console');
 	const settingsWindow = windowByTitle(page, 'Settings');
 
 	await consoleWindow.locator('.window-action.close').click();
@@ -163,7 +165,7 @@ test('account workspaces and floating windows survive reload', async ({ page }) 
 
 	await page.locator('nav.workspaces button').nth(0).click();
 	await expect(page.locator('.window')).toHaveCount(1);
-	const restoredWelcome = windowByTitle(page, 'Welcome to ForgeDesktop');
+	const restoredWelcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
 	await expect(restoredWelcome.locator('.title-mode')).toHaveText('FLOAT');
 	const restored = await restoredWelcome.boundingBox();
 	expect(restored).not.toBeNull();

@@ -32,7 +32,7 @@ Status values:
 | D-017 | Firefox support is new and must be feature-detected | Superseded by D-029 after measurement. Runtime capability detection remains mandatory. |
 | D-018 | Email/password auth now; email backend later | Unblocks development. Until email exists, password reset is admin-assisted and verification is deferred. Add the schema fields now. |
 | D-019 | 15-minute server-enforced guest demo | Short enough to limit abuse and bandwidth, long enough to demonstrate the desktop and SDR. One optional renewal; no persistence. |
-| D-020 | Design extends the `sarahsforge.dev` language | Reuse the palette, monospace labels, polybar/workspace motif, tiled panes, and forge identity. Not a Windows or macOS clone. |
+| D-020 | Design extends the `sarahsforge.dev` language | Superseded by D-043. Reuse the palette, monospace labels, polybar/workspace motif, and tiled panes, now through the SpectrumDesktop radio-spectrum identity. |
 | D-021 | Domain is deferred; origins are configurable | Develop locally without a domain. No hardcoded hostnames. App origin and API base come from environment configuration. |
 | D-022 | App JavaScript is treated as copyable | Paid functionality is gated by server-side entitlements. Do not rely on code secrecy. Signed URLs are a later option, not a v1 requirement. |
 | D-023 | Phase 7 app scope is deliberately deferred | Decide which ports/apps ship after Phase 5 and Phase 6. Avoid committing to CHIRP/gpredict/IridiumScope/InmarScope sequencing too early. |
@@ -53,6 +53,9 @@ Status values:
 | D-038 | HackRF uses an adapted MIT `hackrf.js` WebUSB diagnostic | The MIT USB protocol layer avoids linking GPL `libhackrf`. The trusted shell DeviceBroker now owns WebUSB. MIT copyright/license notices are retained. The first scope is board discovery and RX IQ testing; TX and sweep require separate validation. |
 | D-039 | DeviceBroker is the shell's exclusive hardware owner | Trusted built-in apps acquire broker leases instead of opening WebUSB directly. Web Locks prevent cross-tab ownership, and one lease per device prevents intra-tab collisions. The cross-origin IQ stream/capability bridge is the next layer for catalog apps. |
 | D-040 | DeDECTive is MIT clean-room and narrowband-first | The DECT implementation is Sarah's original clean-room work. gr-dect2 is a protocol reference only; no source is incorporated. The first browser app targets narrowband/hopping; full-band 18.432 MS/s is deferred until WASM threading/SIMD proves real-time. The full ImGui/SDL2 UI is the next port. |
+| D-041 | Built-in apps can be catalog-gated | Superseded by D-042 for DeDECTive. Built-ins can still be gated for other apps if needed. |
+| D-042 | DeDECTive is a dynamic app with DEV/LIVE releases | DeDECTive is published as `dedective` with an immutable bundle and receives HackRF IQ through the shell DeviceBroker. Admin-only releases are DEV; all-user releases are LIVE. Promoting LIVE retires the previous LIVE release to DEV. This allows code updates without a shell deploy or restart. |
+| D-043 | Public product brand is SpectrumDesktop | The shell UI, boot/login, wordmark, logo, favicon, wallpaper, copy, and user-facing app labels use SpectrumDesktop and a radio-spectrum identity: radio tower with spectrum waves, cyan/green/amber/magenta signal colors, and no fake tray icons. Supersedes D-020. The repository, Go module, `@forge/*` packages, `FORGE_*` environment variables, CLI names, deployment paths, and existing app IDs remain internal `forge` identifiers to avoid migrations; do not rename them without a separate decision. |
 
 ## Open decisions
 

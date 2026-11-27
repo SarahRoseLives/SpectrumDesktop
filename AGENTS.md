@@ -4,28 +4,28 @@ Read this file first at the start of every session. ForgeDesktop is planned acro
 
 ## Project summary
 
-ForgeDesktop is a premium, subscription-based, web desktop environment. Users log in, get a persistent desktop, and run browser-based radio and utility software including SDR tooling, IridiumScope, InmarScope, a CHIRP-like programmer, and a gpredict-like satellite tracker. It is not a Windows or macOS clone. The visual identity extends the existing `sarahsforge.dev` polybar/i3/forge aesthetic.
+ForgeDesktop (public brand SpectrumDesktop) is a premium, subscription-based, web desktop environment. Users log in, get a persistent desktop, and run browser-based radio and utility software including SDR tooling, IridiumScope, InmarScope, a CHIRP-like programmer, and a gpredict-like satellite tracker. It is not a Windows or macOS clone. The public visual identity is SpectrumDesktop: a radio-spectrum, polybar/i3-inspired desktop with a radio-tower mark. Internal repository, module, environment, CLI, and app-id names may retain `forge`.
 
 ## Locked decisions
 
-| Area | Decision |
-|---|---|
-| Backend | Go on Linux |
-| Frontend | SvelteKit + TypeScript |
-| Marketing rendering | SvelteKit SSR + Go API; Go owns business logic |
-| Dynamic content | Products, blog, and pages publishable without a deploy |
-| Desktop software | Runtime app catalog; publish/update/rollback without shell deploy or API restart |
-| Desktop model | Tiling by default, dynamic split tree with master-stack preset |
-| Windowed mode | Global toggle floats all windows; toggling back restores the tiling tree |
-| Workspaces | 1-9 virtual workspaces with independent layout trees |
-| SDR | WebUSB/WebSerial only; Firefox support must be verified and feature-detected |
-| SDR drivers | RTL-SDR uses the adapted Apache-2.0 WebUSB baseline; HackRF uses the adapted MIT baseline; legal review before launch |
-| Storage | Local disk only; VPS-provider backups |
-| Auth | Email/password now; email backend later |
-| Guest | 15-minute server-enforced demo |
-| Deployment | Single VPS, Docker Compose, Caddy |
-| Design | Extend the `sarahsforge.dev` visual language |
-| Domain | Deferred; develop locally with configurable origins |
+| Area                | Decision                                                                                                              |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Backend             | Go on Linux                                                                                                           |
+| Frontend            | SvelteKit + TypeScript                                                                                                |
+| Marketing rendering | SvelteKit SSR + Go API; Go owns business logic                                                                        |
+| Dynamic content     | Products, blog, and pages publishable without a deploy                                                                |
+| Desktop software    | Runtime app catalog; publish/update/rollback without shell deploy or API restart                                      |
+| Desktop model       | Tiling by default, dynamic split tree with master-stack preset                                                        |
+| Windowed mode       | Global toggle floats all windows; toggling back restores the tiling tree                                              |
+| Workspaces          | 1-9 virtual workspaces with independent layout trees                                                                  |
+| SDR                 | WebUSB/WebSerial only; Firefox support must be verified and feature-detected                                          |
+| SDR drivers         | RTL-SDR uses the adapted Apache-2.0 WebUSB baseline; HackRF uses the adapted MIT baseline; legal review before launch |
+| Storage             | Local disk only; VPS-provider backups                                                                                 |
+| Auth                | Email/password now; email backend later                                                                               |
+| Guest               | 15-minute server-enforced demo                                                                                        |
+| Deployment          | Single VPS, Docker Compose, Caddy                                                                                     |
+| Design              | Extend the `sarahsforge.dev` visual language                                                                          |
+| Domain              | Deferred; develop locally with configurable origins                                                                   |
 
 The rationale and consequences for each decision are in `docs/decisions.md`.
 
@@ -91,22 +91,22 @@ Rules:
 
 ## Documentation map
 
-| Document | Purpose |
-|---|---|
-| `docs/README.md` | Documentation index and start-here guide |
-| `docs/status.md` | Live state, current phase, next actions, blockers, session log |
-| `docs/roadmap.md` | Phase scope, task checklists, exit criteria |
-| `docs/decisions.md` | Locked decisions, open decisions, rationale, status |
-| `docs/product.md` | Vision, audience, trial model, product boundaries |
-| `docs/architecture.md` | System topology, components, data model, request flows |
-| `docs/desktop-shell.md` | Boot, login, window manager, workspaces, design system |
-| `docs/app-platform.md` | App bundles, catalog, hot publishing, content admin, sandbox |
-| `docs/sdr.md` | WebUSB/WebSerial, RTL driver, DSP, browser matrix |
-| `docs/security.md` | Threat model, headers, auth, isolation, guest abuse |
-| `docs/licensing.md` | GPL, contributor rights, clean-room process, notices |
-| `docs/operations.md` | Local dev, deployment, zero-downtime, backups, runbooks |
-| `docs/testing.md` | Test strategy, golden data, hardware tests, CI gates |
-| `docs/dect.md` | DeDECTive licensing, architecture, performance findings, next steps |
+| Document                | Purpose                                                             |
+| ----------------------- | ------------------------------------------------------------------- |
+| `docs/README.md`        | Documentation index and start-here guide                            |
+| `docs/status.md`        | Live state, current phase, next actions, blockers, session log      |
+| `docs/roadmap.md`       | Phase scope, task checklists, exit criteria                         |
+| `docs/decisions.md`     | Locked decisions, open decisions, rationale, status                 |
+| `docs/product.md`       | Vision, audience, trial model, product boundaries                   |
+| `docs/architecture.md`  | System topology, components, data model, request flows              |
+| `docs/desktop-shell.md` | Boot, login, window manager, workspaces, design system              |
+| `docs/app-platform.md`  | App bundles, catalog, hot publishing, content admin, sandbox        |
+| `docs/sdr.md`           | WebUSB/WebSerial, RTL driver, DSP, browser matrix                   |
+| `docs/security.md`      | Threat model, headers, auth, isolation, guest abuse                 |
+| `docs/licensing.md`     | GPL, contributor rights, clean-room process, notices                |
+| `docs/operations.md`    | Local dev, deployment, zero-downtime, backups, runbooks             |
+| `docs/testing.md`       | Test strategy, golden data, hardware tests, CI gates                |
+| `docs/dect.md`          | DeDECTive licensing, architecture, performance findings, next steps |
 
 ## Architecture guardrails
 
@@ -201,4 +201,4 @@ A task is done when:
 
 ## Current state
 
-ForgeDesktop is in Phase 0 (`in progress`) with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. The local stack uses Postgres-backed accounts, Argon2id passwords, opaque session cookies, 15-minute guest sessions, a real Forge Console, an admin app, account-scoped desktop layout persistence, blue/green deployment scripts, a hot-publishing app catalog, real RTL-SDR/HackRF WebUSB diagnostics, a shell DeviceBroker, and an admin-only MIT DeDECTive narrowband probe. New apps publish admin-only by default, then promote to all users. The fake SDR, files, and terminal apps have been removed. Phase 0 iframe, content, and restore spikes are still open. See `docs/status.md` for the exact next actions.
+ForgeDesktop is in Phase 0 (`in progress`) with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. The local stack uses Postgres-backed accounts, Argon2id passwords, opaque session cookies, 15-minute guest sessions, a real Spectrum Console, an admin app, account-scoped desktop layout persistence, blue/green deployment scripts, a hot-publishing app catalog, real RTL-SDR/HackRF WebUSB diagnostics, a shell DeviceBroker with a dynamic-app MessagePort IQ bridge, and a live MIT DeDECTive dynamic catalog app. The visible brand is SpectrumDesktop; internal `forge` identifiers remain. New apps publish admin-only by default, then promote to all users. The fake SDR, files, and terminal apps have been removed. Phase 0 iframe, content, and restore spikes are still open. See `docs/status.md` for the exact next actions.

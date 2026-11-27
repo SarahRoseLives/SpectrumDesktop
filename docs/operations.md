@@ -1,4 +1,4 @@
-# ForgeDesktop Operations
+# SpectrumDesktop Operations
 
 ## Local development
 

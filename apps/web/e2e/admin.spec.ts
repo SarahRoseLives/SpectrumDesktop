@@ -39,7 +39,7 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 
 		await page.locator('.user-button').click();
 		await page.getByRole('button', { name: /sign out/i }).click();
-		await expect(page.getByRole('heading', { name: /enter the forge/i })).toBeVisible();
+		await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible();
 		await login(page, email, password);
 
 		const admin = page
@@ -62,23 +62,21 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 		await expect(page.locator('.update-toast')).toHaveCount(0);
 
 		await expect(admin.getByText('[ app catalog ]')).toBeVisible();
-		await expect(admin.getByText('Forge Notes')).toBeVisible();
-		await admin
-			.getByRole('button', { name: /publish to all/i })
-			.first()
-			.click();
+		await expect(admin.getByText('Spectrum Notes')).toBeVisible();
+		const notesRow = admin.locator('.app-row').filter({ hasText: 'Spectrum Notes' });
+		await notesRow.getByRole('button', { name: /publish live/i }).click();
 		await expect(admin.getByText(/is live for all users/)).toBeVisible();
 
 		await page.locator('.forge-button').click();
-		const notesTile = page.locator('.app-tile', { hasText: 'Forge Notes' });
+		const notesTile = page.locator('.app-tile', { hasText: 'Spectrum Notes' });
 		await expect(notesTile).toBeVisible();
 		await notesTile.click();
 		const notesWindow = page
 			.locator('.window')
-			.filter({ has: page.locator('.title', { hasText: 'Forge Notes' }) });
+			.filter({ has: page.locator('.title', { hasText: 'Spectrum Notes' }) });
 		await expect(notesWindow).toBeVisible();
 		const notesFrame = page.frameLocator('.window iframe');
-		await expect(notesFrame.getByRole('heading', { name: 'Forge Notes' })).toBeVisible();
+		await expect(notesFrame.getByRole('heading', { name: 'Spectrum Notes' })).toBeVisible();
 		await expect(notesFrame.locator('#session')).toContainText('E2E Admin');
 		await notesFrame.locator('#note').fill('catalog test note');
 		await notesFrame.locator('#save').click();

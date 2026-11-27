@@ -1,10 +1,10 @@
-# ForgeDesktop DeDECTive
+# SpectrumDesktop DeDECTive
 
 ## Status
 
 DeDECTive is the first DECT integration. It is MIT clean-room software.
 
-Current implementation is a **narrowband DECT probe** inside ForgeDesktop:
+Current implementation is a **dynamic catalog app** with a narrowband DECT probe:
 
 - US/EU DECT channel selection
 - HackRF RX at 4.608 MS/s through DeviceBroker (LNA 32 / VGA 20 and native-style baseband filter selection)
@@ -12,7 +12,7 @@ Current implementation is a **narrowband DECT probe** inside ForgeDesktop:
 - packet/part/voice counters
 - G.721 RFP/PP mixed PCM output through a continuous 8 kHz WebAudio ring buffer with 200 ms jitter prebuffer and adjustable gain
 - audio state and automatic audio start on capture
-- admin-only while the full app and legal review are finished
+- dev/live catalog releases; live at 100% after promotion
 
 The full DeDECTive ImGui/SDL2 UI is not ported yet. The existing DeDECTive
 GUI remains the reference for the next step.
@@ -29,25 +29,27 @@ incorporated.
 - License text: `apps/web/static/third-party/DeDECTive-MIT.txt`
 - Notices: `THIRD_PARTY_NOTICES.md`
 
-The compiled core is in `apps/web/static/dect/`. Rebuild it with:
+The compiled core and app bundle are in `apps/dect-app/`. Rebuild it with:
 
 ```sh
 DEDECTIVE_SRC=/path/to/DeDECTive bash apps/dect-core/build_web.sh
 ```
 
-The app is admin-only while it remains a narrowband probe; that is a product
-rollout decision, not a licensing restriction.
+The narrowband probe is published as a dynamic catalog app and is live to all
+users. Develop updates as a DEV release, test in the admin account, then promote
+to LIVE from Admin → App Catalog. This is a product rollout choice, not a
+licensing restriction.
 
 ## Audio troubleshooting
 
 - Voice parts only exist during a call; idle handsets send packets/beacons but no voice.
 - Encrypted DECT calls can show voice frames but no intelligible audio. Disable
   encryption on the test handsets for lab decoding.
-- Use `[ test audio ]` to verify the browser output path. A silent test tone is a
-  browser/OS audio problem, not a DECT decode problem.
+- Audio starts when capture starts. If the browser reports `audio: suspended`,
+  interact with the page or click Start again to resume the AudioContext.
 - DECT G.721 PCM can be low-amplitude; the web app mixes RFP/PP and applies an
-  32× WebAudio gain. The log reports the first PCM peak.
-- The app reports `audio: running/suspended`; use `[ enable audio ]` if suspended.
+  adjustable WebAudio gain, default 8× (`1–32×`). The log reports the first PCM
+  peak.
 
 ## Technical findings
 
@@ -68,18 +70,18 @@ Measured 2026-11-26 against a HackRF One and two live DECT test phones.
 DeviceBroker -> HackRF WebUSB lease (16 ordered concurrent bulk-IN transfers) -> 4.608 MS/s IQ
              -> DeDECTive WASM narrowband core
              -> packet/part/voice counters + 8 kHz PCM
-             -> ForgeDesktop DECT probe / WebAudio
+             -> SpectrumDesktop DECT probe / WebAudio
 ```
 
-The probe is currently a trusted built-in app and admin-only. The final
-DeDECTive app should move to the catalog on the app origin. That requires the
-cross-origin DeviceBroker IQ stream/capability bridge.
+The app is at `apps/dect-app/`, published as the dynamic catalog app `dedective`.
+The shell DeviceBroker streams HackRF IQ to the app iframe over a MessagePort
+using the `sdr.hackrf` capability. The current release is live to all users;
+future versions publish as DEV first, then promote to LIVE from Admin → App
+Catalog.
 
 ## Next
 
 1. Port the existing DeDECTive ImGui/SDL2 UI to Emscripten/WebGL2.
-2. Add the cross-origin DeviceBroker IQ stream for the catalog app.
-3. Wire RFP/PP audio mixing to WebAudio.
-4. Add call following and live channel hopping.
-5. Publish source and move the app out of the admin-only built-in probe.
-6. Optimize full-band scanning with WASM threads/SIMD, or keep it deferred.
+2. Validate the dynamic DeviceBroker bridge and voice/audio with an attached SDR.
+3. Add call following and live channel hopping.
+4. Optimize full-band scanning with WASM threads/SIMD, or keep it deferred.

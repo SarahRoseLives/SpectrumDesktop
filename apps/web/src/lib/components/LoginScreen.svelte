@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import type { AuthInput, AuthMode } from '../api';
 	import Icon from './Icon.svelte';
-	import ForgeEmblem from './ForgeEmblem.svelte';
+	import SpectrumEmblem from './SpectrumEmblem.svelte';
 
 	interface Props {
 		apiOnline: boolean;
@@ -80,7 +80,7 @@
 
 	<header class="login-top mono">
 		<div class="prompt">
-			<span>sarah@forge</span><span class="dim">:~</span><span class="caret">_</span>
+			<span>sarah@spectrum</span><span class="dim">:~</span><span class="caret">_</span>
 		</div>
 		<div class="system-state">
 			<span class:online={apiOnline} class="state-dot"></span>
@@ -92,9 +92,9 @@
 
 	<section class="login-body">
 		<div class="hero">
-			<div class="hero-emblem"><ForgeEmblem size={112} /></div>
-			<p class="eyebrow mono">[ the workshop, booted ]</p>
-			<h1><span class="word-forge">Forge</span><span class="word-desktop">Desktop</span></h1>
+			<div class="hero-emblem"><SpectrumEmblem size={112} /></div>
+			<p class="eyebrow mono">[ the spectrum, booted ]</p>
+			<h1><span class="word-spectrum">Spectrum</span><span class="word-desktop">Desktop</span></h1>
 			<p class="hero-copy">
 				A browser-native desktop for radio, satellites, and the tools that decode them. Persistent
 				workspaces. Real hardware. No install.
@@ -132,7 +132,7 @@
 			</div>
 
 			<div class="boot-note mono">
-				<span class="ok">[ ok ]</span> forge-kernel linked
+				<span class="ok">[ ok ]</span> spectrum-kernel linked
 				<span class="ok">[ ok ]</span> device broker ready
 			</div>
 		</div>
@@ -146,10 +146,12 @@
 			<form class="auth-card" onsubmit={handleSubmit}>
 				<div class="auth-heading">
 					<p class="mono dim">[{authMode === 'login' ? ' sign in ' : ' create account '}]</p>
-					<h2>{authMode === 'login' ? 'Enter the forge' : 'Create your forge account'}</h2>
+					<h2>
+						{authMode === 'login' ? 'Enter the spectrum' : 'Create your SpectrumDesktop account'}
+					</h2>
 					<p class="auth-sub">
 						{authMode === 'login'
-							? 'Use your ForgeDesktop account. Email verification and password reset arrive in Phase 8.'
+							? 'Use your SpectrumDesktop account. Email verification and password reset arrive in Phase 8.'
 							: 'Accounts are stored in Postgres. Email verification and password reset arrive in Phase 8.'}
 					</p>
 				</div>
@@ -175,7 +177,7 @@
 						type="email"
 						name="email"
 						autocomplete="username"
-						placeholder="you@forge.local"
+						placeholder="you@spectrum.local"
 						spellcheck="false"
 					/>
 				</label>
@@ -201,7 +203,7 @@
 						{authMode === 'login' ? 'mounting workspace' : 'creating account'}
 					{:else}
 						<span class="button-bracket">[</span>
-						{authMode === 'login' ? 'enter forge' : 'create account'}
+						{authMode === 'login' ? 'enter spectrum' : 'create account'}
 						<span class="button-bracket">]</span>
 					{/if}
 				</button>
@@ -232,14 +234,14 @@
 
 			<div class="pane-foot mono">
 				<span class="dot"></span>
-				<span>{apiOnline ? 'forge-api: connected' : 'forge-api: unreachable'}</span>
+				<span>{apiOnline ? 'spectrum-api: connected' : 'spectrum-api: unreachable'}</span>
 				<span class="dim">/ auth: postgres</span>
 			</div>
 		</div>
 	</section>
 
 	<footer class="login-foot mono">
-		<span>(c) 2026 sarah's forge</span>
+		<span>(c) 2026 SpectrumDesktop</span>
 		<span class="foot-right">
 			<a class="sys-link" href={resolve('/capabilities')} target="_blank" rel="noopener">
 				[ capability probe ]
@@ -257,9 +259,9 @@
 		grid-template-rows: auto 1fr auto;
 		padding: 0 clamp(18px, 4vw, 56px) 18px;
 		background:
-			radial-gradient(circle at 20% 35%, rgba(236, 72, 153, 0.1), transparent 30%),
-			radial-gradient(circle at 78% 70%, rgba(6, 182, 212, 0.07), transparent 34%),
-			linear-gradient(145deg, #0b0d11, var(--forge-bg) 46%, #0c0f14);
+			radial-gradient(circle at 20% 35%, rgba(34, 211, 238, 0.1), transparent 31%),
+			radial-gradient(circle at 78% 70%, rgba(52, 211, 153, 0.07), transparent 35%),
+			linear-gradient(145deg, #060c11, var(--forge-bg) 46%, #071018);
 		overflow: auto;
 	}
 
@@ -287,7 +289,7 @@
 		height: 220px;
 		left: 8%;
 		top: 20%;
-		background: rgba(236, 72, 153, 0.1);
+		background: rgba(34, 211, 238, 0.09);
 	}
 
 	.ember-b {
@@ -295,7 +297,7 @@
 		height: 260px;
 		right: 8%;
 		bottom: 12%;
-		background: rgba(6, 182, 212, 0.07);
+		background: rgba(52, 211, 153, 0.06);
 		animation-delay: -2s;
 	}
 
@@ -321,7 +323,7 @@
 	}
 
 	.caret {
-		color: var(--forge-pink);
+		color: var(--forge-cyan);
 		animation: forge-pulse 1.3s steps(2, start) infinite;
 	}
 
@@ -385,22 +387,23 @@
 		font-weight: 800;
 	}
 
-	.word-forge {
+	.word-spectrum {
 		color: var(--forge-white);
-		text-shadow: 0 0 34px rgba(139, 92, 246, 0.12);
+		text-shadow: 0 0 34px rgba(34, 211, 238, 0.16);
 	}
 
 	.word-desktop {
 		background: linear-gradient(
 			110deg,
-			#f472b6 0%,
-			var(--forge-pink) 45%,
-			var(--forge-violet) 100%
+			#67e8f9 0%,
+			var(--forge-cyan) 35%,
+			var(--forge-green) 76%,
+			var(--forge-amber) 100%
 		);
 		-webkit-background-clip: text;
 		background-clip: text;
 		color: transparent;
-		filter: drop-shadow(0 0 16px rgba(236, 72, 153, 0.22));
+		filter: drop-shadow(0 0 16px rgba(34, 211, 238, 0.22));
 	}
 
 	.hero-copy {
@@ -544,7 +547,7 @@
 	}
 
 	.field input:focus {
-		border-color: var(--forge-pink);
+		border-color: var(--forge-cyan);
 	}
 
 	.primary-button,
@@ -554,9 +557,9 @@
 		justify-content: center;
 		gap: 8px;
 		min-height: 42px;
-		border: 1px solid var(--forge-pink);
-		background: var(--forge-pink);
-		color: #120b10;
+		border: 1px solid var(--forge-cyan);
+		background: var(--forge-cyan);
+		color: #041014;
 		font-family: var(--forge-font-mono);
 		font-size: 12px;
 		font-weight: 700;
@@ -569,8 +572,8 @@
 	}
 
 	.primary-button:hover:not(:disabled) {
-		background: #f472b6;
-		border-color: #f472b6;
+		background: #67e8f9;
+		border-color: #67e8f9;
 	}
 
 	.primary-button:disabled,

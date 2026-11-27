@@ -42,7 +42,9 @@
 	});
 
 	let visibleApps = $derived(
-		store.allApps.filter((app) => !app.adminOnly || session.user.role === 'admin')
+		store.allApps.filter(
+			(app) => !app.adminOnly || session.user.role === 'admin' || store.hasCatalogApp(app.id)
+		)
 	);
 
 	let layoutLabel = $derived(
@@ -124,8 +126,8 @@
 			aria-expanded={launcherOpen}
 			aria-haspopup="menu"
 		>
-			<span class="forge-icon"><Icon name="hammer" size={14} /></span>
-			<span class="forge-name">FORGE</span>
+			<span class="forge-icon"><Icon name="wave" size={14} /></span>
+			<span class="forge-name">SPECTRUM</span>
 			<Icon name="chevron" size={12} />
 		</button>
 
@@ -174,16 +176,6 @@
 		{#if session.mode === 'guest'}
 			<span class="guest-clock" title="Guest session remaining">{guestTimer}</span>
 		{/if}
-
-		<div class="status-icons">
-			<span
-				class:online={apiOnline}
-				class="status-dot"
-				title={apiOnline ? 'API online' : 'API offline'}
-			></span>
-			<Icon name="wifi" size={13} label="Network" />
-			<Icon name="volume" size={13} label="Volume" />
-		</div>
 
 		<button
 			class="icon-button"
@@ -288,7 +280,7 @@
 				<span class="notify-mark pink"></span>
 				<div>
 					<strong>System update ready</strong>
-					<p>Release {releaseVersion} is available. Restart ForgeDesktop to load it.</p>
+					<p>Release {releaseVersion} is available. Restart SpectrumDesktop to load it.</p>
 				</div>
 			</div>
 			<button class="restart-button mono" onclick={onRestart}>[ restart now ]</button>
@@ -384,8 +376,8 @@
 		place-items: center;
 		width: 19px;
 		height: 19px;
-		border: 1px solid rgba(236, 72, 153, 0.35);
-		color: var(--forge-pink);
+		border: 1px solid rgba(34, 211, 238, 0.35);
+		color: var(--forge-cyan);
 	}
 
 	.forge-name {
@@ -416,8 +408,8 @@
 	}
 
 	.workspace.active {
-		background: var(--forge-pink);
-		color: #120b10;
+		background: var(--forge-cyan);
+		color: #041014;
 		font-weight: 700;
 	}
 
@@ -433,29 +425,29 @@
 	}
 
 	.workspace.active .window-dot {
-		background: #120b10;
+		background: #041014;
 	}
 
 	.mode-toggle {
 		height: 22px;
 		padding: 0 8px;
-		color: var(--forge-pink);
+		color: var(--forge-cyan);
 		font-size: 10px;
 		letter-spacing: 0.08em;
 	}
 
 	.mode-toggle:hover {
-		background: rgba(236, 72, 153, 0.1);
-		border-color: rgba(236, 72, 153, 0.35);
+		background: rgba(34, 211, 238, 0.1);
+		border-color: rgba(34, 211, 238, 0.35);
 	}
 
 	.mode-toggle.windowed {
-		color: var(--forge-cyan);
+		color: var(--forge-green);
 	}
 
 	.mode-toggle.windowed:hover {
-		background: rgba(6, 182, 212, 0.1);
-		border-color: rgba(6, 182, 212, 0.35);
+		background: rgba(52, 211, 153, 0.1);
+		border-color: rgba(52, 211, 153, 0.35);
 	}
 
 	.bracket {
@@ -467,26 +459,6 @@
 		border: 1px solid rgba(245, 158, 11, 0.4);
 		color: var(--forge-amber);
 		font-size: 10px;
-	}
-
-	.status-icons {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 0 6px;
-		color: var(--forge-text-dim);
-	}
-
-	.status-dot {
-		width: 6px;
-		height: 6px;
-		background: var(--forge-amber);
-		box-shadow: 0 0 8px rgba(245, 158, 11, 0.45);
-	}
-
-	.status-dot.online {
-		background: var(--forge-green);
-		box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
 	}
 
 	.icon-button {
@@ -812,10 +784,6 @@
 		}
 
 		.user-name {
-			display: none;
-		}
-
-		.status-icons {
 			display: none;
 		}
 

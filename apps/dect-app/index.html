@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>DeDECTive</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="dect">
+			<header>
+				<div>
+					<p class="eyebrow mono">[ dedective ]</p>
+					<h1>Narrowband DECT probe</h1>
+					<p class="sub">G.721 DECT decoder over the ForgeDesktop DeviceBroker.</p>
+				</div>
+				<span id="status" class="state mono">[idle]</span>
+			</header>
+
+			<div class="toolbar mono">
+				<button id="start" class="action primary" disabled>start capture</button>
+				<button id="stop" class="action" disabled>stop</button>
+				<label class="check"><input id="auto" type="checkbox" checked /> auto scan</label>
+			</div>
+
+			<div class="controls mono">
+				<label>
+					band
+					<select id="band">
+						<option value="US">US 1920</option>
+						<option value="EU">EU 1880</option>
+					</select>
+				</label>
+				<label>
+					channel
+					<select id="channel"></select>
+				</label>
+				<label class="gain">
+					gain
+					<input id="gain" type="range" min="1" max="32" step="1" value="8" />
+					<span id="gain-label">8×</span>
+				</label>
+				<span id="hint" class="hint">4.608 MS/s · narrowband core</span>
+			</div>
+
+			<div id="notice" class="notice mono">
+				Make a call between the handsets. Voice only appears during an active call.
+			</div>
+			<div id="error" class="notice bad mono" role="alert" hidden></div>
+
+			<section class="stats">
+				<div><span>packets</span><strong id="packets">0</strong></div>
+				<div><span>parts</span><strong id="parts">0</strong></div>
+				<div><span>voice parts</span><strong id="voice">0</strong></div>
+				<div><span>voice frames</span><strong id="frames">0</strong></div>
+				<div><span>pcm samples</span><strong id="pcm">0</strong></div>
+				<div><span>audio</span><strong id="audio">off</strong></div>
+			</section>
+
+			<div class="log-head mono"><span>[ decoder log ]</span><span id="log-count">0 lines</span></div>
+			<div id="log" class="log mono"></div>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

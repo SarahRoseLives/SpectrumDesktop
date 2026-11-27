@@ -1,4 +1,4 @@
-# ForgeDesktop Licensing and Provenance
+# SpectrumDesktop Licensing and Provenance
 
 This document records licensing constraints and clean-room provenance. It is not legal advice; obtain counsel before launch.
 

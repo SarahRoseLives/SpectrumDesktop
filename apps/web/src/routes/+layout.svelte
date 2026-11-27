@@ -8,12 +8,12 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<meta name="theme-color" content="#0f1115" />
+	<meta name="theme-color" content="#070b10" />
 	<meta
 		name="description"
-		content="ForgeDesktop is a browser-native desktop for radio, satellites, and the tools that decode them."
+		content="SpectrumDesktop is a browser-native desktop for radio, satellites, and the tools that decode them."
 	/>
-	<title>ForgeDesktop</title>
+	<title>SpectrumDesktop</title>
 </svelte:head>
 
 {@render children()}

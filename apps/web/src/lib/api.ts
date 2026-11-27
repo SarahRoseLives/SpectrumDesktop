@@ -226,6 +226,7 @@ export interface CatalogApp {
 	version: string;
 	entry: string;
 	assetBase: string;
+	capabilities: string[];
 	visibility: 'admin' | 'all';
 	rolloutPercent: number;
 	window: CatalogWindowHints;

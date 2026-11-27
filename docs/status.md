@@ -1,38 +1,39 @@
-# ForgeDesktop Status
+# SpectrumDesktop Status
 
 Last updated: 2026-11-26
 
 ## Current phase
 
-| Field | Value |
-|---|---|
-| Phase | 0 - Spikes and decisions (`in progress`) |
-| Early scaffold | Phase 1 foundation (`in progress`) |
-| Auth milestone | Phase 2 Postgres-backed accounts and guest sessions (`in progress`) |
-| App milestone | Phase 5 app catalog and hot publishing (`in progress`) |
-| Layout milestone | Phase 3b account layout persistence (`in progress`) |
-| SDR milestone | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`) |
-| DECT milestone | Phase 7 DeDECTive narrowband probe (`in progress`) |
-| Implementation | Local stack plus blue/green deploy, release notices, hot app catalog, layouts, hardware tests, and a narrowband DECT probe |
-| Local URL | http://127.0.0.1:5173 |
-| API URL | http://127.0.0.1:8080 |
-| Database | Postgres at 127.0.0.1:5432 |
+| Field            | Value                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Phase            | 0 - Spikes and decisions (`in progress`)                                                                                   |
+| Early scaffold   | Phase 1 foundation (`in progress`)                                                                                         |
+| Auth milestone   | Phase 2 Postgres-backed accounts and guest sessions (`in progress`)                                                        |
+| App milestone    | Phase 5 app catalog and hot publishing (`in progress`)                                                                     |
+| Layout milestone | Phase 3b account layout persistence (`in progress`)                                                                        |
+| SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                                                              |
+| DECT milestone   | Phase 7 DeDECTive dynamic catalog app (`in progress`)                                                                      |
+| Implementation   | Local stack plus blue/green deploy, release notices, hot app catalog, layouts, hardware tests, and a live dynamic DECT app |
+| Local URL        | http://127.0.0.1:5173                                                                                                      |
+| API URL          | http://127.0.0.1:8080                                                                                                      |
+| Database         | Postgres at 127.0.0.1:5432                                                                                                 |
 
 ## Compact snapshot
 
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
+- No SDR is connected right now; RTL/HackRF/DECT hardware tests are skipped until a device is attached.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is `admin`; do not delete it.
-- The desktop ships Welcome, Forge Console, Admin, Settings, RTL Test, HackRF Test, and an admin-only DeDECTive probe. Files is intentionally absent.
+- The desktop ships Welcome, Spectrum Console, Admin, Settings, RTL Test, and HackRF Test. DeDECTive is a dynamic catalog app, currently live to all users.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
-- `Forge Notes` is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
-- The Admin app can promote Forge Notes to all users, restrict it, disable releases, and kill the app.
+- `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
+- The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
-- Release marker `dect-mit-quality` is published. The shell shows a restart notification; it does not reload automatically. The user must click restart.
+- Release marker `spectrum-reskin` is published. DeDECTive 1.0.0 is a dynamic catalog app live at 100%; future DEV releases can be promoted without a shell deploy.
 - Blue/green deploy and rollback scripts exist and validate as configuration; they still need a bridge-capable VPS run.
-- Playwright is 9 headless tests plus 3 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: validate DeDECTive voice/audio on the test phones, then port the existing ImGui/SDL2 UI.
+- Playwright is 10 headless tests plus 3 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
+- Immediate next step: port the existing DeDECTive ImGui/SDL2 UI; validate voice/audio and the dynamic bridge when an SDR is connected again.
 
 ## What was completed
 
@@ -127,10 +128,10 @@ Last updated: 2026-11-26
 - Added `scripts/dev.sh` startup that brings up Postgres, the API, and the web tier together.
 - Verified:
   - `pnpm check`, `pnpm lint`, `pnpm build`
-  - `pnpm test:e2e` - 9 passed, RTL hardware test skipped by default
+  - `pnpm test:e2e` - 10 passed, 3 hardware tests skipped by default
   - `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed` - 1/1 passing with the connected Blog V4
   - `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` - 1/1 passing with the connected HackRF One
-  - `FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed` - 1/1 live DECT packet decode
+  - `FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed` - previously passed on built-in probe; dynamic bridge not yet hardware-validated
   - `go test ./services/api/...` with `TEST_DATABASE_URL` - including auth, admin, catalog, and desktop-layout integration tests
   - `go vet ./services/api/...`
   - Docker image builds and Compose config validation
@@ -144,10 +145,10 @@ Last updated: 2026-11-26
 - The blue/green Compose stack has not been run end-to-end in this environment because Docker bridge networking is unavailable. Images build, Compose config validates, the Caddyfile validates, and the scripts pass syntax checks; validate deploy and rollback on the VPS or a bridge-capable host.
 - Rate limiting is in-memory and per-process. Move it to Postgres or Redis before running multiple API instances.
 - Account-scoped files and general settings sync are still Phase 4 work. Desktop layout persistence is implemented.
-- DeviceBroker core is implemented for trusted shell apps. The cross-origin IQ stream and capability bridge for dynamic apps are not built.
-- RTL, HackRF, and DeDECTive are validated on one device/hardware setup each. More variants, disconnect handling, and long runs remain.
-- The DeDECTive app is still an admin-only built-in probe; the full catalog app and UI port are pending.
-- DeviceBroker owns WebUSB for trusted built-in apps. Dynamic/third-party apps still need the cross-origin stream/capability bridge before hardware access.
+- DeviceBroker core is implemented for trusted shell apps, and the dynamic-app MessagePort IQ bridge is built. Dynamic DeDECTive hardware streaming still needs validation.
+- RTL Test and HackRF Test are validated on one device each; the DeDECTive narrowband core was validated on one test setup. The dynamic bridge is not yet hardware-validated. More variants, disconnect handling, and long runs remain.
+- DeDECTive is a dynamic catalog app with a DEV/LIVE release flow. The current app is a narrowband probe; full ImGui/SDL2 UI parity remains pending.
+- DeviceBroker owns WebUSB for trusted built-in apps. Trusted dynamic apps request IQ through the MessagePort bridge; third-party/capability RPC grants remain pending.
 - VFS and Files are not built; the fake Files app was removed.
 - Marketing product/blog/page content admin is not built. App catalog publishing is live.
 - Local disk layout, CI, staging, and backup restore drills are still pending. Blue/green deploy and rollback scripts exist but need VPS validation.
@@ -158,9 +159,9 @@ Last updated: 2026-11-26
 
 1. Validate DeDECTive live voice/audio with the two test phones.
 2. Port the existing DeDECTive ImGui/SDL2 UI to WASM.
-3. Add the cross-origin DeviceBroker IQ stream/capability bridge.
+3. Validate the dynamic DeviceBroker IQ bridge with an attached SDR.
 4. Build the minimal VFS and Files app.
-5. Test Forge Notes in Sarah's admin session, then use the Admin app to promote it to all users.
+5. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
 6. Run `pnpm deploy`, `pnpm deploy:status`, and `pnpm deploy:rollback` on the VPS or a bridge-capable host to validate the full switch, drain, rollback, cookies, and COOP/COEP end to end.
 7. Add plans, entitlements, email verification/reset, and a mail interface.
 8. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
@@ -170,25 +171,26 @@ Last updated: 2026-11-26
 12. Build the real VFS/Files implementation and general settings sync.
 13. Add CI, staging, and the backup restore drill.
 14. Add visual regression, keyboard, hotplug, and more hardware variants.
-15. Move the DeDECTive app to the catalog and publish its MIT source/build notes.
-16. Optimize full-band DECT scanning with WASM threads/SIMD.
+15. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
+16. Port the full DeDECTive ImGui/SDL2 UI.
+17. Optimize full-band DECT scanning with WASM threads/SIMD.
 
 ## Blockers and risks
 
-| Item | Type | Notes |
-|---|---|---|
-| Docker bridge networking here | Environment | Local containers cannot get bridge endpoints. Use host-network DB for dev; validate Compose on the VPS. |
-| Email flows | Deferred | No verification, reset, or email provider yet. |
-| In-memory rate limits | Constraint | Per-process only; not suitable for blue/green or multiple instances. |
-| Firefox WebUSB | Confirmed gap | Firefox `160.0.1` lacks WebUSB; Chromium/Edge is the SDR target per D-029. |
-| WebGPU | Risk | Headless Chromium returned no adapter; confirm in a normal browser session. |
-| Hardware coverage | Risk | First passes are one Blog V4 / R828D, one HackRF One, and one DECT test setup. More variants, disconnect handling, and long runs are unverified. |
-| DeDECTive rollout | Risk | The probe is admin-only; full UI and live voice/audio quality validation remain. |
-| DeviceBroker bridge | Risk | Trusted shell apps use broker leases; dynamic apps still need the cross-origin stream/capability layer. |
-| DeDECTive wideband | Risk | 18.432 MS/s is ~5× slower than real time in single-thread WASM; narrowband/hopping is the first target. |
-| No domain yet | Constraint | Local origins only; Caddy production TLS waits for the domain. |
-| Provider backups | Risk | Restore drill still needs to be documented and tested. |
-| Password reset | Risk | Self-service password change exists; email-based reset is still pending. |
+| Item                          | Type          | Notes                                                                                                                                            |
+| ----------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Docker bridge networking here | Environment   | Local containers cannot get bridge endpoints. Use host-network DB for dev; validate Compose on the VPS.                                          |
+| Email flows                   | Deferred      | No verification, reset, or email provider yet.                                                                                                   |
+| In-memory rate limits         | Constraint    | Per-process only; not suitable for blue/green or multiple instances.                                                                             |
+| Firefox WebUSB                | Confirmed gap | Firefox `160.0.1` lacks WebUSB; Chromium/Edge is the SDR target per D-029.                                                                       |
+| WebGPU                        | Risk          | Headless Chromium returned no adapter; confirm in a normal browser session.                                                                      |
+| Hardware coverage             | Risk          | First passes are one Blog V4 / R828D, one HackRF One, and one DECT test setup. More variants, disconnect handling, and long runs are unverified. |
+| DeDECTive rollout             | Risk          | The narrowband probe is live to all users; full UI and dynamic-bridge voice/audio validation remain.                                             |
+| DeviceBroker bridge           | Risk          | The dynamic MessagePort IQ bridge is built but has not been hardware-validated against DeDECTive.                                                |
+| DeDECTive wideband            | Risk          | 18.432 MS/s is ~5× slower than real time in single-thread WASM; narrowband/hopping is the first target.                                          |
+| No domain yet                 | Constraint    | Local origins only; Caddy production TLS waits for the domain.                                                                                   |
+| Provider backups              | Risk          | Restore drill still needs to be documented and tested.                                                                                           |
+| Password reset                | Risk          | Self-service password change exists; email-based reset is still pending.                                                                         |
 
 ## Open decisions
 
@@ -213,14 +215,14 @@ FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed
 FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
-go run ./services/api/cmd/forge-admin release dect-mit-quality
+go run ./services/api/cmd/forge-admin release spectrum-reskin
 FORGE_APPS_DIR=./data/apps go run ./services/api/cmd/forge-app publish examples/forge-notes --visibility admin --rollout 0
 docker compose -f deploy/compose.yml --profile blue config
 docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh
 ```
 
-Results: all checks and tests pass; Playwright is 9 headless tests plus three hardware-gated tests (RTL, HackRF, and DeDECTive); the Go auth/admin/catalog/desktop-layout integration tests pass against Postgres; both Docker images rebuild successfully. Deploy scripts, Compose profiles, and the generated Caddyfile validate locally; the full switch/rollback still needs a bridge-capable host.
+Results: all checks and tests pass; Playwright is 10 headless tests plus three hardware-gated tests (RTL, HackRF, and DeDECTive); the Go auth/admin/catalog/desktop-layout integration tests pass against Postgres; both Docker images rebuild successfully. Deploy scripts, Compose profiles, and the generated Caddyfile validate locally; the full switch/rollback still needs a bridge-capable host.
 
 Local processes used during this session:
 
@@ -231,6 +233,14 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-26 - SpectrumDesktop rebrand
+
+- Renamed the visible product to SpectrumDesktop across boot, login, desktop, Spectrum Console, Welcome, capabilities, metadata, and sample app labels.
+- Replaced the anvil/hammer emblem with a radio-tower mark and spectrum-wave system; updated the favicon and boot decorative motifs.
+- Removed the operator prompt from the boot logo.
+- Removed nonfunctional WiFi, volume, and API-dot icons from the top taskbar; notifications, clock, and account controls remain.
+- Internal `forge` identifiers, package names, environment variables, CLI names, and app IDs are intentionally retained per D-043.
 
 ### 2026-11-25 - Planning and documentation
 
@@ -360,8 +370,26 @@ Web       http://127.0.0.1:5173
 - Final local release marker set to `dect-mit-quality`.
 - DeDECTive is MIT clean-room; gr-dect2 is a protocol reference only.
 
+### 2026-11-26 - DeDECTive dynamic catalog app
+
+- Published DeDECTive as the dynamic catalog app `dedective`, live at 100%.
+- Moved the app bundle to `apps/dect-app/` and the core wrapper to `apps/dect-core/`.
+- Added the DeviceBroker MessagePort bridge for HackRF IQ and capability `sdr.hackrf`.
+- Replaced the built-in DeDECTive app; catalog releases now support DEV (admin-only) and LIVE (all users) versions.
+- Promoting a new LIVE release retires the previous LIVE release to DEV, keeping one live version per app.
+- Full ImGui/SDL2 UI parity and broader hardware validation remain pending.
+
+### 2026-11-26 - Dynamic app handshake and bridge checks
+
+- Fixed the dynamic app handshake: Svelte state proxies in `app.capabilities` could not be structured-cloned, so `forge:init` `postMessage` threw. The payload now sends a plain capabilities array.
+- Added a no-SDR bridge assertion to the dynamic DeDECTive load test: starting the app surfaces the broker error instead of hanging.
+- Extended the Go catalog integration test to cover DEV isolation, LIVE promotion, and retirement of the previous LIVE release.
+- Full Playwright suite: 10 passed, 3 hardware-gated tests skipped. The boot/login branding, top-bar cleanup, and updated Spectrum Notes app name are covered.
+- `pnpm check`, `pnpm lint`, and `pnpm build` pass; Go tests and vet pass.
+- Hardware validation of the dynamic IQ bridge remains blocked on reconnecting an SDR.
+
 ## Handoff notes
 
 Read `AGENTS.md`, then this file, `roadmap.md`, `decisions.md`, and the domain document for the task.
 
-The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test and HackRF Test are real hardware code behind DeviceBroker. Admin, release, app-catalog, account-layout, RTL, and HackRF diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Forge Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: validate DeDECTive live voice/audio quality, port the full DeDECTive UI, publish the MIT source/build notes, validate deploy/rollback on the VPS, then add the cross-origin DeviceBroker bridge, full SDR/DSP, email/entitlements, marketing content admin, and VFS.
+The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test and HackRF Test are real hardware code behind DeviceBroker. Admin, release, app-catalog, account-layout, RTL, and HackRF diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Spectrum Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: port the full DeDECTive UI, validate the dynamic DeviceBroker bridge and voice/audio when an SDR is connected, validate deploy/rollback on the VPS, then add full SDR/DSP, email/entitlements, marketing content admin, and VFS.

@@ -33,10 +33,12 @@ var (
 var safeID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{1,80}$`)
 
 var reservedIDs = map[string]bool{
-	"welcome":  true,
-	"console":  true,
-	"admin":    true,
-	"settings": true,
+	"welcome":    true,
+	"console":    true,
+	"admin":      true,
+	"settings":   true,
+	"rtltest":    true,
+	"hackrftest": true,
 }
 
 type WindowHints struct {
@@ -69,6 +71,7 @@ type CatalogApp struct {
 	Icon           string      `json:"icon"`
 	Accent         string      `json:"accent"`
 	Version        string      `json:"version"`
+	Capabilities   []string    `json:"capabilities"`
 	Entry          string      `json:"entry"`
 	AssetBase      string      `json:"assetBase"`
 	Visibility     string      `json:"visibility"`
@@ -210,6 +213,15 @@ func (s *Service) Publish(ctx context.Context, sourceDir, visibility string, rol
 	`, manifest.ID, manifest.Version, string(manifestJSON), bundlePath, hash, visibility, rollout); err != nil {
 		return Manifest{}, fmt.Errorf("publish release: %w", err)
 	}
+	if visibility == "all" {
+		if _, err := tx.Exec(ctx, `
+			UPDATE app_releases
+			SET visibility = 'admin', rollout_percent = 0
+			WHERE app_id = $1 AND version <> $2 AND visibility = 'all'
+		`, manifest.ID, manifest.Version); err != nil {
+			return Manifest{}, fmt.Errorf("retire previous live release: %w", err)
+		}
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO audit_log (action, subject) VALUES ('app.publish', $1)`, manifest.ID+"@"+manifest.Version); err != nil {
 		return Manifest{}, fmt.Errorf("record publish audit: %w", err)
 	}
@@ -265,6 +277,7 @@ func (s *Service) ListCatalog(ctx context.Context, session auth.Session) ([]Cata
 			app.Name = app.ID
 		}
 		app.Entry = manifest.Entry
+		app.Capabilities = manifest.Capabilities
 		app.Window = manifest.Window
 		app.AssetBase = s.assetBase(bundlePath)
 		seen[app.ID] = true
@@ -337,7 +350,22 @@ func (s *Service) UpdateRelease(ctx context.Context, actorID, appID, version, vi
 	if status != "published" && status != "disabled" {
 		return ErrInvalidApp
 	}
-	tag, err := s.pool.Exec(ctx, `
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin release update: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	if visibility == "all" && status == "published" {
+		if _, err := tx.Exec(ctx, `
+			UPDATE app_releases
+			SET visibility = 'admin', rollout_percent = 0
+			WHERE app_id = $1 AND version <> $2 AND visibility = 'all'
+		`, appID, version); err != nil {
+			return fmt.Errorf("retire previous live release: %w", err)
+		}
+	}
+	tag, err := tx.Exec(ctx, `
 		UPDATE app_releases
 		SET visibility = $1, rollout_percent = $2, status = $3
 		WHERE app_id = $4 AND version = $5
@@ -347,6 +375,9 @@ func (s *Service) UpdateRelease(ctx context.Context, actorID, appID, version, vi
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrReleaseNotFound
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit release update: %w", err)
 	}
 	_, _ = s.pool.Exec(ctx, `INSERT INTO audit_log (actor_user_id, action, subject) VALUES (NULLIF($1, '')::uuid, 'admin.app.release', $2)`, actorID, appID+"@"+version)
 	return nil

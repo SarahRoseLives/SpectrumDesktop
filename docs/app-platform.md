@@ -1,4 +1,4 @@
-# ForgeDesktop App Platform
+# SpectrumDesktop App Platform
 
 ## Goals
 
@@ -18,7 +18,7 @@ The first real app-catalog slice is live:
 - The Admin app lists catalog apps and releases, promotes `admin` releases to `all/100%`, restricts them back to admin-only, disables/enables releases, and disables an entire app.
 - `/api/v1/catalog` returns the latest eligible release per app. Admins see admin-only releases; other sessions see only `all` releases that pass the rollout hash.
 - The shell polls the catalog, merges dynamic apps into the launcher, and opens them in a sandboxed cross-origin iframe.
-- The example `examples/forge-notes` app is published admin-only by default so Sarah can test it, then promote it to everyone from the Admin app.
+- The example `examples/forge-notes` app (display name `Spectrum Notes`) is published admin-only by default so Sarah can test it, then promote it to everyone from the Admin app.
 - App bundles are immutable and served with long-lived cache headers from the app origin.
 
 Not yet implemented: signed manifests, install records, channels, entitlements, capability RPC beyond the session handshake, compatibility filtering, and catalog SSE.
@@ -42,7 +42,7 @@ Example manifest shape:
 {
   "schemaVersion": 1,
   "id": "forge.notes",
-  "name": "Forge Notes",
+  "name": "Spectrum Notes",
   "version": "1.0.0",
   "entry": "index.html",
   "icon": "note",
@@ -220,3 +220,13 @@ Rendering:
 - SEO metadata and cache-invalidation tests.
 - Entitlement bypass tests.
 - Rollout and kill-switch tests.
+
+## Dynamic app releases and live/dev channels
+
+The catalog keeps immutable versioned bundles. Each app can have multiple releases:
+
+- `DEV` releases are admin-only and are what Sarah uses to develop and test updates.
+- `LIVE` releases are visible to members/guests according to rollout.
+- The latest DEV release is shown to admins; the latest LIVE release is shown to everyone else.
+- Promoting a release to LIVE automatically retires the previous LIVE release back to DEV, so each app has one live version.
+- DeDECTive is a dynamic catalog app (`dedective`) with `sdr.hackrf`. It receives IQ from the shell DeviceBroker over a MessagePort; it does not access WebUSB directly.

@@ -15,7 +15,7 @@
 	let quickApps = $derived([
 		{
 			id: 'console' as const,
-			label: 'Forge Console',
+			label: 'Spectrum Console',
 			hint: 'real account + admin commands',
 			icon: 'terminal' as const,
 			accent: 'var(--forge-green)'
@@ -44,12 +44,12 @@
 <div class="welcome-shell">
 	<div class="welcome">
 		<div class="welcome-main">
-			<div class="mark"><Icon name="hammer" size={26} stroke={1.3} /></div>
+			<div class="mark"><Icon name="wave" size={26} stroke={1.3} /></div>
 			<p class="eyebrow mono">[ workspace mounted ]</p>
-			<h1>The workshop<br /><span>is open.</span></h1>
+			<h1>The spectrum<br /><span>is open.</span></h1>
 			<p class="lede">
-				This is ForgeDesktop: a tiling desktop with Postgres-backed accounts, a real Forge Console,
-				and an admin console for managing users, sessions, and release notices.
+				This is SpectrumDesktop: a tiling desktop with Postgres-backed accounts, a real Spectrum
+				Console, and an admin console for managing users, sessions, and release notices.
 			</p>
 
 			<div class="quick-grid">
@@ -114,8 +114,8 @@
 		min-height: 0;
 		overflow: auto;
 		background:
-			radial-gradient(circle at 12% 8%, rgba(236, 72, 153, 0.09), transparent 28%),
-			radial-gradient(circle at 85% 90%, rgba(6, 182, 212, 0.06), transparent 32%),
+			radial-gradient(circle at 12% 8%, rgba(34, 211, 238, 0.08), transparent 29%),
+			radial-gradient(circle at 85% 90%, rgba(52, 211, 153, 0.055), transparent 33%),
 			var(--forge-pane);
 	}
 
@@ -130,14 +130,9 @@
 		width: 52px;
 		height: 52px;
 		margin-bottom: 16px;
-		border: 1px solid rgba(236, 72, 153, 0.35);
-		background: rgba(236, 72, 153, 0.06);
-		color: var(--forge-pink);
-		transform: rotate(45deg);
-	}
-
-	.mark :global(svg) {
-		transform: rotate(-45deg);
+		border: 1px solid rgba(34, 211, 238, 0.35);
+		background: rgba(34, 211, 238, 0.06);
+		color: var(--forge-cyan);
 	}
 
 	.eyebrow {
@@ -157,7 +152,7 @@
 	}
 
 	h1 span {
-		color: var(--forge-pink);
+		color: var(--forge-cyan);
 	}
 
 	.lede {
@@ -274,7 +269,7 @@
 	}
 
 	.stat-row strong.accent {
-		color: var(--forge-pink);
+		color: var(--forge-cyan);
 	}
 
 	.hints {

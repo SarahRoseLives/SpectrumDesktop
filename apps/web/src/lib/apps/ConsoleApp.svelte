@@ -21,7 +21,7 @@
 
 	let { session, onOpen }: Props = $props();
 	let lines = $state<Line[]>([
-		{ kind: 'pink', text: 'forge-console 0.3.0' },
+		{ kind: 'pink', text: 'spectrum-console 0.3.0' },
 		{ kind: 'out', text: 'type `help` for commands.' }
 	]);
 	let input = $state('');
@@ -209,7 +209,7 @@
 		const raw = input.trim();
 		if (!raw || busy) return;
 		input = '';
-		write('pink', `${session.user.name}@forge:~$ ${raw}`);
+		write('pink', `${session.user.name}@spectrum:~$ ${raw}`);
 		busy = true;
 		try {
 			await execute(raw);
@@ -225,7 +225,7 @@
 
 <div class="console">
 	<div class="console-head mono">
-		<span><span class="dot"></span> forge-console</span>
+		<span><span class="dot"></span> spectrum-console</span>
 		<span class="dim">{session.user.email ?? session.user.name} / {session.user.role}</span>
 	</div>
 	<div class="console-body mono" bind:this={scroller}>
@@ -233,7 +233,7 @@
 			<div class="line {line.kind}">{line.text}</div>
 		{/each}
 		<form onsubmit={submit} class="prompt-line">
-			<span class="prompt">{session.user.name}@forge:~$</span>
+			<span class="prompt">{session.user.name}@spectrum:~$</span>
 			<input
 				bind:this={field}
 				bind:value={input}
@@ -241,7 +241,7 @@
 				autocomplete="off"
 				spellcheck="false"
 				disabled={busy}
-				aria-label="Forge Console input"
+				aria-label="Spectrum Console input"
 			/>
 		</form>
 	</div>

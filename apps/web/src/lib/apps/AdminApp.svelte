@@ -19,6 +19,7 @@
 		type SystemVersion
 	} from '../api';
 	import Icon from '../components/Icon.svelte';
+	import { APP_LIST } from '../desktop/apps';
 
 	interface Props {
 		session: Session;
@@ -39,6 +40,27 @@
 	onMount(() => {
 		void load();
 	});
+
+	function builtinRelease(appId: string) {
+		return catalogApps.find((app) => app.id === appId)?.releases[0] ?? null;
+	}
+
+	function builtinVisibility(appId: string, adminOnly?: boolean) {
+		const release = builtinRelease(appId);
+		if (release) {
+			if (release.status === 'disabled') return 'DISABLED';
+			return release.visibility === 'admin'
+				? 'ADMIN ONLY'
+				: `ALL USERS / ${release.rolloutPercent}%`;
+		}
+		return adminOnly ? 'ADMIN ONLY' : 'ALL USERS';
+	}
+
+	function builtinRestricted(appId: string, adminOnly?: boolean) {
+		const release = builtinRelease(appId);
+		if (release) return release.visibility === 'admin' || release.status === 'disabled';
+		return adminOnly === true;
+	}
 
 	async function load() {
 		if (session.user.role !== 'admin') return;
@@ -119,7 +141,7 @@
 				rolloutPercent: 0,
 				status: 'published'
 			});
-			message = `${app.id}@${version} is admin-only`;
+			message = `${app.id}@${version} is now a dev release`;
 			window.dispatchEvent(new CustomEvent('forge:catalog-updated'));
 			await load();
 		} catch (err) {
@@ -234,7 +256,7 @@
 							<strong>{user.name}{user.id === session.user.id ? ' (you)' : ''}</strong>
 							<span class="mono">{user.email}</span>
 						</div>
-						<span class:admin={user.role === 'admin'} class="role mono">{user.role}</span>
+						<span class:privileged={user.role === 'admin'} class="role mono">{user.role}</span>
 						<span class="sessions mono">{user.sessionCount} sess</span>
 						<div class="user-actions">
 							{#if user.role === 'admin'}
@@ -285,10 +307,14 @@
 							{#each app.releases as release (release.version)}
 								<div class="release-row">
 									<span class="mono version">{release.version}</span>
-									<span class:admin={release.visibility === 'admin'} class="mono visibility">
-										{release.visibility === 'admin'
-											? 'admin only'
-											: `all / ${release.rolloutPercent}%`}
+									<span
+										class:privileged={release.visibility === 'admin'}
+										class="mono visibility"
+										title={release.visibility === 'admin'
+											? 'Development release; visible to admins only'
+											: `Live for ${release.rolloutPercent}% of eligible users`}
+									>
+										{release.visibility === 'admin' ? 'DEV' : `LIVE / ${release.rolloutPercent}%`}
 									</span>
 									<span class="mono status {release.status}">{release.status}</span>
 									<div class="release-actions">
@@ -298,7 +324,7 @@
 												disabled={busy === app.id}
 												onclick={() => promoteRelease(app, release.version)}
 											>
-												[ publish to all ]
+												[ publish live ]
 											</button>
 										{:else}
 											<button
@@ -306,7 +332,7 @@
 												disabled={busy === app.id}
 												onclick={() => restrictRelease(app, release.version)}
 											>
-												[ make admin-only ]
+												[ make dev ]
 											</button>
 										{/if}
 										{#if release.status === 'published'}
@@ -349,6 +375,31 @@
 					</div>
 				{:else}
 					<p class="empty mono">no published apps</p>
+				{/each}
+			</div>
+		</section>
+
+		<section class="panel">
+			<div class="panel-head mono">
+				<span>[ built-in apps ]</span><span>{APP_LIST.length}</span>
+			</div>
+			<div class="builtin-note mono">
+				Built-in apps ship with the shell. Their visibility is controlled in code.
+			</div>
+			<div class="builtin-list">
+				{#each APP_LIST as app (app.id)}
+					<div class="builtin-row">
+						<div class="app-info">
+							<strong>{app.name}</strong>
+							<span class="mono">{app.id}</span>
+						</div>
+						<span
+							class:privileged={builtinRestricted(app.id, app.adminOnly)}
+							class="mono visibility"
+						>
+							{builtinVisibility(app.id, app.adminOnly)}
+						</span>
+					</div>
 				{/each}
 			</div>
 		</section>
@@ -564,7 +615,7 @@
 		color: var(--forge-text-dim);
 	}
 
-	.role.admin {
+	.role.privileged {
 		color: var(--forge-violet);
 	}
 
@@ -631,19 +682,25 @@
 	}
 
 	.version {
+		flex: 0 0 auto;
 		color: var(--forge-white);
+		white-space: nowrap;
 	}
 
 	.visibility {
+		flex: 0 0 auto;
 		color: var(--forge-green);
+		white-space: nowrap;
 	}
 
-	.visibility.admin {
+	.visibility.privileged {
 		color: var(--forge-amber);
 	}
 
 	.status {
+		flex: 0 0 auto;
 		color: var(--forge-green);
+		white-space: nowrap;
 	}
 
 	.status.disabled {
@@ -654,6 +711,27 @@
 		display: flex;
 		gap: 4px;
 		margin-left: auto;
+	}
+
+	.builtin-note {
+		padding: 7px 9px;
+		border-bottom: 1px solid var(--forge-border-soft);
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.builtin-list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.builtin-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 8px 9px;
+		border-bottom: 1px solid var(--forge-border-soft);
 	}
 
 	.two-col {
@@ -759,6 +837,27 @@
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 
+		.builtin-note {
+			padding: 7px 9px;
+			border-bottom: 1px solid var(--forge-border-soft);
+			color: var(--forge-text-dim);
+			font-size: 9px;
+		}
+
+		.builtin-list {
+			display: flex;
+			flex-direction: column;
+		}
+
+		.builtin-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			padding: 8px 9px;
+			border-bottom: 1px solid var(--forge-border-soft);
+		}
+
 		.two-col {
 			grid-template-columns: 1fr;
 		}
@@ -789,6 +888,27 @@
 	@media (max-width: 760px) {
 		.stats {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.builtin-note {
+			padding: 7px 9px;
+			border-bottom: 1px solid var(--forge-border-soft);
+			color: var(--forge-text-dim);
+			font-size: 9px;
+		}
+
+		.builtin-list {
+			display: flex;
+			flex-direction: column;
+		}
+
+		.builtin-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			padding: 8px 9px;
+			border-bottom: 1px solid var(--forge-border-soft);
 		}
 
 		.two-col {

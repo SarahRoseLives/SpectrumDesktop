@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SRC="${DEDECTIVE_SRC:?set DEDECTIVE_SRC to the DeDECTive checkout}/src"
-OUT="$ROOT/apps/web/static/dect"
+OUT="$ROOT/apps/dect-app"
 cd "$ROOT/apps/dect-core"
 docker run --rm --network host -v "$PWD:/work" -v "$SRC:/src:ro" -w /work emscripten/emsdk:latest bash -lc '
 emcc -O3 -std=c99 -I/src -c /src/g72x.c -o g72x.o

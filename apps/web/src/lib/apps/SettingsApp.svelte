@@ -69,7 +69,7 @@
 					<span class="nav-bracket">[</span>{item}<span class="nav-bracket">]</span>
 				</button>
 			{/each}
-			<div class="nav-foot mono">forge 0.3.0</div>
+			<div class="nav-foot mono">spectrum 0.3.0</div>
 		</aside>
 
 		<section class="settings-body">
@@ -108,7 +108,7 @@
 
 				<div class="setting-row">
 					<div>
-						<strong>Forge Console</strong>
+						<strong>Spectrum Console</strong>
 						<span>Real account and admin commands</span>
 					</div>
 					<button class="action mono" onclick={() => onOpen('console')}>[ open ]</button>

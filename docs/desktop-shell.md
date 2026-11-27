@@ -1,57 +1,58 @@
-# ForgeDesktop Desktop Shell
+# SpectrumDesktop Desktop Shell
 
 ## Visual identity
 
-ForgeDesktop extends the `sarahsforge.dev` language rather than imitating Windows or macOS.
+SpectrumDesktop extends the `sarahsforge.dev` language with a radio-spectrum identity rather than imitating Windows or macOS. The repository and internal identifiers may remain `ForgeDesktop`/`forge`.
 
 Design tokens from the current site:
 
 | Token | Value |
 |---|---|
-| Background | `#0f1115` |
-| Pane | `#16191f` |
-| Header | `#0a0c0f` |
-| Border | `#2c313c` |
-| Text | `#9ca3af` |
-| White | `#f3f4f6` |
-| Pink accent | `#ec4899` |
-| Cyan | `#06b6d4` |
-| Green | `#10b981` |
-| Violet accent | `#8b5cf6` |
+| Background | `#070b10` |
+| Pane | `#0c131b` |
+| Header | `#05090d` |
+| Border | `#22333f` |
+| Text | `#93a6b0` |
+| White | `#edf7f9` |
+| Signal magenta | `#f472b6` |
+| Cyan | `#22d3ee` |
+| Green | `#34d399` |
+| Amber | `#fbbf24` |
+| Violet | `#818cf8` |
 
 Visual motifs:
 
 - Polybar-like top bar with numbered workspaces.
 - i3-like tiled panes and titlebars.
 - Monospace labels, bracketed states, and `user@host` prompts.
-- Forged-metal darkness with restrained ember/pink and signal-color accents.
-- A hammer/anvil forge identity; not a glassy macOS dock or a Windows taskbar clone.
-- Subtle grain, scanlines, or grid only where they do not hurt readability.
+- Dark RF-console surfaces with cyan, green, amber, and magenta signal accents.
+- A radio-tower mark with spectrum waves; not a glassy macOS dock or a Windows taskbar clone.
+- Subtle grain, scanlines, spectrum grids, and waterfall motifs only where they do not hurt readability.
 - Motion is short and functional, typically 120-200 ms.
 
 A single `packages/design-tokens` source feeds both the marketing site and the desktop.
 
 ## Boot and login
 
-The boot splash extends the forge identity:
+The boot splash extends the spectrum identity:
 
-- Centered neon anvil/hammer emblem with sparks and circuit traces.
-- `sarah@forge:~` prompt to the right of the emblem.
-- `Forge` in white and `Desktop` in a purple gradient.
-- Purple-to-amber progress bar with a glow.
-- Five terminal log lines with `[ OK ]` and a final pending `[ .. ]`.
-- Low-opacity gears, circuit traces, and radio-wave motifs in the corners.
-- Subtle grain, scanlines, and a central violet glow.
+- Centered neon radio-tower emblem with radiating spectrum waves.
+- No operator prompt inside the boot logo.
+- `Spectrum` in white and `Desktop` in a cyan-to-green-to-amber gradient.
+- Cyan-to-green-to-amber progress bar with a glow.
+- Six terminal log lines with `[ OK ]` and a final pending `[ .. ]`.
+- Low-opacity antenna, spectrum bars, waterfall, and waveform motifs in the corners.
+- Subtle grain, scanlines, and a central cyan glow.
 - The whole sequence is skippable with a key or the `[ skip ]` control.
 
 Login:
 
 - Boot sequence presents a short, skippable terminal-style log:
-  - forge kernel/init messages
+  - spectrum kernel/init messages
   - device and SDR subsystem status
   - workspace and session restore
 - Login screen supports paid account and guest entry.
-- `sarah@forge:~` style prompt and account identity.
+- `sarah@spectrum:~` style prompt and account identity.
 - Guest mode shows a 15-minute countdown and upgrade path.
 - Returning paid users can skip most of the boot animation.
 - Reduced-motion preferences shorten or disable the sequence.
@@ -60,11 +61,11 @@ Login:
 
 Contents, left to right:
 
-- Forge mark and system menu.
+- Spectrum mark and system menu.
 - Workspace switcher: `1` through `9`.
 - Layout mode: `[ TILING ]` or `[ WINDOWED ]`.
 - Active window title or status.
-- System tray: notifications, devices, network/audio status, clock.
+- Notifications, clock, and account controls. Do not show fake network/audio/device icons.
 - Account menu: settings, subscription, lock, logout.
 
 The top bar is the primary mouse control surface for workspaces and the tiling/floating mode.

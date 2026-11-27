@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import ForgeEmblem from '../../lib/components/ForgeEmblem.svelte';
+	import SpectrumEmblem from '../../lib/components/SpectrumEmblem.svelte';
 	import Icon from '../../lib/components/Icon.svelte';
 
 	type CapabilityStatus = 'checking' | 'supported' | 'partial' | 'unsupported' | 'unknown';
@@ -234,24 +234,24 @@
 </script>
 
 <svelte:head>
-	<title>Capability Probe // ForgeDesktop</title>
+	<title>Capability Probe // SpectrumDesktop</title>
 </svelte:head>
 
 <main class="caps">
 	<div class="caps-bg" aria-hidden="true"></div>
 
 	<header class="caps-head mono">
-		<a href={resolve('/')} class="back">[ back to forge ]</a>
-		<span class="dim">forge.capability-probe / local</span>
+		<a href={resolve('/')} class="back">[ back to spectrum ]</a>
+		<span class="dim">spectrum.capability-probe / local</span>
 	</header>
 
 	<section class="caps-hero">
-		<div class="hero-emblem"><ForgeEmblem size={92} /></div>
+		<div class="hero-emblem"><SpectrumEmblem size={92} /></div>
 		<div>
 			<p class="eyebrow mono">[ phase 0 / browser matrix ]</p>
 			<h1>System capability probe</h1>
 			<p>
-				Run this page in every target browser. It reports the APIs ForgeDesktop needs for the
+				Run this page in every target browser. It reports the APIs SpectrumDesktop needs for the
 				desktop, SDR, and device broker. Nothing is uploaded; results stay in this tab until you
 				copy them.
 			</p>
@@ -330,7 +330,7 @@
 	{/if}
 
 	<footer class="caps-foot mono">
-		<span>ForgeDesktop capability probe v0.1</span>
+		<span>SpectrumDesktop capability probe v0.1</span>
 		<span class="dim">no data leaves this browser tab</span>
 	</footer>
 </main>
@@ -342,8 +342,9 @@
 		overflow: auto;
 		padding: 0 clamp(16px, 4vw, 56px) 24px;
 		background:
-			radial-gradient(circle at 18% 10%, rgba(236, 72, 153, 0.09), transparent 28%),
-			radial-gradient(circle at 84% 82%, rgba(6, 182, 212, 0.06), transparent 30%), var(--forge-bg);
+			radial-gradient(circle at 18% 10%, rgba(34, 211, 238, 0.08), transparent 29%),
+			radial-gradient(circle at 84% 82%, rgba(52, 211, 153, 0.055), transparent 31%),
+			var(--forge-bg);
 	}
 
 	.caps-bg {

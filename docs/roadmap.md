@@ -1,4 +1,4 @@
-# ForgeDesktop Roadmap
+# SpectrumDesktop Roadmap
 
 This document is the phase plan and task checklist. `docs/status.md` is the short live-state view.
 
@@ -110,9 +110,10 @@ Exit criteria:
 
 ## Phase 3a - Desktop shell
 
-Goal: the desktop exists and feels like the forge identity.
+Goal: the desktop exists and feels like the SpectrumDesktop identity.
 
 - [x] Add boot sequence and login/guest entry.
+- [x] Rebrand the visible shell to SpectrumDesktop with a radio-tower/spectrum-wave logo and remove fake tray icons.
 - [x] Add the top bar: workspace numbers, layout mode, clock, notifications, account.
 - [x] Add 1-9 workspaces with independent state.
 - [x] Add window chrome, launcher/start menu, and notifications.
@@ -227,7 +228,7 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [x] Add the built-in RTL Test hardware diagnostic and verify sample capture on an RTL-SDR Blog V4.
 - [ ] Validate the RTL driver across more dongles, tuner variants, long runs, and hotplug.
 - [x] Replace direct trusted-shell WebUSB with DeviceBroker ownership.
-- [ ] Add the cross-origin DeviceBroker IQ stream and capability bridge for dynamic apps.
+- [x] Add the cross-origin DeviceBroker IQ stream and capability bridge for dynamic apps; validate it on hardware.
 - [ ] Implement WebSerial device support for serial radios and rotators.
 - [ ] Implement DSP workers and WASM modules.
 - [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
@@ -257,7 +258,8 @@ Goal: prove the ecosystem with real apps.
 - [ ] Port InmarScope DSP/decoders and UI integration.
 - [x] Add the DeDECTive narrowband decoder core and live HackRF probe.
 - [ ] Port the full DeDECTive ImGui/SDL2 UI.
-- [ ] Add DeDECTive source/build notes to the catalog and package it as a catalog app.
+- [x] Package DeDECTive as a dynamic catalog app with DEV/LIVE releases and a DeviceBroker IQ bridge.
+- [ ] Validate the dynamic DeDECTive bridge and voice/audio with an attached SDR.
 - [ ] Optimize full-band DECT scanning with WASM threads/SIMD.
 - [ ] Replace FFTW in iridium-sniffer with a permissive FFT or record GPL compliance.
 - [ ] Implement clean-room CHIRP-like radio programming.

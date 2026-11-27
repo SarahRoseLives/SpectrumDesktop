@@ -1,4 +1,4 @@
-# ForgeDesktop Architecture
+# SpectrumDesktop Architecture
 
 ## System context
 
@@ -74,7 +74,7 @@ Source of truth for accounts, sessions, guest sessions, plans, entitlements, con
 The live desktop contains only real apps:
 
 - Welcome
-- Forge Console, backed by account and admin APIs
+- Spectrum Console, backed by account and admin APIs
 - Admin, shown only to admin accounts
 - Settings, with real account, session, and hardware capability data
 - RTL Test, a trusted built-in WebUSB diagnostic for R820T/R828D RTL-SDR dongles

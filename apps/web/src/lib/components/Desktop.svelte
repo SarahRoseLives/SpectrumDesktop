@@ -3,7 +3,6 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { Session } from '../api';
 	import { getCatalog, getDesktopLayout, getSystemVersion, saveDesktopLayout } from '../api';
-	import { APP_LIST } from '../desktop/apps';
 	import { DesktopStore } from '../desktop/desktop.svelte';
 	import { DeviceBroker, DEVICE_BROKER_CONTEXT } from '../devices/device-broker';
 	import type { DesktopLayoutPayload, ResizeDirection } from '../desktop/window-types';
@@ -469,17 +468,17 @@
 		<div class="wallpaper" aria-hidden="true">
 			<div class="wallpaper-grid"></div>
 			<div class="wallpaper-glow"></div>
-			<div class="wallpaper-word">FORGE</div>
+			<div class="wallpaper-word">SPECTRUM</div>
 		</div>
 
 		{#if store.windows.length === 0}
 			<div class="empty-workspace">
-				<div class="empty-mark"><Icon name="hammer" size={28} /></div>
+				<div class="empty-mark"><Icon name="wave" size={28} /></div>
 				<p class="mono empty-eyebrow">[ workspace {store.activeWorkspace} ]</p>
 				<h2>Nothing mounted here yet.</h2>
-				<p>Open an application, or press the FORGE menu in the top bar.</p>
+				<p>Open an application, or press the SPECTRUM menu in the top bar.</p>
 				<div class="empty-grid">
-					{#each APP_LIST as app (app.id)}
+					{#each store.allApps.filter((app) => !app.adminOnly || session.user.role === 'admin' || store.hasCatalogApp(app.id)) as app (app.id)}
 						<button
 							class="empty-app"
 							style={`--accent:${app.accent}`}
@@ -604,9 +603,9 @@
 		overflow: hidden;
 		pointer-events: none;
 		background:
-			radial-gradient(circle at 18% 12%, rgba(236, 72, 153, 0.08), transparent 28%),
-			radial-gradient(circle at 82% 80%, rgba(6, 182, 212, 0.06), transparent 32%),
-			linear-gradient(145deg, #0b0d11, var(--forge-bg) 48%, #0c0f14);
+			radial-gradient(circle at 18% 12%, rgba(34, 211, 238, 0.08), transparent 29%),
+			radial-gradient(circle at 82% 80%, rgba(52, 211, 153, 0.055), transparent 33%),
+			linear-gradient(145deg, #060c11, var(--forge-bg) 48%, #071018);
 	}
 
 	.wallpaper-grid {
@@ -619,6 +618,19 @@
 		mask-image: radial-gradient(circle at 50% 45%, black, transparent 78%);
 	}
 
+	.wallpaper::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 42%;
+		background:
+			linear-gradient(to top, rgba(34, 211, 238, 0.045), transparent 72%),
+			repeating-linear-gradient(90deg, transparent 0 12px, rgba(34, 211, 238, 0.055) 12px 13px);
+		mask-image: linear-gradient(to top, black, transparent 82%);
+	}
+
 	.wallpaper-glow {
 		position: absolute;
 		right: 6%;
@@ -626,7 +638,7 @@
 		width: 260px;
 		height: 260px;
 		border-radius: 50%;
-		background: rgba(236, 72, 153, 0.05);
+		background: rgba(34, 211, 238, 0.05);
 		filter: blur(80px);
 		animation: forge-flicker 8s ease-in-out infinite;
 	}
@@ -636,10 +648,10 @@
 		right: 3%;
 		bottom: 1%;
 		font-family: var(--forge-font-mono);
-		font-size: clamp(80px, 13vw, 210px);
+		font-size: clamp(56px, 10vw, 164px);
 		font-weight: 700;
 		letter-spacing: 0.04em;
-		color: rgba(243, 244, 246, 0.022);
+		color: rgba(103, 232, 249, 0.03);
 		user-select: none;
 	}
 
@@ -660,14 +672,9 @@
 		width: 62px;
 		height: 62px;
 		margin-bottom: 16px;
-		border: 1px solid rgba(236, 72, 153, 0.32);
-		background: rgba(236, 72, 153, 0.05);
-		color: var(--forge-pink);
-		transform: rotate(45deg);
-	}
-
-	.empty-mark :global(svg) {
-		transform: rotate(-45deg);
+		border: 1px solid rgba(34, 211, 238, 0.32);
+		background: rgba(34, 211, 238, 0.05);
+		color: var(--forge-cyan);
 	}
 
 	.empty-eyebrow {
@@ -758,8 +765,8 @@
 	}
 
 	.divider:hover::after {
-		background: var(--forge-pink);
-		box-shadow: 0 0 12px rgba(236, 72, 153, 0.35);
+		background: var(--forge-cyan);
+		box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
 	}
 
 	.drop-ghost {
@@ -774,9 +781,9 @@
 	}
 
 	.drop-ghost.swap {
-		border-color: var(--forge-pink);
-		background: rgba(236, 72, 153, 0.12);
-		box-shadow: inset 0 0 24px rgba(236, 72, 153, 0.1);
+		border-color: var(--forge-cyan);
+		background: rgba(34, 211, 238, 0.12);
+		box-shadow: inset 0 0 24px rgba(34, 211, 238, 0.1);
 	}
 
 	.drop-ghost span {
@@ -837,8 +844,8 @@
 		align-items: center;
 		gap: 14px;
 		padding: 9px 10px;
-		border: 1px solid rgba(236, 72, 153, 0.42);
-		background: rgba(10, 12, 15, 0.94);
+		border: 1px solid rgba(251, 191, 36, 0.4);
+		background: rgba(5, 12, 16, 0.94);
 		box-shadow: var(--forge-shadow);
 	}
 
@@ -851,7 +858,7 @@
 	.update-toast span {
 		font-size: 8px;
 		letter-spacing: 0.1em;
-		color: var(--forge-pink);
+		color: var(--forge-amber);
 		text-transform: uppercase;
 	}
 
@@ -863,15 +870,15 @@
 
 	.update-toast button {
 		padding: 5px 7px;
-		border: 1px solid rgba(236, 72, 153, 0.4);
-		background: rgba(236, 72, 153, 0.08);
-		color: var(--forge-pink);
+		border: 1px solid rgba(251, 191, 36, 0.4);
+		background: rgba(251, 191, 36, 0.08);
+		color: var(--forge-amber);
 		font-size: 9px;
 	}
 
 	.update-toast button:hover {
 		color: var(--forge-white);
-		border-color: var(--forge-pink);
+		border-color: var(--forge-amber);
 	}
 
 	@media (max-width: 760px) {

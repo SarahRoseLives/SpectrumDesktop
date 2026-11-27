@@ -1,4 +1,4 @@
-# ForgeDesktop Security
+# SpectrumDesktop Security
 
 ## Threat model
 

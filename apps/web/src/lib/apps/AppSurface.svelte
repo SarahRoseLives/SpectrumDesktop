@@ -7,7 +7,6 @@
 	import SettingsApp from './SettingsApp.svelte';
 	import RtlTestApp from './RtlTestApp.svelte';
 	import HackrfTestApp from './HackrfTestApp.svelte';
-	import DectTestApp from './DectTestApp.svelte';
 	import DynamicApp from './DynamicApp.svelte';
 
 	interface Props {
@@ -39,8 +38,6 @@
 	<RtlTestApp />
 {:else if appId === 'hackrftest'}
 	<HackrfTestApp />
-{:else if appId === 'decttest'}
-	<DectTestApp />
 {:else if dynamicApp}
 	<DynamicApp app={dynamicApp} {session} />
 {:else}

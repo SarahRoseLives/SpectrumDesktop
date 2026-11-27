@@ -34,7 +34,7 @@ document.getElementById('download').addEventListener('click', () => {
 	const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
 	const link = document.createElement('a');
 	link.href = URL.createObjectURL(blob);
-	link.download = 'forge-notes.json';
+	link.download = 'spectrum-notes.json';
 	link.click();
 	URL.revokeObjectURL(link.href);
 });
