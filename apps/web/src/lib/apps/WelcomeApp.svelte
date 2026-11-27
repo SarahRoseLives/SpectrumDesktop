@@ -34,6 +34,14 @@
 			needsCatalog: true
 		},
 		{
+			id: 'openitc',
+			label: 'OpenITC',
+			hint: '220 MHz PTC / ITC monitor',
+			icon: 'radio' as const,
+			accent: 'var(--forge-green)',
+			needsCatalog: true
+		},
+		{
 			id: 'settings',
 			label: 'Settings',
 			hint: 'layout, hardware, account',
@@ -44,7 +52,12 @@
 	];
 
 	let quickApps = $derived(
-		quickCandidates.filter((app) => !app.needsCatalog || store.hasCatalogApp(app.id))
+		quickCandidates
+			.filter((app) => !app.needsCatalog || store.hasCatalogApp(app.id))
+			.map((app) => ({
+				...app,
+				premium: store.catalogApps.find((catalog) => catalog.id === app.id)?.premium ?? false
+			}))
 	);
 	let persistence = $derived(session.mode === 'guest' ? 'temporary guest' : 'saved to account');
 
@@ -60,14 +73,17 @@
 			<p class="eyebrow mono">[ spectrumdesktop / ready ]</p>
 			<h1>Your radio bench,<br /><span>in the browser.</span></h1>
 			<p class="lede">
-				Open a live receiver, decode DECT traffic, and arrange the workspace around the way you
-				operate. Your app layout and settings come back with your account.
+				Open a live receiver, decode DECT and ITC traffic, and arrange the workspace around the way
+				you operate. Your app layout and settings come back with your account.
 			</p>
 
 			<div class="quick-grid">
 				{#each quickApps as app (app.id)}
 					<button class="quick" style={`--accent:${app.accent}`} onclick={() => onOpen(app.id)}>
-						<span class="quick-icon"><Icon name={app.icon} size={16} /></span>
+						<span class="quick-icon">
+							<Icon name={app.icon} size={16} />
+							{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+						</span>
 						<span class="quick-copy">
 							<strong>{app.label}</strong>
 							<span>{app.hint}</span>
@@ -96,7 +112,7 @@
 					</span>
 					WebUSB
 				</div>
-				<div class="hardware-row"><span>RTL-SDR</span><strong>Spectrum SDR</strong></div>
+				<div class="hardware-row"><span>RTL-SDR</span><strong>Spectrum SDR · OpenITC</strong></div>
 				<div class="hardware-row"><span>HackRF</span><strong>DeDECTive</strong></div>
 				<p class="side-note">
 					{webusb
@@ -214,6 +230,7 @@
 	}
 
 	.quick-icon {
+		position: relative;
 		display: grid;
 		place-items: center;
 		width: 30px;
@@ -221,6 +238,19 @@
 		border: 1px solid var(--forge-border);
 		color: var(--accent);
 		background: var(--forge-header);
+	}
+
+	.quick-icon .premium-badge {
+		position: absolute;
+		top: -6px;
+		left: -8px;
+		padding: 1px 4px;
+		border: 1px solid rgba(129, 140, 248, 0.75);
+		background: #3f3c99;
+		color: #eef2ff;
+		font-size: 6px;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
 	}
 
 	.quick-copy {

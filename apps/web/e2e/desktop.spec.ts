@@ -1,13 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { completeOnboarding } from './onboarding';
-
-async function enterAsGuest(page: Page) {
-	await page.goto('/?boot=skip');
-	await page.getByRole('button', { name: /continue as guest/i }).click();
-	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window:visible')).toHaveCount(2);
-	await page.waitForTimeout(300);
-}
+import { enterAsFree } from './free-account';
 
 function windowByTitle(page: Page, title: string) {
 	return page
@@ -22,22 +15,10 @@ async function waitForLayoutSaved(page: Page) {
 }
 
 async function signupAccount(page: Page): Promise<string> {
-	const email = `playwright-${Date.now()}-${Math.random().toString(36).slice(2)}@forge.local`;
-	const password = 'forge-demo-password';
-	await page.goto('/?boot=skip');
-	await page.getByRole('button', { name: /new here/i }).click();
-	await page.locator('input[name="name"]').fill('Layout Pilot');
-	await page.locator('input[name="email"]').fill(email);
-	await page.locator('input[name="password"]').fill(password);
-	await page.locator('button.primary-button').click();
-	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window:visible')).toHaveCount(2);
-	await completeOnboarding(page);
-	await waitForLayoutSaved(page);
-	return email;
+	return enterAsFree(page, 'Layout Pilot');
 }
 
-test('boot splash reaches login and guest desktop', async ({ page }) => {
+test('boot splash reaches login', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.locator('main.boot')).toBeVisible();
 	await expect(page.locator('.wordmark')).toContainText(/SpectrumDesktop/i);
@@ -45,11 +26,7 @@ test('boot splash reaches login and guest desktop', async ({ page }) => {
 	await expect(page.locator('.boot-log')).toContainText(/api and database online/i);
 	await expect(page.locator('.boot-log')).not.toContainText(/spectrum kernel/i);
 	await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible();
-	await page.getByRole('button', { name: /continue as guest/i }).click();
-	await expect(page.locator('.topbar')).toBeVisible();
-	await expect(page.locator('.window:visible')).toHaveCount(2);
-	await expect(page.locator('.forge-name')).toHaveText('SPECTRUM');
-	await expect(page.locator('.status-icons')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /continue as guest/i })).toHaveCount(0);
 });
 
 test('login shows browser capabilities and no host prompt', async ({ page }) => {
@@ -73,20 +50,22 @@ test('legal pages render', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Refund Policy' })).toBeVisible();
 });
 
-test('guest entry starts a timed demo session', async ({ page }) => {
-	await enterAsGuest(page);
-	await expect(page.locator('.guest-clock')).toBeVisible();
-	await expect(page.locator('.guest-clock')).toHaveText(/\d{2}:\d{2}/);
+test('free account starts a desktop session', async ({ page }) => {
+	await enterAsFree(page);
+	await expect(page.locator('.topbar')).toBeVisible();
+	await expect(page.locator('.window:visible')).toHaveCount(2);
+	await expect(page.locator('.forge-name')).toHaveText('SPECTRUM');
 });
 
 test('welcome is customer-facing and launches radio apps', async ({ page }) => {
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
 
 	await expect(welcome.getByRole('heading', { name: /your radio bench/i })).toBeVisible();
 	await expect(welcome.locator('.quick', { hasText: 'DeDECTive' })).toBeVisible({
 		timeout: 15000
 	});
+	await expect(welcome.locator('.quick', { hasText: 'OpenITC' })).toBeVisible();
 	await expect(welcome.locator('.quick', { hasText: 'Settings' })).toBeVisible();
 	await expect(welcome.locator('.quick', { hasText: 'Admin' })).toHaveCount(0);
 	await expect(welcome).not.toContainText(/postgres|hot-published|phase 6|subsystems/i);
@@ -133,6 +112,14 @@ test('account desktop locks and unlocks with the password', async ({ page }) => 
 	await page.locator('.lock-field input').fill('forge-demo-password');
 	await page.getByRole('button', { name: /unlock desktop/i }).click();
 	await expect(page.locator('.lock-screen')).toHaveCount(0);
+});
+
+test('free account plan offers premium upgrade', async ({ page }) => {
+	await enterAsFree(page);
+	const settings = windowByTitle(page, 'Settings');
+	await settings.locator('.nav-item', { hasText: 'plan' }).click();
+	await expect(settings.getByText('Free account')).toBeVisible();
+	await expect(settings.getByRole('button', { name: /go premium/i })).toBeVisible();
 });
 
 test('account signup, logout, and login', async ({ page }) => {
@@ -207,7 +194,7 @@ test('customization can be changed again from Settings', async ({ page }) => {
 });
 
 test('tiling and windowed mode restore the same windows', async ({ page }) => {
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	const toggle = page.locator('.mode-toggle');
 	await expect(toggle).toContainText('TILING');
 	await toggle.click();
@@ -219,17 +206,17 @@ test('tiling and windowed mode restore the same windows', async ({ page }) => {
 });
 
 test('settings navigation remains available in narrow windows', async ({ page }) => {
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	await page.setViewportSize({ width: 640, height: 800 });
 	const settings = windowByTitle(page, 'Settings');
 	await expect(settings.locator('.settings-nav')).toBeVisible();
-	await expect(settings.locator('.nav-item')).toHaveCount(3);
+	await expect(settings.locator('.nav-item')).toHaveCount(5);
 	await settings.locator('.nav-item', { hasText: 'devices' }).click();
 	await expect(settings.getByRole('heading', { name: /browser hardware support/i })).toBeVisible();
 });
 
 test('windows cannot be minimized', async ({ page }) => {
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	await expect(page.locator('.window:visible')).toHaveCount(2);
 	await expect(page.getByTitle('Minimize window')).toHaveCount(0);
 	await page.getByTitle('Float window').first().click();
@@ -238,7 +225,7 @@ test('windows cannot be minimized', async ({ page }) => {
 });
 
 test('dragging a titlebar swaps two tiled windows', async ({ page }) => {
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	await page.locator('.forge-button').click();
 	await page.locator('.app-tile', { hasText: 'RTL Test' }).click();
 	const terminal = windowByTitle(page, 'RTL Test');
@@ -259,7 +246,7 @@ test('dragging a titlebar swaps two tiled windows', async ({ page }) => {
 });
 
 test('dragging a titlebar to a workspace moves the window', async ({ page }) => {
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	await page.locator('.forge-button').click();
 	await page.locator('.app-tile', { hasText: 'RTL Test' }).click();
 	const terminal = windowByTitle(page, 'RTL Test');
@@ -282,7 +269,7 @@ test('dragging a titlebar to a workspace moves the window', async ({ page }) => 
 });
 
 test('divider drag resizes the master tile', async ({ page }) => {
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	await page.locator('.forge-button').click();
 	await page.locator('.app-tile', { hasText: 'RTL Test' }).click();
 	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');

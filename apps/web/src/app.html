@@ -65,12 +65,20 @@
 						"url": "https://spectrumdesktop.com/",
 						"description": "A browser-native desktop for radio, satellites, and the tools that decode them. Persistent workspaces, WebUSB/WebSerial hardware, and live SDR apps.",
 						"image": "https://spectrumdesktop.com/og-image.png",
-						"offers": {
-							"@type": "Offer",
-							"price": "15.00",
-							"priceCurrency": "USD",
-							"category": "subscription"
-						}
+						"offers": [
+							{
+								"@type": "Offer",
+								"price": "0.00",
+								"priceCurrency": "USD",
+								"category": "free"
+							},
+							{
+								"@type": "Offer",
+								"price": "15.00",
+								"priceCurrency": "USD",
+								"category": "premium subscription"
+							}
+						]
 					},
 					{
 						"@type": "FAQPage",
@@ -105,7 +113,7 @@
 								"name": "How much does SpectrumDesktop cost?",
 								"acceptedAnswer": {
 									"@type": "Answer",
-									"text": "SpectrumDesktop registration is $15 per month. Guests can evaluate the desktop with a 15-minute daily access grant."
+									"text": "SpectrumDesktop accounts are free and include regular apps. Premium is $15 per month and unlocks every premium app without limits. Free accounts get a 15-minute daily preview of each premium app."
 								}
 							}
 						]

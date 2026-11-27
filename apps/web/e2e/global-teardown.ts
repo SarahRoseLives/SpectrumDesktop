@@ -21,6 +21,7 @@ export default function globalTeardown() {
 					"DELETE FROM audit_log WHERE subject LIKE 'playwright-%@forge.local' OR subject LIKE 'e2e-admin-%@forge.local' OR subject LIKE 'auth-%@forge.local' OR (action = 'admin.release' AND subject LIKE 'e2e-%')",
 					"UPDATE system_settings SET value = 'dev', updated_at = now() WHERE key = 'release_version'",
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'forge.notes'",
+					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'openitc'",
 					"DELETE FROM apps WHERE id LIKE 'test.catalog.%'",
 					"DELETE FROM audit_log WHERE subject LIKE 'test.catalog.%'"
 				].join('; ')

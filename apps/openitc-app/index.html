@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>OpenITC</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="openitc">
+			<header class="top">
+				<div class="brand">
+					<span class="led" id="led"></span>
+					<div>
+						<h1>OpenITC</h1>
+						<p class="mono">220 MHz PTC / ITC monitor</p>
+					</div>
+				</div>
+				<div class="chips mono">
+					<span id="device-chip" class="chip">RTL-SDR</span>
+					<span class="chip">221.050 MHz</span>
+					<span class="chip">2.304 MS/s</span>
+					<span class="chip" id="gain-chip">42.0 dB</span>
+					<span class="chip" id="bias-chip">bias T off</span>
+					<span class="chip" id="scan-chip">scan 1/4</span>
+				</div>
+				<div class="clocks">
+					<div><span class="mono">LOCAL</span><strong id="local-clock">--:--:--</strong></div>
+					<div><span class="mono">ITC UTC</span><strong id="itc-clock">--:--:--</strong></div>
+					<span class="mono drift" id="itc-drift">waiting for TIME</span>
+				</div>
+				<div class="actions mono">
+					<label class="check" title="GPIO 0 bias tee on supported RTL-SDR hardware">
+						<input id="bias" type="checkbox" /> bias tee
+					</label>
+					<label class="gain">gain
+						<select id="gain">
+							<option value="0">AGC</option>
+							<option value="20">20.0 dB</option>
+							<option value="28">28.0 dB</option>
+							<option value="33.8">33.8 dB</option>
+							<option value="40.2">40.2 dB</option>
+							<option value="42" selected>42.0 dB</option>
+							<option value="49.6">49.6 dB</option>
+						</select>
+					</label>
+					<button id="start" class="action primary" disabled>start scan</button>
+					<button id="stop" class="action" disabled>stop</button>
+				</div>
+			</header>
+
+			<div id="status-line" class="status-line mono">[ idle ]</div>
+			<div id="error" class="error mono" role="alert" hidden></div>
+
+			<main>
+				<section class="upper">
+					<div class="panel map-panel">
+						<div class="panel-head mono">
+							<span>[ beacon map ]</span>
+							<span id="map-state">no beacons</span>
+							<div class="map-actions">
+								<button id="map-fit" class="mini">fit</button>
+								<button id="map-in" class="mini" aria-label="zoom in">+</button>
+								<button id="map-out" class="mini" aria-label="zoom out">-</button>
+							</div>
+						</div>
+						<div id="map" class="map">
+							<div id="tiles" class="tiles"></div>
+							<div id="markers" class="markers"></div>
+							<div id="map-empty" class="map-empty mono">waiting for base beacons (type 0x02)</div>
+							<div class="map-attrib mono">
+								Tiles &copy; Esri
+							</div>
+						</div>
+					</div>
+
+					<aside class="side">
+						<div class="panel">
+							<div class="panel-head mono"><span>[ session ]</span><span id="session-state">stopped</span></div>
+							<div class="kv mono">
+								<div><span>channels</span><strong>27</strong></div>
+								<div><span>span</span><strong>1.875 MHz</strong></div>
+								<div><span>sweep</span><strong id="sweep">0.0 s</strong></div>
+								<div><span>packets</span><strong id="packets">0</strong></div>
+								<div><span>sync hits</span><strong id="sync-hits">0</strong></div>
+								<div><span>packets/min</span><strong id="ppm">0</strong></div>
+							</div>
+						</div>
+
+						<div class="panel">
+							<div class="panel-head mono"><span>[ latest beacon ]</span><span id="beacon-count">0</span></div>
+							<div id="beacon-card" class="beacon-card mono empty">waiting for beacon</div>
+						</div>
+
+						<div class="panel wiu-panel">
+							<div class="panel-head mono"><span>[ active WIUs ]</span><span id="wiu-count">0</span></div>
+							<div class="wiu-head mono"><span>WIU</span><span>SW</span><span>SIGNALS</span><span>AGE</span></div>
+							<div id="wiu-list" class="wiu-list mono">
+								<p class="empty">waiting for wayside status (0x33/0x34)</p>
+							</div>
+						</div>
+					</aside>
+				</section>
+
+				<section class="panel log-panel">
+					<div class="panel-head mono">
+						<span>[ frame log ]</span>
+						<span id="log-count">0 frames</span>
+						<div class="log-controls">
+							<select id="type-filter" aria-label="filter frame type">
+								<option value="all">all types</option>
+								<option value="1">QSTAT</option>
+								<option value="2">beacon</option>
+								<option value="3">ACK</option>
+								<option value="4">ACQ</option>
+								<option value="5">CNTL</option>
+								<option value="6">TIME</option>
+								<option value="7">T07</option>
+								<option value="51">WIU</option>
+								<option value="52">WIU</option>
+								<option value="112">unicast</option>
+							</select>
+							<input id="text-filter" type="search" placeholder="filter text" aria-label="filter frame text" />
+							<button id="pause" class="mini">pause</button>
+							<button id="clear" class="mini">clear</button>
+							<button id="export" class="mini">export</button>
+						</div>
+					</div>
+					<div id="log" class="log mono">
+						<p class="empty">connect an RTL-SDR and start a scan</p>
+					</div>
+				</section>
+			</main>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

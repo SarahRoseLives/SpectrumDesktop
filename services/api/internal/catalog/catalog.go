@@ -78,6 +78,7 @@ type CatalogApp struct {
 	Capabilities   []string    `json:"capabilities"`
 	Entry          string      `json:"entry"`
 	AssetBase      string      `json:"assetBase"`
+	Premium        bool        `json:"premium"`
 	Visibility     string      `json:"visibility"`
 	RolloutPercent int         `json:"rolloutPercent"`
 	Window         WindowHints `json:"window"`
@@ -98,6 +99,7 @@ type AdminApp struct {
 	Icon     string    `json:"icon"`
 	Accent   string    `json:"accent"`
 	Enabled  bool      `json:"enabled"`
+	Premium  bool      `json:"premium"`
 	Releases []Release `json:"releases"`
 }
 
@@ -237,7 +239,7 @@ func (s *Service) Publish(ctx context.Context, sourceDir, visibility string, rol
 
 func (s *Service) ListCatalog(ctx context.Context, session auth.Session) ([]CatalogApp, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT a.id, a.name, a.summary, a.icon, a.accent,
+		SELECT a.id, a.name, a.summary, a.icon, a.accent, a.premium,
 		       r.version, r.manifest, r.bundle_path, r.visibility, r.rollout_percent
 		FROM apps a
 		JOIN app_releases r ON r.app_id = a.id
@@ -256,7 +258,7 @@ func (s *Service) ListCatalog(ctx context.Context, session auth.Session) ([]Cata
 		var manifestJSON []byte
 		var bundlePath string
 		if err := rows.Scan(
-			&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent,
+			&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent, &app.Premium,
 			&app.Version, &manifestJSON, &bundlePath, &app.Visibility, &app.RolloutPercent,
 		); err != nil {
 			return nil, fmt.Errorf("scan catalog: %w", err)
@@ -292,7 +294,7 @@ func (s *Service) ListCatalog(ctx context.Context, session auth.Session) ([]Cata
 
 func (s *Service) ListAdmin(ctx context.Context) ([]AdminApp, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT a.id, a.name, a.summary, a.icon, a.accent, a.enabled,
+		SELECT a.id, a.name, a.summary, a.icon, a.accent, a.enabled, a.premium,
 		       r.version, r.visibility, r.rollout_percent, r.status, r.published_at
 		FROM apps a
 		LEFT JOIN app_releases r ON r.app_id = a.id
@@ -309,7 +311,7 @@ func (s *Service) ListAdmin(ctx context.Context) ([]AdminApp, error) {
 		var version, visibility, status *string
 		var rollout *int
 		var publishedAt *time.Time
-		if err := rows.Scan(&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent, &app.Enabled,
+		if err := rows.Scan(&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent, &app.Enabled, &app.Premium,
 			&version, &visibility, &rollout, &status, &publishedAt); err != nil {
 			return nil, fmt.Errorf("scan admin app: %w", err)
 		}
@@ -385,6 +387,30 @@ func (s *Service) UpdateRelease(ctx context.Context, actorID, appID, version, vi
 	}
 	_, _ = s.pool.Exec(ctx, `INSERT INTO audit_log (actor_user_id, action, subject) VALUES (NULLIF($1, '')::uuid, 'admin.app.release', $2)`, actorID, appID+"@"+version)
 	return nil
+}
+
+func (s *Service) SetAppPremium(ctx context.Context, actorID, appID string, premium bool) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE apps SET premium = $1, updated_at = now() WHERE id = $2`, premium, appID)
+	if err != nil {
+		return fmt.Errorf("update app premium: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrAppNotFound
+	}
+	_, _ = s.pool.Exec(ctx, `INSERT INTO audit_log (actor_user_id, action, subject) VALUES (NULLIF($1, '')::uuid, 'admin.app.premium', $2)`, actorID, appID)
+	return nil
+}
+
+func (s *Service) AppPremium(ctx context.Context, appID string) (bool, error) {
+	var premium bool
+	err := s.pool.QueryRow(ctx, `SELECT premium FROM apps WHERE id = $1 AND enabled = true`, appID).Scan(&premium)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, ErrAppNotFound
+		}
+		return false, fmt.Errorf("read app premium: %w", err)
+	}
+	return premium, nil
 }
 
 func (s *Service) SetAppEnabled(ctx context.Context, actorID, appID string, enabled bool) error {

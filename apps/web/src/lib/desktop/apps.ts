@@ -27,6 +27,7 @@ export interface AppDefinition {
 	singleInstance: boolean;
 	preferredMode: 'tile' | 'float';
 	adminOnly?: boolean;
+	premium?: boolean;
 }
 
 export const APPS: Record<AppId, AppDefinition> = {

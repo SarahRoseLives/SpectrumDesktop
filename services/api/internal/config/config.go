@@ -20,8 +20,6 @@ type Config struct {
 	AppsDir             string
 	AppOrigin           string
 	PublicOrigin        string
-	AllowFreeSignup     bool
-	GuestDailyBypass    bool
 }
 
 func Load() (Config, error) {
@@ -44,8 +42,6 @@ func Load() (Config, error) {
 		AppsDir:             getenv("FORGE_APPS_DIR", "./data/apps"),
 		AppOrigin:           strings.TrimRight(getenv("FORGE_APP_ORIGIN", "http://127.0.0.1:8080"), "/"),
 		PublicOrigin:        strings.TrimRight(getenv("FORGE_PUBLIC_ORIGIN", "http://127.0.0.1:5173"), "/"),
-		AllowFreeSignup:     getenv("FORGE_ALLOW_FREE_SIGNUP", "0") == "1",
-		GuestDailyBypass:    getenv("FORGE_GUEST_DAILY_BYPASS", "0") == "1",
 		AllowedOrigins: splitCSV(getenv(
 			"FORGE_ALLOWED_ORIGINS",
 			"http://localhost:5173,http://127.0.0.1:5173,http://localhost:8088,http://127.0.0.1:8088",

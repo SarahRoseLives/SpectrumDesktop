@@ -9,12 +9,11 @@
 		apiOnline: boolean;
 		loginNotice?: string;
 		onAuthenticate: (input: AuthInput) => Promise<void> | void;
-		onGuest: () => Promise<void> | void;
 	}
 
-	let { apiOnline, loginNotice = '', onAuthenticate, onGuest }: Props = $props();
+	let { apiOnline, loginNotice = '', onAuthenticate }: Props = $props();
 	let authMode = $state<AuthMode>('login');
-	let busy = $state<AuthMode | 'guest' | 'forgot' | null>(null);
+	let busy = $state<AuthMode | 'forgot' | null>(null);
 	let error = $state('');
 	let notice = $state('');
 	let recovering = $state(false);
@@ -136,19 +135,6 @@
 		}
 	}
 
-	async function guest() {
-		if (busy) return;
-		error = '';
-		busy = 'guest';
-		try {
-			await onGuest();
-		} catch (err) {
-			error = errorMessage(err);
-		} finally {
-			busy = null;
-		}
-	}
-
 	function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
 		void submit();
@@ -249,7 +235,7 @@
 							? recovering
 								? 'Enter your account email and we will send a password reset link.'
 								: 'Use your SpectrumDesktop account, or recover it with an email link.'
-							: 'Create your account, then verify your email from the welcome message.'}
+							: 'Create your free account. Premium apps unlock with an optional $15/month plan.'}
 					</p>
 				</div>
 
@@ -338,22 +324,10 @@
 					onclick={switchMode}
 					disabled={busy !== null}
 				>
-					{authMode === 'login' ? 'new here? create account' : 'already have an account? sign in'}
+					{authMode === 'login'
+						? 'new here? create free account'
+						: 'already have an account? sign in'}
 				</button>
-
-				<div class="or"><span>or</span></div>
-
-				<button class="guest-button" type="button" disabled={busy !== null} onclick={guest}>
-					{#if busy === 'guest'}
-						<span class="spinner"></span> starting guest session
-					{:else}
-						Continue as guest <span class="guest-time mono">15 min/day</span>
-					{/if}
-				</button>
-
-				<p class="auth-foot mono">
-					<span class="dim">guest session:</span> one 15-minute grant per network per day
-				</p>
 			</form>
 
 			<div class="pane-foot mono">
@@ -718,8 +692,7 @@
 		border-color: var(--forge-cyan);
 	}
 
-	.primary-button,
-	.guest-button {
+	.primary-button {
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -744,8 +717,7 @@
 		border-color: #67e8f9;
 	}
 
-	.primary-button:disabled,
-	.guest-button:disabled {
+	.primary-button:disabled {
 		opacity: 0.7;
 		cursor: wait;
 	}
@@ -785,50 +757,6 @@
 		color: var(--forge-green);
 		font-size: 10px;
 		line-height: 1.4;
-	}
-
-	.or {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		color: var(--forge-border);
-		font-family: var(--forge-font-mono);
-		font-size: 10px;
-		text-transform: uppercase;
-	}
-
-	.or::before,
-	.or::after {
-		content: '';
-		flex: 1;
-		height: 1px;
-		background: var(--forge-border-soft);
-	}
-
-	.guest-button {
-		background: transparent;
-		border-color: var(--forge-border);
-		color: var(--forge-white);
-		font-weight: 500;
-	}
-
-	.guest-button:hover:not(:disabled) {
-		border-color: var(--forge-cyan);
-		color: var(--forge-cyan);
-	}
-
-	.guest-time {
-		padding: 1px 5px;
-		border: 1px solid var(--forge-border);
-		color: var(--forge-text-dim);
-		font-size: 10px;
-	}
-
-	.auth-foot {
-		margin-top: 2px;
-		font-size: 10px;
-		line-height: 1.5;
-		color: var(--forge-text-dim);
 	}
 
 	.pane-foot {

@@ -2,11 +2,10 @@
 	import { onMount } from 'svelte';
 	import type { AuthInput, Session } from '../lib/api';
 	import { completeBillingCheckout, getHealth, verifyEmail } from '../lib/api';
-	import { authenticateSession, logoutSession, restoreSession, startGuest } from '../lib/session';
+	import { authenticateSession, logoutSession, restoreSession } from '../lib/session';
 	import BootScreen from '../lib/components/BootScreen.svelte';
 	import LoginScreen from '../lib/components/LoginScreen.svelte';
 	import Desktop from '../lib/components/Desktop.svelte';
-	import BillingGate from '../lib/components/BillingGate.svelte';
 
 	type Phase = 'boot' | 'login' | 'desktop';
 
@@ -26,6 +25,7 @@
 		const checkout = params.get('checkout');
 		const checkoutToken = params.get('token');
 		const verifyToken = params.get('verify');
+		const upgrade = params.get('upgrade');
 		if (params.get('reset') === 'success') {
 			loginNotice = 'password updated; sign in with your new password';
 		}
@@ -52,6 +52,18 @@
 				pendingSession = await restoreSession();
 				if (checkout === 'cancelled') {
 					loginNotice = 'checkout cancelled; no charge was made';
+				}
+				if (upgrade === 'success') {
+					for (let attempt = 0; attempt < 8; attempt += 1) {
+						if (pendingSession?.premium) break;
+						await new Promise((resolve) => setTimeout(resolve, 1000));
+						pendingSession = await restoreSession();
+					}
+					loginNotice = pendingSession?.premium
+						? 'premium activated; every app is unlocked'
+						: 'payment received; premium activation may take another moment';
+				} else if (upgrade === 'cancelled') {
+					loginNotice = 'premium checkout cancelled; your free account is unchanged';
 				}
 			}
 			restoring = false;
@@ -80,14 +92,6 @@
 		phase = 'desktop';
 	}
 
-	async function handleGuest() {
-		const next = await startGuest();
-		apiOnline = true;
-		session = next;
-		pendingSession = next;
-		phase = 'desktop';
-	}
-
 	async function handleLogout() {
 		await logoutSession();
 		session = null;
@@ -98,25 +102,12 @@
 	function handleBootComplete() {
 		booted = true;
 	}
-
-	function handleExpire() {
-		void handleLogout();
-	}
 </script>
 
 {#if phase === 'boot'}
 	<BootScreen onComplete={handleBootComplete} />
 {:else if phase === 'login' && !session}
-	<LoginScreen
-		{apiOnline}
-		{loginNotice}
-		onAuthenticate={handleAuthenticate}
-		onGuest={handleGuest}
-	/>
+	<LoginScreen {apiOnline} {loginNotice} onAuthenticate={handleAuthenticate} />
 {:else if session}
-	{#if session.mode === 'account' && !session.entitled}
-		<BillingGate {session} onLogout={handleLogout} />
-	{:else}
-		<Desktop {session} {apiOnline} onLogout={handleLogout} onExpire={handleExpire} />
-	{/if}
+	<Desktop {session} {apiOnline} onLogout={handleLogout} />
 {/if}

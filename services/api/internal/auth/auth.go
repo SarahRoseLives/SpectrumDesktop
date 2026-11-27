@@ -57,6 +57,7 @@ type User struct {
 	OnboardingCompleted bool
 	BillingExempt       bool
 	EmailVerified       bool
+	Premium             bool
 	GraceUntil          *time.Time
 	CreatedAt           time.Time
 }
@@ -75,6 +76,7 @@ type Session struct {
 	OnboardingCompleted bool
 	BillingExempt       bool
 	EmailVerified       bool
+	Premium             bool
 	GraceUntil          *time.Time
 	RenewedCount        int
 	CreatedAt           time.Time
@@ -133,8 +135,8 @@ func (s *Service) Signup(ctx context.Context, input SignupInput, ip, userAgent s
 
 	var user User
 	err = s.pool.QueryRow(ctx, `
-		INSERT INTO users (email, name, password_hash)
-		VALUES ($1, $2, $3)
+		INSERT INTO users (email, name, password_hash, subscription_status)
+		VALUES ($1, $2, $3, 'free')
 		RETURNING id::text, email, name, role, created_at
 	`, email, name, hash).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.CreatedAt)
 	if err != nil {
@@ -144,7 +146,7 @@ func (s *Service) Signup(ctx context.Context, input SignupInput, ip, userAgent s
 		}
 		return Session{}, "", fmt.Errorf("create user: %w", err)
 	}
-	user.SubscriptionStatus = "active"
+	user.SubscriptionStatus = "free"
 	user.DesktopMode = "tiling"
 	user.DesktopGap = 20
 	user.Accent = "#22d3ee"
@@ -384,7 +386,7 @@ func (s *Service) SignupWithInvite(ctx context.Context, input SignupInput, invit
 		}
 		return Session{}, "", fmt.Errorf("create invited user: %w", err)
 	}
-	user.SubscriptionStatus = "active"
+	user.SubscriptionStatus = "free"
 	user.DesktopMode = "tiling"
 	user.DesktopGap = 20
 	user.Accent = "#22d3ee"
@@ -449,6 +451,7 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		}
 		return Session{}, fmt.Errorf("lookup session: %w", err)
 	}
+	session.Premium = premiumFor(session.Role, session.BillingExempt, session.SubscriptionStatus, session.GraceUntil, s.now().UTC())
 	_, _ = s.pool.Exec(ctx, `UPDATE sessions SET last_seen_at = now() WHERE id = $1::uuid`, session.ID)
 	return session, nil
 }
@@ -547,7 +550,18 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	session.BillingExempt = billingExempt
 	session.EmailVerified = emailVerified
 	session.GraceUntil = graceUntil
+	session.Premium = premiumFor(role, billingExempt, subscriptionStatus, graceUntil, s.now().UTC())
 	return session, token, nil
+}
+
+func premiumFor(role string, billingExempt bool, subscriptionStatus string, graceUntil *time.Time, now time.Time) bool {
+	if role == "admin" || billingExempt {
+		return true
+	}
+	if subscriptionStatus == "active" || subscriptionStatus == "trialing" {
+		return true
+	}
+	return graceUntil != nil && graceUntil.After(now)
 }
 
 func (s *Service) ipHash(ip string) []byte {
@@ -615,6 +629,7 @@ type AdminUser struct {
 	CancelAtPeriodEnd  bool       `json:"cancelAtPeriodEnd"`
 	StripeLinked       bool       `json:"stripeLinked"`
 	BillingExempt      bool       `json:"billingExempt"`
+	Premium            bool       `json:"premium"`
 	EmailVerified      bool       `json:"emailVerified"`
 	SuspendedAt        *time.Time `json:"suspendedAt,omitempty"`
 	SuspendedReason    string     `json:"suspendedReason,omitempty"`
@@ -709,6 +724,7 @@ func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 		); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
+		user.Premium = premiumFor(user.Role, user.BillingExempt, user.SubscriptionStatus, user.GraceUntil, time.Now().UTC())
 		users = append(users, user)
 	}
 	return users, rows.Err()
@@ -828,6 +844,7 @@ func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, e
 		}
 		return AdminUser{}, fmt.Errorf("get user: %w", err)
 	}
+	user.Premium = premiumFor(user.Role, user.BillingExempt, user.SubscriptionStatus, user.GraceUntil, time.Now().UTC())
 	return user, nil
 }
 

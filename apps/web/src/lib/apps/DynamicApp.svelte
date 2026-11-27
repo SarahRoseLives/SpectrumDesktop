@@ -22,6 +22,7 @@
 		ppm?: number;
 		autoGain?: boolean;
 		gainDb?: number;
+		biasTee?: boolean;
 		lnaGain?: number;
 		vgaGain?: number;
 		amp?: boolean;
@@ -221,7 +222,8 @@
 			if (kind === 'rtl') {
 				lease = await broker.openRtl(device.key, {
 					ppm: options.ppm ?? 0,
-					gain: options.autoGain === false ? (options.gainDb ?? 20) : null
+					gain: options.autoGain === false ? (options.gainDb ?? 20) : null,
+					biasTee: options.biasTee
 				});
 				appPort?.postMessage({
 					type: 'forge:sdr:started',

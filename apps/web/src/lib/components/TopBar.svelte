@@ -16,7 +16,6 @@
 		onLock: () => void;
 		onRestart: () => void;
 		onLogout: () => void;
-		onExpire: () => void;
 	}
 
 	let {
@@ -30,15 +29,13 @@
 		dragWorkspaceTarget,
 		onLock,
 		onRestart,
-		onLogout,
-		onExpire
+		onLogout
 	}: Props = $props();
 
 	let now = $state(Date.now());
 	let launcherOpen = $state(false);
 	let userOpen = $state(false);
 	let notificationsOpen = $state(false);
-	let expired = false;
 
 	onMount(() => {
 		const timer = setInterval(() => {
@@ -72,27 +69,6 @@
 			hour12: false
 		}).format(new Date(now))
 	);
-
-	let remaining = $derived(
-		session.mode === 'guest'
-			? Math.max(0, Date.parse(session.expiresAt) - now)
-			: Number.POSITIVE_INFINITY
-	);
-
-	let guestTimer = $derived(
-		session.mode === 'guest'
-			? `${String(Math.floor(remaining / 60000)).padStart(2, '0')}:${String(
-					Math.floor((remaining % 60000) / 1000)
-				).padStart(2, '0')}`
-			: ''
-	);
-
-	$effect(() => {
-		if (!expired && session.mode === 'guest' && remaining <= 0) {
-			expired = true;
-			onExpire();
-		}
-	});
 
 	function openApp(appId: string) {
 		store.openApp(appId);
@@ -181,10 +157,6 @@
 			<span class="bracket">]</span>
 		</button>
 
-		{#if session.mode === 'guest'}
-			<span class="guest-clock" title="Guest session remaining">{guestTimer}</span>
-		{/if}
-
 		<button
 			class="icon-button"
 			onclick={toggleNotifications}
@@ -217,6 +189,7 @@
 				<button class="app-tile" onclick={() => openApp(app.id)}>
 					<span class="app-icon" style={`--accent:${app.accent}`}>
 						<Icon name={app.icon} size={18} />
+						{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
 					</span>
 					<span class="app-meta">
 						<strong>{app.shortName}</strong>
@@ -485,13 +458,6 @@
 		opacity: 0.55;
 	}
 
-	.guest-clock {
-		padding: 2px 6px;
-		border: 1px solid rgba(245, 158, 11, 0.4);
-		color: var(--forge-amber);
-		font-size: 10px;
-	}
-
 	.icon-button {
 		position: relative;
 		display: grid;
@@ -635,6 +601,7 @@
 	}
 
 	.app-icon {
+		position: relative;
 		display: grid;
 		place-items: center;
 		width: 32px;
@@ -642,6 +609,21 @@
 		border: 1px solid var(--forge-border);
 		background: var(--forge-header);
 		color: var(--accent, var(--forge-pink));
+	}
+
+	.premium-badge {
+		position: absolute;
+		top: -6px;
+		left: -8px;
+		z-index: 1;
+		padding: 1px 4px;
+		border: 1px solid rgba(129, 140, 248, 0.75);
+		background: #3f3c99;
+		color: #eef2ff;
+		font-size: 6px;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		white-space: nowrap;
 	}
 
 	.app-meta {

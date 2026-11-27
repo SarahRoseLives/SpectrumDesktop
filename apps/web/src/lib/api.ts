@@ -14,7 +14,7 @@ export interface Session {
 	user: SessionUser;
 	mode: SessionMode;
 	subscriptionStatus: string;
-	entitled: boolean;
+	premium: boolean;
 	desktopMode: 'tiling' | 'windowed';
 	desktopGap: number;
 	accent: string;
@@ -98,16 +98,6 @@ export async function completeBillingCheckout(token: string): Promise<Session> {
 		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ token })
-	});
-	return readJSON<Session>(response);
-}
-
-export async function startGuestSession(): Promise<Session> {
-	const response = await fetch('/api/v1/auth/guest', {
-		method: 'POST',
-		credentials: 'include',
-		headers: { 'Content-Type': 'application/json' },
-		body: '{}'
 	});
 	return readJSON<Session>(response);
 }
@@ -221,6 +211,7 @@ export interface AdminUser {
 	cancelAtPeriodEnd: boolean;
 	stripeLinked: boolean;
 	billingExempt: boolean;
+	premium: boolean;
 	emailVerified: boolean;
 	suspendedAt?: string;
 	suspendedReason?: string;
@@ -399,6 +390,7 @@ export interface AccountBilling {
 	cancelAtPeriodEnd: boolean;
 	canManage: boolean;
 	billingExempt: boolean;
+	premium: boolean;
 }
 
 export interface BillingPortal {
@@ -565,6 +557,30 @@ export async function revokeOtherAccountSessions(): Promise<number> {
 	return body.revoked;
 }
 
+export interface AppTrialStatus {
+	premium: boolean;
+	appPremium: boolean;
+	allowed: boolean;
+	remainingSeconds: number;
+	resetsAt: string;
+}
+
+export async function startAppTrial(appId: string): Promise<AppTrialStatus> {
+	const response = await fetch(`/api/v1/account/apps/${encodeURIComponent(appId)}/trial/start`, {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<AppTrialStatus>(response);
+}
+
+export async function stopAppTrial(appId: string): Promise<AppTrialStatus> {
+	const response = await fetch(`/api/v1/account/apps/${encodeURIComponent(appId)}/trial/stop`, {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<AppTrialStatus>(response);
+}
+
 export async function unlockSession(password: string): Promise<void> {
 	const response = await fetch('/api/v1/account/unlock', {
 		method: 'POST',
@@ -604,6 +620,7 @@ export interface CatalogApp {
 	version: string;
 	entry: string;
 	assetBase: string;
+	premium: boolean;
 	capabilities: string[];
 	visibility: 'admin' | 'all';
 	rolloutPercent: number;
@@ -625,6 +642,7 @@ export interface AdminCatalogApp {
 	icon: string;
 	accent: string;
 	enabled: boolean;
+	premium: boolean;
 	releases: AdminAppRelease[];
 }
 
@@ -638,6 +656,16 @@ export async function getAdminApps(): Promise<AdminCatalogApp[]> {
 	const response = await fetch('/api/v1/admin/apps', { credentials: 'include' });
 	const body = await readJSON<{ apps: AdminCatalogApp[] }>(response);
 	return body.apps;
+}
+
+export async function setAppPremium(appId: string, premium: boolean): Promise<void> {
+	const response = await fetch(`/api/v1/admin/apps/${encodeURIComponent(appId)}/premium`, {
+		method: 'PATCH',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ premium })
+	});
+	await readJSON<{ ok: boolean }>(response);
 }
 
 export async function updateAppRelease(

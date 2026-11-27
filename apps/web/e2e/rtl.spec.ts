@@ -1,14 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function enterAsGuest(page: Page) {
-	await page.goto('/?boot=skip');
-	await page.getByRole('button', { name: /continue as guest/i }).click();
-	await expect(page.locator('.topbar')).toBeVisible();
-}
+import { expect, test } from '@playwright/test';
+import { enterAsFree } from './free-account';
 
 test('RTL Test reads samples from the connected dongle', async ({ page, context }) => {
 	test.skip(process.env.FORGE_RTL_HW !== '1', 'set FORGE_RTL_HW=1 with an RTL-SDR attached');
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	await page.locator('.forge-button').click();
 	await page.locator('.app-tile', { hasText: 'RTL Test' }).click();
 	const app = page.locator('.rtl-test');

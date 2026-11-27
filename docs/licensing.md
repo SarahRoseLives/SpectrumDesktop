@@ -17,6 +17,7 @@ This document records licensing constraints and clean-room provenance. It is not
 | libhackrf | GPLv2 | Not used by the current browser driver. Verify the exact version before any future use. |
 | FFTW | GPLv2+ | GPL or commercial license. Replace with a permissive FFT or comply before shipping. |
 | DeDECTive | MIT | Sarah's original clean-room DECT implementation. Web core in `apps/dect-core/`; no GPL driver or decoder code. |
+| OpenITC | GPL-2.0-or-later original; proprietary SpectrumDesktop app | Sarah's original ITC channelizer/decoder, relicensed by the copyright owner for this app. Web core in `apps/openitc-core/`; no native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, or ImPlot code is shipped. |
 | gr-dect2 | GPLv3 | Pavel Yazev. Protocol reference only; no source incorporated into DeDECTive. |
 
 ## InmarScope third-party review
@@ -61,6 +62,7 @@ The Phase 0/1 scaffold uses permissive tooling:
 | pgx | MIT |
 | Argon2 (golang.org/x/crypto) | BSD-3-Clause |
 | PostgreSQL | PostgreSQL License |
+| Emscripten runtime | MIT / University of Illinois |
 | Go standard library | BSD-3-Clause |
 
 The DeDECTive WASM core is MIT clean-room work. Its source wrapper is in
@@ -131,6 +133,27 @@ Before relicensing or porting Sarah's GPL projects:
 - Whether a GPL source-download section will be offered for future GPL components.
 - Whether any app bundles will include third-party GPL components.
 - Marketplace licensing model if third-party apps are added later.
+
+## OpenITC provenance
+
+The OpenITC dynamic app is proprietary SpectrumDesktop software assembled from
+SarahRose's original OpenITC project:
+
+- Original source: https://github.com/SarahRoseLives/OpenITC
+- Original license: GPL-2.0-or-later
+- Relicensed for this bundle by the copyright owner
+- Web core: `apps/openitc-core/`
+- App and dashboard: `apps/openitc-app/`
+
+The web core copies only the original channelizer, pi/4-DQPSK demodulator,
+unique-word sync, Viterbi/RS/CRC decoder, and packet unwrap. The native RTL
+capture, SQLite store, ZeroMQ path, GLFW/ImGui/ImPlot GUI, and Windows code are
+not included. The native GUI dependencies therefore impose no license on the
+browser bundle. Future contributions to the browser port require contributor
+rights review before relicensing.
+
+The map requests Esri World Imagery tiles at runtime with visible attribution;
+no tile data is bundled.
 
 ## Spectrum SDR provenance
 

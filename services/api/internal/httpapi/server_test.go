@@ -57,20 +57,6 @@ func (f *fakeAuth) Login(_ context.Context, email, _, ip, _ string) (auth.Sessio
 	return f.session, "login-token", f.err
 }
 
-func (f *fakeAuth) CreateGuest(_ context.Context, ip, _ string) (auth.Session, string, error) {
-	f.lastIP = ip
-	session := f.session
-	session.Mode = "guest"
-	session.Name = "guest"
-	session.Role = "guest"
-	session.Email = ""
-	return session, "guest-token", f.err
-}
-
-func (f *fakeAuth) RenewGuest(_ context.Context, token, _ string) (auth.Session, error) {
-	return f.session, f.err
-}
-
 func (f *fakeAuth) LookupSession(_ context.Context, _ string) (auth.Session, error) {
 	return f.session, f.err
 }
@@ -198,8 +184,7 @@ func (f *fakeEmail) Send(_ context.Context, recipient, subject, text string) err
 
 func testServer(authService AuthService) *Server {
 	return New(config.Config{
-		AllowedOrigins:  []string{"http://127.0.0.1:5173"},
-		AllowFreeSignup: true,
+		AllowedOrigins: []string{"http://127.0.0.1:5173"},
 	}, authService, &fakeCatalog{}, &fakeDesktop{}, &fakeBilling{}, &fakeEmail{})
 }
 
@@ -227,6 +212,14 @@ func (f *fakeCatalog) UpdateRelease(context.Context, string, string, string, str
 
 func (f *fakeCatalog) SetAppEnabled(context.Context, string, string, bool) error {
 	return f.err
+}
+
+func (f *fakeCatalog) SetAppPremium(context.Context, string, string, bool) error {
+	return f.err
+}
+
+func (f *fakeCatalog) AppPremium(context.Context, string) (bool, error) {
+	return false, f.err
 }
 
 type fakeDesktop struct {
@@ -325,18 +318,13 @@ func TestLoginRejectsInvalidCredentials(t *testing.T) {
 	}
 }
 
-func TestGuestSession(t *testing.T) {
-	fake := newFakeAuth()
+func TestGuestSessionRemoved(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/guest", nil)
 	rec := httptest.NewRecorder()
-	testServer(fake).Handler().ServeHTTP(rec, req)
+	testServer(newFakeAuth()).Handler().ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	cookies := rec.Result().Cookies()
-	if len(cookies) == 0 || cookies[0].Name != CookieName {
-		t.Fatalf("expected %s cookie, got %v", CookieName, cookies)
+	if rec.Code != http.StatusGone {
+		t.Fatalf("expected 410, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -508,7 +496,7 @@ func TestAdminReleaseAsAdmin(t *testing.T) {
 	}
 }
 
-func TestSignupStartsCheckoutWhenBillingConfigured(t *testing.T) {
+func TestSignupCreatesFreeAccountWhenBillingConfigured(t *testing.T) {
 	fakeAuth := newFakeAuth()
 	fakeBilling := &fakeBilling{
 		configured: true,
@@ -517,18 +505,18 @@ func TestSignupStartsCheckoutWhenBillingConfigured(t *testing.T) {
 	server := New(config.Config{
 		AllowedOrigins: []string{"http://127.0.0.1:5173"},
 	}, fakeAuth, &fakeCatalog{}, &fakeDesktop{}, fakeBilling, &fakeEmail{})
-	body := bytes.NewBufferString(`{"email":"paid@example.com","name":"Paid","password":"paid-password"}`)
+	body := bytes.NewBufferString(`{"email":"free@example.com","name":"Free","password":"free-password"}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/signup", body)
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	server.Handler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("expected 202, got %d: %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if !fakeBilling.started {
-		t.Fatal("expected billing registration to start")
+	if fakeBilling.started {
+		t.Fatal("signup should not start Stripe checkout")
 	}
-	if !strings.Contains(rec.Body.String(), "checkout.stripe.test") {
+	if !strings.Contains(rec.Body.String(), `"mode":"account"`) {
 		t.Fatalf("unexpected body: %s", rec.Body.String())
 	}
 }
@@ -601,27 +589,26 @@ func TestDesktopLayoutRejectsGuests(t *testing.T) {
 	}
 }
 
-func TestGuestDailyLimitReturnsTooManyRequests(t *testing.T) {
-	fake := newFakeAuth()
-	fake.err = auth.ErrGuestDailyLimit
+func TestGuestDailyLimitEndpointRemoved(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/guest", nil)
 	rec := httptest.NewRecorder()
-	testServer(fake).Handler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("expected 429, got %d: %s", rec.Code, rec.Body.String())
+	testServer(newFakeAuth()).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusGone {
+		t.Fatalf("expected 410, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
-func TestInactiveCustomerCannotLoadCatalog(t *testing.T) {
+func TestFreeCustomerCanLoadCatalog(t *testing.T) {
 	fake := newFakeAuth()
 	fake.session.Role = "member"
-	fake.session.SubscriptionStatus = "canceled"
+	fake.session.SubscriptionStatus = "free"
+	fake.session.Premium = false
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/catalog", nil)
 	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
 	rec := httptest.NewRecorder()
 	testServer(fake).Handler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusPaymentRequired {
-		t.Fatalf("expected 402, got %d: %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

@@ -52,9 +52,9 @@ Login:
   - API and database health
   - cross-origin isolation and WebUSB capability
   - desktop shell startup
-- Login screen supports paid account and guest entry.
+- Login screen supports free and premium account sign-in and free account creation.
 - `sarah@spectrum:~` style prompt and account identity.
-- Guest mode shows a 15-minute countdown and upgrade path.
+- The account menu shows plan state and a premium upgrade path.
 - Returning paid users can skip most of the boot animation.
 - Reduced-motion preferences shorten or disable the sequence.
 
@@ -67,7 +67,7 @@ Contents, left to right:
 - Layout mode: `[ TILING ]` or `[ WINDOWED ]`.
 - Active window title or status.
 - Notifications, clock, and account controls. Do not show fake network/audio/device icons.
-- Account menu: settings, subscription, lock, logout.
+- Account menu: settings, plan, lock, logout.
 
 The top bar is the primary mouse control surface for workspaces and the tiling/floating mode.
 
@@ -117,7 +117,7 @@ Windows render in a dedicated window layer below shell overlays. The window laye
 
 ## Lock screen
 
-Account sessions can lock the desktop from the account menu. The lock overlay covers the shell and verifies the password through `POST /api/v1/account/unlock`; guests cannot lock. The lock is a privacy/UX barrier, not a substitute for signing out on a shared machine. A successful unlock resumes the existing session.
+Account sessions can lock the desktop from the account menu. The lock overlay covers the shell and verifies the password through `POST /api/v1/account/unlock`. The lock is a privacy/UX barrier, not a substitute for signing out on a shared machine. A successful unlock resumes the existing session.
 
 ## PWA installability
 
@@ -140,15 +140,19 @@ The shell serves a web app manifest, 192/512 icons, Apple touch icon, and a serv
 - Independent layout trees and mode state per workspace.
 - Switch by click, or drag a titlebar onto a workspace number.
 - Empty workspace shows a launcher and recent apps.
-- Guest layouts are ephemeral; paid layouts persist.
+- All account layouts persist; free accounts are persistent accounts, not guests.
 
 The login screen no longer shows a local `sarah@spectrum` host prompt. It reports the browser capabilities that matter before entry: WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer, with a ready/limited summary.
 
 ## Welcome app
 
-The Welcome window is customer-facing. It explains the live radio workflow and provides quick launches for Spectrum SDR, DeDECTive, and Settings. Catalog apps appear only when the account can see them; admins reach the Admin app through the SPECTRUM launcher, not from Welcome.
+The Welcome window is customer-facing. It explains the live radio workflow and provides quick launches for Spectrum SDR, DeDECTive, OpenITC, and Settings. Catalog apps appear only when the account can see them; admins reach the Admin app through the SPECTRUM launcher, not from Welcome.
 
-The right rail shows the active workspace, layout, and whether the layout is saved or a temporary guest workspace. It also reports WebUSB readiness, maps RTL-SDR to Spectrum SDR and HackRF to DeDECTive, and keeps the tiling/floating gesture tips. Welcome does not expose database, catalog-publishing, session-role, or internal subsystem details.
+The right rail shows the active workspace, layout, and whether the layout is saved to the account. It also reports WebUSB readiness, maps RTL-SDR to Spectrum SDR and OpenITC and HackRF to DeDECTive, and keeps the tiling/floating gesture tips. Welcome does not expose database, catalog-publishing, session-role, or internal subsystem details.
+
+## Admin app
+
+The Admin app is an operator console with four sections: overview, customers, apps, and operations. Overview shows compact account/access/session/app metrics plus recent audit activity and system state. Customers use two-line rows with plan badges and a details panel for billing and account actions. Apps use aligned release tables with candidate/LIVE/PREVIOUS channels and collapsed previous releases. Operations holds release notices, invitations, and the audit log. The layout increases body/button text, preserves visible focus and keyboard form behavior, and collapses to stacked rows on narrow windows.
 
 ## First-login onboarding
 
@@ -171,7 +175,7 @@ Implemented per account:
 - window state, z-order, and app instance identity
 - debounced autosave with a keepalive flush on tab hide/unload
 
-Stored in Postgres `desktop_layouts` through account-only `GET`/`PUT /api/v1/account/desktop`. The client validates restored windows and trees, clamps geometry to the current viewport, and preserves unknown catalog windows as unavailable until the catalog returns. Guests remain ephemeral.
+Stored in Postgres `desktop_layouts` through account-only `GET`/`PUT /api/v1/account/desktop`. The client validates restored windows and trees, clamps geometry to the current viewport, and preserves unknown catalog windows as unavailable until the catalog returns. All account layouts persist.
 
 Reset-layout command restores the default master-stack layout. App storage is namespaced by app id, not by app version, so updates preserve state. Gap size and theme preference are not persisted yet.
 

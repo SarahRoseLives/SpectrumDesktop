@@ -125,6 +125,7 @@ type AccountBilling struct {
 	CancelAtPeriodEnd bool       `json:"cancelAtPeriodEnd"`
 	CanManage         bool       `json:"canManage"`
 	BillingExempt     bool       `json:"billingExempt"`
+	Premium           bool       `json:"premium"`
 }
 
 type PortalResult struct {
@@ -141,6 +142,7 @@ type userBilling struct {
 	StripeCustomerID     string
 	StripeSubscriptionID string
 	BillingExempt        bool
+	GraceUntil           *time.Time
 }
 
 type stripeEvent struct {
@@ -359,8 +361,8 @@ func (s *Service) StartReactivation(ctx context.Context, userID string) (Checkou
 	values.Set("mode", "subscription")
 	values.Set("managed_payments[enabled]", "false")
 	values.Set("client_reference_id", userID)
-	values.Set("success_url", s.publicOrigin+"/?reactivate=success")
-	values.Set("cancel_url", s.publicOrigin+"/?reactivate=cancelled")
+	values.Set("success_url", s.publicOrigin+"/?upgrade=success")
+	values.Set("cancel_url", s.publicOrigin+"/?upgrade=cancelled")
 	values.Set("line_items[0][quantity]", "1")
 	values.Set("line_items[0][price_data][currency]", Currency)
 	values.Set("line_items[0][price_data][unit_amount]", strconv.Itoa(PriceCents))
@@ -383,6 +385,9 @@ func (s *Service) StartReactivation(ctx context.Context, userID string) (Checkou
 }
 
 func accountBilling(user userBilling) AccountBilling {
+	premium := user.Role == "admin" || user.BillingExempt ||
+		user.Status == "active" || user.Status == "trialing" ||
+		(user.GraceUntil != nil && user.GraceUntil.After(time.Now()))
 	return AccountBilling{
 		PlanName:          PlanName,
 		PriceCents:        PriceCents,
@@ -392,6 +397,7 @@ func accountBilling(user userBilling) AccountBilling {
 		CancelAtPeriodEnd: user.CancelAtPeriodEnd,
 		CanManage:         user.StripeCustomerID != "",
 		BillingExempt:     user.BillingExempt,
+		Premium:           premium,
 	}
 }
 
@@ -400,12 +406,12 @@ func (s *Service) loadUserBilling(ctx context.Context, userID string) (userBilli
 	err := s.pool.QueryRow(ctx, `
 		SELECT id::text, email, role, subscription_status,
 		       subscription_current_period_end, subscription_cancel_at_period_end,
-		       COALESCE(stripe_customer_id, ''), COALESCE(stripe_subscription_id, ''), billing_exempt
+		       COALESCE(stripe_customer_id, ''), COALESCE(stripe_subscription_id, ''), billing_exempt, grace_until
 		FROM users WHERE id = $1::uuid
 	`, userID).Scan(
 		&user.ID, &user.Email, &user.Role, &user.Status,
 		&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd,
-		&user.StripeCustomerID, &user.StripeSubscriptionID, &user.BillingExempt,
+		&user.StripeCustomerID, &user.StripeSubscriptionID, &user.BillingExempt, &user.GraceUntil,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

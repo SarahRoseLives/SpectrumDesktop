@@ -7,7 +7,7 @@ Primary threats:
 - XSS from dynamic content, app messages, or user files.
 - Cross-account data access through a missing authorization check.
 - Malicious or compromised app bundles.
-- Guest abuse, automation, and resource exhaustion.
+- Free-account abuse, automation, premium-trial evasion, and resource exhaustion.
 - Device permission abuse through WebUSB/WebSerial.
 - Credential stuffing and session theft.
 - Publishing/admin compromise.
@@ -40,12 +40,12 @@ App origin:
 
 ## Authentication and sessions
 
-- Argon2id password hashing with tuned parameters.
+- Argon2id password hashing with tuned parameters. Current cost is 64 MiB, 3 iterations, and parallelism 2. Concurrent hashes are not globally bounded; on the 1 vCPU / 1 GB host, a login/signup burst can exhaust memory. Add a semaphore before broad promotion.
 - Server-side sessions stored in Postgres with opaque random tokens; only SHA-256 hashes are stored in the database.
 - HttpOnly, Secure, SameSite cookies.
 - New session on login; logout deletes the session row.
 - Strict Origin checks on mutating requests.
-- Postgres-backed fixed-window rate limits for login, signup, guest creation, and password recovery. Limits survive blue/green switches and API restarts; keys are SHA-256 hashes, not raw IPs.
+- Postgres-backed fixed-window rate limits for login, signup, password recovery, and other auth-sensitive actions. Limits survive blue/green switches and API restarts; keys are SHA-256 hashes, not raw IPs.
 - Admin accounts are promoted only through the startup bootstrap email or the admin CLI. No public admin registration exists.
 - Audit signup, login success/failure, suspended login attempts, password changes/resets, session revocation, admin account changes, billing, invitations, and publishing.
 - Email verification and self-serve password reset use one-time hashed tokens with expiry. Password reset and password change revoke sessions; the current session survives a password change but not a reset.
@@ -56,24 +56,25 @@ App origin:
 - Admin actions for role changes, suspension/restoration, complimentary access, grace access, support reset links, session revocation, customer plan sync/cancel/resume, invitation creation, and release notices are audited.
 - Account invitations store only SHA-256 token hashes, expire after seven days, are single-use, and create a billing-exempt account. The raw token is shown to the admin once and removed from the browser URL after it is read.
 - Customer billing is read from Postgres, reconciled from Stripe webhooks, and refreshed by an admin sync action. Stripe Billing Portal handles payment/invoice changes; direct cancel/resume uses the Stripe subscription API.
-- Inactive customers can authenticate into a billing-only screen. Catalog and desktop-layout APIs return 402 until the account is entitled again.
+- Free accounts can authenticate and use regular apps. Premium apps require a premium account or a server-tracked daily trial; paid lapses fall back to free access.
 - Administrator accounts are exempt from plans and are excluded from customer-management views.
 - Release notices are admin-only writes; clients read the public version endpoint and must still restart to load deployed assets.
-- Account desktop layouts require an account session (not guest), are scoped to `sessions.user_id`, are capped at 256 KiB, and are validated before JSONB storage.
+- Account desktop layouts require an account session, are scoped to `sessions.user_id`, are capped at 256 KiB, and are validated before JSONB storage.
 - RTL Test is trusted shell code and requests WebUSB through the browser chooser. Dynamic app iframes never receive direct USB access; DeviceBroker capability grants are required before that changes.
 - Release notifications never reload the desktop automatically. The user clicks restart, which is required to load new shell assets.
 
-## Guest abuse controls
+## Free-account and premium-trial abuse controls
 
-- Server-enforced 15-minute expiry.
-- One 15-minute grant per IP per UTC day, stored in `guest_daily_access`; no renewal.
-- IP hash and rate limits; the daily row is the authoritative quota across API colors.
-- `FORGE_GUEST_DAILY_BYPASS=1` exists only for local/E2E isolation and must not be set in production.
-- Coarse device signals and Turnstile are still pending.
-- No persistent server files for guests.
-- Guest app allowlist and demo-only catalog are still pending.
-- Auth, recovery, and guest endpoint rate limits are shared in Postgres; broader API and asset limits are pending.
-- Clear upgrade path and countdown.
+- Guest creation is removed; every user must create an account.
+- Free signup is rate-limited and should be protected by Turnstile or equivalent before broad promotion.
+- Premium previews are limited to 15 minutes per app per UTC day, tracked server-side in `app_trial_usage` and `app_trial_sessions`.
+- Trial start/stop endpoints are account-only and serialize per user/app with Postgres advisory locks.
+- Premium access is derived from a paid subscription, invitation exemption, grace access, or admin role; clients cannot grant it.
+- App assets are public by design. The trial guard is a shell/server usage control, not a DRM boundary against direct asset access.
+- Coarse device signals and stronger free-signup bot protection remain pending.
+- Auth, recovery, signup, and trial endpoint rate limits are shared in Postgres; broader API and asset limits are pending.
+- Clear upgrade path from free to premium.
+- Capacity and resource-exhaustion limits are not yet load-tested. Bound Argon2 concurrency, throttle session last-seen writes, and add broad API/asset limits before promotion.
 
 ## App and content isolation
 

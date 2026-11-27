@@ -48,6 +48,9 @@ func TestAuthIntegration(t *testing.T) {
 	if token == "" || session.Mode != "account" || session.Email != email {
 		t.Fatalf("unexpected signup session: %+v token=%q", session, token)
 	}
+	if session.Premium || session.SubscriptionStatus != "free" {
+		t.Fatalf("expected a free signup session, got %+v", session)
+	}
 
 	found, err := service.LookupSession(ctx, token)
 	if err != nil {
@@ -139,7 +142,7 @@ func TestAuthIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("invite signup: %v", err)
 	}
-	if !invited.BillingExempt || invited.OnboardingCompleted || invitedToken == "" {
+	if !invited.BillingExempt || !invited.Premium || invited.OnboardingCompleted || invitedToken == "" {
 		t.Fatalf("unexpected invited session: %+v", invited)
 	}
 	if _, _, err := service.SignupWithInvite(ctx, SignupInput{

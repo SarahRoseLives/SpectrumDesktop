@@ -34,3 +34,20 @@ driver.
 - Source/build wrapper: `apps/dect-core/`
 - License text: `apps/web/static/third-party/DeDECTive-MIT.txt`
 - Notes: Original clean-room DECT implementation. gr-dect2 is acknowledged as a protocol reference only; no gr-dect2 source code is incorporated.
+
+## OpenITC provenance
+
+- Project: OpenITC
+- Source: https://github.com/SarahRoseLives/OpenITC
+- Original license: GPL-2.0-or-later
+- Shipped: proprietary SpectrumDesktop WebAssembly core and dashboard
+- Location: `apps/openitc-core/`, `apps/openitc-app/`
+- Notes: Copyright owner relicensed the original channelizer/decoder for this
+  bundle. Native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, and ImPlot
+  code are not shipped.
+
+## Esri World Imagery tiles
+
+- Service: Esri World Imagery basemap tiles
+- Shipped: requested at runtime by the OpenITC beacon map; not bundled
+- Attribution: displayed in the map as `Tiles © Esri`

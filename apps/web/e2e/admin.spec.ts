@@ -53,8 +53,10 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 		}
 		await expect(admin).toBeVisible();
 		await expect(admin.getByText('System control')).toBeVisible();
-		await expect(admin.locator('.user-list').getByText(email, { exact: true })).toBeVisible();
+		await admin.getByRole('button', { name: /customers/i }).click();
+		await expect(admin.locator('.admin-list').getByText(email, { exact: true })).toBeVisible();
 
+		await admin.getByRole('button', { name: /operations/i }).click();
 		await admin.locator('.release-panel input').fill(version);
 		await admin.getByRole('button', { name: /publish update notice/i }).click();
 		await expect(page.locator('.update-toast')).toContainText(version);
@@ -63,9 +65,15 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 		await admin.getByRole('button', { name: /publish update notice/i }).click();
 		await expect(page.locator('.update-toast')).toHaveCount(0);
 
-		await expect(admin.getByText('[ app catalog ]')).toBeVisible();
+		await admin.getByRole('button', { name: /apps/i }).click();
+		await expect(admin.getByText('app catalog')).toBeVisible();
 		await expect(admin.getByText('Spectrum Notes')).toBeVisible();
 		const notesRow = admin.locator('.app-row').filter({ hasText: 'Spectrum Notes' });
+		await expect(notesRow).toContainText('standard');
+		await notesRow.getByRole('button', { name: /make premium/i }).click();
+		await expect(notesRow).toContainText('premium');
+		await notesRow.getByRole('button', { name: /make standard/i }).click();
+		await expect(notesRow).toContainText('standard');
 		await expect(notesRow).toContainText('CANDIDATE');
 		await notesRow.getByRole('button', { name: /open candidate/i }).click();
 		await expect(
@@ -98,6 +106,7 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 			sql(
 				`UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'forge.notes'`
 			);
+			sql(`UPDATE apps SET premium = false WHERE id = 'forge.notes'`);
 		} catch {
 			void 0;
 		}

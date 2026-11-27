@@ -24,6 +24,7 @@ import (
 	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/ratelimit"
+	"forgedesktop/api/internal/trials"
 )
 
 const CookieName = "forge_session"
@@ -36,8 +37,6 @@ type AuthService interface {
 	Ping(ctx context.Context) error
 	Signup(ctx context.Context, input auth.SignupInput, ip, userAgent string) (auth.Session, string, error)
 	Login(ctx context.Context, email, password, ip, userAgent string) (auth.Session, string, error)
-	CreateGuest(ctx context.Context, ip, userAgent string) (auth.Session, string, error)
-	RenewGuest(ctx context.Context, token, ip string) (auth.Session, error)
 	LookupSession(ctx context.Context, token string) (auth.Session, error)
 	DeleteSession(ctx context.Context, token string) error
 	AdminOverview(ctx context.Context) (auth.AdminOverview, error)
@@ -71,6 +70,8 @@ type CatalogService interface {
 	ListAdmin(ctx context.Context) ([]catalog.AdminApp, error)
 	UpdateRelease(ctx context.Context, actorID, appID, version, visibility string, rollout int, status string) error
 	SetAppEnabled(ctx context.Context, actorID, appID string, enabled bool) error
+	SetAppPremium(ctx context.Context, actorID, appID string, premium bool) error
+	AppPremium(ctx context.Context, appID string) (bool, error)
 }
 
 type DesktopService interface {
@@ -111,11 +112,11 @@ type Server struct {
 	desktop     DesktopService
 	billing     BillingService
 	email       EmailService
+	trials      *trials.Service
 	started     time.Time
 	now         func() time.Time
 	loginLimit  Limiter
 	signupLimit Limiter
-	guestLimit  Limiter
 	resetLimit  Limiter
 }
 
@@ -130,7 +131,7 @@ type SessionResponse struct {
 	User                User   `json:"user"`
 	Mode                string `json:"mode"`
 	SubscriptionStatus  string `json:"subscriptionStatus"`
-	Entitled            bool   `json:"entitled"`
+	Premium             bool   `json:"premium"`
 	DesktopMode         string `json:"desktopMode"`
 	DesktopGap          int    `json:"desktopGap"`
 	Accent              string `json:"accent"`
@@ -165,20 +166,20 @@ func New(cfg config.Config, authService AuthService, catalogService CatalogServi
 		now:         time.Now,
 		loginLimit:  ratelimit.New(30, time.Minute),
 		signupLimit: ratelimit.New(20, time.Hour),
-		guestLimit:  ratelimit.New(10, time.Hour),
 		resetLimit:  ratelimit.New(10, time.Hour),
 	}
 }
 
-func (s *Server) SetRateLimiters(login, signup, guest, reset Limiter) {
+func (s *Server) SetTrialService(service *trials.Service) {
+	s.trials = service
+}
+
+func (s *Server) SetRateLimiters(login, signup, reset Limiter) {
 	if login != nil {
 		s.loginLimit = login
 	}
 	if signup != nil {
 		s.signupLimit = signup
-	}
-	if guest != nil {
-		s.guestLimit = guest
 	}
 	if reset != nil {
 		s.resetLimit = reset
@@ -191,13 +192,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/session", s.handleSession)
 	mux.HandleFunc("POST /api/v1/auth/signup", s.handleSignup)
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
-	mux.HandleFunc("POST /api/v1/auth/guest", s.handleGuest)
-	mux.HandleFunc("POST /api/v1/auth/guest/renew", s.handleRenewGuest)
+	mux.HandleFunc("POST /api/v1/auth/guest", s.handleGuestRemoved)
+	mux.HandleFunc("POST /api/v1/auth/guest/renew", s.handleGuestRemoved)
 	mux.HandleFunc("POST /api/v1/logout", s.handleLogout)
 	mux.HandleFunc("POST /api/v1/auth/password/forgot", s.handleForgotPassword)
 	mux.HandleFunc("POST /api/v1/auth/password/reset", s.handleResetPassword)
 	mux.HandleFunc("POST /api/v1/auth/email/verify", s.handleVerifyEmail)
 	mux.HandleFunc("POST /api/v1/account/email/verification", s.handleResendEmailVerification)
+	mux.HandleFunc("POST /api/v1/account/apps/{id}/trial/start", s.handleStartAppTrial)
+	mux.HandleFunc("POST /api/v1/account/apps/{id}/trial/stop", s.handleStopAppTrial)
 	mux.HandleFunc("POST /api/v1/account/password", s.handleChangePassword)
 	mux.HandleFunc("POST /api/v1/account/unlock", s.handleUnlock)
 	mux.HandleFunc("GET /api/v1/account/sessions", s.handleAccountSessions)
@@ -236,6 +239,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/billing/webhook", s.handleBillingWebhook)
 	mux.HandleFunc("GET /api/v1/admin/apps", s.handleAdminApps)
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}", s.handleAdminAppEnabled)
+	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/premium", s.handleAdminAppPremium)
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/releases/{version}", s.handleAdminAppRelease)
 	mux.HandleFunc("GET /api/v1/catalog", s.handleCatalog)
 	mux.HandleFunc("GET /api/v1/system/version", s.handleSystemVersion)
@@ -286,29 +290,6 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		s.writeSession(w, http.StatusCreated, session)
 		return
 	}
-	if s.billing != nil {
-		configured, err := s.billing.Configured(r.Context())
-		if err != nil {
-			slog.Error("billing configuration check failed", "error", err)
-			writeError(w, http.StatusInternalServerError, "could not load billing configuration")
-			return
-		}
-		if configured {
-			result, err := s.billing.StartRegistration(r.Context(), billing.RegistrationInput{
-				Email: req.Email, Name: req.Name, Password: req.Password,
-			})
-			if err != nil {
-				s.writeBillingError(w, err)
-				return
-			}
-			writeJSON(w, http.StatusAccepted, result)
-			return
-		}
-	}
-	if !s.cfg.AllowFreeSignup {
-		writeError(w, http.StatusServiceUnavailable, "billing is not configured")
-		return
-	}
 	session, token, err := s.auth.Signup(
 		r.Context(),
 		auth.SignupInput{Email: req.Email, Name: req.Name, Password: req.Password},
@@ -344,22 +325,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	s.writeSession(w, http.StatusOK, session)
 }
 
-func (s *Server) handleGuest(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.GuestDailyBypass && !s.guestLimit.Allow(s.clientIP(r)) {
-		writeError(w, http.StatusTooManyRequests, "too many guest sessions")
-		return
-	}
-	session, token, err := s.auth.CreateGuest(r.Context(), s.clientIP(r), r.UserAgent())
-	if err != nil {
-		s.writeAuthError(w, err)
-		return
-	}
-	s.setSessionCookie(w, token, session)
-	s.writeSession(w, http.StatusOK, session)
+func (s *Server) handleGuestRemoved(w http.ResponseWriter, r *http.Request) {
+	writeError(w, http.StatusGone, "guest sessions have been replaced by free accounts; create an account to continue")
 }
 
 func (s *Server) handleRenewGuest(w http.ResponseWriter, r *http.Request) {
-	writeError(w, http.StatusGone, "guest sessions cannot be renewed; guest access is limited to 15 minutes per IP per day")
+	writeError(w, http.StatusGone, "guest sessions have been removed; create a free account to continue")
 }
 
 func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
@@ -567,6 +538,42 @@ func (s *Server) handleResendEmailVerification(w http.ResponseWriter, r *http.Re
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) handleStartAppTrial(w http.ResponseWriter, r *http.Request) {
+	s.handleAppTrial(w, r, true)
+}
+
+func (s *Server) handleStopAppTrial(w http.ResponseWriter, r *http.Request) {
+	s.handleAppTrial(w, r, false)
+}
+
+func (s *Server) handleAppTrial(w http.ResponseWriter, r *http.Request, start bool) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	if s.trials == nil {
+		writeError(w, http.StatusServiceUnavailable, "app trials are unavailable")
+		return
+	}
+	var status trials.Status
+	var err error
+	if start {
+		status, err = s.trials.Start(r.Context(), session.UserID, r.PathValue("id"), session.Premium)
+	} else {
+		status, err = s.trials.Stop(r.Context(), session.UserID, r.PathValue("id"), session.Premium)
+	}
+	if err != nil {
+		if errors.Is(err, trials.ErrAppNotFound) {
+			writeError(w, http.StatusNotFound, "app not found")
+			return
+		}
+		slog.Error("app trial failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not update app trial")
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
+}
+
 func (s *Server) handleAccountSessions(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.requireAccount(w, r)
 	if !ok {
@@ -710,10 +717,6 @@ func (s *Server) handleGetDesktopLayout(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	if !sessionEntitled(session) {
-		writeError(w, http.StatusPaymentRequired, "an active subscription is required")
-		return
-	}
 	layout, found, err := s.desktop.GetLayout(r.Context(), session.UserID)
 	if err != nil {
 		slog.Error("load desktop layout failed", "error", err)
@@ -732,10 +735,6 @@ func (s *Server) handleGetDesktopLayout(w http.ResponseWriter, r *http.Request) 
 func (s *Server) handlePutDesktopLayout(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.requireAccount(w, r)
 	if !ok {
-		return
-	}
-	if !sessionEntitled(session) {
-		writeError(w, http.StatusPaymentRequired, "an active subscription is required")
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, desktop.MaxLayoutBytes))
@@ -763,10 +762,6 @@ func (s *Server) handlePutDesktopLayout(w http.ResponseWriter, r *http.Request) 
 func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.requireSession(w, r)
 	if !ok {
-		return
-	}
-	if !sessionEntitled(session) {
-		writeError(w, http.StatusPaymentRequired, "an active subscription is required")
 		return
 	}
 	apps, err := s.catalog.ListCatalog(r.Context(), session)
@@ -1089,6 +1084,24 @@ func (s *Server) handleAdminAppEnabled(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.catalog.SetAppEnabled(r.Context(), session.UserID, r.PathValue("id"), req.Enabled); err != nil {
+		s.writeCatalogError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleAdminAppPremium(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Premium bool `json:"premium"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := s.catalog.SetAppPremium(r.Context(), session.UserID, r.PathValue("id"), req.Premium); err != nil {
 		s.writeCatalogError(w, err)
 		return
 	}
@@ -1445,22 +1458,12 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 	}
 }
 
-func sessionEntitled(session auth.Session) bool {
-	if session.Mode == "guest" || session.Role == "admin" || session.BillingExempt {
-		return true
-	}
-	if session.GraceUntil != nil && session.GraceUntil.After(time.Now()) {
-		return true
-	}
-	return session.SubscriptionStatus == "active" || session.SubscriptionStatus == "trialing"
-}
-
 func (s *Server) writeSession(w http.ResponseWriter, status int, session auth.Session) {
 	writeJSON(w, status, SessionResponse{
 		User:                User{ID: session.UserID, Name: session.Name, Role: session.Role, Email: session.Email},
 		Mode:                session.Mode,
 		SubscriptionStatus:  session.SubscriptionStatus,
-		Entitled:            sessionEntitled(session),
+		Premium:             session.Premium,
 		DesktopMode:         session.DesktopMode,
 		DesktopGap:          session.DesktopGap,
 		Accent:              session.Accent,

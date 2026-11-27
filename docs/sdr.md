@@ -78,6 +78,7 @@ Current trusted-app lease API:
 - device metadata
 - an RTL-SDR or HackRF driver handle owned by the broker
 - explicit close and lock release
+- RTL bias tee control (RTL2832U GPIO 0) when the app requests it
 
 Planned dynamic-app API:
 
@@ -96,7 +97,8 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 - The current driver is adapted from the Apache-2.0 `rtlsdr.js` project, converted to TypeScript and WebUSB with explicit cleanup and R820T/R828D I2C probing.
 - The built-in RTL Test app requests the device, claims interface 0, initializes the demodulator and tuner, sets sample rate/frequency, and captures IQ statistics.
 - First hardware pass: RTL-SDR Blog V4 (`0bda:2838`, R828D) in headed Chromium.
-- Trusted built-in apps use DeviceBroker leases. Dynamic apps still need the cross-origin stream/capability bridge.
+- Trusted built-in apps use DeviceBroker leases. Dynamic apps receive IQ over the MessagePort bridge.
+- Bias tee support writes RTL2832U GPIO 0 only when requested, leaves Blog V4 GPIO 5 band control intact, and turns the bias tee off when the lease closes.
 - More tuner variants, hotplug, long-run stability, and multi-device locks remain open.
 
 ### HackRF diagnostic (implemented)
@@ -138,6 +140,27 @@ new SpectrumDesktop FFT/browser adapter, and no GPL/AGPL source. The dynamic app
 is admin-only until it is validated on hardware and promoted through the
 catalog. The shell must eventually grant device access through a trusted prompt
 so the iframe never opens WebUSB directly.
+
+## OpenITC dynamic app
+
+The `openitc` dynamic app is a proprietary SpectrumDesktop port of SarahRose's
+OpenITC 220 MHz PTC/ITC monitor. It uses `sdr.rtl` and receives `u8` IQ from the
+shell DeviceBroker over a MessagePort; it never opens WebUSB directly.
+
+- 2.304 MS/s wideband scan centered at 221.050 MHz.
+- 27 ITC channels; 7 channels are processed per 250 ms chunk, so a full sweep is
+  about one second.
+- WebAssembly core for channelization, pi/4-DQPSK, unique-word sync, K=7
+  Viterbi, RS(16,12), CRC-16/ARC, and packet unwrap.
+- Beacon map, local/ITC clocks with drift, active-WIU board, frame log, filters,
+  pause/clear/export, and live counters.
+- RTL bias tee option through the DeviceBroker; defaults off and is disabled when
+  the lease closes.
+- No IQ recording, offline capture import, SQLite history, or native ZeroMQ/s2p
+  path in the first release.
+
+The decoder runs in `apps/openitc-core` and the UI in `apps/openitc-app`. It is a
+local catalog app pending real ITC signal validation; it is not deployed.
 
 ## DSP and rendering
 

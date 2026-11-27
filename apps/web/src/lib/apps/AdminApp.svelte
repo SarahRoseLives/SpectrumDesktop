@@ -15,6 +15,7 @@
 		syncCustomerBilling,
 		revokeUserSessions,
 		setAppEnabled,
+		setAppPremium,
 		setUserBillingExempt,
 		setUserGrace,
 		setUserSuspension,
@@ -50,7 +51,7 @@
 	let release = $state<SystemVersion | null>(null);
 	let releaseInput = $state('');
 	let customerQuery = $state('');
-	let customerFilter = $state<'all' | 'active' | 'past_due' | 'inactive'>('all');
+	let customerFilter = $state<'all' | 'premium' | 'free' | 'past_due'>('all');
 	let error = $state('');
 	let message = $state('');
 	let busy = $state('');
@@ -59,6 +60,14 @@
 	let supportLink = $state('');
 	let supportEmail = $state('');
 	let supportCopied = $state(false);
+	let section = $state<'overview' | 'customers' | 'apps' | 'operations'>('overview');
+	let expandedAppReleases = $state<string | null>(null);
+	const adminSections = [
+		{ id: 'overview' as const, label: 'overview' },
+		{ id: 'customers' as const, label: 'customers' },
+		{ id: 'apps' as const, label: 'apps' },
+		{ id: 'operations' as const, label: 'operations' }
+	];
 
 	onMount(() => {
 		void load();
@@ -66,6 +75,10 @@
 
 	let admins = $derived(users.filter((user) => user.role === 'admin'));
 	let customers = $derived(users.filter((user) => user.role === 'member'));
+	let premiumCustomers = $derived(customers.filter((user) => user.premium).length);
+	let freeCustomers = $derived(customers.filter((user) => !user.premium).length);
+	let compCustomers = $derived(customers.filter((user) => user.billingExempt).length);
+	let recentEvents = $derived(events.slice(0, 10));
 	let filteredCustomers = $derived.by(() => {
 		const query = customerQuery.trim().toLowerCase();
 		return customers.filter((user) => {
@@ -75,16 +88,14 @@
 		});
 	});
 
-	function customerState(user: AdminUser): 'active' | 'past_due' | 'inactive' {
-		if (user.billingExempt) return 'active';
-		if (user.subscriptionStatus === 'active' || user.subscriptionStatus === 'trialing')
-			return 'active';
+	function customerState(user: AdminUser): 'premium' | 'free' | 'past_due' {
+		if (user.premium) return 'premium';
 		if (user.subscriptionStatus === 'past_due') return 'past_due';
-		return 'inactive';
+		return 'free';
 	}
 
 	function customerLabel(user: AdminUser) {
-		return user.billingExempt ? 'complimentary' : customerState(user);
+		return user.billingExempt ? 'premium · comp' : customerState(user);
 	}
 
 	function customerDate(value?: string) {
@@ -92,7 +103,19 @@
 	}
 
 	function customerLastSeen(value?: string) {
-		return value ? new Date(value).toLocaleString() : 'never';
+		return value
+			? new Date(value).toLocaleString(undefined, {
+					month: 'short',
+					day: 'numeric',
+					hour: '2-digit',
+					minute: '2-digit'
+				})
+			: 'never';
+	}
+
+	function customerRenewal(user: AdminUser) {
+		if (!user.currentPeriodEnd) return 'not synced';
+		return `${user.cancelAtPeriodEnd ? 'cancels' : 'renews'} ${customerDate(user.currentPeriodEnd)}`;
 	}
 
 	async function customerAction(user: AdminUser, action: 'sync' | 'cancel' | 'resume') {
@@ -201,6 +224,20 @@
 		} catch {
 			error = 'clipboard access was denied';
 		}
+	}
+
+	function visibleReleases(app: AdminCatalogApp) {
+		if (expandedAppReleases === app.id) return app.releases;
+		const latest = app.releases[0];
+		const live = app.releases.find((release) => release.visibility === 'all');
+		return [latest, live].filter(
+			(release, index, releases): release is AdminCatalogApp['releases'][number] =>
+				!!release && releases.findIndex((item) => item?.version === release.version) === index
+		);
+	}
+
+	function hiddenReleaseCount(app: AdminCatalogApp) {
+		return Math.max(0, app.releases.length - visibleReleases(app).length);
 	}
 
 	function isLatestCandidate(app: AdminCatalogApp, version: string) {
@@ -362,6 +399,22 @@
 		}
 	}
 
+	async function togglePremium(app: AdminCatalogApp) {
+		busy = app.id;
+		error = '';
+		message = '';
+		try {
+			await setAppPremium(app.id, !app.premium);
+			message = `${app.id} is ${app.premium ? 'now standard' : 'now premium'}`;
+			window.dispatchEvent(new CustomEvent('forge:catalog-updated'));
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not update app access';
+		} finally {
+			busy = '';
+		}
+	}
+
 	async function toggleApp(app: AdminCatalogApp) {
 		busy = app.id;
 		error = '';
@@ -404,443 +457,549 @@
 	</div>
 {:else}
 	<div class="admin">
-		<div class="admin-head">
-			<div>
+		<header class="admin-head">
+			<div class="title-block">
 				<p class="eyebrow mono">[ admin console ]</p>
-				<h2>System control</h2>
+				<div class="title-row">
+					<h2>System control</h2>
+					<span class="release-chip mono">release {release?.version ?? 'loading'}</span>
+				</div>
+				<p class="admin-sub">Accounts, premium access, app releases, and audit history.</p>
 			</div>
-			<button class="action mono" onclick={() => load()} disabled={loading}>
+			<button class="action" onclick={() => load()} disabled={loading}>
 				{loading ? 'loading...' : '[ refresh ]'}
 			</button>
-		</div>
+		</header>
+
+		<nav class="admin-tabs mono" aria-label="Admin sections">
+			{#each adminSections as item (item.id)}
+				<button
+					class:active={section === item.id}
+					onclick={() => (section = item.id)}
+					aria-current={section === item.id ? 'page' : undefined}
+				>
+					{item.label}
+					{#if item.id === 'customers'}<span>{customers.length}</span>{/if}
+					{#if item.id === 'apps'}<span>{catalogApps.length}</span>{/if}
+					{#if item.id === 'operations'}<span>{invites.length}</span>{/if}
+				</button>
+			{/each}
+		</nav>
 
 		{#if error}<p class="notice error mono">[ error ] {error}</p>{/if}
 		{#if message}<p class="notice ok mono">[ ok ] {message}</p>{/if}
 
-		<section class="stats">
-			<div class="stat">
-				<span class="mono">users</span><strong>{overview?.users ?? '-'}</strong>
-			</div>
-			<div class="stat">
-				<span class="mono">admins</span><strong>{overview?.admins ?? '-'}</strong>
-			</div>
-			<div class="stat">
-				<span class="mono">customers</span><strong>{overview?.customers ?? '-'}</strong>
-			</div>
-			<div class="stat">
-				<span class="mono">active</span><strong>{overview?.activeCustomers ?? '-'}</strong>
-			</div>
-			<div class="stat">
-				<span class="mono">past due</span><strong>{overview?.pastDue ?? '-'}</strong>
-			</div>
-			<div class="stat">
-				<span class="mono">sessions</span><strong>{overview?.sessions ?? '-'}</strong>
-			</div>
-			<div class="stat">
-				<span class="mono">guests</span><strong>{overview?.guests ?? '-'}</strong>
-			</div>
-			<div class="stat">
-				<span class="mono">audit</span><strong>{overview?.auditEvents ?? '-'}</strong>
-			</div>
-		</section>
+		{#if section === 'overview'}
+			<section class="stats" aria-label="System overview">
+				<div class="stat"><span>users</span><strong>{overview?.users ?? '-'}</strong></div>
+				<div class="stat"><span>customers</span><strong>{customers.length}</strong></div>
+				<div class="stat"><span>premium</span><strong>{premiumCustomers}</strong></div>
+				<div class="stat"><span>free</span><strong>{freeCustomers}</strong></div>
+				<div class="stat"><span>sessions</span><strong>{overview?.sessions ?? '-'}</strong></div>
+				<div class="stat"><span>apps</span><strong>{catalogApps.length}</strong></div>
+			</section>
 
-		<section class="panel">
-			<div class="panel-head mono">
-				<span>[ customers ]</span><span>{filteredCustomers.length} / {customers.length}</span>
-			</div>
-			<div class="customer-controls">
-				<input
-					class="customer-search mono"
-					bind:value={customerQuery}
-					placeholder="search name or email"
-					spellcheck="false"
-				/>
-				<select class="customer-filter mono" bind:value={customerFilter}>
-					<option value="all">all plans</option>
-					<option value="active">active</option>
-					<option value="past_due">past due</option>
-					<option value="inactive">inactive</option>
-				</select>
-			</div>
-			<div class="customer-list">
-				{#each filteredCustomers as user (user.id)}
-					<div class="customer-row">
-						<span class="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
-						<div class="user-meta">
-							<strong>{user.name}</strong>
-							<span class="mono">{user.email}</span>
+			<div class="overview-grid">
+				<section class="panel">
+					<div class="panel-head mono">
+						<span>recent activity</span><span>latest {recentEvents.length}</span>
+					</div>
+					<div class="audit-list">
+						{#each recentEvents as event (event.id)}
+							<div class="audit-row">
+								<span class="time mono">{new Date(event.createdAt).toLocaleString()}</span>
+								<span class="action-name mono">{event.action}</span>
+								<span class="subject">{event.actorEmail || 'system'} → {event.subject}</span>
+							</div>
+						{:else}
+							<p class="empty">No audit activity yet.</p>
+						{/each}
+					</div>
+				</section>
+
+				<section class="panel">
+					<div class="panel-head mono">
+						<span>system state</span><span>{release?.version ?? '-'}</span>
+					</div>
+					<dl class="fact-list">
+						<div>
+							<dt>admins</dt>
+							<dd>{admins.length}</dd>
 						</div>
-						<span class="plan-status mono {customerState(user)}">{customerLabel(user)}</span>
-						<span class="plan-meta mono">
-							{user.cancelAtPeriodEnd ? 'cancels' : 'renews'}
-							{customerDate(user.currentPeriodEnd)}
-						</span>
-						<span class="sessions mono">
-							{user.sessionCount} sess · {customerLastSeen(user.lastSeenAt)}
-						</span>
-						<div class="user-actions">
-							{#if user.billingExempt}
-								<span class="mono unavailable">billing-free</span>
-							{:else if user.stripeLinked}
-								<button
-									class="action mono"
-									disabled={busy === user.id}
-									onclick={() => customerAction(user, 'sync')}
-								>
-									[ sync ]
-								</button>
-								{#if user.cancelAtPeriodEnd}
-									<button
-										class="action mono"
-										disabled={busy === user.id}
-										onclick={() => customerAction(user, 'resume')}
-									>
-										[ resume ]
-									</button>
-								{:else if customerState(user) === 'active'}
-									<button
-										class="action danger mono"
-										disabled={busy === user.id}
-										onclick={() => customerAction(user, 'cancel')}
-									>
-										[ cancel ]
-									</button>
-								{/if}
-							{:else}
-								<span class="mono unavailable">no stripe</span>
-							{/if}
+						<div>
+							<dt>complimentary</dt>
+							<dd>{compCustomers}</dd>
+						</div>
+						<div>
+							<dt>past due</dt>
+							<dd>{overview?.pastDue ?? '-'}</dd>
+						</div>
+						<div>
+							<dt>audit events</dt>
+							<dd>{overview?.auditEvents ?? '-'}</dd>
+						</div>
+						<div>
+							<dt>current release</dt>
+							<dd>{release?.version ?? '-'}</dd>
+						</div>
+					</dl>
+				</section>
+			</div>
+		{:else if section === 'customers'}
+			<section class="panel">
+				<div class="panel-head mono">
+					<span>customers</span><span>{filteredCustomers.length} of {customers.length}</span>
+				</div>
+				<div class="customer-controls">
+					<label class="filter-field">
+						<span class="mono">search</span>
+						<input
+							class="customer-search"
+							bind:value={customerQuery}
+							placeholder="name or email"
+							spellcheck="false"
+						/>
+					</label>
+					<label class="filter-field compact">
+						<span class="mono">plan</span>
+						<select class="customer-filter" bind:value={customerFilter}>
+							<option value="all">all plans</option>
+							<option value="premium">premium</option>
+							<option value="free">free</option>
+							<option value="past_due">past due</option>
+						</select>
+					</label>
+				</div>
+				<div class="customer-list">
+					{#each filteredCustomers as user (user.id)}
+						<div class="customer-row">
+							<span class="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+							<div class="customer-identity">
+								<div class="customer-name">
+									<strong>{user.name}</strong>
+									<span class="plan-status {customerState(user)}">{customerLabel(user)}</span>
+								</div>
+								<span class="email mono">{user.email}</span>
+							</div>
+							<div class="customer-meta">
+								<span>{customerRenewal(user)}</span>
+								<span>{user.sessionCount} {user.sessionCount === 1 ? 'session' : 'sessions'}</span>
+								<span>last seen {customerLastSeen(user.lastSeenAt)}</span>
+							</div>
 							<button
-								class="action danger mono"
-								disabled={busy === user.id}
-								onclick={() => revoke(user)}
-							>
-								[ revoke sessions ]
-							</button>
-							<button
-								class="action mono"
+								class="action details-button"
 								disabled={busy === user.id}
 								onclick={() => (expandedUser = expandedUser === user.id ? null : user.id)}
 							>
 								{expandedUser === user.id ? '[ close ]' : '[ details ]'}
 							</button>
 						</div>
-					</div>
-					{#if expandedUser === user.id}
-						<div class="customer-detail">
-							<div class="detail-state">
-								<span class="mono">email {user.emailVerified ? 'verified' : 'unverified'}</span>
-								<span class="mono">suspended {user.suspendedAt ? 'yes' : 'no'}</span>
-								<span class="mono">
-									grace {user.graceUntil ? customerDate(user.graceUntil) : 'none'}
-								</span>
-							</div>
-							{#if user.suspendedReason}
-								<p class="mono detail-note">reason: {user.suspendedReason}</p>
-							{/if}
-							<div class="detail-actions">
-								{#if user.suspendedAt}
-									<button
-										class="action mono"
-										disabled={busy === user.id}
-										onclick={() => accountAction(user, 'restore')}
-									>
-										[ restore ]
-									</button>
-								{:else}
-									<button
-										class="action danger mono"
-										disabled={busy === user.id}
-										onclick={() => accountAction(user, 'suspend')}
-									>
-										[ suspend ]
-									</button>
-								{/if}
-								<button
-									class="action mono"
-									disabled={busy === user.id}
-									onclick={() => accountAction(user, user.billingExempt ? 'uncomp' : 'comp')}
-								>
-									{user.billingExempt ? '[ remove comp ]' : '[ make comp ]'}
-								</button>
-								<button
-									class="action mono"
-									disabled={busy === user.id}
-									onclick={() => accountAction(user, 'grace')}
-								>
-									[ +7d grace ]
-								</button>
-								{#if user.graceUntil}
-									<button
-										class="action mono"
-										disabled={busy === user.id}
-										onclick={() => accountAction(user, 'clear-grace')}
-									>
-										[ clear grace ]
-									</button>
-								{/if}
-								<button
-									class="action mono"
-									disabled={busy === user.id}
-									onclick={() => accountAction(user, 'reset')}
-								>
-									[ create reset link ]
-								</button>
-							</div>
-							{#if supportLink && supportEmail === user.email}
-								<div class="support-link">
-									<span class="mono">reset link for {supportEmail}</span>
-									<code>{supportLink}</code>
-									<button class="action mono" onclick={copySupportLink}>
-										{supportCopied ? '[ copied ]' : '[ copy ]'}
-									</button>
-								</div>
-							{/if}
-						</div>
-					{/if}
-				{:else}
-					<p class="empty mono">no matching customers</p>
-				{/each}
-			</div>
-		</section>
-
-		<section class="panel">
-			<div class="panel-head mono"><span>[ admins ]</span><span>{admins.length}</span></div>
-			<div class="user-list">
-				{#each admins as user (user.id)}
-					<div class="user-row">
-						<span class="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
-						<div class="user-meta">
-							<strong>{user.name}{user.id === session.user.id ? ' (you)' : ''}</strong>
-							<span class="mono">{user.email}</span>
-						</div>
-						<span class="role privileged mono">admin</span>
-						<span class="sessions mono">{user.sessionCount} sess</span>
-						<div class="user-actions">
-							<button
-								class="action mono"
-								disabled={busy === user.id || user.id === session.user.id}
-								onclick={() => changeRole(user, 'member')}
-							>
-								[ demote ]
-							</button>
-							<button
-								class="action danger mono"
-								disabled={busy === user.id}
-								onclick={() => revoke(user)}
-							>
-								[ revoke sessions ]
-							</button>
-						</div>
-					</div>
-				{/each}
-			</div>
-		</section>
-
-		<section class="panel">
-			<div class="panel-head mono">
-				<span>[ app catalog ]</span><span>{catalogApps.length}</span>
-			</div>
-			<div class="catalog-note mono">
-				New versions publish as admin-only candidates. The current LIVE release stays public while
-				you open and test the candidate, then publish it live.
-			</div>
-			<div class="app-list">
-				{#each catalogApps as app (app.id)}
-					<div class="app-row">
-						<div class="app-info">
-							<strong>{app.name}</strong>
-							<span class="mono">{app.id} / {app.enabled ? 'enabled' : 'disabled'}</span>
-						</div>
-						<button class="action mono" disabled={busy === app.id} onclick={() => toggleApp(app)}>
-							{app.enabled ? '[ disable ]' : '[ enable ]'}
-						</button>
-						<div class="release-list">
-							{#each app.releases as release (release.version)}
-								<div class="release-row">
-									<span class="mono version">{release.version}</span>
-									<span
-										class:privileged={release.visibility === 'admin'}
-										class="mono visibility"
-										title={release.visibility === 'admin'
-											? 'Admin-only candidate; live users stay on the current LIVE release'
-											: `Live for ${release.rolloutPercent}% of eligible users`}
-									>
-										{releaseLabel(app, release)}
-									</span>
-									<span class="mono status {release.status}">{release.status}</span>
-									<div class="release-actions">
-										{#if release.visibility === 'admin'}
-											{#if isLatestCandidate(app, release.version) && release.status === 'published'}
-												<button
-													class="action mono"
-													disabled={busy === app.id}
-													onclick={() => testCandidate(app)}
-												>
-													[ open candidate ]
-												</button>
-											{/if}
+						{#if expandedUser === user.id}
+							<div class="customer-detail">
+								<div class="detail-block">
+									<p class="detail-title mono">account</p>
+									<div class="detail-state">
+										<span>email {user.emailVerified ? 'verified' : 'unverified'}</span>
+										<span>suspended {user.suspendedAt ? 'yes' : 'no'}</span>
+										<span>grace {user.graceUntil ? customerDate(user.graceUntil) : 'none'}</span>
+									</div>
+									{#if user.suspendedReason}
+										<p class="detail-note">reason: {user.suspendedReason}</p>
+									{/if}
+									<div class="actions-row">
+										{#if user.suspendedAt}
 											<button
-												class="action mono"
-												disabled={busy === app.id}
-												onclick={() => promoteRelease(app, release.version)}
+												class="action"
+												disabled={busy === user.id}
+												onclick={() => accountAction(user, 'restore')}
 											>
-												[ publish live ]
+												[ restore ]
 											</button>
 										{:else}
 											<button
-												class="action mono"
-												disabled={busy === app.id}
-												onclick={() => restrictRelease(app, release.version)}
+												class="action danger"
+												disabled={busy === user.id}
+												onclick={() => accountAction(user, 'suspend')}
 											>
-												[ withdraw ]
+												[ suspend ]
 											</button>
 										{/if}
-										{#if release.status === 'published'}
+										<button
+											class="action"
+											disabled={busy === user.id}
+											onclick={() => accountAction(user, user.billingExempt ? 'uncomp' : 'comp')}
+										>
+											{user.billingExempt ? '[ remove comp ]' : '[ make comp ]'}
+										</button>
+										<button
+											class="action"
+											disabled={busy === user.id}
+											onclick={() => accountAction(user, 'grace')}
+										>
+											[ +7d grace ]
+										</button>
+										{#if user.graceUntil}
 											<button
-												class="action danger mono"
-												disabled={busy === app.id}
-												onclick={() =>
-													toggleRelease(
-														app,
-														release.version,
-														'disabled',
-														release.visibility,
-														release.rolloutPercent
-													)}
+												class="action"
+												disabled={busy === user.id}
+												onclick={() => accountAction(user, 'clear-grace')}
 											>
-												[ disable ]
-											</button>
-										{:else}
-											<button
-												class="action mono"
-												disabled={busy === app.id}
-												onclick={() =>
-													toggleRelease(
-														app,
-														release.version,
-														'published',
-														release.visibility,
-														release.rolloutPercent
-													)}
-											>
-												[ enable ]
+												[ clear grace ]
 											</button>
 										{/if}
+										<button
+											class="action"
+											disabled={busy === user.id}
+											onclick={() => accountAction(user, 'reset')}
+										>
+											[ create reset link ]
+										</button>
+										<button
+											class="action danger"
+											disabled={busy === user.id}
+											onclick={() => revoke(user)}
+										>
+											[ revoke sessions ]
+										</button>
 									</div>
 								</div>
+
+								<div class="detail-block">
+									<p class="detail-title mono">billing</p>
+									<div class="detail-state">
+										<span>{customerRenewal(user)}</span>
+										{#if user.billingExempt}<span>complimentary access</span>{/if}
+										{#if user.stripeLinked}<span>stripe linked</span>{:else}<span>
+												no stripe account
+											</span>{/if}
+									</div>
+									{#if user.stripeLinked && !user.billingExempt}
+										<div class="actions-row">
+											<button
+												class="action"
+												disabled={busy === user.id}
+												onclick={() => customerAction(user, 'sync')}
+											>
+												[ sync ]
+											</button>
+											{#if user.cancelAtPeriodEnd}
+												<button
+													class="action"
+													disabled={busy === user.id}
+													onclick={() => customerAction(user, 'resume')}
+												>
+													[ resume ]
+												</button>
+											{:else if customerState(user) === 'premium'}
+												<button
+													class="action danger"
+													disabled={busy === user.id}
+													onclick={() => customerAction(user, 'cancel')}
+												>
+													[ cancel plan ]
+												</button>
+											{/if}
+										</div>
+									{/if}
+								</div>
+
+								{#if supportLink && supportEmail === user.email}
+									<div class="support-link">
+										<span class="mono">reset link for {supportEmail}</span>
+										<code>{supportLink}</code>
+										<button class="action" onclick={copySupportLink}>
+											{supportCopied ? '[ copied ]' : '[ copy ]'}
+										</button>
+									</div>
+								{/if}
+							</div>
+						{/if}
+					{:else}
+						<p class="empty">No matching customers.</p>
+					{/each}
+				</div>
+			</section>
+
+			<section class="panel">
+				<div class="panel-head mono"><span>administrators</span><span>{admins.length}</span></div>
+				<div class="admin-list">
+					{#each admins as user (user.id)}
+						<div class="admin-row">
+							<span class="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+							<div class="customer-identity">
+								<div class="customer-name">
+									<strong>{user.name}{user.id === session.user.id ? ' (you)' : ''}</strong>
+									<span class="plan-status premium">admin</span>
+								</div>
+								<span class="email mono">{user.email}</span>
+							</div>
+							<span class="admin-meta">
+								{user.sessionCount}
+								{user.sessionCount === 1 ? 'session' : 'sessions'}
+							</span>
+							<div class="actions-row">
+								<button
+									class="action"
+									disabled={busy === user.id || user.id === session.user.id}
+									onclick={() => changeRole(user, 'member')}
+								>
+									[ demote ]
+								</button>
+								<button
+									class="action danger"
+									disabled={busy === user.id}
+									onclick={() => revoke(user)}
+								>
+									[ revoke sessions ]
+								</button>
+							</div>
+						</div>
+					{/each}
+				</div>
+			</section>
+		{:else if section === 'apps'}
+			<section class="panel">
+				<div class="panel-head mono"><span>app catalog</span><span>{catalogApps.length}</span></div>
+				<p class="catalog-note">
+					New versions publish as admin-only candidates. LIVE stays public while you test the
+					candidate, then publish it live.
+				</p>
+				<div class="app-list">
+					{#each catalogApps as app (app.id)}
+						<article class="app-row">
+							<div class="app-header">
+								<div class="app-info">
+									<div class="app-title">
+										<strong>{app.name}</strong>
+										<span class="status-pill" class:off={!app.enabled}>
+											{app.enabled ? 'enabled' : 'disabled'}
+										</span>
+										<span class="status-pill premium-pill" class:standard={!app.premium}>
+											{app.premium ? 'premium' : 'standard'}
+										</span>
+									</div>
+									<span class="app-id mono">{app.id}</span>
+								</div>
+								<div class="app-actions">
+									<button
+										class="action"
+										disabled={busy === app.id}
+										onclick={() => togglePremium(app)}
+									>
+										{app.premium ? '[ make standard ]' : '[ make premium ]'}
+									</button>
+									<button
+										class="action danger"
+										disabled={busy === app.id}
+										onclick={() => toggleApp(app)}
+									>
+										{app.enabled ? '[ disable app ]' : '[ enable app ]'}
+									</button>
+								</div>
+							</div>
+							<div class="release-list">
+								<div class="release-row release-header mono">
+									<span>version</span><span>channel</span><span>status</span><span>actions</span>
+								</div>
+								{#each visibleReleases(app) as release (release.version)}
+									<div class="release-row">
+										<span class="version">{release.version}</span>
+										<span
+											class="visibility"
+											class:privileged={release.visibility === 'admin'}
+											title={release.visibility === 'admin'
+												? 'Admin-only candidate; live users stay on LIVE'
+												: `Live for ${release.rolloutPercent}% of eligible users`}
+										>
+											{releaseLabel(app, release)}
+										</span>
+										<span class="status {release.status}">{release.status}</span>
+										<div class="release-actions">
+											{#if release.visibility === 'admin'}
+												{#if isLatestCandidate(app, release.version) && release.status === 'published'}
+													<button
+														class="action"
+														disabled={busy === app.id}
+														onclick={() => testCandidate(app)}
+													>
+														[ open candidate ]
+													</button>
+												{/if}
+												<button
+													class="action"
+													disabled={busy === app.id}
+													onclick={() => promoteRelease(app, release.version)}
+												>
+													[ publish live ]
+												</button>
+											{:else}
+												<button
+													class="action"
+													disabled={busy === app.id}
+													onclick={() => restrictRelease(app, release.version)}
+												>
+													[ withdraw ]
+												</button>
+											{/if}
+											{#if release.status === 'published'}
+												<button
+													class="action danger"
+													disabled={busy === app.id}
+													onclick={() =>
+														toggleRelease(
+															app,
+															release.version,
+															'disabled',
+															release.visibility,
+															release.rolloutPercent
+														)}
+												>
+													[ disable release ]
+												</button>
+											{:else}
+												<button
+													class="action"
+													disabled={busy === app.id}
+													onclick={() =>
+														toggleRelease(
+															app,
+															release.version,
+															'published',
+															release.visibility,
+															release.rolloutPercent
+														)}
+												>
+													[ enable release ]
+												</button>
+											{/if}
+										</div>
+									</div>
+								{:else}
+									<p class="empty">No releases.</p>
+								{/each}
+								{#if hiddenReleaseCount(app) > 0}
+									<button
+										class="release-toggle"
+										onclick={() =>
+											(expandedAppReleases = expandedAppReleases === app.id ? null : app.id)}
+									>
+										{expandedAppReleases === app.id
+											? '[ hide previous releases ]'
+											: `[ show ${hiddenReleaseCount(app)} previous ]`}
+									</button>
+								{/if}
+							</div>
+						</article>
+					{:else}
+						<p class="empty">No published apps.</p>
+					{/each}
+				</div>
+			</section>
+
+			<section class="panel">
+				<div class="panel-head mono"><span>built-in apps</span><span>{APP_LIST.length}</span></div>
+				<p class="catalog-note">
+					Built-in apps ship with the shell. Their visibility is controlled in code.
+				</p>
+				<div class="builtin-list">
+					{#each APP_LIST as app (app.id)}
+						<div class="builtin-row">
+							<div class="app-info">
+								<strong>{app.name}</strong>
+								<span class="app-id mono">{app.id}</span>
+							</div>
+							<span class="status-pill" class:off={builtinRestricted(app.id, app.adminOnly)}>
+								{builtinVisibility(app.id, app.adminOnly)}
+							</span>
+						</div>
+					{/each}
+				</div>
+			</section>
+		{:else if section === 'operations'}
+			<div class="operations-grid">
+				<section class="panel release-panel">
+					<div class="panel-head mono">
+						<span>release notice</span><span>{release?.version ?? '-'}</span>
+					</div>
+					<div class="release-body">
+						<p>
+							Deploy new assets first, then publish a release notice. Clients poll this version and
+							show a restart prompt when it changes.
+						</p>
+						<label class="field">
+							<span class="mono">version</span>
+							<input bind:value={releaseInput} placeholder="20261126-1" spellcheck="false" />
+						</label>
+						<button
+							class="action primary-action"
+							onclick={publishRelease}
+							disabled={busy === 'release'}
+						>
+							{busy === 'release' ? '[ publishing ]' : '[ publish update notice ]'}
+						</button>
+						{#if release}
+							<p class="release-meta">updated {new Date(release.updatedAt).toLocaleString()}</p>
+						{/if}
+					</div>
+				</section>
+
+				<section class="panel">
+					<div class="panel-head mono"><span>invites</span><span>{invites.length}</span></div>
+					<div class="invite-body">
+						<p class="invite-copy">
+							Generate a one-time link for a billing-free premium account. It expires in seven days
+							and can be used once.
+						</p>
+						<button
+							class="action primary-action"
+							onclick={generateInvite}
+							disabled={busy === 'invite'}
+						>
+							{busy === 'invite' ? '[ generating ]' : '[ generate one-time invite ]'}
+						</button>
+						{#if inviteUrl}
+							<div class="invite-link">
+								<code>{inviteUrl}</code>
+								<button class="action" onclick={copyInvite}>
+									{inviteCopied ? '[ copied ]' : '[ copy ]'}
+								</button>
+							</div>
+						{/if}
+						<div class="invite-list">
+							{#each invites as invite (invite.id)}
+								<div class="invite-row">
+									<span>{new Date(invite.createdAt).toLocaleDateString()}</span>
+									<span class:used={!!invite.usedAt}>
+										{invite.usedAt
+											? `used by ${invite.usedBy || 'account'}`
+											: new Date(invite.expiresAt) < new Date()
+												? 'expired'
+												: 'unused'}
+									</span>
+								</div>
 							{:else}
-								<span class="empty mono">no releases</span>
+								<p class="empty">No invites generated.</p>
 							{/each}
 						</div>
 					</div>
-				{:else}
-					<p class="empty mono">no published apps</p>
-				{/each}
+				</section>
 			</div>
-		</section>
 
-		<section class="panel">
-			<div class="panel-head mono">
-				<span>[ built-in apps ]</span><span>{APP_LIST.length}</span>
-			</div>
-			<div class="builtin-note mono">
-				Built-in apps ship with the shell. Their visibility is controlled in code.
-			</div>
-			<div class="builtin-list">
-				{#each APP_LIST as app (app.id)}
-					<div class="builtin-row">
-						<div class="app-info">
-							<strong>{app.name}</strong>
-							<span class="mono">{app.id}</span>
-						</div>
-						<span
-							class:privileged={builtinRestricted(app.id, app.adminOnly)}
-							class="mono visibility"
-						>
-							{builtinVisibility(app.id, app.adminOnly)}
-						</span>
-					</div>
-				{/each}
-			</div>
-		</section>
-
-		<section class="panel">
-			<div class="panel-head mono">
-				<span>[ invites ]</span><span>{invites.length}</span>
-			</div>
-			<div class="invite-body">
-				<p class="mono invite-copy">
-					Generate a one-time link for a billing-free customer account. The link expires in 7 days
-					and can be used once.
-				</p>
-				<button class="action mono" onclick={generateInvite} disabled={busy === 'invite'}>
-					{busy === 'invite' ? '[ generating ]' : '[ generate one-time invite ]'}
-				</button>
-				{#if inviteUrl}
-					<div class="invite-link">
-						<code>{inviteUrl}</code>
-						<button class="action mono" onclick={copyInvite}>
-							{inviteCopied ? '[ copied ]' : '[ copy ]'}
-						</button>
-					</div>
-				{/if}
-				<div class="invite-list">
-					{#each invites as invite (invite.id)}
-						<div class="invite-row mono">
-							<span>{new Date(invite.createdAt).toLocaleDateString()}</span>
-							<span class:used={!!invite.usedAt}>
-								{invite.usedAt
-									? `used by ${invite.usedBy || 'account'}`
-									: new Date(invite.expiresAt) < new Date()
-										? 'expired'
-										: 'unused'}
-							</span>
-						</div>
-					{:else}
-						<p class="empty mono">no invites generated</p>
-					{/each}
-				</div>
-			</div>
-		</section>
-
-		<div class="two-col">
 			<section class="panel">
-				<div class="panel-head mono"><span>[ audit log ]</span><span>{events.length}</span></div>
+				<div class="panel-head mono"><span>audit log</span><span>{events.length}</span></div>
 				<div class="audit-list">
 					{#each events as event (event.id)}
 						<div class="audit-row">
-							<span class="mono time">{new Date(event.createdAt).toLocaleString()}</span>
-							<span class="mono action-name">{event.action}</span>
-							<span class="mono subject">{event.actorEmail} -&gt; {event.subject}</span>
+							<span class="time mono">{new Date(event.createdAt).toLocaleString()}</span>
+							<span class="action-name mono">{event.action}</span>
+							<span class="subject">{event.actorEmail || 'system'} → {event.subject}</span>
 						</div>
 					{:else}
-						<p class="empty mono">no audit events</p>
+						<p class="empty">No audit events.</p>
 					{/each}
 				</div>
 			</section>
-
-			<section class="panel release-panel">
-				<div class="panel-head mono">
-					<span>[ release ]</span><span>{release?.version ?? '-'}</span>
-				</div>
-				<div class="release-body">
-					<p class="mono">
-						Deploy new assets first, then publish a release notice. Connected clients poll this
-						version and show a restart prompt when it changes.
-					</p>
-					<label class="field">
-						<span class="mono">version</span>
-						<input bind:value={releaseInput} placeholder="20261126-1" spellcheck="false" />
-					</label>
-					<button class="action mono" onclick={publishRelease} disabled={busy === 'release'}>
-						[ publish update notice ]
-					</button>
-					{#if release}
-						<p class="release-meta mono">updated {new Date(release.updatedAt).toLocaleString()}</p>
-					{/if}
-				</div>
-			</section>
-		</div>
+		{/if}
 	</div>
 {/if}
 
@@ -848,7 +1007,7 @@
 	.admin {
 		height: 100%;
 		overflow: auto;
-		padding: 16px;
+		padding: 20px clamp(16px, 3vw, 30px) 28px;
 		background: var(--forge-pane);
 		container-type: inline-size;
 	}
@@ -857,30 +1016,89 @@
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 12px;
-		margin-bottom: 14px;
+		gap: 16px;
+		margin-bottom: 16px;
 	}
 
 	.eyebrow {
-		margin-bottom: 5px;
-		font-size: 9px;
-		letter-spacing: 0.13em;
+		margin-bottom: 6px;
+		color: var(--forge-cyan);
+		font-size: 10px;
+		letter-spacing: 0.12em;
 		text-transform: uppercase;
-		color: var(--forge-violet);
+	}
+
+	.title-row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 12px;
 	}
 
 	h2 {
-		font-size: 22px;
+		color: var(--forge-white);
+		font-family: var(--forge-font-sans);
+		font-size: 28px;
 		font-weight: 600;
+		letter-spacing: -0.03em;
+	}
+
+	.admin-sub {
+		margin-top: 6px;
+		color: var(--forge-text-dim);
+		font-size: 12px;
+	}
+
+	.release-chip {
+		padding: 4px 7px;
+		border: 1px solid rgba(34, 211, 238, 0.28);
+		color: var(--forge-cyan);
+		font-size: 9px;
+		letter-spacing: 0.04em;
+	}
+
+	.admin-tabs {
+		display: flex;
+		gap: 2px;
+		margin: 0 0 16px;
+		border-bottom: 1px solid var(--forge-border);
+	}
+
+	.admin-tabs button {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 9px 11px;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: transparent;
+		color: var(--forge-text-dim);
+		font-size: 10px;
+	}
+
+	.admin-tabs button:hover {
 		color: var(--forge-white);
 	}
 
+	.admin-tabs button.active {
+		border-bottom-color: var(--forge-cyan);
+		color: var(--forge-cyan);
+	}
+
+	.admin-tabs button span {
+		padding: 1px 4px;
+		border: 1px solid var(--forge-border);
+		font-size: 8px;
+	}
+
 	.action {
-		padding: 6px 8px;
+		min-height: 30px;
+		padding: 6px 9px;
 		border: 1px solid var(--forge-border);
 		background: var(--forge-header);
 		color: var(--forge-cyan);
-		font-size: 9px;
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
 		white-space: nowrap;
 	}
 
@@ -898,11 +1116,17 @@
 		color: var(--forge-amber);
 	}
 
+	.action.primary-action {
+		border-color: rgba(34, 211, 238, 0.5);
+		background: rgba(34, 211, 238, 0.08);
+	}
+
 	.notice {
-		margin-bottom: 10px;
-		padding: 7px 9px;
+		margin-bottom: 12px;
+		padding: 9px 11px;
 		border: 1px solid var(--forge-border);
-		font-size: 10px;
+		font-size: 11px;
+		line-height: 1.5;
 	}
 
 	.notice.error {
@@ -917,69 +1141,122 @@
 
 	.stats {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 7px;
-		margin-bottom: 10px;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 8px;
+		margin-bottom: 16px;
 	}
 
 	.stat {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 10px;
+		gap: 4px;
+		padding: 12px 13px;
 		border: 1px solid var(--forge-border-soft);
 		background: var(--forge-header);
 	}
 
 	.stat span {
-		font-size: 9px;
 		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 
 	.stat strong {
-		font-size: 20px;
-		font-weight: 500;
 		color: var(--forge-white);
+		font-size: 24px;
+		font-weight: 500;
+		line-height: 1;
 	}
 
 	.panel {
+		margin-bottom: 14px;
 		border: 1px solid var(--forge-border);
 		background: rgba(10, 12, 15, 0.32);
-		margin-bottom: 10px;
 	}
 
 	.panel-head {
 		display: flex;
 		justify-content: space-between;
-		padding: 7px 9px;
+		padding: 9px 12px;
 		border-bottom: 1px solid var(--forge-border-soft);
-		font-size: 9px;
 		color: var(--forge-text-dim);
+		font-size: 10px;
 	}
 
-	.user-list,
-	.audit-list,
-	.customer-list {
+	.overview-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1.5fr) minmax(240px, 0.5fr);
+		gap: 14px;
+	}
+
+	.fact-list {
 		display: flex;
 		flex-direction: column;
+		gap: 0;
+		margin: 0;
+		padding: 4px 12px 10px;
+	}
+
+	.fact-list div {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 8px 0;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.fact-list div:last-child {
+		border-bottom: 0;
+	}
+
+	.fact-list dt {
+		color: var(--forge-text-dim);
+		font-size: 10px;
+	}
+
+	.fact-list dd {
+		margin: 0;
+		color: var(--forge-white);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
 	}
 
 	.customer-controls {
-		display: grid;
-		grid-template-columns: minmax(180px, 1fr) 130px;
-		gap: 7px;
-		padding: 8px 9px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		padding: 10px 12px;
 		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.filter-field {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.filter-field.compact {
+		flex: 0 0 150px;
+	}
+
+	.filter-field span {
+		color: var(--forge-text-dim);
+		font-size: 9px;
+		text-transform: uppercase;
 	}
 
 	.customer-search,
 	.customer-filter {
-		height: 27px;
-		padding: 4px 7px;
+		height: 34px;
+		padding: 6px 9px;
 		border: 1px solid var(--forge-border);
 		background: var(--forge-bg);
 		color: var(--forge-text);
-		font-size: 9px;
+		font-family: var(--forge-font-sans);
+		font-size: 12px;
 	}
 
 	.customer-search:focus,
@@ -988,41 +1265,160 @@
 		border-color: var(--forge-cyan);
 	}
 
-	.customer-detail {
+	.customer-list,
+	.admin-list {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding: 12px 14px;
-		border-top: 1px solid var(--forge-border-soft);
-		background: rgba(10, 12, 15, 0.45);
 	}
 
-	.detail-state,
-	.detail-actions {
+	.customer-row {
+		display: grid;
+		grid-template-columns: 32px minmax(180px, 1.1fr) minmax(230px, 1.4fr) auto;
+		align-items: center;
+		gap: 12px;
+		padding: 12px;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.customer-row:last-child,
+	.admin-row:last-child {
+		border-bottom: 0;
+	}
+
+	.avatar {
+		display: grid;
+		place-items: center;
+		width: 30px;
+		height: 30px;
+		border: 1px solid rgba(34, 211, 238, 0.35);
+		background: rgba(34, 211, 238, 0.07);
+		color: var(--forge-cyan);
+		font-size: 13px;
+	}
+
+	.customer-identity {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		min-width: 0;
+	}
+
+	.customer-name {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 7px;
+	}
+
+	.customer-name strong {
+		color: var(--forge-white);
+		font-family: var(--forge-font-sans);
+		font-size: 13px;
+		font-weight: 600;
+	}
+
+	.email {
+		overflow: hidden;
+		color: var(--forge-text-dim);
+		font-size: 10px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.customer-meta {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 14px;
-		align-items: center;
+		gap: 4px 14px;
+		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
 	}
 
-	.detail-state span,
-	.detail-note {
+	.plan-status {
+		padding: 2px 6px;
+		border: 1px solid var(--forge-border);
 		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 8px;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+	}
+
+	.plan-status.premium {
+		border-color: rgba(129, 140, 248, 0.5);
+		color: #c7d2fe;
+	}
+
+	.plan-status.free {
+		border-color: rgba(148, 163, 184, 0.35);
+		color: var(--forge-text-dim);
+	}
+
+	.plan-status.past_due {
+		border-color: rgba(251, 191, 36, 0.4);
+		color: var(--forge-amber);
+	}
+
+	.details-button {
+		justify-self: end;
+	}
+
+	.customer-detail {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px;
+		padding: 14px 16px;
+		border-bottom: 1px solid var(--forge-border-soft);
+		background: rgba(10, 12, 15, 0.5);
+	}
+
+	.detail-block {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.detail-title {
+		color: var(--forge-cyan);
 		font-size: 9px;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+	}
+
+	.detail-state {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px 14px;
+		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+	}
+
+	.detail-note {
+		color: var(--forge-amber);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+	}
+
+	.actions-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
 	}
 
 	.support-link {
+		grid-column: 1 / -1;
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: 8px;
 		flex-wrap: wrap;
-		padding-top: 8px;
+		padding-top: 10px;
 		border-top: 1px solid var(--forge-border-soft);
 	}
 
 	.support-link span {
 		color: var(--forge-text-dim);
-		font-size: 9px;
+		font-size: 10px;
 	}
 
 	.support-link code {
@@ -1036,131 +1432,32 @@
 		overflow-wrap: anywhere;
 	}
 
-	.customer-row {
+	.admin-row {
 		display: grid;
-		grid-template-columns: 28px minmax(150px, 1.2fr) 70px 92px minmax(110px, 1fr) auto;
+		grid-template-columns: 32px minmax(180px, 1fr) auto auto;
 		align-items: center;
-		gap: 9px;
-		padding: 8px 9px;
+		gap: 12px;
+		padding: 12px;
 		border-bottom: 1px solid var(--forge-border-soft);
 	}
 
-	.customer-row:last-child {
-		border-bottom: 0;
-	}
-
-	.plan-status {
-		padding: 3px 5px;
-		border: 1px solid var(--forge-border);
-		font-size: 8px;
-		text-transform: uppercase;
-		text-align: center;
-	}
-
-	.plan-status.active {
-		border-color: rgba(16, 185, 129, 0.4);
-		color: var(--forge-green);
-	}
-
-	.plan-status.past_due {
-		border-color: rgba(251, 191, 36, 0.4);
-		color: var(--forge-amber);
-	}
-
-	.plan-status.inactive {
-		border-color: rgba(239, 68, 68, 0.4);
-		color: var(--forge-red);
-	}
-
-	.plan-meta {
-		font-size: 8px;
+	.admin-meta {
 		color: var(--forge-text-dim);
-	}
-
-	.unavailable {
-		font-size: 8px;
-		color: var(--forge-text-dim);
-	}
-
-	.user-row {
-		display: grid;
-		grid-template-columns: 28px minmax(140px, 1fr) 60px 60px auto;
-		align-items: center;
-		gap: 9px;
-		padding: 8px 9px;
-		border-bottom: 1px solid var(--forge-border-soft);
-	}
-
-	.user-row:last-child {
-		border-bottom: 0;
-	}
-
-	.avatar {
-		display: grid;
-		place-items: center;
-		width: 26px;
-		height: 26px;
-		border: 1px solid rgba(139, 92, 246, 0.35);
-		background: rgba(139, 92, 246, 0.07);
-		color: var(--forge-violet);
-		font-size: 12px;
-	}
-
-	.user-meta {
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-		min-width: 0;
-	}
-
-	.user-meta strong {
-		font-size: 11px;
-		font-weight: 500;
-		color: var(--forge-white);
-	}
-
-	.user-meta span {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: 9px;
-		color: var(--forge-text-dim);
-	}
-
-	.role,
-	.sessions {
-		font-size: 9px;
-		color: var(--forge-text-dim);
-	}
-
-	.role.privileged {
-		color: var(--forge-violet);
-	}
-
-	.user-actions {
-		display: flex;
-		gap: 4px;
-		justify-content: flex-end;
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
 	}
 
 	.catalog-note {
-		padding: 9px 14px;
+		margin: 0;
+		padding: 10px 12px;
 		border-bottom: 1px solid var(--forge-border-soft);
 		color: var(--forge-text-dim);
-		font-size: 9px;
-		line-height: 1.5;
-	}
-
-	.app-list {
-		display: flex;
-		flex-direction: column;
+		font-size: 11px;
+		line-height: 1.55;
 	}
 
 	.app-row {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 8px 12px;
-		padding: 9px;
+		padding: 14px 12px;
 		border-bottom: 1px solid var(--forge-border-soft);
 	}
 
@@ -1168,55 +1465,111 @@
 		border-bottom: 0;
 	}
 
+	.app-header {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
 	.app-info {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 4px;
 		min-width: 0;
 	}
 
-	.app-info strong {
-		font-size: 11px;
-		font-weight: 500;
-		color: var(--forge-white);
+	.app-title {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 7px;
 	}
 
-	.app-info span {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: 9px;
+	.app-title strong {
+		color: var(--forge-white);
+		font-family: var(--forge-font-sans);
+		font-size: 14px;
+		font-weight: 600;
+	}
+
+	.app-id {
+		color: var(--forge-text-dim);
+		font-size: 10px;
+	}
+
+	.status-pill {
+		padding: 2px 6px;
+		border: 1px solid rgba(16, 185, 129, 0.35);
+		color: var(--forge-green);
+		font-family: var(--forge-font-mono);
+		font-size: 8px;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.status-pill.off {
+		border-color: rgba(239, 68, 68, 0.35);
+		color: var(--forge-red);
+	}
+
+	.status-pill.premium-pill {
+		border-color: rgba(129, 140, 248, 0.5);
+		color: #c7d2fe;
+	}
+
+	.status-pill.premium-pill.standard {
+		border-color: var(--forge-border);
 		color: var(--forge-text-dim);
 	}
 
-	.release-list {
+	.app-actions {
 		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		grid-column: 1 / -1;
+		flex-wrap: wrap;
+		gap: 6px;
+		justify-content: flex-end;
+	}
+
+	.release-list {
+		margin-top: 12px;
+		border: 1px solid var(--forge-border-soft);
 	}
 
 	.release-row {
-		display: flex;
+		display: grid;
+		grid-template-columns: 80px 110px 90px minmax(0, 1fr);
 		align-items: center;
-		gap: 8px;
-		flex-wrap: wrap;
-		padding: 5px 7px;
-		border: 1px solid var(--forge-border-soft);
-		background: rgba(22, 25, 31, 0.5);
-		font-size: 9px;
+		gap: 10px;
+		padding: 7px 9px;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.release-row:last-child {
+		border-bottom: 0;
+	}
+
+	.release-header {
+		color: var(--forge-text-dim);
+		background: rgba(22, 25, 31, 0.45);
+		font-size: 8px;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
 	}
 
 	.version {
-		flex: 0 0 auto;
 		color: var(--forge-white);
-		white-space: nowrap;
+		font-family: var(--forge-font-mono);
+		font-size: 11px;
+	}
+
+	.visibility,
+	.status {
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
 	}
 
 	.visibility {
-		flex: 0 0 auto;
 		color: var(--forge-green);
-		white-space: nowrap;
 	}
 
 	.visibility.privileged {
@@ -1224,26 +1577,34 @@
 	}
 
 	.status {
-		flex: 0 0 auto;
 		color: var(--forge-green);
-		white-space: nowrap;
 	}
 
 	.status.disabled {
 		color: var(--forge-red);
 	}
 
-	.release-actions {
-		display: flex;
-		gap: 4px;
-		margin-left: auto;
+	.release-toggle {
+		width: 100%;
+		padding: 7px 9px;
+		border: 0;
+		border-top: 1px solid var(--forge-border-soft);
+		background: rgba(22, 25, 31, 0.35);
+		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		text-align: left;
 	}
 
-	.builtin-note {
-		padding: 7px 9px;
-		border-bottom: 1px solid var(--forge-border-soft);
-		color: var(--forge-text-dim);
-		font-size: 9px;
+	.release-toggle:hover {
+		color: var(--forge-cyan);
+	}
+
+	.release-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 5px;
 	}
 
 	.builtin-list {
@@ -1255,23 +1616,129 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 10px;
-		padding: 8px 9px;
+		gap: 12px;
+		padding: 10px 12px;
 		border-bottom: 1px solid var(--forge-border-soft);
 	}
 
-	.two-col {
+	.builtin-row:last-child {
+		border-bottom: 0;
+	}
+
+	.builtin-row .app-info strong {
+		color: var(--forge-white);
+		font-family: var(--forge-font-sans);
+		font-size: 12px;
+		font-weight: 500;
+	}
+
+	.operations-grid {
 		display: grid;
-		grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.6fr);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px;
+	}
+
+	.release-body,
+	.invite-body {
+		display: flex;
+		flex-direction: column;
+		gap: 11px;
+		padding: 13px;
+	}
+
+	.release-body p,
+	.invite-copy {
+		color: var(--forge-text-dim);
+		font-size: 11px;
+		line-height: 1.6;
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
+
+	.field span {
+		color: var(--forge-text-dim);
+		font-size: 9px;
+		text-transform: uppercase;
+	}
+
+	.field input {
+		padding: 9px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-bg);
+		color: var(--forge-white);
+		font-family: var(--forge-font-mono);
+		font-size: 12px;
+	}
+
+	.field input:focus {
+		outline: none;
+		border-color: var(--forge-cyan);
+	}
+
+	.release-meta {
+		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+	}
+
+	.invite-link {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 7px;
+		border: 1px solid var(--forge-border-soft);
+		background: var(--forge-bg);
+	}
+
+	.invite-link code {
+		flex: 1;
+		overflow: hidden;
+		color: var(--forge-cyan);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.invite-list {
+		border-top: 1px solid var(--forge-border-soft);
+	}
+
+	.invite-row {
+		display: flex;
+		justify-content: space-between;
 		gap: 10px;
+		padding: 7px 0;
+		border-bottom: 1px solid var(--forge-border-soft);
+		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+	}
+
+	.invite-row .used {
+		color: var(--forge-green);
 	}
 
 	.audit-row {
 		display: grid;
-		grid-template-columns: 120px 130px minmax(0, 1fr);
-		gap: 8px;
-		padding: 6px 9px;
+		grid-template-columns: 155px 220px minmax(0, 1fr);
+		gap: 10px;
+		padding: 8px 12px;
 		border-bottom: 1px solid var(--forge-border-soft);
+		font-size: 10px;
+	}
+
+	.audit-row:last-child {
+		border-bottom: 0;
+	}
+
+	.time,
+	.action-name {
+		font-family: var(--forge-font-mono);
 		font-size: 9px;
 	}
 
@@ -1285,110 +1752,16 @@
 
 	.subject {
 		overflow: hidden;
+		color: var(--forge-text);
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		color: var(--forge-text);
 	}
 
 	.empty {
-		padding: 12px;
-		font-size: 9px;
+		margin: 0;
+		padding: 14px 12px;
 		color: var(--forge-text-dim);
-	}
-
-	.release-body {
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-		padding: 10px;
-	}
-
-	.release-body p {
-		font-size: 9px;
-		line-height: 1.6;
-		color: var(--forge-text-dim);
-	}
-
-	.invite-body {
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-		padding: 10px;
-	}
-
-	.invite-copy {
-		font-size: 9px;
-		line-height: 1.5;
-		color: var(--forge-text-dim);
-	}
-
-	.invite-link {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 7px;
-		border: 1px solid var(--forge-border-soft);
-		background: var(--forge-bg);
-	}
-
-	.invite-link code {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		flex: 1;
-		color: var(--forge-cyan);
-		font-family: var(--forge-font-mono);
-		font-size: 9px;
-	}
-
-	.invite-list {
-		display: flex;
-		flex-direction: column;
-		border-top: 1px solid var(--forge-border-soft);
-	}
-
-	.invite-row {
-		display: flex;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 6px 0;
-		border-bottom: 1px solid var(--forge-border-soft);
-		font-size: 8px;
-		color: var(--forge-text-dim);
-	}
-
-	.invite-row .used {
-		color: var(--forge-green);
-	}
-
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-	}
-
-	.field span {
-		font-size: 9px;
-		color: var(--forge-text-dim);
-	}
-
-	.field input {
-		padding: 7px;
-		border: 1px solid var(--forge-border);
-		background: var(--forge-bg);
-		color: var(--forge-white);
-		font-family: var(--forge-font-mono);
-		font-size: 10px;
-	}
-
-	.field input:focus {
-		outline: none;
-		border-color: var(--forge-violet);
-	}
-
-	.release-meta {
-		font-size: 8px;
-		color: var(--forge-text-dim);
+		font-size: 11px;
 	}
 
 	.no-access {
@@ -1406,105 +1779,94 @@
 	}
 
 	.no-access p {
-		font-size: 11px;
 		color: var(--forge-text-dim);
+		font-size: 12px;
 	}
 
-	@container (max-width: 760px) {
+	@container (max-width: 900px) {
+		.stats {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.overview-grid,
+		.operations-grid {
+			grid-template-columns: 1fr;
+		}
+
+		.customer-row {
+			grid-template-columns: 32px minmax(0, 1fr) auto;
+		}
+
+		.customer-meta {
+			grid-column: 2 / -1;
+		}
+
+		.customer-detail {
+			grid-template-columns: 1fr;
+		}
+
+		.app-header {
+			flex-direction: column;
+		}
+
+		.app-actions {
+			justify-content: flex-start;
+		}
+	}
+
+	@container (max-width: 640px) {
 		.stats {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 
-		.builtin-note {
-			padding: 7px 9px;
-			border-bottom: 1px solid var(--forge-border-soft);
-			color: var(--forge-text-dim);
-			font-size: 9px;
-		}
-
-		.builtin-list {
-			display: flex;
+		.admin-head {
 			flex-direction: column;
 		}
 
-		.builtin-row {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 10px;
-			padding: 8px 9px;
-			border-bottom: 1px solid var(--forge-border-soft);
+		.admin-tabs {
+			overflow-x: auto;
 		}
 
-		.two-col {
-			grid-template-columns: 1fr;
+		.admin-tabs button {
+			flex: 0 0 auto;
 		}
 
-		.user-row {
-			grid-template-columns: 28px minmax(0, 1fr) auto;
+		.customer-row,
+		.admin-row {
+			grid-template-columns: 32px minmax(0, 1fr);
 		}
 
-		.role,
-		.sessions {
+		.customer-meta,
+		.admin-meta,
+		.details-button,
+		.admin-row .actions-row {
+			grid-column: 2;
+		}
+
+		.customer-detail {
+			padding: 12px;
+		}
+
+		.release-row {
+			grid-template-columns: 1fr 1fr;
+		}
+
+		.release-row.release-header {
 			display: none;
 		}
 
-		.user-actions {
+		.release-actions {
 			grid-column: 1 / -1;
 			justify-content: flex-start;
 		}
 
 		.audit-row {
-			grid-template-columns: 110px minmax(0, 1fr);
+			grid-template-columns: 1fr;
+			gap: 3px;
 		}
 
 		.audit-row .subject {
-			grid-column: 1 / -1;
-		}
-	}
-
-	@media (max-width: 760px) {
-		.stats {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-
-		.builtin-note {
-			padding: 7px 9px;
-			border-bottom: 1px solid var(--forge-border-soft);
-			color: var(--forge-text-dim);
-			font-size: 9px;
-		}
-
-		.builtin-list {
-			display: flex;
-			flex-direction: column;
-		}
-
-		.builtin-row {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 10px;
-			padding: 8px 9px;
-			border-bottom: 1px solid var(--forge-border-soft);
-		}
-
-		.two-col {
-			grid-template-columns: 1fr;
-		}
-
-		.user-row {
-			grid-template-columns: 28px minmax(0, 1fr) auto;
-		}
-
-		.role,
-		.sessions {
-			display: none;
-		}
-
-		.user-actions {
-			grid-column: 1 / -1;
-			justify-content: flex-start;
+			white-space: normal;
 		}
 	}
 </style>

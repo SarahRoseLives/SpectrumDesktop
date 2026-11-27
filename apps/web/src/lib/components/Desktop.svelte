@@ -31,10 +31,9 @@
 		session: Session;
 		apiOnline: boolean;
 		onLogout: () => void;
-		onExpire: () => void;
 	}
 
-	let { session, apiOnline, onLogout, onExpire }: Props = $props();
+	let { session, apiOnline, onLogout }: Props = $props();
 
 	const store = new DesktopStore();
 	const deviceBroker = new DeviceBroker();
@@ -553,7 +552,6 @@
 		onLock={() => (locked = true)}
 		onRestart={restart}
 		{onLogout}
-		{onExpire}
 	/>
 
 	<div
@@ -581,7 +579,10 @@
 							style={`--accent:${app.accent}`}
 							onclick={() => openApp(app.id)}
 						>
-							<span><Icon name={app.icon} size={17} /></span>
+							<span>
+								<Icon name={app.icon} size={17} />
+								{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+							</span>
 							<strong>{app.shortName}</strong>
 						</button>
 					{/each}
@@ -837,13 +838,27 @@
 		background: var(--forge-pane-raised);
 	}
 
-	.empty-app span {
+	.empty-app > span {
+		position: relative;
 		display: grid;
 		place-items: center;
 		width: 34px;
 		height: 34px;
 		border: 1px solid var(--forge-border);
 		background: var(--forge-header);
+	}
+
+	.empty-app .premium-badge {
+		position: absolute;
+		top: -7px;
+		left: -9px;
+		padding: 1px 4px;
+		border: 1px solid rgba(129, 140, 248, 0.75);
+		background: #3f3c99;
+		color: #eef2ff;
+		font-size: 6px;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
 	}
 
 	.empty-app strong {

@@ -1,0 +1,11 @@
+OpenITC for SpectrumDesktop is proprietary software.
+
+Copyright (c) 2026 SarahRose. All rights reserved.
+
+This bundle is licensed for use only as part of an authorized SpectrumDesktop
+account. Redistribution, reverse engineering for commercial use, or independent
+hosting is prohibited except where required by applicable law.
+
+The ITC channelizer and decoder are derived from SarahRose's original OpenITC
+project, relicensed for SpectrumDesktop by the copyright owner. The browser
+adapter, dashboard, and build wrapper are SpectrumDesktop code.

@@ -57,7 +57,8 @@ function catalogDefinition(app: CatalogApp): AppDefinition {
 		minWidth: app.window?.minWidth || 420,
 		minHeight: app.window?.minHeight || 280,
 		singleInstance: app.window?.singleInstance ?? true,
-		preferredMode: app.window?.preferredMode === 'float' ? 'float' : 'tile'
+		preferredMode: app.window?.preferredMode === 'float' ? 'float' : 'tile',
+		premium: app.premium
 	};
 }
 

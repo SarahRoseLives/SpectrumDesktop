@@ -37,7 +37,7 @@ VPS
 
 Single modular monolith with internal packages:
 
-- `auth`, `session`, `guest`, `account`
+- `auth`, `session`, `account`, `premium`, `trial`
 - `billing`, `entitlements`
 - `content`, `catalog`, `apps`, `publisher`
 - `files`, `settings`, `admin`, `audit`
@@ -50,7 +50,7 @@ The Go process owns authorization, data access, publishing transactions, and all
 
 ### Postgres
 
-Source of truth for accounts, sessions, guest sessions, plans, entitlements, content, catalog, file metadata, settings, and audit logs. App bundles and media blobs live on local disk.
+Source of truth for accounts, sessions, premium access, app trials, content, catalog, file metadata, settings, and audit logs. App bundles and media blobs live on local disk.
 
 ### Local disk
 
@@ -77,8 +77,9 @@ The live desktop contains only real apps:
 - Admin, shown only to admin accounts
 - Settings, with real account, session, and hardware capability data
 - RTL Test, a trusted built-in WebUSB diagnostic for R820T/R828D RTL-SDR dongles
+- OpenITC, a dynamic RTL-SDR app that decodes 220 MHz PTC/ITC frames and receives IQ through DeviceBroker
 
-Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker; dynamic apps still need the cross-origin stream/capability bridge. Do not reintroduce mock versions.
+Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ over the MessagePort bridge; capability RPC beyond the current SDR stream remains pending. Do not reintroduce mock versions.
 
 ### Caddy
 
@@ -89,6 +90,14 @@ Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test 
 - App origin routing for sandboxed iframes.
 - Blue/green API upstream health checks.
 - Strict security headers, COOP/COEP where needed.
+
+## Current capacity baseline
+
+The current production host is a single 1 vCPU / 961 MiB VPS running Caddy, the SvelteKit web tier, Go API, and Postgres together. Capacity is dominated by shared CPU and memory, not SDR traffic: IQ capture and DSP stay in the browser.
+
+The main server load comes from authenticated API polling and session bookkeeping. An open desktop requests the catalog every 15 seconds and the version every 30 seconds, and each authenticated request rewrites `last_seen_at`. Argon2id signup/login bursts allocate 64 MiB per hash and can exhaust the host. The Go pool defaults to 4 Postgres connections; Postgres allows 100.
+
+The current unverified planning estimate is 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. The detailed estimates, scale triggers, and upgrade thresholds live in `docs/operations.md`.
 
 ## Repository layout
 
@@ -120,18 +129,18 @@ ForgeDesktop/
 
 1. Browser loads the desktop shell.
 2. Shell calls `/api/v1/session` and `/api/v1/entitlements`.
-3. Shell loads layout, settings, file metadata, and catalog. Layout is currently `GET /api/v1/account/desktop`; paid layouts restore, guest layouts stay ephemeral.
+3. Shell loads layout, settings, file metadata, and catalog. Layout is currently `GET /api/v1/account/desktop`; all account layouts persist.
 4. Catalog SSE subscription opens.
 5. Shell renders workspace and windows from the persisted layout.
-6. Guest sessions receive ephemeral state and a countdown.
+6. Free and premium accounts receive the same desktop; premium apps are gated by access checks.
 
 Current auth behavior:
 
 1. Signup or login creates a random session token and stores only its SHA-256 hash in Postgres.
 2. The cookie carries the opaque token with HttpOnly and SameSite=Lax.
-3. Session lookup joins the user record and rejects expired rows. Account sessions carry `subscription_status`/`entitled`; inactive customers are routed to the billing-only screen.
+3. Session lookup joins the user record and rejects expired rows. Account sessions carry `subscription_status` and a derived `premium` flag; free accounts enter the desktop normally.
 4. Logout deletes the session row.
-5. Guest sessions expire in 15 minutes. A `guest_daily_access` row grants one session per IP hash per UTC day; there is no renewal.
+5. Free premium-app previews use server-tracked daily usage; premium accounts bypass the trial counter.
 
 ### App launch
 
@@ -163,7 +172,7 @@ Planned catalog-app path:
 
 Core tables:
 
-- `users`, `sessions`, `guest_sessions`
+- `users`, `sessions`, `apps`, `app_releases`, `app_trial_usage`, `app_trial_sessions`
 - `plans`, `subscriptions`, `entitlements`
 - `content_items` for products, blog posts, and pages
 - `content_media`
@@ -235,13 +244,13 @@ Conventions:
 - Sandboxed app iframes on a separate origin.
 - Signed app bundles and immutable content hashes.
 - Server-side authorization for every account-scoped request.
-- Rate limits on auth, guest creation, publishing, and uploads.
+- Rate limits on auth, free signup, premium trials, publishing, and uploads.
 - See `security.md` for the full model.
 
 ## Observability
 
 - Structured logs with request IDs.
-- Metrics for request latency, errors, auth failures, guest creation, publish operations, and disk usage.
+- Metrics for request latency, errors, auth failures, free signup, premium trials, publish operations, and disk usage.
 - Alerts for API health, backup status, webhook failures, and disk pressure.
 - Frontend error reporting with source maps.
 - Audit log for admin and publishing actions.

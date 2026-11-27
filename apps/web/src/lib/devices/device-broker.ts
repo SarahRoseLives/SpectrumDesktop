@@ -189,14 +189,18 @@ export class DeviceBroker {
 
 	async openRtl(
 		key: string,
-		options: { ppm?: number; gain?: number | null } = {}
+		options: { ppm?: number; gain?: number | null; biasTee?: boolean } = {}
 	): Promise<RtlLease> {
 		const device = this.requireDevice(key, 'rtl');
 		this.assertNotLeased(key);
 		const release = await this.acquire(key);
 		try {
 			const driver = new RtlSdr(device);
-			await driver.open({ ppm: options.ppm ?? 0, gain: options.gain ?? null });
+			await driver.open({
+				ppm: options.ppm ?? 0,
+				gain: options.gain ?? null,
+				biasTee: options.biasTee
+			});
 			const lease: RtlLease = {
 				kind: 'rtl',
 				key,

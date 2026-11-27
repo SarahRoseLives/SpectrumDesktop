@@ -19,6 +19,7 @@ import (
 	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/ratelimit"
 	"forgedesktop/api/internal/store"
+	"forgedesktop/api/internal/trials"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -49,7 +50,6 @@ func main() {
 	}
 
 	authService := auth.New(pool, cfg.SessionSecret)
-	authService.SetGuestDailyBypass(cfg.GuestDailyBypass)
 	catalogService := catalog.New(pool, cfg.AppsDir, cfg.AppOrigin)
 	desktopService := desktop.New(pool)
 	billingService := billing.New(pool, cfg.SessionSecret, cfg.PublicOrigin)
@@ -66,10 +66,10 @@ func main() {
 		}
 	}
 	apiServer := httpapi.New(cfg, authService, catalogService, desktopService, billingService, mailerService)
+	apiServer.SetTrialService(trials.New(pool))
 	apiServer.SetRateLimiters(
 		ratelimit.NewDatabase(pool, "login", 30, time.Minute),
 		ratelimit.NewDatabase(pool, "signup", 20, time.Hour),
-		ratelimit.NewDatabase(pool, "guest", 10, time.Hour),
 		ratelimit.NewDatabase(pool, "reset", 10, time.Hour),
 	)
 	server := &http.Server{

@@ -4,7 +4,7 @@ Read this file first at the start of every session. ForgeDesktop is planned acro
 
 ## Project summary
 
-ForgeDesktop (public brand SpectrumDesktop) is a premium, subscription-based, web desktop environment. Users log in, get a persistent desktop, and run browser-based radio and utility software including SDR tooling, IridiumScope, InmarScope, a CHIRP-like programmer, and a gpredict-like satellite tracker. It is not a Windows or macOS clone. The public visual identity is SpectrumDesktop: a radio-spectrum, polybar/i3-inspired desktop with a radio-tower mark. Internal repository, module, environment, CLI, and app-id names may retain `forge`.
+ForgeDesktop (public brand SpectrumDesktop) is a web desktop environment with free and premium account tiers. Users log in, get a persistent desktop, and run browser-based radio and utility software including SDR tooling, IridiumScope, InmarScope, a CHIRP-like programmer, and a gpredict-like satellite tracker. It is not a Windows or macOS clone. The public visual identity is SpectrumDesktop: a radio-spectrum, polybar/i3-inspired desktop with a radio-tower mark. Internal repository, module, environment, CLI, and app-id names may retain `forge`.
 
 ## Locked decisions
 
@@ -22,7 +22,7 @@ ForgeDesktop (public brand SpectrumDesktop) is a premium, subscription-based, we
 | SDR drivers         | RTL-SDR uses the adapted Apache-2.0 WebUSB baseline; HackRF uses the adapted MIT baseline; legal review before launch |
 | Storage             | Local disk only; VPS-provider backups                                                                                 |
 | Auth                | Email/password now; email backend later                                                                               |
-| Guest               | 15 minutes per IP per UTC day, server-enforced; no renewal                                                            |
+| Accounts            | Free accounts by default; premium is $15/month, invites are premium; premium apps have 15-minute daily previews         |
 | Deployment          | Single VPS, Docker Compose, Caddy                                                                                     |
 | Design              | Extend the `sarahsforge.dev` visual language                                                                          |
 | Domain              | Deferred; develop locally with configurable origins                                                                   |
@@ -102,7 +102,7 @@ Rules:
 | `docs/desktop-shell.md` | Boot, login, window manager, workspaces, design system              |
 | `docs/app-platform.md`  | App bundles, catalog, hot publishing, content admin, sandbox        |
 | `docs/sdr.md`           | WebUSB/WebSerial, RTL driver, DSP, browser matrix                   |
-| `docs/security.md`      | Threat model, headers, auth, isolation, guest abuse                 |
+| `docs/security.md`      | Threat model, headers, auth, isolation, free-account/trial abuse    |
 | `docs/licensing.md`     | GPL, contributor rights, clean-room process, notices                |
 | `docs/operations.md`    | Local dev, deployment, zero-downtime, backups, runbooks             |
 | `docs/testing.md`       | Test strategy, golden data, hardware tests, CI gates                |
@@ -120,7 +120,7 @@ Rules:
 - App iframes run on a separate configurable origin. The shell owns WebUSB/WebSerial through the DeviceBroker.
 - Assume app JavaScript is copyable. Gate paid functionality with server-side entitlements, not code secrecy.
 - No hardcoded domains or origins. Use environment configuration. Local development must work without a domain.
-- Keep the desktop layout and settings per account, with ephemeral layout for guests.
+- Keep the desktop layout and settings per account. Free accounts are persistent, not guests.
 - No mock product UI. If a feature cannot be backed by real state or APIs yet, omit it from the desktop instead of shipping a placeholder.
 - Do not add remote SDR streaming. The selected model is local WebUSB/WebSerial only.
 
@@ -131,9 +131,9 @@ Rules:
 - Use secure, HTTP-only, same-site cookies and CSRF/origin checks.
 - Keep strict CSP, Trusted Types where possible, and COOP/COEP for SharedArrayBuffer.
 - Treat app iframes as untrusted unless explicitly reviewed. Use capability grants and postMessage RPC.
-- Rate-limit login, guest creation, publishing, and file uploads.
+- Rate-limit login, free signup, premium trials, publishing, and file uploads.
 - Record audit events for admin actions, publishing, entitlement changes, and account deletion.
-- Follow `docs/security.md` for headers, guest abuse controls, upload handling, and incident response.
+- Follow `docs/security.md` for headers, free-account abuse, premium trial controls, upload handling, and incident response.
 
 ## Licensing rules
 
@@ -169,6 +169,7 @@ The local boot demo is scaffolded. Use the real commands below.
 - Go checks: `go vet ./services/api/...`, `go build ./services/api/...`
 - Admin CLI: `go run ./services/api/cmd/forge-admin list|passwd|promote|demote|release`
 - Local app publish: `go run ./services/api/cmd/forge-app publish <dir> --visibility admin --rollout 0`
+- OpenITC core build: `bash apps/openitc-core/build_web.sh`
 - Deployed app publish: `pnpm app:publish <dir> [--visibility admin|all] [--rollout N]` (builds/transfers locally; source stays local)
 - Password reset: `FORGE_NEW_PASSWORD='...' go run ./services/api/cmd/forge-admin passwd <email>`
 - Production deploy: `pnpm deploy [release]`, `pnpm deploy:status`, `pnpm deploy:rollback` (local build + image transfer via `sshm`; server has no source checkout)
@@ -184,9 +185,8 @@ Notes:
 - Root `go test ./...` does not work with the current `go.work` layout; target the module path explicitly.
 - Postgres migrations run automatically when the API starts.
 - `FORGE_BOOTSTRAP_ADMIN_EMAIL` promotes that account to `admin` on API startup. Set it in the local ignored `.env` or the host environment.
-- Local/test free signup only: `FORGE_ALLOW_FREE_SIGNUP=1`. Production leaves it unset; registration requires a configured Stripe subscription.
-- Local/E2E guest quota bypass only: `FORGE_GUEST_DAILY_BYPASS=1`. Production must leave it unset so the 15-minute daily IP quota is enforced.
 - Release notifications: deploy assets first, then publish a new version from the Admin app or `forge-admin release [version]`. Clients poll the version and prompt for a restart.
+- Capacity is not load-tested. Production is a 1 vCPU / 961 MiB host; planning estimate is 150-250 comfortable concurrent desktops and a 300-500 ceiling. Add an Argon2 concurrency gate, throttle session last-seen writes, and run load tests before broad promotion.
 - The production-shaped blue/green Compose stack exists, but this local environment cannot create Docker bridge networks. Use the host-network DB helper for development and validate deploy/rollback on the VPS.
 - Deploy state lives in the ignored `deploy/runtime/` directory; never commit it.
 - Deployment commands and caveats are documented in `docs/operations.md`.
@@ -256,8 +256,8 @@ sshm exec SpectrumDesktop 'cd /srv/forge && docker compose --env-file .env -f de
 curl -fsS https://spectrumdesktop.com/api/v1/health
 ```
 
-Stripe registration is configured in the admin-only Stripe app. Resend email is configured in the admin-only Resend Email app with an encrypted API key and from/reply-to addresses; verification and password-reset emails now use it. Production registration is a `$15/month` Stripe subscription. Stripe and Resend secrets are encrypted at rest with keys derived from `FORGE_SESSION_SECRET`; rotating that secret requires re-entering those credentials. `FORGE_ALLOW_FREE_SIGNUP=1` is for local tests only.
+Stripe registration is configured in the admin-only Stripe app. Resend email is configured in the admin-only Resend Email app with an encrypted API key and from/reply-to addresses; verification and password-reset emails now use it. Account signup is free; premium access is an optional `$15/month` Stripe subscription. Stripe and Resend secrets are encrypted at rest with keys derived from `FORGE_SESSION_SECRET`; rotating that secret requires re-entering those credentials. Guest mode has been removed; legacy guest endpoints return `410 Gone`.
 
 ## Current state
 
-ForgeDesktop is in Phase 0 (`in progress`) with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. The local stack uses Postgres-backed accounts, Argon2id passwords, opaque session cookies, 15-minute guest sessions limited to one grant per IP per UTC day, an admin app, customer billing tools, account-scoped desktop layout persistence, blue/green deployment scripts, a hot-publishing app catalog, real RTL-SDR/HackRF WebUSB diagnostics, a shell DeviceBroker with a dynamic-app MessagePort IQ bridge, and a live MIT DeDECTive dynamic catalog app. The visible brand is SpectrumDesktop; internal `forge` identifiers remain. Spectrum SDR is live on production (`spectrum-sdr@0.2.2`, all users, 100%) and is hardware-validated on an RTL-SDR Blog V4 with a draggable software VFO on the spectrum, drag-to-pan waterfall tuning, resizable FFT, and incremental waterfall. Customer billing management, guest daily IP quotas, app-update notifications, the login capability panel, cross-workspace app persistence, and 15-second catalog polling are deployed. First-login onboarding, billing-free invitation links, 20px default gaps, and SEO/AEO assets are deployed. The customer app iframe issue at `www.spectrumdesktop.com` was resolved; customer sessions can open catalog apps. New apps publish admin-only by default, then promote to all users. Account recovery, device management, admin suspension/comp/grace/reset links, shared Postgres rate limits, Stripe webhook dedupe, backup scripts, and legal pages are live on release `spectrum-20261127-24`. The fake SDR, files, and terminal apps have been removed. PWA installability, a password-verified lock screen, drag-to-workspace, and per-app error boundaries are live. Legal copy, offline shell caching, monitoring/alerting, the restore drill, and remaining desktop hardening are still open. See `docs/status.md` for the exact next actions.
+ForgeDesktop is in Phase 0 (`in progress`) with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. The local stack uses Postgres-backed accounts, Argon2id passwords, opaque session cookies, free accounts, optional premium subscriptions, server-tracked premium-app trials, an admin app, customer billing tools, account-scoped desktop layout persistence, blue/green deployment scripts, a hot-publishing app catalog, real RTL-SDR/HackRF WebUSB diagnostics, a shell DeviceBroker with a dynamic-app MessagePort IQ bridge, a live MIT DeDECTive dynamic catalog app, and a local proprietary OpenITC ITC monitor with an RTL bias tee option. The visible brand is SpectrumDesktop; internal `forge` identifiers remain. Spectrum SDR is live on production (`spectrum-sdr@0.2.2`, all users, 100%) and is hardware-validated on an RTL-SDR Blog V4 with a draggable software VFO on the spectrum, drag-to-pan waterfall tuning, resizable FFT, and incremental waterfall. Customer billing management, premium access, app-update notifications, the login capability panel, cross-workspace app persistence, and 15-second catalog polling are deployed. First-login onboarding, billing-free invitation links, 20px default gaps, and SEO/AEO assets are deployed. The customer app iframe issue at `www.spectrumdesktop.com` was resolved; customer sessions can open catalog apps. New apps publish admin-only by default, then promote to all users. Account recovery, device management, admin suspension/comp/grace/reset links, shared Postgres rate limits, Stripe webhook dedupe, backup scripts, and legal pages are live on release `spectrum-20261127-26`. The fake SDR, files, and terminal apps have been removed. Free/premium accounts, premium-app previews and paywalls, a tabbed Admin console, admin premium flags, PWA installability, a password-verified lock screen, drag-to-workspace, and per-app error boundaries are live. OpenITC is not deployed or hardware-validated against real ITC traffic. Legal copy, offline shell caching, monitoring/alerting, the restore drill, and remaining desktop hardening are still open. See `docs/status.md` for the exact next actions.

@@ -134,6 +134,27 @@
 				<span>This account has billing-free access. No plan or payment is required.</span>
 			</div>
 		</div>
+	{:else if billing && billing.status === 'free'}
+		<div class="plan-head">
+			<div>
+				<p class="eyebrow mono">[ plan ]</p>
+				<h3>Free account</h3>
+			</div>
+			<span class="status mono ok">free</span>
+		</div>
+		<p class="free-copy">
+			Regular apps are included. Premium apps have a 15-minute daily preview; go premium for
+			unlimited access to every app.
+		</p>
+		{#if message}<p class="notice ok mono">{message}</p>{/if}
+		<div class="actions">
+			<button class="action primary mono" onclick={reactivate} disabled={busy !== ''}>
+				{busy === 'reactivate' ? '[ opening checkout ]' : '[ go premium — $15/month ]'}
+			</button>
+			<button class="action mono" onclick={load} disabled={loading || busy !== ''}>
+				[ refresh ]
+			</button>
+		</div>
 	{:else if billing}
 		<div class="plan-head">
 			<div>
@@ -263,6 +284,12 @@
 		border-color: rgba(239, 68, 68, 0.4);
 		color: var(--forge-red);
 	}
+	.free-copy {
+		color: var(--forge-text-dim);
+		font-size: 10px;
+		line-height: 1.6;
+	}
+
 	.plan-grid {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));

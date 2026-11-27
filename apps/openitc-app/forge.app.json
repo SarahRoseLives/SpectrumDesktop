@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "openitc",
+	"name": "OpenITC",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "radio",
+	"accent": "var(--forge-green)",
+	"summary": "220 MHz PTC/ITC monitor with beacon map and wayside status.",
+	"capabilities": ["sdr.rtl"],
+	"window": {
+		"defaultWidth": 1280,
+		"defaultHeight": 800,
+		"minWidth": 900,
+		"minHeight": 600,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

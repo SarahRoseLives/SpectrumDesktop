@@ -2,7 +2,7 @@
 
 ## Vision
 
-SpectrumDesktop is a premium, subscription-based web desktop environment for radio and technical software. A user logs in from a browser, receives a persistent desktop, and runs real tools that would normally require a local install: SDR receivers, satellite decoders, radio programmers, tracking tools, and utilities.
+SpectrumDesktop is a web desktop environment for radio and technical software, with free and premium account tiers. A user logs in from a browser, receives a persistent desktop, and runs real tools that would normally require a local install: SDR receivers, satellite decoders, radio programmers, tracking tools, and utilities.
 
 The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` desktop language with a radio-spectrum identity: tiled panes, a polybar-style workspace bar, monospace labels, dark RF-console surfaces, spectrum-wave accents, and a radio-tower mark. The public brand is SpectrumDesktop; the repository and internal service names may retain `ForgeDesktop`/`forge`.
 
@@ -31,21 +31,24 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 6. **Spectrum identity.** A coherent radio-spectrum visual language derived from the existing site.
 7. **No mock features.** A feature is either backed by real state and APIs or it is not in the desktop.
 
-## Trial model
+## Account and access model
 
-- Account registration is a `$15/month` Stripe subscription. Guests get one 15-minute grant per IP per UTC day, enforced server-side, with no renewal.
-- Guests get a demo desktop, demo apps, and bundled IQ recordings so SDR can be demonstrated without hardware.
-- Guest data and layout are ephemeral and purged on expiry.
-- Guest abuse is controlled by the daily IP grant, rate limits, and a future Turnstile gate.
-- Paid accounts get persistence, entitlements, and the full catalog.
+- **Free accounts** are created without payment. They get a persistent desktop, regular apps, layout, settings, and account recovery.
+- **Premium accounts** cost `$15/month` through Stripe and unlock every premium app without limits.
+- Admin accounts and billing-free invitation accounts are premium.
+- Cancelled or lapsed paid accounts fall back to free accounts; they keep regular apps and premium-app previews.
+- Free accounts get a **15-minute preview per premium app per UTC day**. Preview time is server-tracked and counts while the app window is open, including when it is on an inactive workspace.
+- Premium apps are visible to everyone and marked with a premium badge. Free users see a paywall when the daily preview is exhausted.
+- Admins choose which catalog apps are premium from the Admin app.
 - New accounts get a first-login customization wizard for layout, gaps, and accent color.
-- Admins can issue one-time, billing-free invitation accounts for demos and guests of the platform.
+- Admins can issue one-time, billing-free invitation accounts with premium access.
 
 ## Software ecosystem
 
 Planned and candidate software:
 
 - Browser SDR receiver with spectrum, waterfall, demodulation, recording, and hardware support.
+- OpenITC, a 220 MHz PTC/ITC monitor with beacon map, wayside status, frame log, and RTL bias tee support.
 - IridiumScope, the browser evolution of the Iridium decoder.
 - InmarScope, with its DSP and decoder cores brought into the browser.
 - A clean-room CHIRP-like radio programmer using WebSerial.
@@ -56,11 +59,12 @@ Phase 7 ordering is deferred until Phase 5 and Phase 6 are complete and measured
 
 ## Business model
 
-- Subscription access is the intended model.
-- Initial pricing is `$15/month`; additional tiers and entitlements are not locked.
+- Free accounts are the entry tier.
+- Premium access is `$15/month`; additional tiers remain open.
+- Premium trials are a conversion path, not a separate free tier.
 - Stripe is the intended payment provider.
 - Entitlements are enforced server-side; app code is not treated as a secret.
-- Guest mode is a trial, not a free tier.
+- Premium-app previews are time-limited trials inside free accounts.
 
 ## Non-goals for the current plan
 

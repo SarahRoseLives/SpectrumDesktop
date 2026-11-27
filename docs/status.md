@@ -8,7 +8,7 @@ Last updated: 2026-11-27
 | ---------------- | ------------------------------------------------------------------------------------------------------------ |
 | Phase            | 0 - Spikes and decisions (`in progress`)                                                                     |
 | Early scaffold   | Phase 1 foundation (`in progress`)                                                                           |
-| Auth milestone   | Phase 2 Postgres-backed accounts and guest sessions (`in progress`)                                          |
+| Auth milestone   | Phase 2 free/premium accounts and app previews (`in progress`)                                                |
 | App milestone    | Phase 5 app catalog and hot publishing (`in progress`)                                                       |
 | Layout milestone | Phase 3b account layout persistence (`in progress`)                                                          |
 | SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                                                |
@@ -25,26 +25,27 @@ Last updated: 2026-11-27
 - RTL-SDR Blog V4 is attached; Spectrum SDR hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
-- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. **Spectrum SDR** is live on production (`spectrum-sdr@0.2.2`, all users, 100%) with the left-sidebar/right-spectrum layout; it streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. DeDECTive is a dynamic catalog app, currently live to all users.
+- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is implemented as a local dynamic catalog app (`openitc@0.1.0`): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and RTL bias tee option. It is not deployed. **Spectrum SDR** is live on production (`spectrum-sdr@0.2.2`, all users, 100%) with the left-sidebar/right-spectrum layout; it streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. DeDECTive is a dynamic catalog app, currently live to all users.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
 - The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
-- Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
+- Account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Free and premium accounts both persist.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
 - Windows in inactive workspaces remain mounted and hidden, so SDR apps, workers, WebUSB leases, and audio continue across workspace switches.
 - Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, session revocation, suspension, complimentary access, grace access, and one-time reset links.
 - Account recovery is deployed: email verification, self-serve password reset, signed-in device listing/revocation, and live role enforcement. Password changes preserve the current session and revoke the others; role changes revoke target sessions.
-- Guest access is deployed as one 15-minute grant per IP per UTC day, stored in Postgres, with no renewal. `FORGE_GUEST_DAILY_BYPASS` is unset in production and set only for local/E2E.
+- Account signup is free. Premium is an optional `$15/month` Stripe upgrade; invite accounts and admins are premium. Guest creation was removed and legacy guest endpoints return `410 Gone`.
 - App frames now use a revised asset path (`/app-assets/_v2/...`) to bypass browser-cached responses from the duplicate-CORP era, and app HTML is served with `Cache-Control: no-cache`. Customer sessions load DeDECTive and Spectrum SDR from both `www.spectrumdesktop.com` and the `:8443` fallback.
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
-- Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials; verification and reset emails use it.
-- Production release marker `spectrum-20261127-24` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, daily guest quota, 15-second catalog polling, app-update notifications, cross-workspace app persistence, the customer-facing Welcome app, real boot diagnostics, the app candidate workflow, a password-verified lock screen, drag-to-workspace, per-app error boundaries, and PWA installability are deployed.
+- Free account registration needs no payment. Premium is an optional `$15/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
+- Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
+- Production release marker `spectrum-20261127-26` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, lock screen, drag-to-workspace, per-app error boundaries, and PWA installability are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 23 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Lock screen, PWA installability, drag-to-workspace, error boundaries, account recovery, app candidates, and boot diagnostics are live in release 24.
+- Playwright is 26 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, and desktop-layout tests pass against Postgres.
+- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before a catalog release. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, lock screen, and PWA installability are live in release 26.
 
 ## What was completed
 
@@ -152,7 +153,9 @@ Last updated: 2026-11-27
 
 ## In progress
 
-- Passkeys/MFA, a full plans/entitlements matrix, and automatic dunning remain open. Email verification, password reset, device management, and legal pages are deployed.
+- OpenITC is implemented locally but not deployed or hardware-validated against ITC traffic. Its core scan width is 7 of 27 channels per 250 ms chunk, giving roughly a one-second full sweep.
+- Capacity and load testing are not complete. The current 1 vCPU / 1 GB host is estimated at 150-250 comfortable concurrent desktops; no load test has been run, and concurrent Argon2 signup/login can exhaust memory. See `docs/operations.md`.
+- Passkeys/MFA, a full plans/entitlements matrix, and automatic dunning remain open. Free/premium accounts, app previews, email verification, password reset, device management, and legal pages are deployed.
 - The blue/green Compose stack has not been run end-to-end in this environment because Docker bridge networking is unavailable. Images build, Compose config validates, the Caddyfile validates, and the scripts pass syntax checks; validate deploy and rollback on the VPS or a bridge-capable host.
 - Account-scoped files and general settings sync are still Phase 4 work. Desktop layout persistence is implemented.
 - DeviceBroker core is implemented for trusted shell apps, and the dynamic-app MessagePort IQ bridge is built. DeDECTive HackRF permission prompting and IQ streaming are hardware-validated; live packet/voice decode still depends on the test signal.
@@ -167,26 +170,29 @@ Last updated: 2026-11-27
 
 ## Next actions
 
-1. Validate DeDECTive live voice/audio with the two test phones.
-2. Port the existing DeDECTive ImGui/SDL2 UI to WASM.
-3. Add the same automatic device-prompt flow to future dynamic SDR apps.
-4. Build the minimal VFS and Files app.
-5. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
-6. Validate a rollback and a second no-downtime release through the local `pnpm deploy` workflow.
-7. Add customer email/name change, account export/delete, passkeys/MFA, and a full plans/entitlements matrix.
-8. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
-9. Add the dynamic content admin for products, blog, and pages.
-10. Review legal pages with counsel and add a public support contact if different from the reply-to address.
-11. Extend the RTL/HackRF drivers to full tuning/DSP and a catalog SDR app.
-12. Build the real VFS/Files implementation and general settings sync.
-13. Add CI, staging, external uptime checks, metrics, and the executed backup restore drill.
-14. Add visual regression, keyboard, hotplug, and more hardware variants.
-15. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
-16. Port the full DeDECTive ImGui/SDL2 UI.
-17. Optimize full-band DECT scanning with WASM threads/SIMD.
-18. Add admin session detail, audit filtering/export, and automated dunning/grace messaging.
-19. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
-20. Add production metrics, alert delivery, frontend error tracking, and cert-renewal checks.
+1. Add an Argon2 concurrency gate, throttle session `last_seen_at` writes, and add polling jitter.
+2. Run baseline load tests at 100/250/500/1,000 concurrent desktops plus signup/login bursts, then record the supported envelope.
+3. Validate OpenITC against real ITC traffic on an RTL-SDR, including bias tee, then publish the admin candidate and promote it.
+4. Validate DeDECTive live voice/audio with the two test phones.
+5. Port the existing DeDECTive ImGui/SDL2 UI to WASM.
+6. Add the same automatic device-prompt flow to future dynamic SDR apps.
+7. Build the minimal VFS and Files app.
+8. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
+9. Validate a rollback and a second no-downtime release through the local `pnpm deploy` workflow.
+10. Add customer email/name change, account export/delete, passkeys/MFA, and a full plans/entitlements matrix.
+11. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
+12. Add the dynamic content admin for products, blog, and pages.
+13. Review legal pages with counsel and add a public support contact if different from the reply-to address.
+14. Extend the RTL/HackRF drivers to full tuning/DSP and a catalog SDR app.
+15. Build the real VFS/Files implementation and general settings sync.
+16. Add CI, staging, external uptime checks, metrics, and the executed backup restore drill.
+17. Add visual regression, keyboard, hotplug, and more hardware variants.
+18. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
+19. Port the full DeDECTive ImGui/SDL2 UI.
+20. Optimize full-band DECT scanning with WASM threads/SIMD.
+21. Add admin session detail, audit filtering/export, and automated dunning/grace messaging.
+22. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
+23. Add production metrics, alert delivery, frontend error tracking, and cert-renewal checks.
 
 ## Blockers and risks
 
@@ -203,6 +209,10 @@ Last updated: 2026-11-27
 | Provider backups              | Risk          | Logical backup/restore scripts are implemented and a production dump exists; the restore drill has not been run.                                |
 | Legal review                  | Risk          | Terms, privacy, acceptable-use, and refund pages are live but still need counsel review and confirmed business entity/jurisdiction details.      |
 | Monitoring                    | Risk          | Request IDs and health checks exist; metrics, alerts, uptime monitoring, and frontend error tracking are still pending.                          |
+| Capacity unverified           | Risk          | The 1 vCPU / 1 GB host is estimated at 150-250 comfortable concurrent desktops (300-500 ceiling). No load test has been run.                      |
+| Argon2 burst memory           | Risk          | Each password hash allocates 64 MiB on a 1 GB host. Concurrent signup/login can OOM or stall the API; add a global semaphore before promotion.     |
+| Session write amplification   | Risk          | Every authenticated request updates `last_seen_at`; catalog polling makes this a steady write load. Throttle before 250+ concurrent desktops.       |
+| OpenITC signal validation     | Risk          | The decoder/dashboard/bias tee path is built and loads locally, but no real ITC signal has been captured or decoded in SpectrumDesktop yet.             |
 
 ## Open decisions
 
@@ -213,6 +223,7 @@ Last updated: 2026-11-27
 - HackRF TX/firmware work and future driver licensing; RTL/HackRF browser notices are recorded in D-037/D-038.
 - Node production runtime for the SSR web tier (container or host).
 - Shared rate-limit store (Postgres or Redis).
+- Production capacity and scale-up timing; see O-013 in `docs/decisions.md`.
 
 ## Commands and tests run
 
@@ -221,13 +232,15 @@ pnpm check
 pnpm lint
 pnpm build
 pnpm test:e2e
+pnpm test:e2e apps/web/e2e/openitc.spec.ts
+bash apps/openitc-core/build_web.sh
 FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed
 FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed
 FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
-pnpm deploy spectrum-20261127-24
+pnpm deploy spectrum-20261127-26
 sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/backup.sh'
 curl -fsS https://spectrumdesktop.com/api/v1/health
 curl -fsS https://spectrumdesktop.com/
@@ -237,7 +250,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 23 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-24` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 26 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-26` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -273,6 +286,51 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - OpenITC dynamic app
+
+- Ported SarahRose's OpenITC 27-channel ITC channelizer/PHY decoder to a proprietary WebAssembly core under `apps/openitc-core`.
+- Replaced the per-position 64-bit unique-word scan with a sliding-window popcount implementation.
+- Added a 7-channel-per-250ms scan scheduler so the browser core stays near real time; a full sweep is about one second.
+- Built the full dashboard: Esri beacon map, local/ITC clocks with drift, active-WIU board, frame log, filters, pause/clear/export, and live counters.
+- Added RTL bias tee control through `biasTee` on the DeviceBroker stream options; it drives RTL2832U GPIO 0, preserves Blog V4 GPIO 5 band control, and turns the bias tee off when the lease closes.
+- Added the OpenITC launcher/Welcome entry, local catalog packaging, E2E load/permission coverage, and licensing/provenance docs.
+- Verified `pnpm check`, the OpenITC E2E test, local app loading, decoder worker readiness, bias tee default-off state, and Esri map tile loading.
+- Not deployed and not hardware-validated against real ITC traffic.
+
+### 2026-11-27 - Capacity review
+
+- Measured production: 1 vCPU, 961 MiB RAM (418 MiB available), 2.3 GiB swap with 224 MiB in use, and 14 GB free disk.
+- Confirmed Postgres `max_connections=100`, `shared_buffers=128MB`, a 4-connection Go pool, and Argon2id at 64 MiB / 3 iterations / parallelism 2.
+- Estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling; SDR DSP remains client-side.
+- Identified Argon2 burst memory, per-request session writes, synchronized polling, and single-CPU contention as the main bottlenecks.
+- Added capacity guidance, scale triggers, and load-test requirements to operations, architecture, testing, security, status, roadmap, and AGENTS.md.
+- No load test was run and no application code changed.
+
+### 2026-11-27 - Release 26: readable Admin console
+
+- Split the Admin app into overview, customers, apps, and operations sections.
+- Replaced the eight-card stat wall with six compact metrics: users, customers, premium, free, sessions, apps.
+- Rebuilt customer rows with identity, plan badge, renewal/session/last-seen metadata, and a details action; billing and account actions moved into a structured detail panel.
+- Fixed app-catalog action placement and replaced the full-width action fallback with aligned app headers, status chips, and a release table.
+- Collapsed older release rows behind `[ show N previous ]`.
+- Increased body/button/table typography, contrast, spacing, and responsive behavior.
+- Updated the admin E2E flow for section navigation and compact selectors.
+- Deployed `spectrum-20261127-26`; blue is active and green is retained for rollback.
+- Verified production layout and section navigation with the admin account.
+
+### 2026-11-27 - Release 25: free accounts and premium apps
+
+- Replaced guest sessions with persistent free accounts; guest creation/renewal return `410 Gone`.
+- Made signup free and moved `$15/month` premium access to an optional Stripe upgrade.
+- Kept invite accounts premium, and made admin/comp/grace access derive premium status.
+- Removed the billing-only gate; free accounts use regular apps and persistent layouts.
+- Added an app-level premium flag managed by admins, with premium badges in the launcher, empty workspace, and Welcome quick cards.
+- Added server-tracked 15-minute per-app/day previews with start/stop endpoints and advisory locking.
+- Added a PremiumGuard countdown and paywall that unmounts the app and offers a premium checkout at exhaustion.
+- Updated BillingPanel with a Free plan state and premium upgrade action.
+- Deployed `spectrum-20261127-25`; green is active and blue is retained for rollback.
+- Verified in production: free signup returns `premium:false`, guest endpoint returns 410, admin premium toggle works, and trial start/stop works for a free account.
 
 ### 2026-11-27 - Release 24: desktop hardening and PWA
 

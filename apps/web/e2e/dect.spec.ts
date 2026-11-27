@@ -1,10 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-
-async function enterAsGuest(page: Page) {
-	await page.goto('/?boot=skip');
-	await page.getByRole('button', { name: /continue as guest/i }).click();
-	await expect(page.locator('.topbar')).toBeVisible();
-}
+import { enterAsFree } from './free-account';
 
 async function selectHackrf(page: Page, context: BrowserContext) {
 	const cdp = await context.newCDPSession(page);
@@ -24,7 +19,7 @@ test('DeDECTive dynamic app decodes packets from a live HackRF channel', async (
 	context
 }) => {
 	test.skip(process.env.FORGE_DECT_HW !== '1', 'set FORGE_DECT_HW=1 with a HackRF and DECT signal');
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	const cdp = await selectHackrf(page, context);
 
 	await page.locator('.forge-button').click();
@@ -53,7 +48,7 @@ test('DeDECTive dynamic app decodes packets from a live HackRF channel', async (
 });
 
 test('DeDECTive requests device permission before capture starts', async ({ page }) => {
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	await page.locator('.forge-button').click();
 	await page.locator('.app-tile', { hasText: 'DeDECTive' }).click();
 	const dect = page
@@ -73,7 +68,7 @@ test('DeDECTive asks for HackRF permission when no device is granted', async ({
 	context
 }) => {
 	test.skip(process.env.FORGE_DECT_HW !== '1', 'set FORGE_DECT_HW=1 with a HackRF attached');
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	await selectHackrf(page, context);
 
 	await page.locator('.forge-button').click();
@@ -92,7 +87,7 @@ test('DeDECTive asks for HackRF permission when no device is granted', async ({
 });
 
 test('DeDECTive dynamic app loads from the catalog', async ({ page }) => {
-	await enterAsGuest(page);
+	await enterAsFree(page);
 	await page.locator('.forge-button').click();
 	const dectTile = page.locator('.app-tile', { hasText: 'DeDECTive' });
 	await expect(dectTile).toBeVisible({ timeout: 15000 });

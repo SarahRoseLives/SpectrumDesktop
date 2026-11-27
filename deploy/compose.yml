@@ -11,7 +11,6 @@ x-api-environment: &api-environment
   FORGE_APPS_DIR: /srv/forge/apps
   FORGE_APP_ORIGIN: ${FORGE_PUBLIC_APP_ORIGIN:-http://127.0.0.1:8089}
   FORGE_PUBLIC_ORIGIN: ${FORGE_PUBLIC_ORIGIN:-http://localhost:8088}
-  FORGE_ALLOW_FREE_SIGNUP: ${FORGE_ALLOW_FREE_SIGNUP:-0}
 
 x-web-environment: &web-environment
   PORT: "3000"

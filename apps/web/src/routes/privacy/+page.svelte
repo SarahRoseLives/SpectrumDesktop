@@ -22,13 +22,14 @@
 			Stripe, not our servers.
 		</li>
 		<li>Desktop layouts, catalog selections, and app settings tied to your account.</li>
+		<li>Premium-app preview usage, requested plan state, and billing status.</li>
 		<li>Operational logs, request IDs, error information, and rate-limit records.</li>
 	</ul>
 	<h2>How we use it</h2>
 	<p>
-		We use this information to authenticate you, provide and restore your workspace, enforce
-		subscriptions and rate limits, process billing, prevent abuse, troubleshoot failures, and send
-		account emails such as verification and password reset.
+		We use this information to authenticate you, provide and restore your workspace, enforce free
+		and premium access, track premium-app previews, process billing, prevent abuse, troubleshoot
+		failures, and send account emails such as verification and password reset.
 	</p>
 	<h2>Service providers</h2>
 	<p>

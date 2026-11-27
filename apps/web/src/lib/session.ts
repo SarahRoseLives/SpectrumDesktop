@@ -2,7 +2,6 @@ import {
 	authenticate,
 	getSession,
 	logout,
-	startGuestSession,
 	type AuthInput,
 	type AuthResult,
 	type Session
@@ -18,10 +17,6 @@ export async function restoreSession(): Promise<Session | null> {
 
 export async function authenticateSession(input: AuthInput): Promise<AuthResult> {
 	return authenticate(input);
-}
-
-export async function startGuest(): Promise<Session> {
-	return startGuestSession();
 }
 
 export async function logoutSession(): Promise<void> {

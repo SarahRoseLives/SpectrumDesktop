@@ -66,24 +66,26 @@ No domain is required. All origins come from environment variables. Never hardco
 Auth endpoints:
 
 - `GET /api/v1/health` - includes a database ping
-- `POST /api/v1/auth/signup` with `{ "email", "name", "password" }`
+- `POST /api/v1/auth/signup` with `{ "email", "name", "password" }` - creates a free account
 - `POST /api/v1/auth/login` with `{ "email", "password" }`
-- `POST /api/v1/auth/guest`
-- `POST /api/v1/auth/guest/renew`
+- `POST /api/v1/auth/password/forgot` and `/password/reset`
+- `POST /api/v1/account/apps/{id}/trial/start` and `/trial/stop`
 - `GET /api/v1/session`
 - `POST /api/v1/logout`
 
+Guest session creation and renewal have been removed. Those legacy endpoints return `410 Gone`.
+
 Accounts and sessions live in Postgres. Passwords use Argon2id. Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and to encrypt Stripe and Resend credentials at rest; rotating it requires re-entering those credentials. Email verification, self-serve password reset, and signed-in device management are implemented. Account actions use one-time hashed tokens in `account_action_tokens`; password changes and resets revoke sessions.
 
-### Stripe billing and registration
+### Stripe billing and premium upgrades
 
-Registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores the secret key, publishable key, and webhook secret; secrets are encrypted in Postgres and never returned by the API. The webhook endpoint is:
+Registration is free. Premium access is an optional `$15/month` Stripe subscription, started from Settings → Plan or a premium-app paywall. The admin-only Stripe app stores the secret key, publishable key, and webhook secret; secrets are encrypted in Postgres and never returned by the API. The webhook endpoint is:
 
 ```text
 https://spectrumdesktop.com/api/v1/billing/webhook
 ```
 
-Configure Stripe to send `checkout.session.completed` and `customer.subscription.*` events to that endpoint. Use test keys until launch. `FORGE_ALLOW_FREE_SIGNUP=1` is for local tests only; production must leave it unset so registration requires an active Stripe configuration.
+Configure Stripe to send `checkout.session.completed` and `customer.subscription.*` events to that endpoint. Use test keys until launch. Free signup does not depend on Stripe configuration. A lapsed subscription falls back to free access; premium apps remain available through the daily trial.
 
 ### Resend email
 
@@ -109,8 +111,8 @@ Release workflow:
 2. For a manually deployed or content-only update, open the Admin app and publish a version, or run `forge-admin release <version>` after the assets are live.
 3. Connected clients poll `/api/v1/system/version` every 30 seconds, on visibility change, and immediately when an admin publishes. The catalog polls every 15 seconds in the working tree; deployed release 09 still uses 60 seconds.
 4. The client shows the update bell, notification panel, and restart toast. App-only catalog changes also raise an app-update notification with a restart action. Restart reloads the shell and shows the boot sequence.
-5. Customer plans are visible in Settings. Stripe Billing Portal handles payment methods/invoices; in-app cancel/resume calls the Stripe subscription API. Inactive customers get a billing-only screen and can reactivate through Checkout.
-6. Admins can search customers by name/email, inspect plan status and renewal date, sync from Stripe, cancel/resume at period end, and revoke sessions from the Admin app.
+5. Customer plans are visible in Settings. Free accounts show a premium upgrade action. Stripe Billing Portal handles payment methods/invoices; in-app cancel/resume calls the Stripe subscription API. Lapsed paid accounts fall back to free access.
+6. Admins can search customers by name/email, inspect free/premium plan state and renewal date, mark apps premium, sync from Stripe, cancel/resume at period end, and revoke sessions from the Admin app.
 
 Do not publish a release notice before the new assets are live. The version is stored in `system_settings` and starts at `dev`.
 
@@ -185,7 +187,7 @@ This environment can build both Docker images but cannot launch bridge networks.
 - App origin: `https://www.spectrumdesktop.com` until a dedicated app hostname has DNS
 - Provider/VPS: `155.138.217.28`, Debian 13
 - Source: kept locally only; the server has deployment assets in `/srv/forge/deploy` and no application source checkout
-- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-24`
+- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-26`
 - TLS: Caddy automatic Let's Encrypt certificates, account email `sarahroselives@protonmail.com`
 - Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, 443/udp, and 8443/tcp
 - App data: `/srv/forge/apps`, owned by the API container UID `10001`
@@ -202,6 +204,55 @@ pnpm app:publish <app-dir> --visibility admin --rollout 0
 ```
 
 The remote deploy script builds images locally, streams them to the server with `sshm`, and runs the server-side blue/green script with `FORGE_SKIP_BUILD=1`. The server does not keep an application source checkout. Keep `.env` and Postgres/app data on the server only.
+
+## Capacity and scaling
+
+Measured on production on 2026-11-27:
+
+| Resource    | Current                                                                 |
+| ----------- | ----------------------------------------------------------------------- |
+| vCPU        | 1 (Intel Broadwell, 1 thread)                                           |
+| Memory      | 961 MiB total, 418 MiB available, 2.3 GiB swap with 224 MiB in use       |
+| Disk        | 23 GB total, 14 GB free                                                 |
+| Postgres    | `max_connections=100`, `shared_buffers=128MB`, Go pool max 4 connections |
+| Runtime     | Caddy, Node web, Go API, and Postgres share the same CPU and RAM        |
+
+Load profile:
+
+- SDR IQ capture and DSP run in the browser. The server does not stream radio data.
+- Each open desktop polls the catalog every 15 seconds and the version every 30 seconds, roughly 0.1 requests/sec per open desktop.
+- Session lookup writes `last_seen_at` on every authenticated API request.
+- Password hashing is Argon2id at 64 MiB, 3 iterations, and parallelism 2 on the single vCPU.
+
+Planning estimates, not a guarantee. No load test has been run against this deployment:
+
+| Workload                          | Estimate                                                              |
+| --------------------------------- | --------------------------------------------------------------------- |
+| Concurrent desktops, mostly idle  | 150-250 comfortable; 300-500 optimistic ceiling                        |
+| Actively interacting desktops     | 50-100                                                                |
+| Concurrent SDR users              | Similar to open desktops; DSP is client-side                           |
+| Simultaneous signup/login hashes  | 2-5 safe                                                              |
+| Registered accounts               | Not the current limit; tens of thousands storage-wise                  |
+| Daily active users                | 5,000-10,000 only if peak concurrency stays below about 300            |
+
+These estimates assume one desktop tab per user, normal polling, and no large file or media traffic.
+
+Scale triggers:
+
+- Sustained CPU above 60-70%.
+- API or catalog p95 latency above 300 ms.
+- Memory above 70-80%, OOM kills, or sustained swap use.
+- Postgres connection waits or catalog write latency.
+
+Before broad promotion:
+
+1. Bound concurrent Argon2 hashes to 2-3 and queue excess signup/login work.
+2. Throttle `last_seen_at` writes to once per minute per session.
+3. Add jitter to catalog and version polling.
+4. Run load tests at 100, 250, 500, and 1,000 simulated desktops plus login/signup bursts.
+5. Add CPU, memory, Postgres, latency, and OOM monitoring.
+
+For 500+ concurrent desktops, plan on at least 2 vCPU / 4 GB. For 1,000+, plan on 4 vCPU / 8 GB and consider a separate Postgres instance and static-asset caching outside the API.
 
 ## Environments
 
@@ -336,9 +387,9 @@ Provider snapshots alone are not proof of recoverability.
 
 - Caddy access and error logs.
 - Go API structured logs with `request_id`; the same ID is returned as `X-Request-ID`.
-- Shared Postgres-backed rate limits for login, signup, guest creation, and password recovery. The limiter survives blue/green switches and restarts.
+- Shared Postgres-backed rate limits for login, signup, premium trials, and password recovery. The limiter survives blue/green switches and restarts.
 - Webhook event IDs are stored in `stripe_webhook_events`; duplicate deliveries are ignored and failed processing releases the event for retry.
-- Metrics: request latency, error rate, auth failures, guest creation, publish operations, disk usage, backup status.
+- Metrics: request latency, error rate, auth failures, free signup, premium trials, publish operations, disk usage, backup status.
 - Alerts: API down, elevated 5xx, disk above threshold, backup failure, webhook failure.
 - Frontend error reporting with source maps.
 - Uptime check for the public site, API health, and app origin.

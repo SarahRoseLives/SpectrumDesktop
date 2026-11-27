@@ -17,12 +17,13 @@
 		account. Provide accurate account information and tell us promptly if you believe your account
 		has been compromised.
 	</p>
-	<h2>Subscriptions and billing</h2>
+	<h2>Accounts and premium access</h2>
 	<p>
-		SpectrumDesktop is billed at $15 USD per month through Stripe unless a different plan or
-		complimentary access is shown in your account. Subscriptions renew until canceled. Canceling
-		stops future renewals but does not refund the current billing period except where required by
-		law or for a billing error.
+		Free accounts are available without payment and include regular apps, persistent workspaces, and
+		a limited daily preview of premium apps. Premium access is optional at $15 USD per month through
+		Stripe and unlocks premium apps without daily limits. Premium subscriptions renew until
+		canceled. Canceling stops future renewals but does not refund the current billing period except
+		where required by law or for a billing error.
 	</p>
 	<h2>Availability</h2>
 	<p>

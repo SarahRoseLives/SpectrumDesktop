@@ -17,10 +17,10 @@ Do not mark a phase `done` based on partial implementation. Update the status an
 | ----------------------------------- | ------------- | ------- | ---------------- | -------------------------------------------------------------------------- |
 | 0 - Spikes and decisions            | `in progress` | S       | Planning         | Browser, driver, iframe, content, and restore feasibility recorded         |
 | 1 - Foundation and release plumbing | `in progress` | M       | Phase 0          | Local stack, CI, atomic static deploy, API blue/green, backups             |
-| 2 - Identity, guest, entitlements   | `in progress` | M       | Phase 1          | Signup/login, 15-minute guest, plans, account UI, audit                    |
+| 2 - Identity, plans, entitlements   | `in progress` | M       | Phase 1          | Free accounts, premium plan, trials, account UI, audit                    |
 | 3a - Desktop shell                  | `in progress` | L       | Phase 2          | Boot, login, top bar, workspaces, notifications, settings, PWA             |
 | 3b - Tiling window manager          | `in progress` | L       | Phase 3a         | Split tree, master preset, mouse gestures, floating mode, persistence      |
-| 4 - VFS and persistence             | `planned`     | M       | Phase 3b         | Files, settings, quotas, cross-device sync, guest purge                    |
+| 4 - VFS and persistence             | `planned`     | M       | Phase 3b         | Files, settings, quotas, cross-device sync                                 |
 | 5 - App catalog and dynamic content | `in progress` | L       | Phase 4          | Hot-publish apps and marketing content without deploy                      |
 | 6 - SDR and hardware                | `in progress` | XL      | Phase 5          | RTL/HackRF WebUSB diagnostics, DSP, WebGPU/WebGL2, demo IQ, Firefox matrix |
 | 7 - First software packages         | `planned`     | XL      | Phase 6          | HackRF, first-party apps, ports, clean-room CHIRP/gpredict                 |
@@ -84,40 +84,42 @@ Exit criteria:
 - CI is green.
 - `docs/operations.md` and `AGENTS.md` contain the real commands.
 
-## Phase 2 - Identity, guest, and entitlements
+## Phase 2 - Identity, plans, and entitlements
 
-Goal: account, recovery, and trial foundations.
+Goal: free and premium accounts, recovery, and premium-app trials.
 
 - [x] Add users, passwords (Argon2id), sessions, and secure cookies.
 - [x] Add signup, login, and logout.
 - [x] Add self-service password change.
 - [x] Add session/device listing, revocation, email verification, and email-based password reset.
 - [x] Add CSRF/origin checks and shared Postgres-backed auth rate limiting.
-- [x] Add server-enforced 15-minute guest sessions with one grant per IP per UTC day and no renewal.
-- [x] Add database-backed guest daily IP quotas and rate limits.
+- [ ] Add a global Argon2 concurrency gate and load-test signup/login bursts.
+- [x] Add free account signup and persistent free-account desktops.
+- [x] Derive premium access from paid subscriptions, invitations, admin, and grace access.
+- [x] Add server-tracked 15-minute-per-app, per-UTC-day premium previews.
+- [x] Add admin-managed premium app flags and premium badges.
 - [ ] Add Turnstile and coarse device signals.
 - [ ] Add plans and entitlements data model.
-- [x] Add account settings and guest countdown UI.
+- [x] Add account settings and free/premium plan UI.
 - [x] Add first-login desktop customization and account preferences.
 - [x] Add admin bootstrap via CLI/env, admin APIs, and audit events. Signup/login and admin actions are audited.
 - [x] Add a Resend configuration app with encrypted API key storage and test sends.
 - [x] Add real verification/reset email flows using Resend.
-- [ ] Ensure guest storage and layout are ephemeral.
 - [x] Add admin suspension/restoration, complimentary access, grace access, and one-time support reset links.
 - [ ] Add customer email/name change and account data export/deletion.
 
 Exit criteria:
 
-- Signup, login, guest start, guest expiry, and logout are covered by end-to-end tests.
+- Free signup, login, premium upgrade, trial exhaustion, and logout are covered by end-to-end tests.
 - Account-scoped API requests cannot access another account's data.
-- Guest sessions are enforced server-side, not only in the client.
+- Premium trials are enforced server-side, not only in the client.
 - Email verification and password recovery work end to end with Resend.
 
 ## Phase 3a - Desktop shell
 
 Goal: the desktop exists and feels like the SpectrumDesktop identity.
 
-- [x] Add boot sequence and login/guest entry.
+- [x] Add boot sequence and free/premium login entry.
 - [x] Rebrand the visible shell to SpectrumDesktop with a radio-tower/spectrum-wave logo and remove fake tray icons.
 - [x] Add the top bar: workspace numbers, layout mode, clock, notifications, account.
 - [x] Add 1-9 workspaces with independent state.
@@ -127,14 +129,14 @@ Goal: the desktop exists and feels like the SpectrumDesktop identity.
 - [ ] Add PWA offline shell caching. Manifest, icons, installability, and a no-cache service worker are implemented.
 - [ ] Add keyboard focus management, ARIA roles, and reduced-motion support.
 - [ ] Add responsive single-column fallback for narrow screens.
-- [x] Add Playwright smoke tests for boot, login, guest, and desktop.
+- [x] Add Playwright smoke tests for boot, login, free-account, and desktop.
 - [ ] Add a performance budget.
 
 Exit criteria:
 
 - A user can log in, open and focus windows, switch workspaces, and log out.
 - Reload restores the session and the shell state.
-- Guest countdown and expiry are visible and enforced.
+- Free-account plan state and premium-app trials are visible and enforced.
 - Accessibility and performance budgets pass.
 
 ## Phase 3b - Tiling window manager
@@ -163,7 +165,7 @@ Exit criteria:
 - Tiling has no overlap and no orphan windows under all tested operations.
 - Toggling windowed mode and back restores the tiling tree.
 - Layout survives reload and re-login for paid accounts.
-- Guest layout is ephemeral.
+- Free-account layout persists.
 - Interaction remains smooth with at least 15 windows.
 
 ## Phase 4 - VFS and persistence
@@ -178,7 +180,6 @@ Goal: files and settings feel like a real account-scoped operating system.
 - [ ] Add upload, download, move, rename, delete, trash, and restore.
 - [ ] Add export/import.
 - [ ] Add general settings sync. Desktop-layout sync is implemented.
-- [ ] Add guest ephemeral storage and purge.
 - [ ] Add quota UI and server-side enforcement.
 - [ ] Add backup/restore tests for file metadata and blobs.
 
@@ -186,7 +187,7 @@ Exit criteria:
 
 - Paid files and settings persist across reload and devices.
 - Quotas cannot be bypassed through the API.
-- Guest data expires and is removed.
+- Free-account data is scoped and retained until deletion.
 - Conflict behavior is documented and tested.
 
 ## Phase 5 - App catalog and dynamic content
@@ -239,11 +240,13 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [x] Validate Spectrum SDR IQ streaming on RTL-SDR hardware (Blog V4; FFT/waterfall/audio, AM/NFM/WFM, draggable software VFO).
 - [x] Add a draggable VFO on the spectrum, drag-to-pan center tuning on the waterfall, user-resizable FFT height/dB zoom, and smooth incremental waterfall rendering.
 - [x] Publish Spectrum SDR LIVE after review.
+- [x] Add RTL bias tee control through the DeviceBroker lease.
+- [x] Add the OpenITC WASM decoder and dashboard dynamic app (local catalog).
 - [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
 - [ ] Implement WebGPU spectrum/waterfall with WebGL2/WASM fallback.
 - [x] Implement WebAudio/AudioWorklet demod audio in Spectrum SDR (local DEV).
 - [ ] Implement IQ recording and playback to OPFS.
-- [ ] Add bundled demo IQ recordings and a synthetic signal generator for guests.
+- [ ] Add bundled demo IQ recordings and a synthetic signal generator for free accounts.
 - [ ] Add Firefox, Chrome, and Edge capability detection and UX.
 - [ ] Add hardware-in-the-loop tests and a 30-minute stability run.
 - [ ] Benchmark sample rates, CPU, memory, and dropped samples.
@@ -251,7 +254,7 @@ Goal: real browser-based radio with browser WebUSB drivers.
 Exit criteria:
 
 - Live spectrum, waterfall, and demod work in the supported browser matrix.
-- A guest can experience SDR with demo IQ without owning hardware.
+- A free account can experience SDR with demo IQ without owning hardware.
 - Device permissions and multi-tab locking behave predictably.
 - Driver licensing and provenance are documented.
 
@@ -267,6 +270,8 @@ Goal: prove the ecosystem with real apps.
 - [x] Add the DeDECTive narrowband decoder core and live HackRF probe.
 - [ ] Port the full DeDECTive ImGui/SDL2 UI.
 - [x] Package DeDECTive as a dynamic catalog app with DEV/LIVE releases and a DeviceBroker IQ bridge.
+- [x] Port OpenITC to a dynamic catalog app with a Worker/WASM ITC decoder, beacon map, WIU board, and bias tee option.
+- [ ] Validate OpenITC against real ITC traffic on an RTL-SDR, then publish the admin candidate and promote it.
 - [ ] Validate the dynamic DeDECTive bridge and voice/audio with an attached SDR.
 - [ ] Optimize full-band DECT scanning with WASM threads/SIMD.
 - [ ] Replace FFTW in iridium-sniffer with a permissive FFT or record GPL compliance.
@@ -292,12 +297,14 @@ Goal: ready to charge and operate.
 - [x] Add admin customer search, plan status, Stripe resync, cancel/resume, and session revocation.
 - [x] Add one-time billing-free invitation links for customers.
 - [x] Add SEO/AEO metadata, structured data, sitemap, robots, and an Open Graph image.
-- [ ] Add a full plans/entitlements matrix; registration is currently gated by subscription status.
+- [ ] Add a full plans/entitlements matrix. Free accounts and the single premium plan are implemented.
 - [ ] Add automatic dunning/payment-failure handling and related emails. Admin grace access is implemented.
 - [x] Add the email provider and verification/password reset flows.
 - [x] Add terms, privacy, acceptable use, and refund pages. Counsel review remains pending.
 - [ ] Complete the security review and threat-model checklist.
-- [ ] Run load tests for login, catalog, content, and file traffic.
+- [ ] Run load and capacity tests at 100/250/500/1,000 concurrent desktops plus login/signup bursts, and record the supported envelope.
+- [ ] Throttle session last-seen writes before broad promotion.
+- [ ] Right-size production: 2 vCPU / 4 GB for 500+ concurrent desktops, 4 vCPU / 8 GB for 1,000+.
 - [ ] Run backup restore and disaster-recovery drills.
 - [ ] Add metrics, alerts, uptime checks, and frontend error reporting. Request IDs and shared rate limits are implemented.
 - [ ] Run a closed beta and record launch blockers.
@@ -314,7 +321,7 @@ Exit criteria:
 Goal: stable paid operation.
 
 - [ ] Launch to paid users.
-- [ ] Monitor activation, guest-to-paid conversion, errors, and costs.
+- [ ] Monitor activation, free-to-premium conversion, errors, and costs.
 - [ ] Maintain app/content publishing and rollback.
 - [ ] Expand the catalog based on demand.
 - [ ] Revisit marketplace, third-party apps, and remote SDR only with explicit decisions.
@@ -324,7 +331,7 @@ Goal: stable paid operation.
 These are never "finished" in a single phase:
 
 - Documentation: every behavior change updates the relevant doc and `status.md`.
-- Security: review headers, auth, isolation, uploads, and guest controls each phase.
+- Security: review headers, auth, isolation, uploads, free-account abuse, and trial controls each phase.
 - Licensing: record dependencies, provenance, and notices as they are introduced.
 - Testing: add tests with each feature; keep the CI gates current.
 - Operations: keep deployment, backup, and restore instructions current.

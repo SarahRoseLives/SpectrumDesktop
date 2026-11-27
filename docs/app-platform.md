@@ -13,12 +13,13 @@
 
 The first real app-catalog slice is live:
 
-- `apps` and `app_releases` tables; release visibility is `admin` or `all`, with an optional rollout percentage and a `published`/`disabled` status.
+- `apps` and `app_releases` tables; release visibility is `admin` or `all`, with an optional rollout percentage, a `published`/`disabled` status, and an app-level `premium` flag.
 - A publisher CLI validates `forge.app.json`, hashes the bundle, writes immutable files under `FORGE_APPS_DIR/<id>/<version>/<sha256>/`, and publishes as `admin` by default.
 - The Admin app lists catalog apps and releases. A newer admin-only release is a CANDIDATE while the current LIVE release stays public. Admins can open the candidate, test it, then publish it live; the previous LIVE release becomes PREVIOUS. Disable/enable and app kill switches remain available.
 - `/api/v1/catalog` returns the latest eligible release per app. Admins see admin-only releases; other sessions see only `all` releases that pass the rollout hash.
 - The shell polls the catalog every 15 seconds in the working tree, merges dynamic apps into the launcher, and opens them in a sandboxed cross-origin iframe. Version/visibility changes raise an app-update notification with a restart action; production release 09 still uses the previous 60-second poll.
 - The example `examples/forge-notes` app (display name `Spectrum Notes`) is published admin-only by default so Sarah can test it, then promote it to everyone from the Admin app.
+- `openitc` is a proprietary dynamic SDR app with `sdr.rtl`. It receives RTL IQ through the DeviceBroker, decodes ITC in a WebAssembly Worker, and renders a beacon map/WIU/frame dashboard. Its core builds with `bash apps/openitc-core/build_web.sh`.
 - App bundles are immutable and served with long-lived cache headers from the app origin.
 
 Not yet implemented: signed manifests, install records, channels, entitlements, capability RPC beyond the session handshake, compatibility filtering, and catalog SSE.
@@ -227,10 +228,23 @@ Rendering:
 The catalog keeps immutable versioned bundles. Each app can have multiple releases:
 
 - `CANDIDATE` releases are admin-only and newest. Publishing an update never replaces the current LIVE release.
-- `LIVE` releases are visible to members/guests according to rollout.
+- `LIVE` releases are visible to free and premium accounts according to rollout.
 - `PREVIOUS` releases are older admin-only releases retained for rollback.
-- Admins see the latest candidate in their shell; members and guests stay on LIVE until promotion.
+- Admins see the latest candidate in their shell; free and premium accounts stay on LIVE until promotion.
 - `[ open candidate ]` refreshes the admin catalog and reloads the app window to the candidate.
 - Promoting a candidate to LIVE automatically retires the previous LIVE release to PREVIOUS, so each app has one live version.
 - Withdrawing a LIVE release is an emergency action, not part of the normal update workflow.
 - DeDECTive is a dynamic catalog app (`dedective`) with `sdr.hackrf`. It receives IQ from the shell DeviceBroker over a MessagePort; it does not access WebUSB directly.
+- OpenITC is a dynamic catalog app (`openitc`) with `sdr.rtl`. It receives IQ through the same bridge, requests the RTL bias tee through start options, and runs the ITC decode pipeline in a Worker.
+
+## Premium apps and free previews
+
+Admins can mark any catalog app as premium from the App Catalog. Premium is an app-level flag, not a release-level flag, and all users can see the app when its LIVE release is visible.
+
+- **Premium accounts** get unlimited access. Premium means an active/trialing subscription, a billing-exempt invitation, admin access, or active grace access.
+- **Free accounts** get 15 minutes per premium app per UTC day. Time counts while the app window is open, including on inactive workspaces.
+- The launcher, empty-workspace grid, and Welcome quick cards render a `premium` badge over the app icon's upper-left corner.
+- Opening a premium app as a free account calls `POST /api/v1/account/apps/{id}/trial/start`; closing it calls `/trial/stop`.
+- The server tracks `app_trial_usage` per user/app/day and `app_trial_sessions` for the active run. The shell countdown and the server cap are both required.
+- At exhaustion, the app content unmounts so SDR/device leases stop, and the window shows a premium paywall with a `$15/month` upgrade checkout.
+- Direct app-asset access remains possible because bundles are public. Premium enforcement is a shell/server usage control, not DRM.

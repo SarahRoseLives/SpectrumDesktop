@@ -9,14 +9,14 @@
 
 ## Current test state
 
-Run on 2026-11-26 with no SDR attached:
+Run on 2026-11-27 with no SDR attached:
 
 | Check                                                                 | Result                                                                                      |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
 | `pnpm lint`                                                           | Pass                                                                                        |
 | `pnpm build`                                                          | Pass                                                                                        |
-| `pnpm test:e2e`                                                       | Pass, 10 Chromium tests; 3 hardware tests skipped by default                                |
+| `pnpm test:e2e`                                                       | Pass, 26 Chromium tests; 5 hardware-gated tests skipped by default                           |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
 | `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed`   | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
@@ -30,8 +30,8 @@ Run on 2026-11-26 with no SDR attached:
 
 Playwright covers:
 
-- boot splash to login and guest desktop
-- guest entry and countdown
+- boot splash to login and free-account desktop
+- free account signup and premium plan state
 - account signup, logout, and login
 - admin user list, role fixture, release notice, restart toast, and release reset
 - dynamic app launch from the catalog, iframe handshake, local note save, and app promotion
@@ -42,6 +42,7 @@ Playwright covers:
 - capability probe API rows and COOP/COEP isolation
 - RTL Test and HackRF Test WebUSB selection and real IQ sample capture through DeviceBroker (hardware-gated, headed)
 - DeDECTive dynamic catalog app loads from the catalog and decodes narrowband packets through the DeviceBroker bridge (hardware-gated, headed)
+- OpenITC loads its Worker/WASM decoder, enables Start after the device bridge is ready, defaults the bias tee off, and surfaces a cancelled RTL permission prompt
 
 Go integration coverage:
 
@@ -49,16 +50,16 @@ Go integration coverage:
 - signup, duplicate email, login, wrong password
 - password change and old-password rejection
 - session lookup and deletion
-- guest creation, renewal, and renewal limit
-- API health, signup, login, guest, session, logout, CSRF, and auth errors through a fake service
+- free signup and premium trial limits
+- API health, free signup, login, session, logout, CSRF, and auth errors through a fake service
 - admin authorization, overview, and release endpoints
 - catalog publishing, admin-only visibility, promotion, and kill switch
-- desktop layout save/load, tamper rejection, guest rejection, and user cascade cleanup
+- desktop layout save/load, tamper rejection, and user cascade cleanup
 - DeviceBroker lease/open/close paths, exercised through both hardware diagnostics
 - Dynamic app catalog loading and the DeviceBroker MessagePort error path (no-device start)
 - RTL/HackRF driver helper logic is covered by hardware end-to-end tests; unit tests for protocol math are pending
 
-Not yet covered: visual regression, keyboard workspace switching, RTL/HackRF variants, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host.
+Not yet covered: load/capacity testing, visual regression, keyboard workspace switching, RTL/HackRF variants, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host.
 
 Run local end-to-end tests with the dev stack available:
 
@@ -68,7 +69,7 @@ pnpm test:e2e:ui
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 ```
 
-Local tests use `FORGE_ALLOW_FREE_SIGNUP=1` so account tests can bypass Stripe. Playwright `globalSetup` starts the local Postgres helper and publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only unless `FORGE_SKIP_DB=1` is set. `globalTeardown` removes Playwright/e2e test accounts, guest sessions, test audit entries, dynamic test apps, and resets the release version and Spectrum Notes visibility. The admin test promotes a disposable account through the local Docker Postgres fixture.
+Free signup is the normal account path; Stripe is only used for premium upgrades. Playwright `globalSetup` starts the local Postgres helper, publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only, and publishes OpenITC live for app-load coverage unless `FORGE_SKIP_DB=1` is set. `globalTeardown` removes Playwright/e2e test accounts, test audit entries, dynamic test apps, and resets the release version, app premium flags, Spectrum Notes visibility, and OpenITC visibility. The admin test promotes a disposable account through the local Docker Postgres fixture and toggles an app premium flag.
 
 Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 
@@ -78,7 +79,7 @@ The hardware tests must run headed because the WebUSB chooser is not available i
 
 ### Unit tests
 
-- Go packages: auth, sessions, guest expiry, entitlements, content, catalog, files, publishing transactions.
+- Go packages: auth, sessions, premium derivation, app trials, catalog, files, publishing transactions.
 - Svelte components and stores.
 - TypeScript window-manager commands.
 - Manifest schema validation.
@@ -100,12 +101,25 @@ Files and settings:
 - version conflict behavior
 - quota accounting
 - path traversal rejection
-- guest expiry cleanup
+
+### Load and capacity tests
+
+No load test has been run against production. The capacity numbers in `docs/operations.md` are architectural estimates based on the current 1 vCPU / 1 GB host, 0.1 requests/sec per open desktop, and Argon2id memory use.
+
+Required before broad promotion:
+
+- Run a 30-minute soak at 100, 250, 500, and 1,000 simulated desktop sessions. Each session authenticates, polls the catalog every 15 seconds, polls the version every 30 seconds, and occasionally saves a layout.
+- Run signup/login bursts to exercise Argon2 concurrency and verify the host does not OOM or swap heavily.
+- Run cold and warm app-asset load bursts.
+- Measure p50/p95/p99 latency, error rate, CPU, RSS, swap, Postgres connections, and write latency.
+- Suggested pass criteria: no OOM kills, error rate below 0.1%, API p95 below 300 ms, and sustained CPU below 70% at the target concurrency.
+
+Run the test against staging or a production clone first. Do not stress production without explicit approval. Use k6 or vegeta and keep the scripts under `scripts/load/` when implemented.
 
 ### Integration tests
 
 - Go API with a real Postgres instance, preferably in Docker.
-- Login, session, guest, entitlement, and admin flows.
+- Login, session, free/premium access, trial, and admin flows.
 - App publish, update, rollback, kill switch.
 - Content draft, preview, publish, and rollback.
 - Cache invalidation and SSE updates.
@@ -116,7 +130,7 @@ Files and settings:
 
 Playwright, primary browser Chromium:
 
-- login, logout, guest start, guest expiry
+- login, logout, free signup, premium trial
 - open, focus, move, resize, close windows
 - workspace switching and moving windows between workspaces
 - tiling swap, split, divider resize
@@ -173,7 +187,7 @@ Run a smaller smoke suite in the verified Firefox build and Edge.
 - Authorization tests for every account-scoped endpoint.
 - CSRF/origin tests.
 - Session fixation and rotation tests.
-- Rate-limit tests for login and guest creation.
+- Rate-limit tests for login, signup, and premium trials.
 - Upload type, size, and path traversal tests.
 - CSP and header checks.
 - App iframe escape tests.

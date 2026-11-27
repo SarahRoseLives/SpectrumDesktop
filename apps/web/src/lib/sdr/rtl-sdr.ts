@@ -708,6 +708,15 @@ class RTL2832U {
 		]);
 	}
 
+	async setBiasTee(on: boolean) {
+		const direction = (await this.com.readRegister(BLOCK.SYS, 0x3004, 1)) ?? 0;
+		await this.com.writeRegister(BLOCK.SYS, 0x3004, direction & ~1, 1);
+		const enabled = (await this.com.readRegister(BLOCK.SYS, 0x3003, 1)) ?? 0;
+		await this.com.writeRegister(BLOCK.SYS, 0x3003, enabled | 1, 1);
+		const output = (await this.com.readRegister(BLOCK.SYS, 0x3001, 1)) ?? 0;
+		await this.com.writeRegister(BLOCK.SYS, 0x3001, on ? output | 1 : output & ~1, 1);
+	}
+
 	async readSamples(length: number): Promise<ArrayBuffer> {
 		return this.com.readBulk(length * 2);
 	}
@@ -732,18 +741,23 @@ export class RtlSdr {
 	private pauseWaiters: Array<() => void> = [];
 	private resumeWaiters: Array<() => void> = [];
 	private retuneQueue: Promise<unknown> = Promise.resolve();
+	private biasTee = false;
 
 	constructor(device: UsbDeviceLike) {
 		this.device = device;
 		this.info = describeRtlDevice(device);
 	}
 
-	async open(options: { ppm?: number; gain?: number | null } = {}) {
+	async open(options: { ppm?: number; gain?: number | null; biasTee?: boolean } = {}) {
 		await this.device.open();
 		try {
 			await this.device.selectConfiguration(1);
 			this.rtl = new RTL2832U(this.device, options.ppm ?? 0, options.gain ?? null);
 			await this.rtl.open();
+			if (typeof options.biasTee === 'boolean') {
+				await this.rtl.setBiasTee(options.biasTee);
+				this.biasTee = options.biasTee;
+			}
 			this.tunerAddress = this.rtl.tunerAddress;
 		} catch (error) {
 			await this.device.close().catch(() => undefined);
@@ -754,6 +768,12 @@ export class RtlSdr {
 	async setSampleRate(rate: number): Promise<number> {
 		if (!this.rtl) throw new Error('device is not open');
 		return this.rtl.setSampleRate(rate);
+	}
+
+	async setBiasTee(on: boolean): Promise<void> {
+		if (!this.rtl) throw new Error('device is not open');
+		await this.rtl.setBiasTee(on);
+		this.biasTee = on;
 	}
 
 	async setCenterFrequency(freq: number): Promise<number> {
@@ -861,8 +881,10 @@ export class RtlSdr {
 	async close() {
 		this.receiving = false;
 		if (this.rtl) {
+			if (this.biasTee) await this.rtl.setBiasTee(false).catch(() => undefined);
 			await this.rtl.close().catch(() => undefined);
 			this.rtl = null;
+			this.biasTee = false;
 		}
 		await this.device.close().catch(() => undefined);
 	}

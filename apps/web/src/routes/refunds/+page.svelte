@@ -8,9 +8,9 @@
 
 <LegalLayout title="Refund Policy">
 	<p>
-		SpectrumDesktop is a monthly subscription. You can cancel from Settings or the Stripe Billing
-		Portal. Cancellation stops future renewals and does not immediately remove access for the
-		current paid period.
+		Free accounts have no charge. Premium is an optional monthly subscription. You can cancel
+		premium from Settings or the Stripe Billing Portal. Cancellation stops future premium renewals
+		and does not immediately remove premium access for the current paid period.
 	</p>
 	<h2>Refunds</h2>
 	<p>
