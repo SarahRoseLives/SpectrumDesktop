@@ -241,7 +241,7 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [x] Add a draggable VFO on the spectrum, drag-to-pan center tuning on the waterfall, user-resizable FFT height/dB zoom, and smooth incremental waterfall rendering.
 - [x] Publish Spectrum SDR LIVE after review.
 - [x] Add RTL bias tee control through the DeviceBroker lease.
-- [x] Add the OpenITC WASM decoder and dashboard dynamic app (local catalog).
+- [x] Add the OpenITC WASM decoder and dashboard dynamic app (local catalog and production admin candidate).
 - [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
 - [ ] Implement WebGPU spectrum/waterfall with WebGL2/WASM fallback.
 - [x] Implement WebAudio/AudioWorklet demod audio in Spectrum SDR (local DEV).
@@ -271,7 +271,7 @@ Goal: prove the ecosystem with real apps.
 - [ ] Port the full DeDECTive ImGui/SDL2 UI.
 - [x] Package DeDECTive as a dynamic catalog app with DEV/LIVE releases and a DeviceBroker IQ bridge.
 - [x] Port OpenITC to a dynamic catalog app with a Worker/WASM ITC decoder, beacon map, WIU board, and bias tee option.
-- [ ] Validate OpenITC against real ITC traffic on an RTL-SDR, then publish the admin candidate and promote it.
+- [ ] Validate the OpenITC admin candidate against real ITC traffic on an RTL-SDR, then promote it.
 - [ ] Validate the dynamic DeDECTive bridge and voice/audio with an attached SDR.
 - [ ] Optimize full-band DECT scanning with WASM threads/SIMD.
 - [ ] Replace FFTW in iridium-sniffer with a permissive FFT or record GPL compliance.

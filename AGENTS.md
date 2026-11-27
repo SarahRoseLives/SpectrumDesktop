@@ -172,7 +172,7 @@ The local boot demo is scaffolded. Use the real commands below.
 - OpenITC core build: `bash apps/openitc-core/build_web.sh`
 - Deployed app publish: `pnpm app:publish <dir> [--visibility admin|all] [--rollout N]` (builds/transfers locally; source stays local)
 - Password reset: `FORGE_NEW_PASSWORD='...' go run ./services/api/cmd/forge-admin passwd <email>`
-- Production deploy: `pnpm deploy [release]`, `pnpm deploy:status`, `pnpm deploy:rollback` (local build + image transfer via `sshm`; server has no source checkout)
+- Production deploy: `pnpm run deploy [release]`, `pnpm deploy:status`, `pnpm deploy:rollback` (local build + image transfer via `sshm`; server has no source checkout). Use `pnpm run deploy` because `pnpm deploy` is a built-in command.
 - Local-only deploy scripts: `pnpm deploy:local`, `pnpm deploy:status:local`, `pnpm deploy:rollback:local`
 - Production stack controls: `pnpm stack:down`, `pnpm stack:logs`
 - Production backup: `sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/backup.sh'`
@@ -217,7 +217,7 @@ pnpm check
 pnpm lint
 pnpm build
 pnpm test:e2e
-pnpm deploy <release-tag>
+pnpm run deploy <release-tag>
 pnpm deploy:status
 ```
 
@@ -227,7 +227,7 @@ When deploy scripts, Compose, or the Caddy template change, sync those operation
 
 ```text
 pnpm deploy:sync
-pnpm deploy <release-tag>
+pnpm run deploy <release-tag>
 ```
 
 The server deploy assets live in `/srv/forge/deploy`; `.env` is root-only. Never copy `.env`, Postgres data, or app bundles into git.
@@ -260,4 +260,4 @@ Stripe registration is configured in the admin-only Stripe app. Resend email is 
 
 ## Current state
 
-ForgeDesktop is in Phase 0 (`in progress`) with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. The local stack uses Postgres-backed accounts, Argon2id passwords, opaque session cookies, free accounts, optional premium subscriptions, server-tracked premium-app trials, an admin app, customer billing tools, account-scoped desktop layout persistence, blue/green deployment scripts, a hot-publishing app catalog, real RTL-SDR/HackRF WebUSB diagnostics, a shell DeviceBroker with a dynamic-app MessagePort IQ bridge, a live MIT DeDECTive dynamic catalog app, and a local proprietary OpenITC ITC monitor with an RTL bias tee option. The visible brand is SpectrumDesktop; internal `forge` identifiers remain. Spectrum SDR is live on production (`spectrum-sdr@0.2.2`, all users, 100%) and is hardware-validated on an RTL-SDR Blog V4 with a draggable software VFO on the spectrum, drag-to-pan waterfall tuning, resizable FFT, and incremental waterfall. Customer billing management, premium access, app-update notifications, the login capability panel, cross-workspace app persistence, and 15-second catalog polling are deployed. First-login onboarding, billing-free invitation links, 20px default gaps, and SEO/AEO assets are deployed. The customer app iframe issue at `www.spectrumdesktop.com` was resolved; customer sessions can open catalog apps. New apps publish admin-only by default, then promote to all users. Account recovery, device management, admin suspension/comp/grace/reset links, shared Postgres rate limits, Stripe webhook dedupe, backup scripts, and legal pages are live on release `spectrum-20261127-26`. The fake SDR, files, and terminal apps have been removed. Free/premium accounts, premium-app previews and paywalls, a tabbed Admin console, admin premium flags, PWA installability, a password-verified lock screen, drag-to-workspace, and per-app error boundaries are live. OpenITC is not deployed or hardware-validated against real ITC traffic. Legal copy, offline shell caching, monitoring/alerting, the restore drill, and remaining desktop hardening are still open. See `docs/status.md` for the exact next actions.
+ForgeDesktop is in Phase 0 (`in progress`) with early Phase 1, Phase 2, Phase 3b, Phase 5, and Phase 6 scaffolding. The local stack uses Postgres-backed accounts, Argon2id passwords, opaque session cookies, free accounts, optional premium subscriptions, server-tracked premium-app trials, an admin app, customer billing tools, account-scoped desktop layout persistence, blue/green deployment scripts, a hot-publishing app catalog, real RTL-SDR/HackRF WebUSB diagnostics, a shell DeviceBroker with a dynamic-app MessagePort IQ bridge, a live MIT DeDECTive dynamic catalog app, and a proprietary OpenITC ITC monitor published as an admin-only candidate with an RTL bias tee option. The visible brand is SpectrumDesktop; internal `forge` identifiers remain. Spectrum SDR is live on production (`spectrum-sdr@0.2.2`, all users, 100%) and is hardware-validated on an RTL-SDR Blog V4 with a draggable software VFO on the spectrum, drag-to-pan waterfall tuning, resizable FFT, and incremental waterfall. Customer billing management, premium access, app-update notifications, the login capability panel, cross-workspace app persistence, and 15-second catalog polling are deployed. First-login onboarding, billing-free invitation links, 20px default gaps, and SEO/AEO assets are deployed. The customer app iframe issue at `www.spectrumdesktop.com` was resolved; customer sessions can open catalog apps. New apps publish admin-only by default, then promote to all users. Account recovery, device management, admin suspension/comp/grace/reset links, shared Postgres rate limits, Stripe webhook dedupe, backup scripts, and legal pages are live on release `spectrum-20261127-27`. The fake SDR, files, and terminal apps have been removed. Free/premium accounts, premium-app previews and paywalls, a tabbed Admin console, admin premium flags, PWA installability, a password-verified lock screen, drag-to-workspace, and per-app error boundaries are live. OpenITC is deployed as an admin-only 0.1.0 candidate but is not hardware-validated against real ITC traffic or promoted to all users. Legal copy, offline shell caching, monitoring/alerting, the restore drill, and remaining desktop hardening are still open. See `docs/status.md` for the exact next actions.

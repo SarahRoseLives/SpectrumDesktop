@@ -107,7 +107,7 @@ go run ./services/api/cmd/forge-admin release [version]
 
 Release workflow:
 
-1. `pnpm deploy [release]` builds the images locally, transfers them to the server, switches Caddy, drains the old color, and publishes the release notice automatically. The server runs with `FORGE_SKIP_BUILD=1`.
+1. `pnpm run deploy [release]` builds the images locally, transfers them to the server, switches Caddy, drains the old color, and publishes the release notice automatically. The server runs with `FORGE_SKIP_BUILD=1`.
 2. For a manually deployed or content-only update, open the Admin app and publish a version, or run `forge-admin release <version>` after the assets are live.
 3. Connected clients poll `/api/v1/system/version` every 30 seconds, on visibility change, and immediately when an admin publishes. The catalog polls every 15 seconds in the working tree; deployed release 09 still uses 60 seconds.
 4. The client shows the update bell, notification panel, and restart toast. App-only catalog changes also raise an app-update notification with a restart action. Restart reloads the shell and shows the boot sequence.
@@ -157,7 +157,7 @@ Public policies are served at `/terms`, `/privacy`, `/acceptable-use`, and `/ref
 ### Production-shaped blue/green stack
 
 ```text
-pnpm deploy [release]
+pnpm run deploy [release]
 pnpm deploy:status:remote
 pnpm deploy:rollback:remote
 ```
@@ -187,7 +187,7 @@ This environment can build both Docker images but cannot launch bridge networks.
 - App origin: `https://www.spectrumdesktop.com` until a dedicated app hostname has DNS
 - Provider/VPS: `155.138.217.28`, Debian 13
 - Source: kept locally only; the server has deployment assets in `/srv/forge/deploy` and no application source checkout
-- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-26`
+- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-27`
 - TLS: Caddy automatic Let's Encrypt certificates, account email `sarahroselives@protonmail.com`
 - Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, 443/udp, and 8443/tcp
 - App data: `/srv/forge/apps`, owned by the API container UID `10001`
@@ -196,7 +196,7 @@ This environment can build both Docker images but cannot launch bridge networks.
 Useful operator commands from the local checkout:
 
 ```text
-pnpm deploy <release>                 # build locally, transfer images, deploy blue/green remotely
+pnpm run deploy <release>             # build locally, transfer images, deploy blue/green remotely
 pnpm deploy:status:remote
 pnpm deploy:rollback:remote
 pnpm deploy:sync                      # sync deploy scripts/templates to the server

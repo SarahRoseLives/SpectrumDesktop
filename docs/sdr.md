@@ -160,7 +160,7 @@ shell DeviceBroker over a MessagePort; it never opens WebUSB directly.
   path in the first release.
 
 The decoder runs in `apps/openitc-core` and the UI in `apps/openitc-app`. It is a
-local catalog app pending real ITC signal validation; it is not deployed.
+admin-only production candidate pending real ITC signal validation; it is not promoted to all users.
 
 ## DSP and rendering
 
