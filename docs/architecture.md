@@ -171,6 +171,8 @@ Core tables:
 - `files`, `file_versions`, `file_blobs`
 - `settings` with user and app namespaces
 - `desktop_layouts` keyed by user, storing the workspace/window JSON (implemented)
+- `account_preferences` for onboarding layout, gap, accent, and completion state
+- `account_invites` for hashed, expiring, single-use billing-free account links
 - `publish_tokens`, `audit_log`, `feature_flags`
 - `usage_counters`
 

@@ -15,6 +15,11 @@ export interface Session {
 	mode: SessionMode;
 	subscriptionStatus: string;
 	entitled: boolean;
+	desktopMode: 'tiling' | 'windowed';
+	desktopGap: number;
+	accent: string;
+	onboardingCompleted: boolean;
+	billingExempt: boolean;
 	expiresAt: string;
 	serverNow: string;
 }
@@ -31,6 +36,7 @@ export interface AuthInput {
 	email: string;
 	password: string;
 	name?: string;
+	inviteToken?: string;
 }
 
 export interface CheckoutStart {
@@ -69,7 +75,12 @@ export async function authenticate(input: AuthInput): Promise<AuthResult> {
 	const endpoint = input.mode === 'signup' ? '/api/v1/auth/signup' : '/api/v1/auth/login';
 	const body =
 		input.mode === 'signup'
-			? { email: input.email, password: input.password, name: input.name ?? '' }
+			? {
+					email: input.email,
+					password: input.password,
+					name: input.name ?? '',
+					inviteToken: input.inviteToken
+				}
 			: { email: input.email, password: input.password };
 	const response = await fetch(endpoint, {
 		method: 'POST',
@@ -208,6 +219,7 @@ export interface AdminUser {
 	currentPeriodEnd?: string;
 	cancelAtPeriodEnd: boolean;
 	stripeLinked: boolean;
+	billingExempt: boolean;
 	createdAt: string;
 	lastSeenAt?: string;
 	sessionCount: number;
@@ -273,6 +285,59 @@ export async function setReleaseVersion(version?: string): Promise<SystemVersion
 	return readJSON<SystemVersion>(response);
 }
 
+export interface DesktopPreferences {
+	desktopMode: 'tiling' | 'windowed';
+	desktopGap: number;
+	accent: string;
+	onboardingCompleted: boolean;
+}
+
+export async function getAccountPreferences(): Promise<DesktopPreferences> {
+	const response = await fetch('/api/v1/account/preferences', { credentials: 'include' });
+	return readJSON<DesktopPreferences>(response);
+}
+
+export async function saveAccountPreferences(
+	preferences: DesktopPreferences
+): Promise<DesktopPreferences> {
+	const response = await fetch('/api/v1/account/preferences', {
+		method: 'PUT',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(preferences)
+	});
+	return readJSON<DesktopPreferences>(response);
+}
+
+export interface AdminInvite {
+	id: string;
+	createdBy: string;
+	usedBy?: string;
+	createdAt: string;
+	expiresAt: string;
+	usedAt?: string;
+}
+
+export interface CreatedInvite {
+	invite: AdminInvite;
+	token: string;
+	url: string;
+}
+
+export async function getAdminInvites(): Promise<AdminInvite[]> {
+	const response = await fetch('/api/v1/admin/invites', { credentials: 'include' });
+	const body = await readJSON<{ invites: AdminInvite[] }>(response);
+	return body.invites;
+}
+
+export async function createAdminInvite(): Promise<CreatedInvite> {
+	const response = await fetch('/api/v1/admin/invites', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<CreatedInvite>(response);
+}
+
 export interface AccountBilling {
 	planName: string;
 	priceCents: number;
@@ -281,6 +346,7 @@ export interface AccountBilling {
 	currentPeriodEnd?: string;
 	cancelAtPeriodEnd: boolean;
 	canManage: boolean;
+	billingExempt: boolean;
 }
 
 export interface BillingPortal {

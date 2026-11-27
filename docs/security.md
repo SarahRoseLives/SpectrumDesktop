@@ -52,7 +52,8 @@ App origin:
 - Passwords use Argon2id with a random 16-byte salt. The demo cookie/local-storage fallback has been removed.
 - Self-service password change verifies the current password and records an audit event.
 - Admin APIs require `users.role = 'admin'`. Self-demotion and removing the last admin are blocked.
-- Admin actions for role changes, session revocation, customer plan sync/cancel/resume, and release notices are audited.
+- Admin actions for role changes, session revocation, customer plan sync/cancel/resume, invitation creation, and release notices are audited.
+- Account invitations store only SHA-256 token hashes, expire after seven days, are single-use, and create a billing-exempt account. The raw token is shown to the admin once and removed from the browser URL after it is read.
 - Customer billing is read from Postgres, reconciled from Stripe webhooks, and refreshed by an admin sync action. Stripe Billing Portal handles payment/invoice changes; direct cancel/resume uses the Stripe subscription API.
 - Inactive customers can authenticate into a billing-only screen. Catalog and desktop-layout APIs return 402 until the account is entitled again.
 - Administrator accounts are exempt from plans and are excluded from customer-management views.

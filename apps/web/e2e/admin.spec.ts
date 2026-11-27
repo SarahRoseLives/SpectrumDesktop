@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
+import { completeOnboarding } from './onboarding';
 
 const container = process.env.FORGE_DB_CONTAINER ?? 'forge-postgres';
 
@@ -35,6 +36,7 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 
 	try {
 		await signup(page, email, password, 'E2E Admin');
+		await completeOnboarding(page);
 		sql(`UPDATE users SET role = 'admin' WHERE lower(email) = lower('${email}')`);
 
 		await page.locator('.user-button').click();

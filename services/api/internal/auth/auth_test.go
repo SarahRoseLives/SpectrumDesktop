@@ -30,14 +30,15 @@ func TestAuthIntegration(t *testing.T) {
 	}
 	service := New(pool, []byte("01234567890123456789012345678901"))
 	email := fmt.Sprintf("auth-%d@forge.local", time.Now().UnixNano())
+	inviteEmail := fmt.Sprintf("invite-%d@forge.local", time.Now().UnixNano())
 	password := "forge-demo-password"
 	var guestTokenForCleanup string
 	defer func() {
 		if guestTokenForCleanup != "" {
 			_ = service.DeleteSession(context.Background(), guestTokenForCleanup)
 		}
-		_, _ = pool.Exec(context.Background(), `DELETE FROM audit_log WHERE subject = $1`, email)
-		_, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE email = $1`, email)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM audit_log WHERE subject = $1 OR subject = $2`, email, inviteEmail)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE email = $1 OR email = $2`, email, inviteEmail)
 	}()
 
 	session, token, err := service.Signup(ctx, SignupInput{Email: email, Name: "Test Pilot", Password: password}, "127.0.0.1", "test")
@@ -105,6 +106,25 @@ func TestAuthIntegration(t *testing.T) {
 	}
 	if err := service.DeleteSession(ctx, otherToken); err != nil {
 		t.Fatalf("delete other guest session: %v", err)
+	}
+
+	invite, err := service.CreateInvite(ctx, session.UserID, time.Hour)
+	if err != nil {
+		t.Fatalf("create invite: %v", err)
+	}
+	invited, invitedToken, err := service.SignupWithInvite(ctx, SignupInput{
+		Email: inviteEmail, Name: "Invited Pilot", Password: password,
+	}, invite.Token, "198.51.100.201", "test")
+	if err != nil {
+		t.Fatalf("invite signup: %v", err)
+	}
+	if !invited.BillingExempt || invited.OnboardingCompleted || invitedToken == "" {
+		t.Fatalf("unexpected invited session: %+v", invited)
+	}
+	if _, _, err := service.SignupWithInvite(ctx, SignupInput{
+		Email: fmt.Sprintf("reuse-%d@forge.local", time.Now().UnixNano()), Password: password,
+	}, invite.Token, "198.51.100.201", "test"); !errors.Is(err, ErrInviteInvalid) {
+		t.Fatalf("expected ErrInviteInvalid, got %v", err)
 	}
 
 	if err := service.DeleteSession(ctx, token); err != nil {

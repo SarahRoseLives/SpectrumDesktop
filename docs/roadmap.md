@@ -97,6 +97,7 @@ Goal: account and trial foundations without the email backend.
 - [ ] Add Turnstile and coarse device signals.
 - [ ] Add plans and entitlements data model.
 - [x] Add account settings and guest countdown UI.
+- [x] Add first-login desktop customization and account preferences.
 - [x] Add admin bootstrap via CLI/env, admin APIs, and audit events. Signup/login and admin actions are audited.
 - [x] Add a Resend configuration app with encrypted API key storage and test sends.
 - [ ] Add real verification/reset email flows using Resend.
@@ -286,6 +287,8 @@ Goal: ready to charge and operate.
 - [x] Add the Stripe Billing Portal, in-app cancel/resume, and subscription-status UI.
 - [x] Add inactive-customer billing-only access and reactivation Checkout.
 - [x] Add admin customer search, plan status, Stripe resync, cancel/resume, and session revocation.
+- [x] Add one-time billing-free invitation links for customers.
+- [x] Add SEO/AEO metadata, structured data, sitemap, robots, and an Open Graph image.
 - [ ] Add a full plans/entitlements matrix; registration is currently gated by subscription status.
 - [ ] Add grace periods, dunning states, and subscription status UI.
 - [ ] Add the email provider and verification/password reset flows.

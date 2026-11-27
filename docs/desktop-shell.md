@@ -131,6 +131,16 @@ Closing a tiled window collapses its split and promotes its sibling.
 
 The login screen no longer shows a local `sarah@spectrum` host prompt. It reports the browser capabilities that matter before entry: WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer, with a ready/limited summary.
 
+## First-login onboarding
+
+New account sessions without a completed preference record get a three-step setup overlay before using the desktop:
+
+- tiled or windowed layout, with tiled selected by default
+- window gap, defaulting to 20px
+- accent color, defaulting to cyan
+
+The choices are saved to `account_preferences`, the layout mode is applied across workspaces, and the gap/accent are applied to the shell. Existing accounts are backfilled as completed so they are not interrupted; new accounts and invitation signups get the wizard once.
+
 ## Persistence
 
 Implemented per account:

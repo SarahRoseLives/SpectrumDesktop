@@ -33,6 +33,7 @@ var (
 	ErrSessionNotFound    = errors.New("session not found")
 	ErrGuestRenewal       = errors.New("guest session cannot be renewed")
 	ErrGuestDailyLimit    = errors.New("guest daily access limit reached")
+	ErrInviteInvalid      = errors.New("invite is invalid, expired, or already used")
 	ErrSubscription       = errors.New("an active subscription is required")
 )
 
@@ -43,25 +44,35 @@ type SignupInput struct {
 }
 
 type User struct {
-	ID                 string
-	Email              string
-	Name               string
-	Role               string
-	SubscriptionStatus string
-	CreatedAt          time.Time
+	ID                  string
+	Email               string
+	Name                string
+	Role                string
+	SubscriptionStatus  string
+	DesktopMode         string
+	DesktopGap          int
+	Accent              string
+	OnboardingCompleted bool
+	BillingExempt       bool
+	CreatedAt           time.Time
 }
 
 type Session struct {
-	ID                 string
-	UserID             string
-	Email              string
-	Mode               string
-	Name               string
-	Role               string
-	SubscriptionStatus string
-	RenewedCount       int
-	CreatedAt          time.Time
-	ExpiresAt          time.Time
+	ID                  string
+	UserID              string
+	Email               string
+	Mode                string
+	Name                string
+	Role                string
+	SubscriptionStatus  string
+	DesktopMode         string
+	DesktopGap          int
+	Accent              string
+	OnboardingCompleted bool
+	BillingExempt       bool
+	RenewedCount        int
+	CreatedAt           time.Time
+	ExpiresAt           time.Time
 }
 
 type Service struct {
@@ -128,6 +139,9 @@ func (s *Service) Signup(ctx context.Context, input SignupInput, ip, userAgent s
 		return Session{}, "", fmt.Errorf("create user: %w", err)
 	}
 	user.SubscriptionStatus = "active"
+	user.DesktopMode = "tiling"
+	user.DesktopGap = 20
+	user.Accent = "#22d3ee"
 
 	session, token, err := s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
 	if err != nil {
@@ -146,10 +160,15 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 	var user User
 	var passwordHash string
 	err = s.pool.QueryRow(ctx, `
-		SELECT id::text, email, name, role, password_hash, subscription_status, created_at
-		FROM users
-		WHERE lower(email) = $1
-	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &user.SubscriptionStatus, &user.CreatedAt)
+		SELECT u.id::text, u.email, u.name, u.role, u.password_hash, u.subscription_status,
+		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 20),
+		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.onboarding_completed, false),
+		       u.billing_exempt, u.created_at
+		FROM users u
+		LEFT JOIN account_preferences p ON p.user_id = u.id
+		WHERE lower(u.email) = $1
+	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &user.SubscriptionStatus,
+		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.OnboardingCompleted, &user.BillingExempt, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrInvalidCredentials
@@ -171,9 +190,15 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 func (s *Service) CreateSessionForUser(ctx context.Context, userID, ip, userAgent string) (Session, string, error) {
 	var user User
 	err := s.pool.QueryRow(ctx, `
-		SELECT id::text, email, name, role, subscription_status, created_at
-		FROM users WHERE id = $1::uuid
-	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus, &user.CreatedAt)
+		SELECT u.id::text, u.email, u.name, u.role, u.subscription_status,
+		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 20),
+		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.onboarding_completed, false),
+		       u.billing_exempt, u.created_at
+		FROM users u
+		LEFT JOIN account_preferences p ON p.user_id = u.id
+		WHERE u.id = $1::uuid
+	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
+		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.OnboardingCompleted, &user.BillingExempt, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrUserNotFound
@@ -222,6 +247,148 @@ func (s *Service) CreateGuest(ctx context.Context, ip, userAgent string) (Sessio
 	return session, token, nil
 }
 
+type Invite struct {
+	ID        string     `json:"id"`
+	CreatedBy string     `json:"createdBy"`
+	UsedBy    string     `json:"usedBy,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
+	ExpiresAt time.Time  `json:"expiresAt"`
+	UsedAt    *time.Time `json:"usedAt,omitempty"`
+}
+
+type CreateInviteResult struct {
+	Invite
+	Token string `json:"token"`
+}
+
+func (s *Service) CreateInvite(ctx context.Context, actorID string, ttl time.Duration) (CreateInviteResult, error) {
+	if ttl <= 0 {
+		ttl = 7 * 24 * time.Hour
+	}
+	token, hash, err := newSessionToken()
+	if err != nil {
+		return CreateInviteResult{}, err
+	}
+	expires := s.now().UTC().Add(ttl)
+	var invite Invite
+	err = s.pool.QueryRow(ctx, `
+		INSERT INTO account_invites (token_hash, created_by, expires_at)
+		VALUES ($1, NULLIF($2, '')::uuid, $3)
+		RETURNING id::text, created_at, expires_at
+	`, hash, actorID, expires).Scan(&invite.ID, &invite.CreatedAt, &invite.ExpiresAt)
+	if err != nil {
+		return CreateInviteResult{}, fmt.Errorf("create invite: %w", err)
+	}
+	if actorID != "" {
+		_ = s.pool.QueryRow(ctx, `SELECT email FROM users WHERE id = $1::uuid`, actorID).Scan(&invite.CreatedBy)
+	}
+	s.recordAudit(ctx, actorID, "admin.invite.create", invite.ID)
+	return CreateInviteResult{Invite: invite, Token: token}, nil
+}
+
+func (s *Service) ListInvites(ctx context.Context, limit int) ([]Invite, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT i.id::text, COALESCE(c.email, ''), COALESCE(u.email, ''),
+		       i.created_at, i.expires_at, i.used_at
+		FROM account_invites i
+		LEFT JOIN users c ON c.id = i.created_by
+		LEFT JOIN users u ON u.id = i.used_by
+		ORDER BY i.created_at DESC
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list invites: %w", err)
+	}
+	defer rows.Close()
+	invites := []Invite{}
+	for rows.Next() {
+		var invite Invite
+		if err := rows.Scan(&invite.ID, &invite.CreatedBy, &invite.UsedBy, &invite.CreatedAt, &invite.ExpiresAt, &invite.UsedAt); err != nil {
+			return nil, fmt.Errorf("scan invite: %w", err)
+		}
+		invites = append(invites, invite)
+	}
+	return invites, rows.Err()
+}
+
+func (s *Service) SignupWithInvite(ctx context.Context, input SignupInput, inviteToken, ip, userAgent string) (Session, string, error) {
+	email, err := normalizeEmail(input.Email)
+	if err != nil {
+		return Session{}, "", err
+	}
+	if len(input.Password) < minPasswordLength || len(input.Password) > maxPasswordLength {
+		return Session{}, "", ErrWeakPassword
+	}
+	if inviteToken == "" {
+		return Session{}, "", ErrInviteInvalid
+	}
+	name := strings.TrimSpace(input.Name)
+	if name == "" {
+		name = strings.Split(email, "@")[0]
+	}
+	if len(name) > 80 {
+		name = name[:80]
+	}
+	hash, err := s.hasher.Hash(input.Password)
+	if err != nil {
+		return Session{}, "", fmt.Errorf("hash password: %w", err)
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Session{}, "", fmt.Errorf("begin invite signup: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var inviteID string
+	err = tx.QueryRow(ctx, `
+		SELECT id::text FROM account_invites
+		WHERE token_hash = $1 AND used_at IS NULL AND expires_at > $2
+		FOR UPDATE
+	`, tokenHash(inviteToken), s.now().UTC()).Scan(&inviteID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Session{}, "", ErrInviteInvalid
+		}
+		return Session{}, "", fmt.Errorf("load invite: %w", err)
+	}
+	var user User
+	err = tx.QueryRow(ctx, `
+		INSERT INTO users
+			(email, name, password_hash, role, subscription_status, billing_exempt)
+		VALUES ($1, $2, $3, 'member', 'active', true)
+		RETURNING id::text, email, name, role, created_at
+	`, email, name, hash).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.CreatedAt)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return Session{}, "", ErrEmailTaken
+		}
+		return Session{}, "", fmt.Errorf("create invited user: %w", err)
+	}
+	user.SubscriptionStatus = "active"
+	user.DesktopMode = "tiling"
+	user.DesktopGap = 20
+	user.Accent = "#22d3ee"
+	user.BillingExempt = true
+	session, token, err := s.insertSession(ctx, tx, &user, "account", user.Name, user.Role, ip, userAgent, AccountSessionTTL)
+	if err != nil {
+		return Session{}, "", err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE account_invites SET used_at = now(), used_by = $1::uuid WHERE id = $2::uuid
+	`, user.ID, inviteID); err != nil {
+		return Session{}, "", fmt.Errorf("consume invite: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Session{}, "", fmt.Errorf("commit invite signup: %w", err)
+	}
+	s.recordAudit(ctx, user.ID, "auth.invite_signup", email)
+	return session, token, nil
+}
+
 func (s *Service) LookupSession(ctx context.Context, token string) (Session, error) {
 	if token == "" {
 		return Session{}, ErrSessionNotFound
@@ -231,9 +398,13 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 	err := s.pool.QueryRow(ctx, `
 		SELECT s.id::text, COALESCE(s.user_id::text, ''), COALESCE(u.email, ''),
 		       s.mode, s.name, s.role, COALESCE(u.subscription_status, ''),
+		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 20),
+		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.onboarding_completed, s.mode = 'guest'),
+		       COALESCE(u.billing_exempt, false),
 		       s.renewed_count, s.created_at, s.expires_at
 		FROM sessions s
 		LEFT JOIN users u ON u.id = s.user_id
+		LEFT JOIN account_preferences p ON p.user_id = u.id
 		WHERE s.token_hash = $1 AND s.expires_at > $2
 	`, hash, s.now().UTC()).Scan(
 		&session.ID,
@@ -243,6 +414,11 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		&session.Name,
 		&session.Role,
 		&session.SubscriptionStatus,
+		&session.DesktopMode,
+		&session.DesktopGap,
+		&session.Accent,
+		&session.OnboardingCompleted,
+		&session.BillingExempt,
 		&session.RenewedCount,
 		&session.CreatedAt,
 		&session.ExpiresAt,
@@ -305,10 +481,20 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	userID := ""
 	email := ""
 	subscriptionStatus := ""
+	desktopMode := "tiling"
+	desktopGap := 20
+	accent := "#22d3ee"
+	onboardingCompleted := mode == "guest"
+	billingExempt := false
 	if user != nil {
 		userID = user.ID
 		email = user.Email
 		subscriptionStatus = user.SubscriptionStatus
+		desktopMode = user.DesktopMode
+		desktopGap = user.DesktopGap
+		accent = user.Accent
+		onboardingCompleted = user.OnboardingCompleted
+		billingExempt = user.BillingExempt
 	}
 
 	var session Session
@@ -330,6 +516,11 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	session.Name = name
 	session.Role = role
 	session.SubscriptionStatus = subscriptionStatus
+	session.DesktopMode = desktopMode
+	session.DesktopGap = desktopGap
+	session.Accent = accent
+	session.OnboardingCompleted = onboardingCompleted
+	session.BillingExempt = billingExempt
 	return session, token, nil
 }
 
@@ -397,6 +588,7 @@ type AdminUser struct {
 	CurrentPeriodEnd   *time.Time `json:"currentPeriodEnd,omitempty"`
 	CancelAtPeriodEnd  bool       `json:"cancelAtPeriodEnd"`
 	StripeLinked       bool       `json:"stripeLinked"`
+	BillingExempt      bool       `json:"billingExempt"`
 	CreatedAt          time.Time  `json:"createdAt"`
 	LastSeenAt         *time.Time `json:"lastSeenAt,omitempty"`
 	SessionCount       int64      `json:"sessionCount"`
@@ -462,7 +654,7 @@ func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 		SELECT u.id::text, u.email, u.name, u.role, u.subscription_status,
 		       u.subscription_current_period_end, u.subscription_cancel_at_period_end,
 		       (u.stripe_customer_id IS NOT NULL AND u.stripe_subscription_id IS NOT NULL),
-		       u.created_at, max(s.last_seen_at), count(s.id)
+		       u.billing_exempt, u.created_at, max(s.last_seen_at), count(s.id)
 		FROM users u
 		LEFT JOIN sessions s ON s.user_id = u.id
 		GROUP BY u.id
@@ -479,7 +671,7 @@ func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 		if err := rows.Scan(
 			&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
 			&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd, &user.StripeLinked,
-			&user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
+			&user.BillingExempt, &user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
 		); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
@@ -571,7 +763,7 @@ func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, e
 		SELECT u.id::text, u.email, u.name, u.role, u.subscription_status,
 		       u.subscription_current_period_end, u.subscription_cancel_at_period_end,
 		       (u.stripe_customer_id IS NOT NULL AND u.stripe_subscription_id IS NOT NULL),
-		       u.created_at, max(s.last_seen_at), count(s.id)
+		       u.billing_exempt, u.created_at, max(s.last_seen_at), count(s.id)
 		FROM users u
 		LEFT JOIN sessions s ON s.user_id = u.id
 		WHERE u.id = $1::uuid
@@ -579,7 +771,7 @@ func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, e
 	`, userID).Scan(
 		&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
 		&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd, &user.StripeLinked,
-		&user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
+		&user.BillingExempt, &user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -12,7 +13,63 @@ import (
 
 const MaxLayoutBytes = 256 * 1024
 
-var ErrInvalidLayout = errors.New("invalid desktop layout")
+var (
+	ErrInvalidLayout      = errors.New("invalid desktop layout")
+	ErrInvalidPreferences = errors.New("invalid desktop preferences")
+)
+
+var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+type Preferences struct {
+	DesktopMode         string `json:"desktopMode"`
+	DesktopGap          int    `json:"desktopGap"`
+	Accent              string `json:"accent"`
+	OnboardingCompleted bool   `json:"onboardingCompleted"`
+}
+
+func (s *Service) GetPreferences(ctx context.Context, userID string) (Preferences, error) {
+	preferences := Preferences{DesktopMode: "tiling", DesktopGap: 20, Accent: "#22d3ee"}
+	err := s.pool.QueryRow(ctx, `
+		SELECT desktop_mode, desktop_gap, accent, onboarding_completed
+		FROM account_preferences WHERE user_id = $1::uuid
+	`, userID).Scan(
+		&preferences.DesktopMode, &preferences.DesktopGap, &preferences.Accent,
+		&preferences.OnboardingCompleted,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return preferences, nil
+		}
+		return Preferences{}, fmt.Errorf("read account preferences: %w", err)
+	}
+	return preferences, nil
+}
+
+func (s *Service) SavePreferences(ctx context.Context, userID string, preferences Preferences) error {
+	if preferences.DesktopMode != "tiling" && preferences.DesktopMode != "windowed" {
+		return ErrInvalidPreferences
+	}
+	if preferences.DesktopGap < 0 || preferences.DesktopGap > 48 {
+		return ErrInvalidPreferences
+	}
+	if !colorPattern.MatchString(preferences.Accent) {
+		return ErrInvalidPreferences
+	}
+	if _, err := s.pool.Exec(ctx, `
+		INSERT INTO account_preferences
+			(user_id, desktop_mode, desktop_gap, accent, onboarding_completed, updated_at)
+		VALUES ($1::uuid, $2, $3, $4, $5, now())
+		ON CONFLICT (user_id) DO UPDATE
+		SET desktop_mode = EXCLUDED.desktop_mode,
+		    desktop_gap = EXCLUDED.desktop_gap,
+		    accent = EXCLUDED.accent,
+		    onboarding_completed = EXCLUDED.onboarding_completed,
+		    updated_at = now()
+	`, userID, preferences.DesktopMode, preferences.DesktopGap, preferences.Accent, preferences.OnboardingCompleted); err != nil {
+		return fmt.Errorf("save account preferences: %w", err)
+	}
+	return nil
+}
 
 type Service struct {
 	pool *pgxpool.Pool

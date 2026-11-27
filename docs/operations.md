@@ -136,6 +136,14 @@ This copies the bundle into the active API container, publishes it as admin-only
 
 App bundles are public at the app origin; do not put secrets in them. Visibility and rollout gate the catalog entry, not file secrecy.
 
+### Customer invitations and onboarding
+
+- Admin → Invites generates a seven-day, single-use link for a complimentary customer account.
+- The invite creates a `member` account with `billing_exempt=true`; no Stripe customer or subscription is required.
+- Invited accounts receive the first-login customization wizard and can use the desktop without a plan.
+- The raw invitation token is displayed once and is not stored in plaintext.
+- New accounts receive the onboarding wizard; existing accounts are marked complete by the migration so they are not interrupted.
+
 ### Production-shaped blue/green stack
 
 ```text
@@ -342,3 +350,10 @@ Phase 1 will define the pipeline. Planned gates:
 - Whether Postgres runs on the same VPS or a managed service.
 - Disk quota strategy for user files.
 - Job worker process when background work outgrows the API process.
+
+## SEO and answer-engine metadata
+
+- `apps/web/src/app.html` contains the static title, description, canonical URL, Open Graph/Twitter tags, and JSON-LD organization/website/software/FAQ graph. Social scrapers do not need client hydration.
+- `apps/web/static/og-image.png` is the 1200x630 share card.
+- `robots.txt` points to `sitemap.xml`; the sitemap contains the public root and capability probe.
+- The app remains client-rendered; keep static metadata in `app.html` for crawler and link-preview reliability.

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { completeOnboarding } from './onboarding';
 
 async function enterAsGuest(page: Page) {
 	await page.goto('/?boot=skip');
@@ -31,6 +32,7 @@ async function signupAccount(page: Page): Promise<string> {
 	await page.locator('button.primary-button').click();
 	await expect(page.locator('.topbar')).toBeVisible();
 	await expect(page.locator('.window:visible')).toHaveCount(2);
+	await completeOnboarding(page);
 	await waitForLayoutSaved(page);
 	return email;
 }
@@ -75,6 +77,7 @@ test('account signup, logout, and login', async ({ page }) => {
 	await page.locator('button.primary-button').click();
 	await expect(page.locator('.topbar')).toBeVisible();
 	await expect(page.locator('.window:visible')).toHaveCount(2);
+	await completeOnboarding(page);
 
 	await page.locator('.user-button').click();
 	await page.getByRole('button', { name: /sign out/i }).click();
@@ -85,6 +88,37 @@ test('account signup, logout, and login', async ({ page }) => {
 	await page.locator('button.primary-button').click();
 	await expect(page.locator('.topbar')).toBeVisible();
 	await expect(page.locator('.window:visible')).toHaveCount(2);
+});
+
+test('first login onboarding configures and persists the desktop', async ({ page }) => {
+	const email = `onboarding-${Date.now()}-${Math.random().toString(36).slice(2)}@forge.local`;
+	await page.goto('/?boot=skip');
+	await page.getByRole('button', { name: /new here/i }).click();
+	await page.locator('input[name="name"]').fill('Onboarding Pilot');
+	await page.locator('input[name="email"]').fill(email);
+	await page.locator('input[name="password"]').fill('forge-demo-password');
+	await page.locator('button.primary-button').click();
+
+	const wizard = page.locator('.onboarding');
+	await expect(wizard).toBeVisible();
+	await wizard.getByRole('button', { name: /windowed/i }).click();
+	await wizard.getByRole('button', { name: /continue/i }).click();
+	await wizard.getByRole('button', { name: /continue/i }).click();
+	await wizard.getByRole('button', { name: /green/i }).click();
+	await wizard.getByRole('button', { name: /enter spectrum/i }).click();
+	await expect(wizard).toHaveCount(0);
+	await expect(page.locator('.mode-toggle')).toContainText('WINDOWED');
+	expect(
+		(
+			await page.evaluate(() =>
+				getComputedStyle(document.documentElement).getPropertyValue('--forge-cyan').trim()
+			)
+		).toLowerCase()
+	).toBe('#34d399');
+
+	await page.reload();
+	await expect(page.locator('.onboarding')).toHaveCount(0);
+	await expect(page.locator('.mode-toggle')).toContainText('WINDOWED');
 });
 
 test('tiling and windowed mode restore the same windows', async ({ page }) => {

@@ -4,19 +4,19 @@ Last updated: 2026-11-27
 
 ## Current phase
 
-| Field            | Value                                                                                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase            | 0 - Spikes and decisions (`in progress`)                                                                                                                        |
-| Early scaffold   | Phase 1 foundation (`in progress`)                                                                                                                              |
-| Auth milestone   | Phase 2 Postgres-backed accounts and guest sessions (`in progress`)                                                                                             |
-| App milestone    | Phase 5 app catalog and hot publishing (`in progress`)                                                                                                          |
-| Layout milestone | Phase 3b account layout persistence (`in progress`)                                                                                                             |
-| SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                                                                                                   |
-| DECT milestone   | Phase 7 DeDECTive dynamic catalog app (`in progress`)                                                                                                           |
-| Implementation   | Production blue/green deploy with persistent cross-workspace apps, customer plans, daily guest quota, app updates, hot catalog, layouts, and live SDR/DECT apps |
-| Local URL        | http://127.0.0.1:5173                                                                                                                                           |
-| API URL          | http://127.0.0.1:8080                                                                                                                                           |
-| Database         | Postgres at 127.0.0.1:5432                                                                                                                                      |
+| Field            | Value                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| Phase            | 0 - Spikes and decisions (`in progress`)                                            |
+| Early scaffold   | Phase 1 foundation (`in progress`)                                                  |
+| Auth milestone   | Phase 2 Postgres-backed accounts and guest sessions (`in progress`)                 |
+| App milestone    | Phase 5 app catalog and hot publishing (`in progress`)                              |
+| Layout milestone | Phase 3b account layout persistence (`in progress`)                                 |
+| SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                       |
+| DECT milestone   | Phase 7 DeDECTive dynamic catalog app (`in progress`)                               |
+| Implementation   | Production blue/green deploy plus working-tree onboarding, invitations, and SEO/AEO |
+| Local URL        | http://127.0.0.1:5173                                                               |
+| API URL          | http://127.0.0.1:8080                                                               |
+| Database         | Postgres at 127.0.0.1:5432                                                          |
 
 ## Compact snapshot
 
@@ -32,6 +32,7 @@ Last updated: 2026-11-27
 - The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
+- Working tree adds a first-login customization wizard (layout, gap, accent), one-time billing-free invitation links, SEO/AEO metadata and sitemap, and a 20px default gap. These are not deployed yet.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
 - Windows in inactive workspaces remain mounted and hidden, so SDR apps, workers, WebUSB leases, and audio continue across workspace switches.
 - Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, and session revocation.
@@ -42,7 +43,7 @@ Last updated: 2026-11-27
 - Production release marker `spectrum-20261127-12` is published; the active color is blue. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, daily guest quota, 15-second catalog polling, app-update notifications, the new tower emblem, login capability checks, and cross-workspace app persistence are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - Playwright is 11 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: use Admin → Sync on `sarahroselives@protonmail.com` to populate its renewal date, validate portal/cancel/resume with that demo customer, then port the DeDECTive ImGui/SDL2 UI.
+- Immediate next step: deploy the onboarding wizard, invitation links, 20px gap, and SEO/AEO assets; then sync the demo customer from Stripe and validate its billing flow.
 
 ## What was completed
 
@@ -272,6 +273,15 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Onboarding, invitations, and SEO/AEO
+
+- Added `account_preferences` with first-login layout, gap, accent, and completion state. Existing accounts are backfilled complete; new and invited accounts get the three-step wizard.
+- Added 20px default window gaps and global tiled/windowed selection for onboarding.
+- Added `account_invites`: seven-day, single-use, hashed invitation links that create `billing_exempt` customer accounts. Admin → Invites generates and lists them; the raw link is shown once.
+- Added static Open Graph/Twitter metadata, canonical URL, robots/sitemap, JSON-LD SoftwareApplication/WebSite/FAQ, and a generated `og-image.png`.
+- Added inline invite signup handling and a complimentary-account plan state. Invite tokens are removed from the browser URL after being read.
+- Checks, build, Go tests/vet, 14 headless Playwright tests, and the Spectrum SDR hardware workspace-switch test pass.
 
 ### 2026-11-27 - Releases 11 and 12: emblem, login capabilities, and persistent workspaces
 

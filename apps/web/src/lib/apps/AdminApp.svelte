@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import {
+		cancelCustomerBilling,
+		createAdminInvite,
 		getAdminApps,
 		getAdminAudit,
+		getAdminInvites,
 		getAdminOverview,
 		getAdminUsers,
 		getSystemVersion,
-		cancelCustomerBilling,
 		resumeCustomerBilling,
 		syncCustomerBilling,
 		revokeUserSessions,
@@ -15,6 +17,7 @@
 		updateAppRelease,
 		updateUserRole,
 		type AdminCatalogApp,
+		type AdminInvite,
 		type AdminOverview,
 		type AdminUser,
 		type AuditEvent,
@@ -33,6 +36,9 @@
 	let users = $state<AdminUser[]>([]);
 	let catalogApps = $state<AdminCatalogApp[]>([]);
 	let events = $state<AuditEvent[]>([]);
+	let invites = $state<AdminInvite[]>([]);
+	let inviteUrl = $state('');
+	let inviteCopied = $state(false);
 	let release = $state<SystemVersion | null>(null);
 	let releaseInput = $state('');
 	let customerQuery = $state('');
@@ -58,10 +64,15 @@
 	});
 
 	function customerState(user: AdminUser): 'active' | 'past_due' | 'inactive' {
+		if (user.billingExempt) return 'active';
 		if (user.subscriptionStatus === 'active' || user.subscriptionStatus === 'trialing')
 			return 'active';
 		if (user.subscriptionStatus === 'past_due') return 'past_due';
 		return 'inactive';
+	}
+
+	function customerLabel(user: AdminUser) {
+		return user.billingExempt ? 'complimentary' : customerState(user);
 	}
 
 	function customerDate(value?: string) {
@@ -98,6 +109,34 @@
 		}
 	}
 
+	async function generateInvite() {
+		busy = 'invite';
+		error = '';
+		message = '';
+		inviteUrl = '';
+		try {
+			const result = await createAdminInvite();
+			inviteUrl = result.url;
+			message = 'one-time invite created';
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not create invite';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function copyInvite() {
+		if (!inviteUrl) return;
+		try {
+			await navigator.clipboard.writeText(inviteUrl);
+			inviteCopied = true;
+			setTimeout(() => (inviteCopied = false), 1800);
+		} catch {
+			error = 'clipboard access was denied';
+		}
+	}
+
 	function builtinRelease(appId: string) {
 		return catalogApps.find((app) => app.id === appId)?.releases[0] ?? null;
 	}
@@ -124,9 +163,10 @@
 		loading = true;
 		error = '';
 		try {
-			[overview, users, catalogApps, events, release] = await Promise.all([
+			[overview, users, invites, catalogApps, events, release] = await Promise.all([
 				getAdminOverview(),
 				getAdminUsers(),
+				getAdminInvites(),
 				getAdminApps(),
 				getAdminAudit(50),
 				getSystemVersion()
@@ -338,7 +378,7 @@
 							<strong>{user.name}</strong>
 							<span class="mono">{user.email}</span>
 						</div>
-						<span class="plan-status mono {customerState(user)}">{customerState(user)}</span>
+						<span class="plan-status mono {customerState(user)}">{customerLabel(user)}</span>
 						<span class="plan-meta mono">
 							{user.cancelAtPeriodEnd ? 'cancels' : 'renews'}
 							{customerDate(user.currentPeriodEnd)}
@@ -347,7 +387,9 @@
 							{user.sessionCount} sess · {customerLastSeen(user.lastSeenAt)}
 						</span>
 						<div class="user-actions">
-							{#if user.stripeLinked}
+							{#if user.billingExempt}
+								<span class="mono unavailable">billing-free</span>
+							{:else if user.stripeLinked}
 								<button
 									class="action mono"
 									disabled={busy === user.id}
@@ -535,6 +577,45 @@
 						</span>
 					</div>
 				{/each}
+			</div>
+		</section>
+
+		<section class="panel">
+			<div class="panel-head mono">
+				<span>[ invites ]</span><span>{invites.length}</span>
+			</div>
+			<div class="invite-body">
+				<p class="mono invite-copy">
+					Generate a one-time link for a billing-free customer account. The link expires in 7 days
+					and can be used once.
+				</p>
+				<button class="action mono" onclick={generateInvite} disabled={busy === 'invite'}>
+					{busy === 'invite' ? '[ generating ]' : '[ generate one-time invite ]'}
+				</button>
+				{#if inviteUrl}
+					<div class="invite-link">
+						<code>{inviteUrl}</code>
+						<button class="action mono" onclick={copyInvite}>
+							{inviteCopied ? '[ copied ]' : '[ copy ]'}
+						</button>
+					</div>
+				{/if}
+				<div class="invite-list">
+					{#each invites as invite (invite.id)}
+						<div class="invite-row mono">
+							<span>{new Date(invite.createdAt).toLocaleDateString()}</span>
+							<span class:used={!!invite.usedAt}>
+								{invite.usedAt
+									? `used by ${invite.usedBy || 'account'}`
+									: new Date(invite.expiresAt) < new Date()
+										? 'expired'
+										: 'unused'}
+							</span>
+						</div>
+					{:else}
+						<p class="empty mono">no invites generated</p>
+					{/each}
+				</div>
 			</div>
 		</section>
 
@@ -986,6 +1067,58 @@
 		font-size: 9px;
 		line-height: 1.6;
 		color: var(--forge-text-dim);
+	}
+
+	.invite-body {
+		display: flex;
+		flex-direction: column;
+		gap: 9px;
+		padding: 10px;
+	}
+
+	.invite-copy {
+		font-size: 9px;
+		line-height: 1.5;
+		color: var(--forge-text-dim);
+	}
+
+	.invite-link {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 7px;
+		border: 1px solid var(--forge-border-soft);
+		background: var(--forge-bg);
+	}
+
+	.invite-link code {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		flex: 1;
+		color: var(--forge-cyan);
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+	}
+
+	.invite-list {
+		display: flex;
+		flex-direction: column;
+		border-top: 1px solid var(--forge-border-soft);
+	}
+
+	.invite-row {
+		display: flex;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 6px 0;
+		border-bottom: 1px solid var(--forge-border-soft);
+		font-size: 8px;
+		color: var(--forge-text-dim);
+	}
+
+	.invite-row .used {
+		color: var(--forge-green);
 	}
 
 	.field {

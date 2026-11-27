@@ -16,6 +16,7 @@
 	let authMode = $state<AuthMode>('login');
 	let busy = $state<AuthMode | 'guest' | null>(null);
 	let error = $state('');
+	let inviteToken = $state('');
 
 	$effect(() => {
 		if (loginNotice) error = loginNotice;
@@ -62,6 +63,12 @@
 	);
 
 	onMount(() => {
+		const token = new URLSearchParams(window.location.search).get('invite');
+		if (token) {
+			inviteToken = token;
+			authMode = 'signup';
+			history.replaceState(null, '', window.location.pathname);
+		}
 		const nav = navigator as Navigator & { usb?: unknown; serial?: unknown };
 		capabilityChecks = capabilityChecks.map((check) => ({
 			...check,
@@ -100,7 +107,13 @@
 		}
 		busy = authMode;
 		try {
-			await onAuthenticate({ mode: authMode, email: email.trim(), password, name: name.trim() });
+			await onAuthenticate({
+				mode: authMode,
+				email: email.trim(),
+				password,
+				name: name.trim(),
+				inviteToken: authMode === 'signup' ? inviteToken : undefined
+			});
 		} catch (err) {
 			error = errorMessage(err);
 		} finally {
@@ -204,6 +217,11 @@
 			</div>
 
 			<form class="auth-card" onsubmit={handleSubmit}>
+				{#if inviteToken}
+					<p class="invite-banner mono">
+						[ invitation ] create your complimentary SpectrumDesktop account
+					</p>
+				{/if}
 				<div class="auth-heading">
 					<p class="mono dim">[{authMode === 'login' ? ' sign in ' : ' create account '}]</p>
 					<h2>
@@ -612,6 +630,15 @@
 		font-size: 12px;
 		color: var(--forge-text-dim);
 		line-height: 1.5;
+	}
+
+	.invite-banner {
+		padding: 8px 9px;
+		border: 1px solid color-mix(in srgb, var(--forge-cyan) 48%, var(--forge-border));
+		background: color-mix(in srgb, var(--forge-cyan) 8%, transparent);
+		color: var(--forge-cyan);
+		font-size: 9px;
+		line-height: 1.45;
 	}
 
 	.field {

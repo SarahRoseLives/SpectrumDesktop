@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { completeOnboarding } from './onboarding';
 
 const container = process.env.FORGE_DB_CONTAINER ?? 'forge-postgres';
 
@@ -57,6 +58,7 @@ test('Spectrum SDR VFO, waterfall pan, adjustable FFT, and rendering work on har
 	const password = 'forge-demo-password';
 
 	await signup(page, email, password);
+	await completeOnboarding(page);
 	promote(email);
 	await page.locator('.user-button').click();
 	await page.getByRole('button', { name: /sign out/i }).click();

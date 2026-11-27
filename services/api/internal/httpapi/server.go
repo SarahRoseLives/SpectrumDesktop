@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -42,6 +43,9 @@ type AuthService interface {
 	SetReleaseVersion(ctx context.Context, actorID, version string) (string, time.Time, error)
 	ChangePassword(ctx context.Context, userID, currentPassword, newPassword string) error
 	CreateSessionForUser(ctx context.Context, userID, ip, userAgent string) (auth.Session, string, error)
+	CreateInvite(ctx context.Context, actorID string, ttl time.Duration) (auth.CreateInviteResult, error)
+	ListInvites(ctx context.Context, limit int) ([]auth.Invite, error)
+	SignupWithInvite(ctx context.Context, input auth.SignupInput, inviteToken, ip, userAgent string) (auth.Session, string, error)
 }
 
 type CatalogService interface {
@@ -54,6 +58,8 @@ type CatalogService interface {
 type DesktopService interface {
 	GetLayout(ctx context.Context, userID string) (json.RawMessage, bool, error)
 	SaveLayout(ctx context.Context, userID string, layout json.RawMessage) error
+	GetPreferences(ctx context.Context, userID string) (desktop.Preferences, error)
+	SavePreferences(ctx context.Context, userID string, preferences desktop.Preferences) error
 }
 
 type EmailService interface {
@@ -100,18 +106,24 @@ type User struct {
 }
 
 type SessionResponse struct {
-	User               User   `json:"user"`
-	Mode               string `json:"mode"`
-	SubscriptionStatus string `json:"subscriptionStatus"`
-	Entitled           bool   `json:"entitled"`
-	ExpiresAt          string `json:"expiresAt"`
-	ServerNow          string `json:"serverNow"`
+	User                User   `json:"user"`
+	Mode                string `json:"mode"`
+	SubscriptionStatus  string `json:"subscriptionStatus"`
+	Entitled            bool   `json:"entitled"`
+	DesktopMode         string `json:"desktopMode"`
+	DesktopGap          int    `json:"desktopGap"`
+	Accent              string `json:"accent"`
+	OnboardingCompleted bool   `json:"onboardingCompleted"`
+	BillingExempt       bool   `json:"billingExempt"`
+	ExpiresAt           string `json:"expiresAt"`
+	ServerNow           string `json:"serverNow"`
 }
 
 type signupRequest struct {
-	Email    string `json:"email"`
-	Name     string `json:"name"`
-	Password string `json:"password"`
+	Email       string `json:"email"`
+	Name        string `json:"name"`
+	Password    string `json:"password"`
+	InviteToken string `json:"inviteToken"`
 }
 
 type loginRequest struct {
@@ -147,12 +159,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/account/password", s.handleChangePassword)
 	mux.HandleFunc("GET /api/v1/account/desktop", s.handleGetDesktopLayout)
 	mux.HandleFunc("PUT /api/v1/account/desktop", s.handlePutDesktopLayout)
+	mux.HandleFunc("GET /api/v1/account/preferences", s.handleAccountPreferences)
+	mux.HandleFunc("PUT /api/v1/account/preferences", s.handleSaveAccountPreferences)
 	mux.HandleFunc("GET /api/v1/account/billing", s.handleAccountBilling)
 	mux.HandleFunc("POST /api/v1/account/billing/portal", s.handleAccountBillingPortal)
 	mux.HandleFunc("POST /api/v1/account/billing/cancel", s.handleAccountBillingCancel)
 	mux.HandleFunc("POST /api/v1/account/billing/resume", s.handleAccountBillingResume)
 	mux.HandleFunc("POST /api/v1/account/billing/reactivate", s.handleAccountBillingReactivate)
 	mux.HandleFunc("GET /api/v1/admin/overview", s.handleAdminOverview)
+	mux.HandleFunc("GET /api/v1/admin/invites", s.handleAdminInvites)
+	mux.HandleFunc("POST /api/v1/admin/invites", s.handleAdminCreateInvite)
 	mux.HandleFunc("GET /api/v1/admin/users", s.handleAdminUsers)
 	mux.HandleFunc("PATCH /api/v1/admin/users/{id}", s.handleAdminUpdateUser)
 	mux.HandleFunc("POST /api/v1/admin/users/{id}/sessions/revoke", s.handleAdminRevokeSessions)
@@ -199,6 +215,22 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 	}
 	var req signupRequest
 	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if req.InviteToken != "" {
+		session, token, err := s.auth.SignupWithInvite(
+			r.Context(),
+			auth.SignupInput{Email: req.Email, Name: req.Name, Password: req.Password},
+			req.InviteToken,
+			s.clientIP(r),
+			r.UserAgent(),
+		)
+		if err != nil {
+			s.writeAuthError(w, err)
+			return
+		}
+		s.setSessionCookie(w, token, session)
+		s.writeSession(w, http.StatusCreated, session)
 		return
 	}
 	if s.billing != nil {
@@ -377,6 +409,41 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleAccountPreferences(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	preferences, err := s.desktop.GetPreferences(r.Context(), session.UserID)
+	if err != nil {
+		slog.Error("load account preferences failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load preferences")
+		return
+	}
+	writeJSON(w, http.StatusOK, preferences)
+}
+
+func (s *Server) handleSaveAccountPreferences(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	var req desktop.Preferences
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := s.desktop.SavePreferences(r.Context(), session.UserID, req); err != nil {
+		if errors.Is(err, desktop.ErrInvalidPreferences) {
+			writeError(w, http.StatusBadRequest, "invalid desktop preferences")
+			return
+		}
+		slog.Error("save account preferences failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not save preferences")
+		return
+	}
+	writeJSON(w, http.StatusOK, req)
 }
 
 func (s *Server) handleGetDesktopLayout(w http.ResponseWriter, r *http.Request) {
@@ -848,6 +915,43 @@ func (s *Server) handleAdminOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, overview)
 }
 
+func (s *Server) handleAdminInvites(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	limit := 50
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			limit = parsed
+		}
+	}
+	invites, err := s.auth.ListInvites(r.Context(), limit)
+	if err != nil {
+		slog.Error("admin invites failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load invites")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"invites": invites})
+}
+
+func (s *Server) handleAdminCreateInvite(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	result, err := s.auth.CreateInvite(r.Context(), session.UserID, 7*24*time.Hour)
+	if err != nil {
+		slog.Error("create invite failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not create invite")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"invite": result.Invite,
+		"token":  result.Token,
+		"url":    s.cfg.PublicOrigin + "/?invite=" + url.QueryEscape(result.Token),
+	})
+}
+
 func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.requireAdmin(w, r); !ok {
 		return
@@ -977,6 +1081,8 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "enter a valid email address")
 	case errors.Is(err, auth.ErrWeakPassword):
 		writeError(w, http.StatusBadRequest, "password must be at least 8 characters")
+	case errors.Is(err, auth.ErrInviteInvalid):
+		writeError(w, http.StatusBadRequest, "this invitation is invalid, expired, or already used")
 	case errors.Is(err, auth.ErrGuestDailyLimit):
 		writeError(w, http.StatusTooManyRequests, "guest access is used up for today; try again tomorrow")
 	case errors.Is(err, auth.ErrGuestRenewal):
@@ -992,7 +1098,7 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 }
 
 func sessionEntitled(session auth.Session) bool {
-	if session.Mode == "guest" || session.Role == "admin" {
+	if session.Mode == "guest" || session.Role == "admin" || session.BillingExempt {
 		return true
 	}
 	return session.SubscriptionStatus == "active" || session.SubscriptionStatus == "trialing"
@@ -1000,12 +1106,17 @@ func sessionEntitled(session auth.Session) bool {
 
 func (s *Server) writeSession(w http.ResponseWriter, status int, session auth.Session) {
 	writeJSON(w, status, SessionResponse{
-		User:               User{ID: session.UserID, Name: session.Name, Role: session.Role, Email: session.Email},
-		Mode:               session.Mode,
-		SubscriptionStatus: session.SubscriptionStatus,
-		Entitled:           sessionEntitled(session),
-		ExpiresAt:          session.ExpiresAt.UTC().Format(time.RFC3339),
-		ServerNow:          s.now().UTC().Format(time.RFC3339),
+		User:                User{ID: session.UserID, Name: session.Name, Role: session.Role, Email: session.Email},
+		Mode:                session.Mode,
+		SubscriptionStatus:  session.SubscriptionStatus,
+		Entitled:            sessionEntitled(session),
+		DesktopMode:         session.DesktopMode,
+		DesktopGap:          session.DesktopGap,
+		Accent:              session.Accent,
+		OnboardingCompleted: session.OnboardingCompleted,
+		BillingExempt:       session.BillingExempt,
+		ExpiresAt:           session.ExpiresAt.UTC().Format(time.RFC3339),
+		ServerNow:           s.now().UTC().Format(time.RFC3339),
 	})
 }
 

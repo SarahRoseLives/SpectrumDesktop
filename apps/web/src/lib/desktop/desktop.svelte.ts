@@ -31,7 +31,7 @@ export interface WorkspaceState {
 	windowedLayout: boolean;
 }
 
-const GAP = 8;
+const DEFAULT_GAP = 20;
 const REMOVED_APP_IDS = new Set(['console']);
 
 function createWorkspaces(): WorkspaceState[] {
@@ -217,6 +217,7 @@ export class DesktopStore {
 	activeWorkspace = $state(1);
 	bounds = $state<Rect>({ x: 0, y: 0, w: 1280, h: 800 });
 	catalogApps = $state<CatalogApp[]>([]);
+	gap = $state(DEFAULT_GAP);
 	private zCounter = 10;
 
 	allApps = $derived<AppDefinition[]>([
@@ -246,12 +247,12 @@ export class DesktopStore {
 
 	tiledRects = $derived.by(() => {
 		if (this.workspace.mode === 'windowed') return new SvelteMap<string, Rect>();
-		return new SvelteMap(collectRects(this.workspace.tree, this.bounds, GAP));
+		return new SvelteMap(collectRects(this.workspace.tree, this.bounds, this.gap));
 	});
 
 	dividers = $derived.by(() => {
 		if (this.workspace.mode === 'windowed') return [];
-		return collectDividers(this.workspace.tree, this.bounds, GAP);
+		return collectDividers(this.workspace.tree, this.bounds, this.gap);
 	});
 
 	setBounds(w: number, h: number) {
@@ -260,6 +261,30 @@ export class DesktopStore {
 
 	setWorkspace(id: number) {
 		if (id >= 1 && id <= 9) this.activeWorkspace = id;
+	}
+
+	setGap(value: number) {
+		this.gap = Math.max(0, Math.min(48, Math.round(value)));
+	}
+
+	setAllModes(mode: LayoutMode) {
+		for (const workspace of this.workspaces) {
+			workspace.mode = mode;
+			if (mode === 'windowed') {
+				if (!workspace.windowedLayout) {
+					workspace.windows.forEach((win, index) => {
+						const app = this.getApp(win.appId);
+						win.floating = cascadeRect(
+							index,
+							this.bounds,
+							app?.defaultWidth ?? 760,
+							app?.defaultHeight ?? 520
+						);
+					});
+					workspace.windowedLayout = true;
+				}
+			}
+		}
 	}
 
 	setCatalogApps(apps: CatalogApp[]) {

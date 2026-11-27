@@ -126,6 +126,14 @@
 		</div>
 	{:else if loading && !billing}
 		<p class="state mono">[ loading plan ]</p>
+	{:else if billing?.billingExempt}
+		<div class="admin-exempt">
+			<Icon name="shield" size={18} />
+			<div>
+				<strong>Complimentary account</strong>
+				<span>This account has billing-free access. No plan or payment is required.</span>
+			</div>
+		</div>
 	{:else if billing}
 		<div class="plan-head">
 			<div>

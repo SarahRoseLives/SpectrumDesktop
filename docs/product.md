@@ -38,6 +38,8 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 - Guest data and layout are ephemeral and purged on expiry.
 - Guest abuse is controlled by the daily IP grant, rate limits, and a future Turnstile gate.
 - Paid accounts get persistence, entitlements, and the full catalog.
+- New accounts get a first-login customization wizard for layout, gaps, and accent color.
+- Admins can issue one-time, billing-free invitation accounts for demos and guests of the platform.
 
 ## Software ecosystem
 

@@ -23,6 +23,7 @@
 	import TopBar from './TopBar.svelte';
 	import WindowFrame from './WindowFrame.svelte';
 	import AppSurface from '../apps/AppSurface.svelte';
+	import OnboardingWizard from './OnboardingWizard.svelte';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -55,6 +56,7 @@
 	let catalogUpdate = $state<{ name: string; version: string } | null>(null);
 	let previousCatalog = new Map<string, CatalogApp>();
 	let catalogLoaded = false;
+	let onboarding = $state(false);
 
 	type DragState =
 		| {
@@ -169,6 +171,7 @@
 				lastSavedLayout = JSON.stringify(store.serialize());
 				layoutStatus = 'saved';
 			} else {
+				if (session.desktopMode === 'windowed') store.setAllModes('windowed');
 				store.openInitialApps(initialApps());
 				lastSavedLayout = '';
 				layoutStatus = 'saved';
@@ -180,6 +183,23 @@
 			layoutStatus = 'error';
 			layoutReady = true;
 		}
+	}
+
+	function applyAppearance() {
+		store.setGap(session.desktopGap ?? 20);
+		if (session.accent) document.documentElement.style.setProperty('--forge-cyan', session.accent);
+	}
+
+	function completeOnboarding(preferences: {
+		desktopMode: 'tiling' | 'windowed';
+		desktopGap: number;
+		accent: string;
+		onboardingCompleted: boolean;
+	}) {
+		onboarding = false;
+		store.setAllModes(preferences.desktopMode);
+		store.setGap(preferences.desktopGap);
+		document.documentElement.style.setProperty('--forge-cyan', preferences.accent);
 	}
 
 	function queueLayoutSave(snapshot: string) {
@@ -223,7 +243,9 @@
 	}
 
 	onMount(() => {
+		onboarding = session.mode === 'account' && !session.onboardingCompleted;
 		deviceBroker.start();
+		applyAppearance();
 		const hintTimer = setTimeout(() => (showHint = false), 9000);
 
 		const checkVersion = async () => {
@@ -357,7 +379,7 @@
 	}
 
 	function dividerBox(divider: Divider) {
-		const gap = 8;
+		const gap = store.gap;
 		if (divider.orientation === 'horizontal') {
 			const x = divider.container.x + (divider.container.w - gap) * divider.ratio;
 			return `left:${x}px;top:${divider.container.y}px;width:${gap}px;height:${divider.container.h}px`;
@@ -610,6 +632,10 @@
 					<span>toggle tiling = restore tree</span>
 				{/if}
 			</div>
+		{/if}
+
+		{#if onboarding}
+			<OnboardingWizard {store} {session} onComplete={completeOnboarding} />
 		{/if}
 
 		{#if updateAvailable}

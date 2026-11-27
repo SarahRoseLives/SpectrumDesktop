@@ -15,6 +15,7 @@ import (
 	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
 	"forgedesktop/api/internal/config"
+	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/mailer"
 )
 
@@ -81,6 +82,18 @@ func (f *fakeAuth) DeleteSession(_ context.Context, token string) error {
 
 func (f *fakeAuth) CreateSessionForUser(_ context.Context, _, _, _ string) (auth.Session, string, error) {
 	return f.session, "user-token", f.err
+}
+
+func (f *fakeAuth) CreateInvite(_ context.Context, actorID string, _ time.Duration) (auth.CreateInviteResult, error) {
+	return auth.CreateInviteResult{Invite: auth.Invite{ID: "invite-1", CreatedBy: actorID, ExpiresAt: time.Now().Add(time.Hour)}, Token: "invite-token"}, f.err
+}
+
+func (f *fakeAuth) ListInvites(context.Context, int) ([]auth.Invite, error) {
+	return []auth.Invite{{ID: "invite-1", CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}}, f.err
+}
+
+func (f *fakeAuth) SignupWithInvite(_ context.Context, input auth.SignupInput, _, _, _ string) (auth.Session, string, error) {
+	return f.session, "invite-session", f.err
 }
 
 type fakeBilling struct {
@@ -193,6 +206,14 @@ func (f *fakeDesktop) GetLayout(context.Context, string) (json.RawMessage, bool,
 
 func (f *fakeDesktop) SaveLayout(_ context.Context, _ string, layout json.RawMessage) error {
 	f.saved = layout
+	return f.err
+}
+
+func (f *fakeDesktop) GetPreferences(context.Context, string) (desktop.Preferences, error) {
+	return desktop.Preferences{DesktopMode: "tiling", DesktopGap: 20, Accent: "#22d3ee", OnboardingCompleted: true}, f.err
+}
+
+func (f *fakeDesktop) SavePreferences(context.Context, string, desktop.Preferences) error {
 	return f.err
 }
 

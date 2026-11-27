@@ -64,6 +64,10 @@ Status values:
 | D-048 | Guest access is one 15-minute grant per IP per UTC day | The server records `guest_daily_access` keyed by HMAC IP hash and UTC date. A guest session consumes the day’s grant; there is no renewal. The database row prevents bypass across tabs, API colors, and cookie loss. `FORGE_GUEST_DAILY_BYPASS=1` is local/E2E only. Supersedes D-019. |
 | D-049 | Customers self-manage plans; admins manage customer billing | Customers see plan status and renewal/cancellation state in Settings and can use Stripe Billing Portal or in-app cancel/resume. Inactive customers can log into a billing-only screen and reactivate through Checkout. Admins get customer search, plan status, Stripe resync, cancel/resume, and session revocation. Administrator accounts are exempt from plans. Customer and admin changes are audited; no impersonation. |
 
+| D-050 | First-login onboarding persists layout, gap, and accent preferences | New accounts choose tiled/windowed layout, a gap (default 20px), and an accent color before entering the desktop. Preferences live in `account_preferences`; existing accounts are backfilled complete, while new and invited accounts are onboarded once. |
+| D-051 | Billing-free access uses single-use admin invitation links | Admins can create a seven-day, single-use invitation link. The server stores only its SHA-256 hash, creates a `member` account with `billing_exempt=true`, and never requires Stripe. Raw links are shown once, removed from the browser URL after reading, and audited. |
+| D-052 | Static SEO/AEO metadata for the client-rendered shell | Social and search crawlers receive static title, description, canonical, Open Graph/Twitter, robots, sitemap, and JSON-LD metadata from `app.html`; `og-image.png` is served from local disk. The SPA remains client-rendered. |
+
 ## Open decisions
 
 | ID | Question | Needed by | Notes |
