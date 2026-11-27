@@ -4,19 +4,19 @@ Last updated: 2026-11-27
 
 ## Current phase
 
-| Field            | Value                                                                               |
-| ---------------- | ----------------------------------------------------------------------------------- |
-| Phase            | 0 - Spikes and decisions (`in progress`)                                            |
-| Early scaffold   | Phase 1 foundation (`in progress`)                                                  |
-| Auth milestone   | Phase 2 Postgres-backed accounts and guest sessions (`in progress`)                 |
-| App milestone    | Phase 5 app catalog and hot publishing (`in progress`)                              |
-| Layout milestone | Phase 3b account layout persistence (`in progress`)                                 |
-| SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                       |
-| DECT milestone   | Phase 7 DeDECTive dynamic catalog app (`in progress`)                               |
-| Implementation   | Production blue/green deploy plus working-tree onboarding, invitations, and SEO/AEO |
-| Local URL        | http://127.0.0.1:5173                                                               |
-| API URL          | http://127.0.0.1:8080                                                               |
-| Database         | Postgres at 127.0.0.1:5432                                                          |
+| Field            | Value                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| Phase            | 0 - Spikes and decisions (`in progress`)                                                                     |
+| Early scaffold   | Phase 1 foundation (`in progress`)                                                                           |
+| Auth milestone   | Phase 2 Postgres-backed accounts and guest sessions (`in progress`)                                          |
+| App milestone    | Phase 5 app catalog and hot publishing (`in progress`)                                                       |
+| Layout milestone | Phase 3b account layout persistence (`in progress`)                                                          |
+| SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                                                |
+| DECT milestone   | Phase 7 DeDECTive dynamic catalog app (`in progress`)                                                        |
+| Implementation   | Production blue/green deploy with onboarding, invitations, SEO/AEO, customer billing, and live SDR/DECT apps |
+| Local URL        | http://127.0.0.1:5173                                                                                        |
+| API URL          | http://127.0.0.1:8080                                                                                        |
+| Database         | Postgres at 127.0.0.1:5432                                                                                   |
 
 ## Compact snapshot
 
@@ -32,7 +32,7 @@ Last updated: 2026-11-27
 - The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
-- Working tree adds a first-login customization wizard (layout, gap, accent), one-time billing-free invitation links, SEO/AEO metadata and sitemap, and a 20px default gap. These are not deployed yet.
+- First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
 - Windows in inactive workspaces remain mounted and hidden, so SDR apps, workers, WebUSB leases, and audio continue across workspace switches.
 - Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, and session revocation.
@@ -40,10 +40,10 @@ Last updated: 2026-11-27
 - The customer app iframe issue at `www.spectrumdesktop.com` was resolved by Sarah; customer sessions can open catalog apps.
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is available for encrypted email credentials and test sends; Resend credentials are not configured yet.
-- Production release marker `spectrum-20261127-12` is published; the active color is blue. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, daily guest quota, 15-second catalog polling, app-update notifications, the new tower emblem, login capability checks, and cross-workspace app persistence are deployed.
+- Production release marker `spectrum-20261127-13` is published; the active color is green. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, daily guest quota, 15-second catalog polling, app-update notifications, the new tower emblem, login capability checks, and cross-workspace app persistence are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - Playwright is 11 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: deploy the onboarding wizard, invitation links, 20px gap, and SEO/AEO assets; then sync the demo customer from Stripe and validate its billing flow.
+- Immediate next step: create a new production invitation and validate the billed invite signup, onboarding, and SEO preview; then sync the demo customer from Stripe and validate its billing flow.
 
 ## What was completed
 
@@ -273,6 +273,15 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Production release 13: onboarding, invitations, and SEO/AEO
+
+- Committed and pushed `9a40803` (`Add onboarding, invitations, and SEO/AEO`).
+- Deployed `spectrum-20261127-13`; green is active and blue is retained for rollback.
+- Migrations `0009_account_preferences` and `0010_account_invites` applied.
+- Existing accounts were backfilled as onboarding-complete; new and invited accounts get the wizard.
+- Verified the production title, Open Graph/Twitter metadata, JSON-LD, `og-image.png`, sitemap, robots, API health, and new database tables/columns.
+- Admin → Invites can now create seven-day billing-free links; each link is single-use and produces a complimentary account.
 
 ### 2026-11-27 - Onboarding, invitations, and SEO/AEO
 
