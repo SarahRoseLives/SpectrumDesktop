@@ -40,7 +40,7 @@ The boot splash extends the spectrum identity:
 - No operator prompt inside the boot logo.
 - `Spectrum` in white and `Desktop` in a cyan-to-green-to-amber gradient.
 - Cyan-to-green-to-amber progress bar with a glow.
-- Six terminal log lines with `[ OK ]` and a final pending `[ .. ]`.
+- Boot lines report the real deployment release, API/database health, cross-origin isolation, WebUSB availability, and shell startup. The release marker is fetched from `/api/v1/system/version`; failures show `[ -- ]` instead of a fake success.
 - Low-opacity antenna, spectrum bars, waterfall, and waveform motifs in the corners.
 - Subtle grain, scanlines, and a central cyan glow.
 - The whole sequence is skippable with a key or the `[ skip ]` control.
@@ -48,9 +48,10 @@ The boot splash extends the spectrum identity:
 Login:
 
 - Boot sequence presents a short, skippable terminal-style log:
-  - spectrum kernel/init messages
-  - device and SDR subsystem status
-  - workspace and session restore
+  - deployed release marker
+  - API and database health
+  - cross-origin isolation and WebUSB capability
+  - desktop shell startup
 - Login screen supports paid account and guest entry.
 - `sarah@spectrum:~` style prompt and account identity.
 - Guest mode shows a 15-minute countdown and upgrade path.

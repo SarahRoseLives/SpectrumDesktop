@@ -8,15 +8,18 @@
 
 	let { onComplete }: Props = $props();
 
-	const logs = [
-		{ text: 'Loading Spectrum Kernel v0.3.0', at: 6 },
-		{ text: 'Calibrating RF front-end...', at: 20 },
-		{ text: 'Connecting session store...', at: 38 },
-		{ text: 'Mounting account services...', at: 56 },
-		{ text: 'Starting UI compositor...', at: 72 },
-		{ text: 'Booting SpectrumDesktop...', at: 86 }
-	];
+	type BootLine = {
+		id: string;
+		text: string;
+		at: number;
+		ok?: boolean;
+		pending?: boolean;
+	};
 
+	let logs = $state<BootLine[]>([
+		{ id: 'probe', text: 'Reading release metadata...', at: 4, pending: true }
+	]);
+	let releaseVersion = $state('checking release');
 	let progress = $state(0);
 	let finished = $state(false);
 
@@ -26,7 +29,68 @@
 		onComplete();
 	}
 
+	function displayRelease(value: string) {
+		return value.replace(/^spectrum-/, '');
+	}
+
+	async function probeBoot() {
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), 2500);
+		try {
+			const [versionResponse, healthResponse] = await Promise.allSettled([
+				fetch('/api/v1/system/version', { credentials: 'include', signal: controller.signal }),
+				fetch('/api/v1/health', { credentials: 'include', signal: controller.signal })
+			]);
+			let version = 'unknown';
+			if (versionResponse.status === 'fulfilled' && versionResponse.value.ok) {
+				const body = (await versionResponse.value.json()) as { version?: string };
+				version = body.version || 'unknown';
+			}
+			releaseVersion = version;
+			const apiOnline = healthResponse.status === 'fulfilled' && healthResponse.value.ok;
+			const isolated = window.crossOriginIsolated;
+			const usb = Boolean((navigator as Navigator & { usb?: unknown }).usb);
+			const release = displayRelease(version);
+
+			logs = [
+				{
+					id: 'release',
+					text: version === 'unknown' ? 'Release metadata unavailable' : `Release ${release}`,
+					at: 4,
+					ok: version !== 'unknown'
+				},
+				{
+					id: 'api',
+					text: apiOnline ? 'API and database online' : 'API offline; login will retry',
+					at: 18,
+					ok: apiOnline
+				},
+				{
+					id: 'isolation',
+					text: isolated ? 'Cross-origin isolation ready' : 'Cross-origin isolation limited',
+					at: 36,
+					ok: isolated
+				},
+				{
+					id: 'usb',
+					text: usb ? 'WebUSB hardware bridge ready' : 'WebUSB unavailable in this browser',
+					at: 54,
+					ok: usb
+				},
+				{
+					id: 'shell',
+					text: `Starting SpectrumDesktop ${release}`,
+					at: 78,
+					ok: true
+				}
+			];
+		} finally {
+			clearTimeout(timeout);
+		}
+	}
+
 	onMount(() => {
+		void probeBoot();
 		const timer = setInterval(() => {
 			progress = Math.min(100, progress + 2);
 			if (progress >= 100) {
@@ -118,12 +182,16 @@
 		</div>
 
 		<div class="boot-log mono" aria-live="polite">
-			{#each logs as line, index (line.text)}
+			{#each logs as line, index (line.id)}
 				{#if progress >= line.at}
-					{@const done = index < logs.length - 1 || progress >= 100}
+					{@const pending = line.pending === true && progress < 100}
 					<div class="log-line" style={`--order:${index}`}>
-						<span class="tag" class:ok={done} class:pending={!done}>
-							{done ? '[ OK ]' : '[ .. ]'}
+						<span
+							class="tag"
+							class:ok={line.ok === true}
+							class:pending={pending || line.ok === false}
+						>
+							{pending ? '[ .. ]' : line.ok === false ? '[ -- ]' : '[ OK ]'}
 						</span>
 						<span>{line.text}</span>
 						{#if index === logs.length - 1 && progress < 100}
@@ -136,7 +204,7 @@
 	</section>
 
 	<div class="boot-meta mono">
-		<span>spectrum.bios / 0.1.0</span>
+		<span>release {displayRelease(releaseVersion)}</span>
 		<span>{String(progress).padStart(3, '0')}%</span>
 	</div>
 </main>

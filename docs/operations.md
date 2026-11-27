@@ -132,7 +132,7 @@ Deployed stack:
 pnpm app:publish examples/forge-notes --visibility admin --rollout 0
 ```
 
-This copies the bundle into the active API container, publishes it as admin-only, and leaves promotion to the Admin app. The Admin app can promote the release to all users, restrict it back to admin-only, disable a release, or kill the app. Dynamic apps appear in the launcher after the client catalog poll.
+This copies the bundle into the active API container and publishes it as an admin-only candidate by default. The current LIVE release remains public. In Admin → App Catalog, use `[ open candidate ]` to test the new version in the admin shell, then `[ publish live ]` to promote it. `[ withdraw ]` is the emergency path for removing a live release; it is not part of the normal update workflow. Dynamic apps appear in the launcher after the client catalog poll.
 
 App bundles are public at the app origin; do not put secrets in them. Visibility and rollout gate the catalog entry, not file secrecy.
 
@@ -185,7 +185,7 @@ This environment can build both Docker images but cannot launch bridge networks.
 - App origin: `https://www.spectrumdesktop.com` until a dedicated app hostname has DNS
 - Provider/VPS: `155.138.217.28`, Debian 13
 - Source: kept locally only; the server has deployment assets in `/srv/forge/deploy` and no application source checkout
-- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-21`
+- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-23`
 - TLS: Caddy automatic Let's Encrypt certificates, account email `sarahroselives@protonmail.com`
 - Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, 443/udp, and 8443/tcp
 - App data: `/srv/forge/apps`, owned by the API container UID `10001`

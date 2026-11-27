@@ -6,6 +6,7 @@
 		createSupportPasswordReset,
 		getAdminApps,
 		getAdminAudit,
+		getCatalog,
 		getAdminInvites,
 		getAdminOverview,
 		getAdminUsers,
@@ -29,13 +30,16 @@
 		type SystemVersion
 	} from '../api';
 	import Icon from '../components/Icon.svelte';
+	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import { APP_LIST } from '../desktop/apps';
 
 	interface Props {
 		session: Session;
+		store: DesktopStore;
+		onOpen: (appId: string) => void;
 	}
 
-	let { session }: Props = $props();
+	let { session, store, onOpen }: Props = $props();
 	let overview = $state<AdminOverview | null>(null);
 	let users = $state<AdminUser[]>([]);
 	let catalogApps = $state<AdminCatalogApp[]>([]);
@@ -199,6 +203,32 @@
 		}
 	}
 
+	function isLatestCandidate(app: AdminCatalogApp, version: string) {
+		const index = app.releases.findIndex((release) => release.version === version);
+		return index === 0;
+	}
+
+	function releaseLabel(app: AdminCatalogApp, release: AdminCatalogApp['releases'][number]) {
+		if (release.visibility === 'all') return `LIVE / ${release.rolloutPercent}%`;
+		return isLatestCandidate(app, release.version) ? 'CANDIDATE' : 'PREVIOUS';
+	}
+
+	async function testCandidate(app: AdminCatalogApp) {
+		busy = app.id;
+		error = '';
+		message = '';
+		try {
+			const apps = await getCatalog();
+			store.setCatalogApps(apps);
+			onOpen(app.id);
+			message = `testing the latest candidate for ${app.name}`;
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not open candidate release';
+		} finally {
+			busy = '';
+		}
+	}
+
 	function builtinRelease(appId: string) {
 		return catalogApps.find((app) => app.id === appId)?.releases[0] ?? null;
 	}
@@ -300,7 +330,7 @@
 				rolloutPercent: 0,
 				status: 'published'
 			});
-			message = `${app.id}@${version} is now a dev release`;
+			message = `${app.id}@${version} is withdrawn from users`;
 			window.dispatchEvent(new CustomEvent('forge:catalog-updated'));
 			await load();
 		} catch (err) {
@@ -610,6 +640,10 @@
 			<div class="panel-head mono">
 				<span>[ app catalog ]</span><span>{catalogApps.length}</span>
 			</div>
+			<div class="catalog-note mono">
+				New versions publish as admin-only candidates. The current LIVE release stays public while
+				you open and test the candidate, then publish it live.
+			</div>
 			<div class="app-list">
 				{#each catalogApps as app (app.id)}
 					<div class="app-row">
@@ -628,14 +662,23 @@
 										class:privileged={release.visibility === 'admin'}
 										class="mono visibility"
 										title={release.visibility === 'admin'
-											? 'Development release; visible to admins only'
+											? 'Admin-only candidate; live users stay on the current LIVE release'
 											: `Live for ${release.rolloutPercent}% of eligible users`}
 									>
-										{release.visibility === 'admin' ? 'DEV' : `LIVE / ${release.rolloutPercent}%`}
+										{releaseLabel(app, release)}
 									</span>
 									<span class="mono status {release.status}">{release.status}</span>
 									<div class="release-actions">
 										{#if release.visibility === 'admin'}
+											{#if isLatestCandidate(app, release.version) && release.status === 'published'}
+												<button
+													class="action mono"
+													disabled={busy === app.id}
+													onclick={() => testCandidate(app)}
+												>
+													[ open candidate ]
+												</button>
+											{/if}
 											<button
 												class="action mono"
 												disabled={busy === app.id}
@@ -649,7 +692,7 @@
 												disabled={busy === app.id}
 												onclick={() => restrictRelease(app, release.version)}
 											>
-												[ make dev ]
+												[ withdraw ]
 											</button>
 										{/if}
 										{#if release.status === 'published'}
@@ -1098,6 +1141,14 @@
 		display: flex;
 		gap: 4px;
 		justify-content: flex-end;
+	}
+
+	.catalog-note {
+		padding: 9px 14px;
+		border-bottom: 1px solid var(--forge-border-soft);
+		color: var(--forge-text-dim);
+		font-size: 9px;
+		line-height: 1.5;
 	}
 
 	.app-list {

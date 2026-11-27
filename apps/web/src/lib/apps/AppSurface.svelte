@@ -31,7 +31,7 @@
 		{onOpen}
 	/>
 {:else if appId === 'admin'}
-	<AdminApp {session} />
+	<AdminApp {session} {store} {onOpen} />
 {:else if appId === 'stripe'}
 	<StripeApp {session} />
 {:else if appId === 'email'}

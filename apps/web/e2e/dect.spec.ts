@@ -52,6 +52,45 @@ test('DeDECTive dynamic app decodes packets from a live HackRF channel', async (
 	await cdp.detach().catch(() => undefined);
 });
 
+test('DeDECTive requests device permission before capture starts', async ({ page }) => {
+	await enterAsGuest(page);
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'DeDECTive' }).click();
+	const dect = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'DeDECTive' }) });
+	const frame = dect.frameLocator('iframe');
+	await expect(frame.locator('#start')).toBeEnabled({ timeout: 15000 });
+	await frame.locator('#start').click();
+
+	await expect(page.locator('.device-prompt')).toBeVisible();
+	await page.locator('.device-prompt button', { hasText: /cancel/i }).click();
+	await expect(frame.locator('#error')).toContainText(/cancelled/i);
+});
+
+test('DeDECTive asks for HackRF permission when no device is granted', async ({
+	page,
+	context
+}) => {
+	test.skip(process.env.FORGE_DECT_HW !== '1', 'set FORGE_DECT_HW=1 with a HackRF attached');
+	await enterAsGuest(page);
+	await selectHackrf(page, context);
+
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'DeDECTive' }).click();
+	const dect = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'DeDECTive' }) });
+	const frame = dect.frameLocator('iframe');
+	await expect(frame.locator('#start')).toBeEnabled({ timeout: 15000 });
+	await frame.locator('#start').click();
+
+	await expect(page.locator('.device-prompt')).toBeVisible();
+	await page.locator('.device-prompt button', { hasText: /allow/i }).click();
+	await expect(frame.locator('#log')).toContainText('device stream started', { timeout: 15000 });
+	await frame.locator('#stop').click();
+});
+
 test('DeDECTive dynamic app loads from the catalog', async ({ page }) => {
 	await enterAsGuest(page);
 	await page.locator('.forge-button').click();
@@ -64,5 +103,7 @@ test('DeDECTive dynamic app loads from the catalog', async ({ page }) => {
 	});
 	await expect(dect.locator('#start')).toBeVisible();
 	await dect.locator('#start').click();
-	await expect(dect.locator('#error')).toContainText(/No HackRF|granted/i, { timeout: 8000 });
+	await expect(page.locator('.device-prompt')).toBeVisible();
+	await page.locator('.device-prompt button', { hasText: /cancel/i }).click();
+	await expect(dect.locator('#error')).toContainText(/cancelled/i);
 });

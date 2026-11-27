@@ -37,12 +37,40 @@
 	let lease: RtlLease | HackrfLease | null = null;
 	let streaming = false;
 	let deviceRequest = $state<SdrKind | null>(null);
+	let pendingStream: StreamOptions | null = null;
 	let resolvedBase = $state<string | null>(null);
 	let usingFallback = $state(false);
 	let readyDeadline: ReturnType<typeof setTimeout> | undefined;
 	let resolving = false;
 
 	let appOrigin = $derived(new URL(resolvedBase ?? app.assetBase).origin);
+	let lastAppBase: string | null = null;
+
+	$effect(() => {
+		const nextBase = app.assetBase;
+		if (lastAppBase === null) {
+			lastAppBase = nextBase;
+			return;
+		}
+		if (nextBase === lastAppBase) return;
+		lastAppBase = nextBase;
+		if (session.user.role !== 'admin') return;
+		void reloadForCandidate();
+	});
+
+	async function reloadForCandidate() {
+		if (readyDeadline) clearTimeout(readyDeadline);
+		await stopStream();
+		ready = false;
+		pendingStream = null;
+		deviceRequest = null;
+		appPort?.close();
+		appPort = null;
+		resolvedBase = null;
+		usingFallback = false;
+		resolving = false;
+		void resolveBase();
+	}
 
 	function fallbackBase() {
 		// URL is parsed once for an origin fallback, not reactive state.
@@ -184,11 +212,8 @@
 		}
 		const device = broker.list(kind)[0];
 		if (!device) {
-			sendError(
-				kind === 'rtl'
-					? 'No RTL-SDR is granted yet. Use Connect RTL-SDR to grant access.'
-					: 'No HackRF is granted yet. Use Connect device to grant access.'
-			);
+			pendingStream = options;
+			deviceRequest = kind;
 			return;
 		}
 		streaming = true;
@@ -268,6 +293,8 @@
 
 	async function stopStream() {
 		streaming = false;
+		pendingStream = null;
+		deviceRequest = null;
 		if (lease) await lease.driver.stopReceive().catch(() => undefined);
 		await closeLease();
 		appPort?.postMessage({ type: 'forge:sdr:stopped' });
@@ -276,14 +303,24 @@
 	async function grantDevice() {
 		if (!deviceRequest) return;
 		const kind = deviceRequest;
+		const retry = pendingStream;
 		try {
 			const info = await broker.requestDevice(kind);
 			deviceRequest = null;
+			pendingStream = null;
 			appPort?.postMessage({ type: 'forge:sdr:device-granted', kind, info });
+			if (retry) await startStream(retry);
 		} catch (error) {
 			deviceRequest = null;
+			pendingStream = null;
 			sendError(error instanceof Error ? error.message : String(error));
 		}
+	}
+
+	function cancelDevice() {
+		deviceRequest = null;
+		pendingStream = null;
+		sendError('device permission request was cancelled');
 	}
 
 	async function closeLease() {
@@ -339,7 +376,7 @@
 			</div>
 			<div class="device-actions">
 				<button onclick={grantDevice}>[ allow device ]</button>
-				<button onclick={() => (deviceRequest = null)}>[ cancel ]</button>
+				<button onclick={cancelDevice}>[ cancel ]</button>
 			</div>
 		</div>
 	{/if}

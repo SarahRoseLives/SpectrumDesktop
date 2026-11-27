@@ -40,7 +40,10 @@ async function signupAccount(page: Page): Promise<string> {
 test('boot splash reaches login and guest desktop', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.locator('main.boot')).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'SpectrumDesktop' })).toBeVisible();
+	await expect(page.locator('.wordmark')).toContainText(/SpectrumDesktop/i);
+	await expect(page.locator('.boot-log')).toContainText(/release dev/i);
+	await expect(page.locator('.boot-log')).toContainText(/api and database online/i);
+	await expect(page.locator('.boot-log')).not.toContainText(/spectrum kernel/i);
 	await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible();
 	await page.getByRole('button', { name: /continue as guest/i }).click();
 	await expect(page.locator('.topbar')).toBeVisible();

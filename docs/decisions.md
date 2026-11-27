@@ -70,6 +70,7 @@ Status values:
 | D-053 | Account recovery uses one-time hashed tokens with live session revocation | Email verification and password reset use `account_action_tokens` with SHA-256 token hashes, expiry, purpose separation, and single use. Password reset revokes all sessions; password change preserves the current session and revokes the rest. Session lookup reads the live `users.role`, and role changes revoke the target's sessions. |
 | D-054 | Rate limits are shared in Postgres | Login, signup, guest, and password-recovery limits use fixed windows in `rate_limits`, keyed by hashed client identifiers. Limits survive restarts and blue/green switches. In-memory limiters remain only for unit tests and legacy wiring. |
 | D-055 | Admin support controls are explicit, audited, and reversible | Admins can suspend/restore accounts, revoke sessions, grant/remove complimentary access, grant grace access, and create one-time password-reset links. Suspension blocks login and deletes sessions. Self-suspension and silent impersonation are not supported. |
+| D-056 | Published app updates use candidates and preserve the current LIVE release | Publishing a new version defaults to an admin-only CANDIDATE and does not change LIVE. Admins test the candidate from the Admin app; promotion atomically moves it to LIVE and retains the previous LIVE release as PREVIOUS. Emergency withdrawal is separate. |
 
 ## Open decisions
 

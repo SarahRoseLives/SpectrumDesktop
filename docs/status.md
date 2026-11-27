@@ -41,10 +41,10 @@ Last updated: 2026-11-27
 - App frames now use a revised asset path (`/app-assets/_v2/...`) to bypass browser-cached responses from the duplicate-CORP era, and app HTML is served with `Cache-Control: no-cache`. Customer sessions load DeDECTive and Spectrum SDR from both `www.spectrumdesktop.com` and the `:8443` fallback.
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials; verification and reset emails use it.
-- Production release marker `spectrum-20261127-21` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, daily guest quota, 15-second catalog polling, app-update notifications, cross-workspace app persistence, and the customer-facing Welcome app are deployed.
+- Production release marker `spectrum-20261127-23` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, daily guest quota, 15-second catalog polling, app-update notifications, cross-workspace app persistence, the customer-facing Welcome app, real boot diagnostics, and the app candidate workflow are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 19 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, security, billing, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Account recovery, admin support controls, legal pages, shared rate limits, and webhook dedupe are live in release 21.
+- Playwright is 20 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, and desktop-layout tests pass against Postgres.
+- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, boot diagnostics, and app candidates are live in release 23.
 
 ## What was completed
 
@@ -155,10 +155,10 @@ Last updated: 2026-11-27
 - Passkeys/MFA, a full plans/entitlements matrix, automatic dunning, and legal pages remain open. Email verification, password reset, and device management are deployed.
 - The blue/green Compose stack has not been run end-to-end in this environment because Docker bridge networking is unavailable. Images build, Compose config validates, the Caddyfile validates, and the scripts pass syntax checks; validate deploy and rollback on the VPS or a bridge-capable host.
 - Account-scoped files and general settings sync are still Phase 4 work. Desktop layout persistence is implemented.
-- DeviceBroker core is implemented for trusted shell apps, and the dynamic-app MessagePort IQ bridge is built. Dynamic DeDECTive hardware streaming still needs validation.
+- DeviceBroker core is implemented for trusted shell apps, and the dynamic-app MessagePort IQ bridge is built. DeDECTive HackRF permission prompting and IQ streaming are hardware-validated; live packet/voice decode still depends on the test signal.
 - RTL Test and HackRF Test are validated on one device each; the DeDECTive narrowband core was validated on one test setup. The dynamic bridge is not yet hardware-validated. More variants, disconnect handling, and long runs remain.
 - DeDECTive is a dynamic catalog app with a DEV/LIVE release flow. The current app is a narrowband probe; full ImGui/SDL2 UI parity remains pending.
-- DeviceBroker owns WebUSB for trusted built-in apps. Trusted dynamic apps request IQ through the MessagePort bridge; third-party/capability RPC grants remain pending.
+- DeviceBroker owns WebUSB for trusted built-in apps. Trusted dynamic apps request IQ through the MessagePort bridge; missing permission now opens the shell device prompt and retries the pending stream after approval. Third-party/capability RPC grants remain pending.
 - VFS and Files are not built; the fake Files app was removed.
 - Marketing product/blog/page content admin is not built. App catalog publishing is live.
 - Local disk layout, CI, staging, and an executed backup restore drill are still pending. Logical backup/restore scripts exist; blue/green deploy and rollback are validated on the VPS. Legal copy is live and should receive counsel review.
@@ -169,7 +169,7 @@ Last updated: 2026-11-27
 
 1. Validate DeDECTive live voice/audio with the two test phones.
 2. Port the existing DeDECTive ImGui/SDL2 UI to WASM.
-3. Validate the dynamic DeviceBroker IQ bridge with an attached SDR.
+3. Add the same automatic device-prompt flow to future dynamic SDR apps.
 4. Build the minimal VFS and Files app.
 5. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
 6. Validate a rollback and a second no-downtime release through the local `pnpm deploy` workflow.
@@ -197,7 +197,7 @@ Last updated: 2026-11-27
 | WebGPU                        | Risk          | Headless Chromium returned no adapter; confirm in a normal browser session.                                                                      |
 | Hardware coverage             | Risk          | First passes are one Blog V4 / R828D, one HackRF One, and one DECT test setup. More variants, disconnect handling, and long runs are unverified. |
 | DeDECTive rollout             | Risk          | The narrowband probe is live to all users; full UI and dynamic-bridge voice/audio validation remain.                                             |
-| DeviceBroker bridge           | Risk          | The dynamic MessagePort IQ bridge is built but has not been hardware-validated against DeDECTive.                                                |
+| DeviceBroker bridge           | Verified      | DeDECTive now requests HackRF permission through the shell and streams IQ after approval; live DECT voice still needs a call/test signal.          |
 | DeDECTive wideband            | Risk          | 18.432 MS/s is ~5× slower than real time in single-thread WASM; narrowband/hopping is the first target.                                          |
 | No domain yet                 | Constraint    | Local origins only; Caddy production TLS waits for the domain.                                                                                   |
 | Provider backups              | Risk          | Logical backup/restore scripts are implemented and a production dump exists; the restore drill has not been run.                                |
@@ -227,7 +227,7 @@ FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
-pnpm deploy spectrum-20261127-21
+pnpm deploy spectrum-20261127-23
 sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/backup.sh'
 curl -fsS https://spectrumdesktop.com/api/v1/health
 curl -fsS https://spectrumdesktop.com/
@@ -237,7 +237,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 19 headless tests plus four hardware-gated tests (RTL, HackRF, DeDECTive, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-21` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 20 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-23` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -273,6 +273,26 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Release 23: real boot diagnostics and app candidates
+
+- Boot logs now report the deployed release from `/api/v1/system/version`, live API/database health, cross-origin isolation, WebUSB availability, and shell startup. Fake kernel/front-end/compositor lines were removed.
+- The boot meta line shows the deployed release marker, and failures render `[ -- ]` rather than fake success.
+- Admin app catalog now labels the newest admin-only release as `CANDIDATE`; the current LIVE release remains public.
+- Added `[ open candidate ]`, which refreshes the admin catalog and opens/reloads the app to the candidate before `[ publish live ]`.
+- Dynamic app windows reload to a new candidate for admins while regular users remain on LIVE.
+- Replaced the normal `[ make dev ]` path with emergency `[ withdraw ]`.
+- Deployed `spectrum-20261127-23`; green is active and blue is retained for rollback.
+- Verified production boot shows release `20261127-23`, API/database, isolation, and WebUSB; Admin shows Spectrum Notes as CANDIDATE and open-candidate works.
+
+### 2026-11-27 - Release 22: DeDECTive device permission prompt
+
+- Fixed dynamic SDR apps starting without a granted device: the shell now opens the DeviceBroker permission prompt instead of returning an error.
+- The pending stream is retried automatically after the user selects the device. Cancelling returns a real error to the app.
+- DeDECTive now prompts for HackRF permission on first capture without requiring the HackRF Test app first.
+- Added headless coverage for the prompt/cancel path and a hardware-gated prompt/approve/stream test.
+- Deployed `spectrum-20261127-22`; blue is active and green is retained for rollback.
+- Validated against the attached HackRF One through the production shell: prompt shown, device selected, stream started, scanning continued.
 
 ### 2026-11-27 - Release 21: legal and policy pages
 

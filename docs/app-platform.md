@@ -15,7 +15,7 @@ The first real app-catalog slice is live:
 
 - `apps` and `app_releases` tables; release visibility is `admin` or `all`, with an optional rollout percentage and a `published`/`disabled` status.
 - A publisher CLI validates `forge.app.json`, hashes the bundle, writes immutable files under `FORGE_APPS_DIR/<id>/<version>/<sha256>/`, and publishes as `admin` by default.
-- The Admin app lists catalog apps and releases, promotes `admin` releases to `all/100%`, restricts them back to admin-only, disables/enables releases, and disables an entire app.
+- The Admin app lists catalog apps and releases. A newer admin-only release is a CANDIDATE while the current LIVE release stays public. Admins can open the candidate, test it, then publish it live; the previous LIVE release becomes PREVIOUS. Disable/enable and app kill switches remain available.
 - `/api/v1/catalog` returns the latest eligible release per app. Admins see admin-only releases; other sessions see only `all` releases that pass the rollout hash.
 - The shell polls the catalog every 15 seconds in the working tree, merges dynamic apps into the launcher, and opens them in a sandboxed cross-origin iframe. Version/visibility changes raise an app-update notification with a restart action; production release 09 still uses the previous 60-second poll.
 - The example `examples/forge-notes` app (display name `Spectrum Notes`) is published admin-only by default so Sarah can test it, then promote it to everyone from the Admin app.
@@ -104,11 +104,11 @@ Future controls:
 Current flow:
 
 1. Author creates a directory with `forge.app.json` and an entry file.
-2. Run `go run ./services/api/cmd/forge-app publish <dir> --visibility admin --rollout 0` locally.
-3. On a deployed stack, run `pnpm app:publish <dir> [--visibility admin|all] [--rollout N]`; the script copies the bundle into the active API container and runs `forge-app`.
+2. Run `go run ./services/api/cmd/forge-app publish <dir> --visibility admin --rollout 0` locally. On a deployed stack, run `pnpm app:publish <dir>`; admin is the default and publishes a candidate without touching LIVE.
+3. The script copies the bundle into the active API container and runs `forge-app`.
 4. The publisher validates the manifest, hashes the bundle, copies it to a temp path, and atomically renames it under `apps/<id>/<version>/<sha256>/`.
 5. A Postgres transaction upserts the app and release. New releases default to admin-only unless visibility is explicitly set.
-6. The Admin app can promote the release to all users, restrict it back to admin-only, disable it, or kill the app.
+6. In the Admin app, use `[ open candidate ]` to test the new version while LIVE remains unchanged. Use `[ publish live ]` only after testing; `[ withdraw ]` is the emergency rollback path.
 7. Running shells poll the catalog and add the app to the launcher without a reload.
 
 Failure handling:
@@ -155,6 +155,7 @@ Capability prompts are stored per user and app. Denying a capability must degrad
 - Device ownership survives window focus changes but not app close unless explicitly transferred.
 - Multi-tab ownership is resolved with Web Locks and a leader election.
 - The DeviceBroker exposes device metadata and health, not raw control transfers by default.
+- If an SDR app starts before a device is granted, the shell opens the device prompt and retries the pending stream after approval; cancellation returns an error to the app.
 
 ## Dynamic content publishing
 
@@ -225,8 +226,11 @@ Rendering:
 
 The catalog keeps immutable versioned bundles. Each app can have multiple releases:
 
-- `DEV` releases are admin-only and are what Sarah uses to develop and test updates.
+- `CANDIDATE` releases are admin-only and newest. Publishing an update never replaces the current LIVE release.
 - `LIVE` releases are visible to members/guests according to rollout.
-- The latest DEV release is shown to admins; the latest LIVE release is shown to everyone else.
-- Promoting a release to LIVE automatically retires the previous LIVE release back to DEV, so each app has one live version.
+- `PREVIOUS` releases are older admin-only releases retained for rollback.
+- Admins see the latest candidate in their shell; members and guests stay on LIVE until promotion.
+- `[ open candidate ]` refreshes the admin catalog and reloads the app window to the candidate.
+- Promoting a candidate to LIVE automatically retires the previous LIVE release to PREVIOUS, so each app has one live version.
+- Withdrawing a LIVE release is an emergency action, not part of the normal update workflow.
 - DeDECTive is a dynamic catalog app (`dedective`) with `sdr.hackrf`. It receives IQ from the shell DeviceBroker over a MessagePort; it does not access WebUSB directly.

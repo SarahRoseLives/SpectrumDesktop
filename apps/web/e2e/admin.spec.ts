@@ -66,8 +66,14 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 		await expect(admin.getByText('[ app catalog ]')).toBeVisible();
 		await expect(admin.getByText('Spectrum Notes')).toBeVisible();
 		const notesRow = admin.locator('.app-row').filter({ hasText: 'Spectrum Notes' });
+		await expect(notesRow).toContainText('CANDIDATE');
+		await notesRow.getByRole('button', { name: /open candidate/i }).click();
+		await expect(
+			page.locator('.window').filter({ has: page.locator('.title', { hasText: 'Spectrum Notes' }) })
+		).toBeVisible();
 		await notesRow.getByRole('button', { name: /publish live/i }).click();
 		await expect(admin.getByText(/is live for all users/)).toBeVisible();
+		await expect(notesRow).toContainText('LIVE / 100%');
 
 		await page.locator('.forge-button').click();
 		const notesTile = page.locator('.app-tile', { hasText: 'Spectrum Notes' });
