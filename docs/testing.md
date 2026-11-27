@@ -239,3 +239,8 @@ Planned:
 - Go tests cover callsign/grid normalization, activity throttle buckets, and exact-origin credentialed CORS preflight.
 - Playwright covers two-account group discovery, joining, live SSE chat, profile persistence, activity visibility, private-group non-discovery, and single-use invitation redemption.
 - Before promotion, load-test SSE connection/replay behavior and validate avatar media in backup/restore.
+
+## Public changelog
+
+- Go tests cover idempotent shell entries, hide/list behavior, and automatic new-app/app-update generation from catalog promotion.
+- Playwright verifies the top-bar changelog button, unread dot, public entry rendering, hidden-entry exclusion, and local seen-state persistence.

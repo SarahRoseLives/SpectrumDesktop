@@ -78,6 +78,15 @@ App origin:
 - Shared PostgreSQL rate limits cover group creation, joins, invitation redemption, messages, reports, invitations, activity, and avatars.
 - Blocks suppress blocked authors' messages and mentions. Admin report resolution, message removal, and group archive are audited.
 
+## Public changelog
+
+- The changelog API requires an account session; it is not exposed to signed-out users yet.
+- Entries are generated only from public shell releases and app releases that are live to all users at 100%.
+- Admin-only candidates, partial rollouts, disabled releases, and unpublished changes never create public entries.
+- Entry content is generated plain text and rendered with text nodes; no HTML or Markdown is accepted.
+- Admin hide/delete corrections are authorized to admins and audited.
+- Unread state is browser-local and contains no account or personal data.
+
 ## Free-account and premium-trial abuse controls
 
 - Guest creation is removed; every user must create an account.

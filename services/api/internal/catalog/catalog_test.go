@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"forgedesktop/api/internal/auth"
+	"forgedesktop/api/internal/changelog"
 	"forgedesktop/api/internal/store"
 )
 
@@ -31,12 +32,14 @@ func TestCatalogVisibility(t *testing.T) {
 	appID := fmt.Sprintf("test.catalog.%d", time.Now().UnixNano())
 	version := "0.0.1"
 	defer func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM changelog_entries WHERE app_id = $1`, appID)
 		_, _ = pool.Exec(context.Background(), `DELETE FROM apps WHERE id = $1`, appID)
 	}()
 
 	source := writeCatalogApp(t, appID, version, "decode")
 
 	service := New(pool, t.TempDir(), "http://127.0.0.1:8080")
+	service.SetChangelog(changelog.New(pool))
 	if _, err := service.Publish(ctx, source, "admin", 0); err != nil {
 		t.Fatalf("publish: %v", err)
 	}
@@ -86,6 +89,15 @@ func TestCatalogVisibility(t *testing.T) {
 	if !containsApp(memberApps, appID) {
 		t.Fatalf("expected member to see promoted app, got %+v", memberApps)
 	}
+	var changelogKind string
+	if err := pool.QueryRow(ctx, `
+		SELECT kind FROM changelog_entries WHERE source_key = $1
+	`, "app:"+appID+":"+version).Scan(&changelogKind); err != nil {
+		t.Fatalf("expected new app changelog entry: %v", err)
+	}
+	if changelogKind != "new_app" {
+		t.Fatalf("expected new_app changelog kind, got %q", changelogKind)
+	}
 
 	nextSource := writeCatalogApp(t, appID, "0.0.2", "decode")
 	if _, err := service.Publish(ctx, nextSource, "admin", 0); err != nil {
@@ -118,6 +130,14 @@ func TestCatalogVisibility(t *testing.T) {
 	}
 	if got := appVersion(memberApps, appID); got != "0.0.2" {
 		t.Fatalf("member should see promoted LIVE 0.0.2, got %q", got)
+	}
+	if err := pool.QueryRow(ctx, `
+		SELECT kind FROM changelog_entries WHERE source_key = $1
+	`, "app:"+appID+":0.0.2").Scan(&changelogKind); err != nil {
+		t.Fatalf("expected app update changelog entry: %v", err)
+	}
+	if changelogKind != "app_update" {
+		t.Fatalf("expected app_update changelog kind, got %q", changelogKind)
 	}
 	var retiredVisibility string
 	if err := pool.QueryRow(ctx, `SELECT visibility FROM app_releases WHERE app_id = $1 AND version = $2`, appID, version).Scan(&retiredVisibility); err != nil {

@@ -22,6 +22,7 @@ import (
 	"forgedesktop/api/internal/auth"
 	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
+	"forgedesktop/api/internal/changelog"
 	"forgedesktop/api/internal/config"
 	"forgedesktop/api/internal/connect"
 	"forgedesktop/api/internal/desktop"
@@ -119,6 +120,7 @@ type Server struct {
 	billing     BillingService
 	email       EmailService
 	connect     *connect.Service
+	changelog   *changelog.Service
 	trials      *trials.Service
 	started     time.Time
 	now         func() time.Time
@@ -187,6 +189,10 @@ func (s *Server) SetTrialService(service *trials.Service) {
 
 func (s *Server) SetConnectService(service *connect.Service) {
 	s.connect = service
+}
+
+func (s *Server) SetChangelogService(service *changelog.Service) {
+	s.changelog = service
 }
 
 func (s *Server) SetRateLimiters(login, signup, reset Limiter) {
@@ -262,6 +268,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/releases/{version}", s.handleAdminAppRelease)
 	mux.HandleFunc("GET /api/v1/catalog", s.handleCatalog)
 	mux.HandleFunc("GET /api/v1/system/version", s.handleSystemVersion)
+	mux.HandleFunc("GET /api/v1/changelog", s.handleChangelog)
+	mux.HandleFunc("GET /api/v1/admin/changelog", s.handleAdminChangelog)
+	mux.HandleFunc("PATCH /api/v1/admin/changelog/{id}", s.handleAdminChangelogVisibility)
+	mux.HandleFunc("DELETE /api/v1/admin/changelog/{id}", s.handleAdminChangelogDelete)
 	mux.HandleFunc("POST /api/v1/admin/release", s.handleAdminRelease)
 	mux.HandleFunc("GET /app-assets/", s.handleAppAsset)
 
@@ -517,6 +527,11 @@ func (s *Server) handleAdminRelease(w http.ResponseWriter, r *http.Request) {
 		slog.Error("admin release failed", "error", err)
 		writeError(w, http.StatusInternalServerError, "could not publish release notice")
 		return
+	}
+	if s.changelog != nil {
+		if err := s.changelog.RecordShellRelease(r.Context(), version); err != nil {
+			slog.Warn("record shell changelog failed", "version", version, "error", err)
+		}
 	}
 	writeJSON(w, http.StatusOK, SystemVersionResponse{
 		Version:   version,

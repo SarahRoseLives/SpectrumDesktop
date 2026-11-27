@@ -85,6 +85,10 @@ Contents, left to right:
 
 The top bar is the primary mouse control surface for workspaces and the tiling/floating mode.
 
+### Public changelog
+
+A history icon sits next to the notification bell. It opens a floating, scrollable changelog panel with public shell releases, new apps, and app updates. Entries show date, type, title, version, and bullet highlights. A cyan dot appears when the newest entry has not been seen in this browser; opening the panel marks the latest entry seen in localStorage. The panel is account-only and never exposes admin-only candidates, partial rollouts, or unpublished changes.
+
 ## Window model
 
 Each window has:
@@ -167,7 +171,7 @@ The right rail shows the active workspace, layout, and whether the layout is sav
 
 ## Admin app
 
-The Admin app is an operator console with four sections: overview, customers, apps, and operations. Overview shows compact account/access/session/app metrics plus recent audit activity and system state. Customers use two-line rows with plan badges and a details panel for billing and account actions. Apps use aligned release tables with candidate/LIVE/PREVIOUS channels and collapsed previous releases. Operations holds release notices, invitations, and the audit log. The layout increases body/button text, preserves visible focus and keyboard form behavior, and collapses to stacked rows on narrow windows.
+The Admin app is an operator console with sections for overview, customers, apps, connect, changelog, and operations. Overview shows compact account/access/session/app metrics plus recent audit activity and system state. Customers use two-line rows with plan badges and a details panel for billing and account actions. Apps use aligned release tables with candidate/LIVE/PREVIOUS channels and collapsed previous releases. Changelog lists automatically generated public entries and allows hide/delete corrections. Operations holds release notices, invitations, and the audit log. The layout increases body/button text, preserves visible focus and keyboard form behavior, and collapses to stacked rows on narrow windows.
 
 ## First-login onboarding
 

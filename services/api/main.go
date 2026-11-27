@@ -13,6 +13,7 @@ import (
 	"forgedesktop/api/internal/auth"
 	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
+	"forgedesktop/api/internal/changelog"
 	"forgedesktop/api/internal/config"
 	"forgedesktop/api/internal/connect"
 	"forgedesktop/api/internal/desktop"
@@ -51,7 +52,9 @@ func main() {
 	}
 
 	authService := auth.New(pool, cfg.SessionSecret)
+	changelogService := changelog.New(pool)
 	catalogService := catalog.New(pool, cfg.AppsDir, cfg.AppOrigin)
+	catalogService.SetChangelog(changelogService)
 	desktopService := desktop.New(pool)
 	billingService := billing.New(pool, cfg.SessionSecret, cfg.PublicOrigin)
 	mailerService := mailer.New(pool, cfg.SessionSecret)
@@ -70,6 +73,7 @@ func main() {
 	apiServer := httpapi.New(cfg, authService, catalogService, desktopService, billingService, mailerService)
 	apiServer.SetTrialService(trials.New(pool))
 	apiServer.SetConnectService(connectService)
+	apiServer.SetChangelogService(changelogService)
 	apiServer.SetRateLimiters(
 		ratelimit.NewDatabase(pool, "login", 30, time.Minute),
 		ratelimit.NewDatabase(pool, "signup", 20, time.Hour),

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"forgedesktop/api/internal/catalog"
+	"forgedesktop/api/internal/changelog"
 )
 
 func main() {
@@ -43,6 +44,7 @@ func main() {
 	}
 
 	service := catalog.New(pool, appsDir, "")
+	service.SetChangelog(changelog.New(pool))
 	manifest, err := service.Publish(ctx, dir, *visibility, *rollout)
 	if err != nil {
 		fail("publish: %v", err)

@@ -116,7 +116,7 @@ Release workflow:
 5. Customer plans are visible in Settings. Free accounts show a premium upgrade action. Stripe Billing Portal handles payment methods/invoices; in-app cancel/resume calls the Stripe subscription API. Lapsed paid accounts fall back to free access.
 6. Admins can search customers by name/email, inspect free/premium plan state and renewal date, mark apps premium, sync from Stripe, cancel/resume at period end, and revoke sessions from the Admin app.
 
-Do not publish a release notice before the new assets are live. The version is stored in `system_settings` and starts at `dev`.
+Do not publish a release notice before the new assets are live. The version is stored in `system_settings` and starts at `dev`. Publishing the release notice automatically adds a public shell entry to the changelog. Promoting an app to `all` at 100% automatically adds a new-app or app-update entry. Admin-only candidates and partial rollouts never appear. Admin → Changelog can hide/delete generated entries for corrections; there is no manual authoring and no historical backfill.
 
 ### App publishing
 

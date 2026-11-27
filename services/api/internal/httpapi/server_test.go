@@ -266,6 +266,15 @@ func testLayout(active int) string {
 	return fmt.Sprintf(`{"version":1,"activeWorkspace":%d,"workspaces":[%s]}`, active, strings.Join(workspaces, ","))
 }
 
+func TestChangelogRequiresAccount(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/changelog", nil)
+	rec := httptest.NewRecorder()
+	testServer(newFakeAuth()).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", rec.Code)
+	}
+}
+
 func TestConnectCORSPreflightAllowsConfiguredOrigin(t *testing.T) {
 	req := httptest.NewRequest(http.MethodOptions, "/api/v1/connect/stream", nil)
 	req.Header.Set("Origin", "http://127.0.0.1:5173")

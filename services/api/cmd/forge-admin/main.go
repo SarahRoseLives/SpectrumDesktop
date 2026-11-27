@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"forgedesktop/api/internal/auth"
+	"forgedesktop/api/internal/changelog"
 )
 
 func main() {
@@ -143,6 +144,9 @@ func publishRelease(ctx context.Context, pool *pgxpool.Pool, version string) {
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO audit_log (action, subject) VALUES ('admin.release', $1)`, version); err != nil {
 		fail("record release audit: %v", err)
+	}
+	if err := changelog.New(pool).RecordShellRelease(ctx, version); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: record changelog: %v\n", err)
 	}
 	fmt.Printf("release notice set to %s at %s\n", version, updated.UTC().Format(time.RFC3339))
 }

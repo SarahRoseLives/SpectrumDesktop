@@ -10,6 +10,7 @@ import (
 	"hash/fnv"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"forgedesktop/api/internal/auth"
+	"forgedesktop/api/internal/changelog"
 )
 
 var (
@@ -132,6 +134,11 @@ type Service struct {
 	pool      *pgxpool.Pool
 	appsDir   string
 	appOrigin string
+	changelog *changelog.Service
+}
+
+func (s *Service) SetChangelog(service *changelog.Service) {
+	s.changelog = service
 }
 
 func New(pool *pgxpool.Pool, appsDir, appOrigin string) *Service {
@@ -217,6 +224,17 @@ func (s *Service) Publish(ctx context.Context, sourceDir, visibility string, rol
 	if err != nil {
 		return Manifest{}, fmt.Errorf("encode manifest: %w", err)
 	}
+	newPublicApp := false
+	if visibility == "all" && rollout == 100 {
+		if err := s.pool.QueryRow(ctx, `
+			SELECT NOT EXISTS (
+				SELECT 1 FROM app_releases
+				WHERE app_id = $1 AND visibility = 'all' AND status = 'published'
+			)
+		`, manifest.ID).Scan(&newPublicApp); err != nil {
+			return Manifest{}, fmt.Errorf("check public app history: %w", err)
+		}
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return Manifest{}, fmt.Errorf("begin publish: %w", err)
@@ -264,6 +282,11 @@ func (s *Service) Publish(ctx context.Context, sourceDir, visibility string, rol
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return Manifest{}, fmt.Errorf("commit publish: %w", err)
+	}
+	if visibility == "all" && rollout == 100 && s.changelog != nil {
+		if err := s.changelog.RecordPublicAppRelease(ctx, manifest.ID, manifest.Version, newPublicApp); err != nil {
+			slog.Warn("record public app changelog failed", "app_id", manifest.ID, "version", manifest.Version, "error", err)
+		}
 	}
 	return manifest, nil
 }
@@ -394,6 +417,17 @@ func (s *Service) UpdateRelease(ctx context.Context, actorID, appID, version, vi
 	if status != "published" && status != "disabled" {
 		return ErrInvalidApp
 	}
+	newPublicApp := false
+	if visibility == "all" && rollout == 100 && status == "published" {
+		if err := s.pool.QueryRow(ctx, `
+			SELECT NOT EXISTS (
+				SELECT 1 FROM app_releases
+				WHERE app_id = $1 AND version <> $2 AND visibility = 'all' AND status = 'published'
+			)
+		`, appID, version).Scan(&newPublicApp); err != nil {
+			return fmt.Errorf("check public app history: %w", err)
+		}
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin release update: %w", err)
@@ -424,6 +458,11 @@ func (s *Service) UpdateRelease(ctx context.Context, actorID, appID, version, vi
 		return fmt.Errorf("commit release update: %w", err)
 	}
 	_, _ = s.pool.Exec(ctx, `INSERT INTO audit_log (actor_user_id, action, subject) VALUES (NULLIF($1, '')::uuid, 'admin.app.release', $2)`, actorID, appID+"@"+version)
+	if visibility == "all" && rollout == 100 && status == "published" && s.changelog != nil {
+		if err := s.changelog.RecordPublicAppRelease(ctx, appID, version, newPublicApp); err != nil {
+			slog.Warn("record public app changelog failed", "app_id", appID, "version", version, "error", err)
+		}
+	}
 	return nil
 }
 

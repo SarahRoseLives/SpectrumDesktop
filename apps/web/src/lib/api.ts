@@ -783,3 +783,50 @@ export async function archiveAdminConnectGroup(id: string): Promise<void> {
 	});
 	await readJSON<{ ok: boolean }>(response);
 }
+
+export type ChangelogKind = 'shell_release' | 'new_app' | 'app_update';
+
+export interface ChangelogEntry {
+	id: string;
+	kind: ChangelogKind;
+	appId?: string;
+	version: string;
+	title: string;
+	bullets: string[];
+	publishedAt: string;
+	hidden?: boolean;
+}
+
+export async function getChangelog(before?: string): Promise<{
+	entries: ChangelogEntry[];
+	nextCursor: string;
+}> {
+	const params = new URLSearchParams({ limit: '20' });
+	if (before) params.set('before', before);
+	const response = await fetch(`/api/v1/changelog?${params}`, { credentials: 'include' });
+	return readJSON<{ entries: ChangelogEntry[]; nextCursor: string }>(response);
+}
+
+export async function getAdminChangelog(): Promise<ChangelogEntry[]> {
+	const response = await fetch('/api/v1/admin/changelog', { credentials: 'include' });
+	const body = await readJSON<{ entries: ChangelogEntry[] }>(response);
+	return body.entries;
+}
+
+export async function setAdminChangelogHidden(id: string, hidden: boolean): Promise<void> {
+	const response = await fetch(`/api/v1/admin/changelog/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ hidden })
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function deleteAdminChangelog(id: string): Promise<void> {
+	const response = await fetch(`/api/v1/admin/changelog/${encodeURIComponent(id)}`, {
+		method: 'DELETE',
+		credentials: 'include'
+	});
+	await readJSON<{ ok: boolean }>(response);
+}

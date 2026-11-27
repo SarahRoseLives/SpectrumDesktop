@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import type { Session } from '../api';
+	import { getChangelog, type ChangelogEntry, type Session } from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import Icon from './Icon.svelte';
 	import {
@@ -47,16 +47,53 @@
 	let launcherOpen = $state(false);
 	let userOpen = $state(false);
 	let notificationsOpen = $state(false);
+	let changelogOpen = $state(false);
+	let changelogEntries = $state<ChangelogEntry[]>([]);
+	let changelogLoading = $state(false);
+	let changelogError = $state('');
+	let lastSeenChangelogId = $state('');
 	let catalogQuery = $state('');
 	let hardwareFilter = $state<HardwareFilter>('all');
 	let searchInput = $state<HTMLInputElement | null>(null);
 
 	onMount(() => {
+		lastSeenChangelogId = localStorage.getItem('forge.changelog.seen.v1') ?? '';
+		void loadChangelog();
 		const timer = setInterval(() => {
 			now = Date.now();
 		}, 1000);
-		return () => clearInterval(timer);
+		const changelogTimer = setInterval(() => void loadChangelog(), 60_000);
+		return () => {
+			clearInterval(timer);
+			clearInterval(changelogTimer);
+		};
 	});
+
+	let changelogUnread = $derived(
+		changelogEntries.length > 0 && changelogEntries[0].id !== lastSeenChangelogId
+	);
+
+	async function loadChangelog(markSeen = false) {
+		if (changelogLoading) return;
+		changelogLoading = true;
+		changelogError = '';
+		try {
+			const result = await getChangelog();
+			changelogEntries = result.entries;
+			const latest = changelogEntries[0]?.id ?? '';
+			if (!lastSeenChangelogId && latest) {
+				lastSeenChangelogId = latest;
+				localStorage.setItem('forge.changelog.seen.v1', latest);
+			} else if (latest && (markSeen || changelogOpen)) {
+				lastSeenChangelogId = latest;
+				localStorage.setItem('forge.changelog.seen.v1', latest);
+			}
+		} catch (error) {
+			changelogError = error instanceof Error ? error.message : 'could not load changelog';
+		} finally {
+			changelogLoading = false;
+		}
+	}
 
 	let visibleApps = $derived(
 		store.allApps.filter(
@@ -123,6 +160,7 @@
 		launcherOpen = true;
 		userOpen = false;
 		notificationsOpen = false;
+		changelogOpen = false;
 		await tick();
 		searchInput?.focus();
 	}
@@ -137,6 +175,7 @@
 		userOpen = !userOpen;
 		launcherOpen = false;
 		notificationsOpen = false;
+		changelogOpen = false;
 		resetCatalog();
 	}
 
@@ -144,14 +183,35 @@
 		notificationsOpen = !notificationsOpen;
 		launcherOpen = false;
 		userOpen = false;
+		changelogOpen = false;
 		resetCatalog();
+	}
+
+	async function toggleChangelog() {
+		if (changelogOpen) {
+			changelogOpen = false;
+			return;
+		}
+		changelogOpen = true;
+		launcherOpen = false;
+		userOpen = false;
+		notificationsOpen = false;
+		resetCatalog();
+		await loadChangelog(true);
 	}
 
 	function closeMenus() {
 		launcherOpen = false;
 		userOpen = false;
 		notificationsOpen = false;
+		changelogOpen = false;
 		resetCatalog();
+	}
+
+	function changelogKindLabel(kind: ChangelogEntry['kind']) {
+		if (kind === 'new_app') return 'new app';
+		if (kind === 'app_update') return 'app update';
+		return 'shell';
 	}
 
 	function onSearchKeydown(event: KeyboardEvent) {
@@ -220,6 +280,17 @@
 			<span class="bracket">[</span>
 			{store.mode === 'tiling' ? 'TILING' : 'WINDOWED'}
 			<span class="bracket">]</span>
+		</button>
+
+		<button
+			class="icon-button"
+			onclick={() => void toggleChangelog()}
+			title="Changelog"
+			aria-label="Changelog"
+			aria-expanded={changelogOpen}
+		>
+			<Icon name="history" size={14} />
+			{#if changelogUnread}<span class="notify-dot changelog-dot"></span>{/if}
 		</button>
 
 		<button
@@ -415,6 +486,49 @@
 		{/if}
 		<div class="panel-foot mono">
 			<span>release {releaseVersion}</span><span>{apiOnline ? 'api online' : 'api offline'}</span>
+		</div>
+	</section>
+{/if}
+
+{#if changelogOpen}
+	<button class="menu-backdrop" onclick={closeMenus} aria-label="Close changelog"></button>
+	<section class="changelog-panel" aria-label="Public changelog">
+		<div class="panel-head mono">
+			<span>[ changelog ]</span><span>{changelogEntries.length}</span>
+		</div>
+		<div class="changelog-list">
+			{#if changelogLoading && !changelogEntries.length}
+				<p class="changelog-empty mono">[ loading ]</p>
+			{:else if changelogError && !changelogEntries.length}
+				<p class="changelog-empty mono">[ changelog unavailable ]</p>
+			{:else if changelogEntries.length}
+				{#each changelogEntries as entry (entry.id)}
+					<article class="changelog-entry">
+						<div class="changelog-meta mono">
+							<span>
+								{new Date(entry.publishedAt).toLocaleDateString(undefined, {
+									month: 'short',
+									day: '2-digit',
+									year: 'numeric'
+								})}
+							</span>
+							<span class="changelog-kind">{changelogKindLabel(entry.kind)}</span>
+							<span>{entry.version}</span>
+						</div>
+						<strong>{entry.title}</strong>
+						<ul>
+							{#each entry.bullets as bullet, index (index)}
+								<li>{bullet}</li>
+							{/each}
+						</ul>
+					</article>
+				{/each}
+			{:else}
+				<p class="changelog-empty mono">[ no public updates yet ]</p>
+			{/if}
+		</div>
+		<div class="panel-foot mono">
+			<span>public updates only</span><span>release {releaseVersion}</span>
 		</div>
 	</section>
 {/if}
@@ -655,7 +769,8 @@
 
 	.launcher-panel,
 	.user-panel,
-	.notify-panel {
+	.notify-panel,
+	.changelog-panel {
 		position: fixed;
 		top: calc(var(--forge-topbar) + 6px);
 		z-index: 40;
@@ -680,6 +795,67 @@
 	.notify-panel {
 		right: 132px;
 		width: min(340px, calc(100vw - 16px));
+	}
+
+	.changelog-panel {
+		right: 164px;
+		display: flex;
+		flex-direction: column;
+		width: min(390px, calc(100vw - 16px));
+		max-height: min(560px, calc(100vh - var(--forge-topbar) - 20px));
+	}
+
+	.changelog-dot {
+		background: var(--forge-cyan);
+	}
+
+	.changelog-list {
+		overflow: auto;
+	}
+
+	.changelog-entry {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 11px 12px;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.changelog-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 7px;
+		color: var(--forge-text-dim);
+		font-size: 8px;
+	}
+
+	.changelog-kind {
+		padding: 1px 4px;
+		border: 1px solid rgba(34, 211, 238, 0.35);
+		color: var(--forge-cyan);
+		text-transform: uppercase;
+	}
+
+	.changelog-entry strong {
+		color: var(--forge-white);
+		font-size: 11px;
+		font-weight: 500;
+	}
+
+	.changelog-entry ul {
+		margin: 0;
+		padding-left: 15px;
+		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		line-height: 1.55;
+	}
+
+	.changelog-empty {
+		padding: 18px 12px;
+		color: var(--forge-text-dim);
+		font-size: 9px;
 	}
 
 	.panel-head {
@@ -1083,7 +1259,8 @@
 			display: none;
 		}
 
-		.notify-panel {
+		.notify-panel,
+		.changelog-panel {
 			right: 8px;
 		}
 	}

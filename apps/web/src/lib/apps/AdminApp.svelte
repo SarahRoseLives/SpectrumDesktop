@@ -5,6 +5,7 @@
 		createAdminInvite,
 		createSupportPasswordReset,
 		getAdminApps,
+		getAdminChangelog,
 		getAdminConnectReports,
 		getAdminAudit,
 		getCatalog,
@@ -27,8 +28,11 @@
 		updateUserRole,
 		archiveAdminConnectGroup,
 		deleteAdminConnectMessage,
+		deleteAdminChangelog,
+		setAdminChangelogHidden,
 		type AdminCatalogApp,
 		type AdminConnectReport,
+		type ChangelogEntry,
 		type AdminInvite,
 		type AdminOverview,
 		type AdminUser,
@@ -57,6 +61,7 @@
 	let users = $state<AdminUser[]>([]);
 	let catalogApps = $state<AdminCatalogApp[]>([]);
 	let connectReports = $state<AdminConnectReport[]>([]);
+	let changelogEntries = $state<ChangelogEntry[]>([]);
 	let events = $state<AuditEvent[]>([]);
 	let invites = $state<AdminInvite[]>([]);
 	let inviteUrl = $state('');
@@ -73,13 +78,16 @@
 	let supportLink = $state('');
 	let supportEmail = $state('');
 	let supportCopied = $state(false);
-	let section = $state<'overview' | 'customers' | 'apps' | 'connect' | 'operations'>('overview');
+	let section = $state<'overview' | 'customers' | 'apps' | 'connect' | 'changelog' | 'operations'>(
+		'overview'
+	);
 	let expandedAppReleases = $state<string | null>(null);
 	const adminSections = [
 		{ id: 'overview' as const, label: 'overview' },
 		{ id: 'customers' as const, label: 'customers' },
 		{ id: 'apps' as const, label: 'apps' },
 		{ id: 'connect' as const, label: 'connect' },
+		{ id: 'changelog' as const, label: 'changelog' },
 		{ id: 'operations' as const, label: 'operations' }
 	];
 
@@ -338,20 +346,53 @@
 		}
 	}
 
+	async function toggleChangelogEntry(entry: ChangelogEntry) {
+		busy = entry.id;
+		error = '';
+		message = '';
+		try {
+			await setAdminChangelogHidden(entry.id, !entry.hidden);
+			message = entry.hidden ? 'changelog entry restored' : 'changelog entry hidden';
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not update changelog entry';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function deleteChangelogEntry(entry: ChangelogEntry) {
+		if (!window.confirm('Delete this changelog entry permanently?')) return;
+		busy = entry.id;
+		error = '';
+		message = '';
+		try {
+			await deleteAdminChangelog(entry.id);
+			message = 'changelog entry deleted';
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not delete changelog entry';
+		} finally {
+			busy = '';
+		}
+	}
+
 	async function load() {
 		if (session.user.role !== 'admin') return;
 		loading = true;
 		error = '';
 		try {
-			[overview, users, invites, catalogApps, events, release, connectReports] = await Promise.all([
-				getAdminOverview(),
-				getAdminUsers(),
-				getAdminInvites(),
-				getAdminApps(),
-				getAdminAudit(50),
-				getSystemVersion(),
-				getAdminConnectReports()
-			]);
+			[overview, users, invites, catalogApps, events, release, connectReports, changelogEntries] =
+				await Promise.all([
+					getAdminOverview(),
+					getAdminUsers(),
+					getAdminInvites(),
+					getAdminApps(),
+					getAdminAudit(50),
+					getSystemVersion(),
+					getAdminConnectReports(),
+					getAdminChangelog()
+				]);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'could not load admin data';
 		} finally {
@@ -550,6 +591,7 @@
 					{#if item.id === 'customers'}<span>{customers.length}</span>{/if}
 					{#if item.id === 'apps'}<span>{catalogApps.length}</span>{/if}
 					{#if item.id === 'connect'}<span>{connectReports.length}</span>{/if}
+					{#if item.id === 'changelog'}<span>{changelogEntries.length}</span>{/if}
 					{#if item.id === 'operations'}<span>{invites.length}</span>{/if}
 				</button>
 			{/each}
@@ -1055,6 +1097,58 @@
 						</article>
 					{:else}
 						<p class="empty">No open Connect reports.</p>
+					{/each}
+				</div>
+			</section>
+		{:else if section === 'changelog'}
+			<section class="panel">
+				<div class="panel-head mono">
+					<span>public changelog</span><span>{changelogEntries.length}</span>
+				</div>
+				<p class="catalog-note">
+					Entries are generated automatically from public shell releases and app promotions to all
+					users. Hide or delete an entry only to correct a bad public event.
+				</p>
+				<div class="app-list">
+					{#each changelogEntries as entry (entry.id)}
+						<article class="app-row changelog-row" class:hidden-entry={entry.hidden}>
+							<div class="app-header">
+								<div class="app-info">
+									<div class="app-title">
+										<strong>{entry.title}</strong>
+										<span class="status-pill">{entry.kind}</span>
+										<span class="status-pill">{entry.version}</span>
+										{#if entry.hidden}<span class="status-pill off">hidden</span>{/if}
+									</div>
+									<span class="app-id mono">
+										{new Date(entry.publishedAt).toLocaleString()}
+										{#if entry.appId}
+											· {entry.appId}{/if}
+									</span>
+									<ul class="changelog-bullets">
+										{#each entry.bullets as bullet, index (index)}<li>{bullet}</li>{/each}
+									</ul>
+								</div>
+								<div class="app-actions">
+									<button
+										class="action"
+										disabled={busy === entry.id}
+										onclick={() => toggleChangelogEntry(entry)}
+									>
+										{entry.hidden ? '[ restore ]' : '[ hide ]'}
+									</button>
+									<button
+										class="action danger"
+										disabled={busy === entry.id}
+										onclick={() => deleteChangelogEntry(entry)}
+									>
+										[ delete ]
+									</button>
+								</div>
+							</div>
+						</article>
+					{:else}
+						<p class="empty">No changelog entries generated yet.</p>
 					{/each}
 				</div>
 			</section>
@@ -1634,6 +1728,18 @@
 		font-family: var(--forge-font-sans);
 		font-size: 14px;
 		font-weight: 600;
+	}
+
+	.changelog-bullets {
+		margin: 5px 0 0;
+		padding-left: 16px;
+		color: var(--forge-text-dim);
+		font-size: 11px;
+		line-height: 1.5;
+	}
+
+	.changelog-row.hidden-entry {
+		opacity: 0.6;
 	}
 
 	.app-summary {

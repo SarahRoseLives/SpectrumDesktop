@@ -43,6 +43,7 @@ Single modular monolith with internal packages:
 - `files`, `settings`, `admin`, `audit`
 - `sdr` browser drivers and DeviceBroker in the trusted shell; cross-origin capability bridge is pending
 - `connect` for groups, profiles, activity, moderation, durable event replay, and SSE
+- `changelog` for automatic public release/app entries
 - `realtime` for catalog/content SSE
 - `jobs` for cleanup, webhooks, and usage rollups
 - `store` for Postgres; `objectstore` abstraction only if a later decision adds object storage
@@ -187,6 +188,7 @@ Core tables:
 - `account_preferences` for onboarding layout, gap, accent, display scale, and completion state
 - `account_invites` for hashed, expiring, single-use billing-free account links
 - `connect_profiles`, `connect_groups`, `connect_group_members`, `connect_group_invites`, `connect_messages`, `connect_activity`, `connect_events`, `connect_reports`, `connect_blocks`
+- `changelog_entries` for automatic public shell/app release history
 - `publish_tokens`, `audit_log`, `feature_flags`
 - `usage_counters`
 
