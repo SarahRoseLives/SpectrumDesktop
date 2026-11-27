@@ -40,11 +40,14 @@ test('KissConsole sends and receives AX.25 UI frames over a serial KISS TNC', as
 
 	const app = page
 		.locator('.window')
-		.filter({ has: page.locator('.title', { hasText: 'KissConsole' }) });
+		.filter({ has: page.locator('.title', { hasText: 'KissConsole' }) })
+		.frameLocator('iframe');
 	await expect(app.locator('h2')).toContainText('AX.25 over KISS');
 	await expect(app.locator('#kiss-connect')).toBeEnabled();
 	await app.locator('#kiss-connect').click();
-	await expect(app.locator('.state')).toContainText('connected', { timeout: 15000 });
+	await expect(page.locator('.tnc-prompt')).toBeVisible();
+	await page.locator('.tnc-prompt button', { hasText: /allow/i }).click();
+	await expect(app.locator('#kiss-status')).toContainText('connected', { timeout: 15000 });
 
 	await app.locator('#kiss-payload').fill('hello over kiss');
 	await app.locator('#kiss-send').click();
@@ -64,7 +67,7 @@ test('KissConsole sends and receives AX.25 UI frames over a serial KISS TNC', as
 		timeout: 15000
 	});
 	await app.locator('#kiss-disconnect').click();
-	await expect(app.locator('.state')).toContainText('idle');
+	await expect(app.locator('#kiss-status')).toContainText('idle');
 });
 
 test('KissConsole sends and receives AX.25 UI frames over a Bluetooth LE KISS TNC', async ({
@@ -129,10 +132,13 @@ test('KissConsole sends and receives AX.25 UI frames over a Bluetooth LE KISS TN
 
 	const app = page
 		.locator('.window')
-		.filter({ has: page.locator('.title', { hasText: 'KissConsole' }) });
+		.filter({ has: page.locator('.title', { hasText: 'KissConsole' }) })
+		.frameLocator('iframe');
 	await app.locator('.transport-toggle button', { hasText: 'bluetooth LE' }).click();
 	await app.locator('#kiss-connect').click();
-	await expect(app.locator('.state')).toContainText('connected', { timeout: 15000 });
+	await expect(page.locator('.tnc-prompt')).toBeVisible();
+	await page.locator('.tnc-prompt button', { hasText: /allow/i }).click();
+	await expect(app.locator('#kiss-status')).toContainText('connected', { timeout: 15000 });
 
 	await app.locator('#kiss-payload').fill('hello over ble');
 	await app.locator('#kiss-send').click();

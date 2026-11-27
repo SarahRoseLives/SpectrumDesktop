@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "kissconsole",
+	"name": "KissConsole",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "terminal",
+	"accent": "var(--forge-amber)",
+	"summary": "AX.25 packet console for serial and Bluetooth LE KISS TNCs.",
+	"category": "control",
+	"capabilities": ["serial", "bluetooth"],
+	"window": {
+		"defaultWidth": 1080,
+		"defaultHeight": 720,
+		"minWidth": 720,
+		"minHeight": 480,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

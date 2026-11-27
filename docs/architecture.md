@@ -78,7 +78,7 @@ The live desktop contains only real apps:
 - Settings, with real account, session, and hardware capability data
 - RTL Test, a trusted built-in WebUSB diagnostic for R820T/R828D RTL-SDR dongles
 - OpenITC, a dynamic RTL-SDR app that decodes 220 MHz PTC/ITC frames and receives IQ through DeviceBroker
-- KissConsole, a trusted shell app for AX.25 over KISS through Web Serial and Bluetooth LE
+- KissConsole, a dynamic catalog app for AX.25 over KISS through the shell TNC bridge
 - Predict, a dynamic satellite tracker using satellite.js and a cached server TLE proxy
 
 Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ over the MessagePort bridge; capability RPC beyond the current SDR stream remains pending. Do not reintroduce mock versions.

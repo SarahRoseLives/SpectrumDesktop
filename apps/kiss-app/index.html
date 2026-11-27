@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>KissConsole</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="kiss-console">
+			<header class="kiss-head">
+				<div>
+					<p class="eyebrow mono">[ kiss console ]</p>
+					<h2>AX.25 over KISS</h2>
+					<p class="sub">Serial or Bluetooth LE TNC bridge.</p>
+				</div>
+				<span id="kiss-status" class="state mono">[idle]</span>
+			</header>
+
+			<div class="connection-bar mono">
+				<div class="transport-toggle">
+					<button id="transport-serial" class="selected">serial</button>
+					<button id="transport-bluetooth">bluetooth LE</button>
+				</div>
+				<label>baud
+					<select id="baud">
+						<option>1200</option><option>2400</option><option>4800</option><option>9600</option>
+						<option>19200</option><option>38400</option><option>57600</option><option>115200</option>
+					</select>
+				</label>
+				<label>data
+					<select id="data-bits"><option>7</option><option selected>8</option></select>
+				</label>
+				<label>stop
+					<select id="stop-bits"><option>1</option><option>2</option></select>
+				</label>
+				<label>parity
+					<select id="parity"><option>none</option><option>even</option><option>odd</option></select>
+				</label>
+				<label>flow
+					<select id="flow"><option>none</option><option>hardware</option></select>
+				</label>
+				<button id="kiss-connect" class="action primary">[ connect ]</button>
+				<button id="kiss-disconnect" class="action" disabled>[ disconnect ]</button>
+			</div>
+
+			<div id="ble-options" class="ble-options mono" hidden>
+				<label>service <input id="service-uuid" value="6e400001-b5a3-f393-e0a9-e50e24dcca9e" spellcheck="false" /></label>
+				<label>write <input id="tx-uuid" value="6e400002-b5a3-f393-e0a9-e50e24dcca9e" spellcheck="false" /></label>
+				<label>notify <input id="rx-uuid" value="6e400003-b5a3-f393-e0a9-e50e24dcca9e" spellcheck="false" /></label>
+			</div>
+
+			<div class="notice mono">
+				The shell asks for device permission before opening a TNC. Bluetooth Classic SPP must be
+				paired and exposed as an OS serial port; BLE TNCs use the Bluetooth LE transport.
+			</div>
+			<div id="kiss-error" class="error mono" role="alert" hidden></div>
+
+			<main class="kiss-main">
+				<section class="panel compose">
+					<div class="panel-head mono"><span>[ transmit ]</span><span>AX.25 UI frame</span></div>
+					<div class="fields mono">
+						<label><span>source</span><input id="kiss-source" value="N0CALL-1" spellcheck="false" /></label>
+						<label><span>destination</span><input id="kiss-destination" value="APRS" spellcheck="false" /></label>
+						<label class="wide"><span>digipeater path</span><input id="kiss-path" placeholder="WIDE1-1,WIDE2-1" spellcheck="false" /></label>
+						<label class="port"><span>kiss port</span><input id="kiss-port" type="number" min="0" max="15" value="0" /></label>
+					</div>
+					<label class="payload mono">
+						<span>info / payload</span>
+						<textarea id="kiss-payload" rows="4">hello from SpectrumDesktop</textarea>
+					</label>
+					<div class="compose-foot">
+						<span class="mono">control 0x03 · pid 0xf0 · kiss type 0x00</span>
+						<button id="kiss-send" class="action primary" disabled>[ send frame ]</button>
+					</div>
+				</section>
+
+				<section class="panel log-panel">
+					<div class="panel-head mono">
+						<span>[ frames ]</span><span id="kiss-count">0 lines</span>
+						<div class="log-actions">
+							<button id="kiss-clear" class="mini">clear</button>
+							<button id="kiss-export" class="mini">export</button>
+						</div>
+					</div>
+					<div id="kiss-log" class="log mono"><p class="empty">connect a TNC to receive AX.25 frames</p></div>
+				</section>
+			</main>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

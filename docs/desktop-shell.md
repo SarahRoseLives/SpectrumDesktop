@@ -153,7 +153,7 @@ The shell serves a web app manifest, 192/512 icons, Apple touch icon, and a serv
 - Independent layout trees and mode state per workspace.
 - Switch by click, or drag a titlebar onto a workspace number.
 - Empty workspace shows a flat, non-scrolling grid of the account's top 10 most-used visible apps, filled from catalog order when needed.
-- KissConsole appears under the `control` category with Serial and Bluetooth LE hardware badges.
+- KissConsole is a dynamic app under the `control` category with Serial and Bluetooth LE hardware badges.
 - All account layouts persist; free accounts are persistent accounts, not guests.
 
 The login screen no longer shows a local `sarah@spectrum` host prompt. It reports the browser capabilities that matter before entry: WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer, with a ready/limited summary.

@@ -5,7 +5,8 @@
 		DeviceBroker,
 		DEVICE_BROKER_CONTEXT,
 		type HackrfLease,
-		type RtlLease
+		type RtlLease,
+		type TncLease
 	} from '../devices/device-broker';
 
 	interface Props {
@@ -14,6 +15,22 @@
 	}
 
 	type SdrKind = 'rtl' | 'hackrf';
+
+	type TncOptions =
+		| {
+				transport: 'serial';
+				baudRate: number;
+				dataBits?: 7 | 8;
+				stopBits?: 1 | 2;
+				parity?: 'none' | 'even' | 'odd';
+				flowControl?: 'none' | 'hardware';
+		  }
+		| {
+				transport: 'bluetooth';
+				serviceUuid: string;
+				txUuid: string;
+				rxUuid: string;
+		  };
 
 	interface StreamOptions {
 		kind?: SdrKind;
@@ -39,6 +56,8 @@
 	let streaming = false;
 	let deviceRequest = $state<SdrKind | null>(null);
 	let pendingStream: StreamOptions | null = null;
+	let tncRequest = $state<TncOptions | null>(null);
+	let tncLease: TncLease | null = null;
 	let resolvedBase = $state<string | null>(null);
 	let usingFallback = $state(false);
 	let readyDeadline: ReturnType<typeof setTimeout> | undefined;
@@ -62,9 +81,11 @@
 	async function reloadForCandidate() {
 		if (readyDeadline) clearTimeout(readyDeadline);
 		await stopStream();
+		await stopTnc();
 		ready = false;
 		pendingStream = null;
 		deviceRequest = null;
+		tncRequest = null;
 		appPort?.close();
 		appPort = null;
 		resolvedBase = null;
@@ -174,15 +195,23 @@
 		appPort.onmessage = (event: MessageEvent) => {
 			const data = event.data as {
 				type?: string;
-				options?: StreamOptions;
+				options?: StreamOptions | TncOptions;
 				frequencyHz?: number;
 				kind?: string;
+				data?: ArrayBuffer;
 			};
-			if (data?.type === 'forge:sdr:start' && data.options) void startStream(data.options);
+			if (data?.type === 'forge:sdr:start' && data.options)
+				void startStream(data.options as StreamOptions);
 			else if (data?.type === 'forge:sdr:stop') void stopStream();
 			else if (data?.type === 'forge:sdr:request-device') {
 				const kind = data.kind === 'hackrf' ? 'hackrf' : 'rtl';
 				deviceRequest = kind;
+			} else if (data?.type === 'forge:tnc:start' && data.options) {
+				void requestTnc(data.options as TncOptions);
+			} else if (data?.type === 'forge:tnc:stop') {
+				void stopTnc();
+			} else if (data?.type === 'forge:tnc:write' && data.data instanceof ArrayBuffer) {
+				void writeTnc(data.data);
 			} else if (data?.type === 'forge:sdr:tune' && typeof data.frequencyHz === 'number') {
 				if (lease?.kind === 'rtl') {
 					void lease.driver.setCenterFrequency(data.frequencyHz).catch((error) => {
@@ -203,6 +232,69 @@
 		sendInit();
 		attachPort();
 		startReadyDeadline();
+	}
+
+	function tncError(message: string) {
+		appPort?.postMessage({ type: 'forge:tnc:error', message });
+	}
+
+	async function requestTnc(options: TncOptions) {
+		const capability = options.transport === 'serial' ? 'serial' : 'bluetooth';
+		if (!app.capabilities.includes(capability)) {
+			tncError(`app is not granted the ${capability} capability`);
+			return;
+		}
+		await stopTnc();
+		tncRequest = options;
+	}
+
+	async function allowTnc() {
+		const options = tncRequest;
+		tncRequest = null;
+		if (!options) return;
+		try {
+			const lease =
+				options.transport === 'serial'
+					? await broker.openSerialTnc(options)
+					: await broker.openBluetoothTnc(options);
+			tncLease = lease;
+			lease.onData((data) => {
+				const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+				appPort?.postMessage({ type: 'forge:tnc:data', data: buffer }, [buffer]);
+			});
+			lease.onClose((message) => {
+				if (tncLease === lease) tncLease = null;
+				appPort?.postMessage({ type: 'forge:tnc:closed', message });
+			});
+			appPort?.postMessage({ type: 'forge:tnc:opened', info: lease.info });
+		} catch (error) {
+			tncError(error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	function cancelTnc() {
+		tncRequest = null;
+		tncError('TNC permission request was cancelled');
+	}
+
+	async function writeTnc(data: ArrayBuffer) {
+		if (!tncLease) {
+			tncError('TNC is not connected');
+			return;
+		}
+		try {
+			await tncLease.write(new Uint8Array(data));
+		} catch (error) {
+			tncError(error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	async function stopTnc() {
+		const current = tncLease;
+		tncLease = null;
+		tncRequest = null;
+		if (current) await current.close().catch(() => undefined);
+		appPort?.postMessage({ type: 'forge:tnc:stopped' });
 	}
 
 	async function startStream(options: StreamOptions) {
@@ -362,6 +454,7 @@
 
 	onDestroy(() => {
 		void stopStream();
+		void stopTnc();
 		appPort?.close();
 	});
 </script>
@@ -380,6 +473,22 @@
 			<div class="device-actions">
 				<button onclick={grantDevice}>[ allow device ]</button>
 				<button onclick={cancelDevice}>[ cancel ]</button>
+			</div>
+		</div>
+	{/if}
+	{#if tncRequest}
+		<div class="device-prompt tnc-prompt">
+			<div>
+				<p>[ TNC permission ]</p>
+				<strong>
+					{app.name} is requesting access to a
+					{tncRequest.transport === 'serial' ? 'serial' : 'Bluetooth LE'} TNC.
+				</strong>
+				<span>Choose the device in your browser permission dialog.</span>
+			</div>
+			<div class="device-actions">
+				<button onclick={allowTnc}>[ allow ]</button>
+				<button onclick={cancelTnc}>[ cancel ]</button>
 			</div>
 		</div>
 	{/if}

@@ -129,7 +129,7 @@ Goal: the desktop exists and feels like the SpectrumDesktop identity.
 - [ ] Add PWA offline shell caching. Manifest, icons, installability, and a no-cache service worker are implemented.
 - [x] Add account-scoped interface text/display scaling with 90-150% presets.
 - [x] Track app launches and show the account's top 10 used apps on the empty desktop.
-- [x] Add KissConsole with Web Serial and Bluetooth LE KISS transport, KISS codec, and AX.25 UI send/receive.
+- [x] Add KissConsole as a dynamic catalog app with a serial/BLE TNC bridge, KISS codec, and AX.25 UI send/receive.
 - [x] Add Predict with satellite.js, Leaflet map, TLE proxy, pass planning, Doppler, and footprints.
 - [ ] Hardware-validate KissConsole with real serial and BLE TNCs, including Bluetooth Classic SPP exposed as a serial port.
 - [ ] Add keyboard focus management, ARIA roles, and reduced-motion support.
