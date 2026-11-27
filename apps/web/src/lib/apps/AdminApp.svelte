@@ -3,6 +3,7 @@
 	import {
 		cancelCustomerBilling,
 		createAdminInvite,
+		createSupportPasswordReset,
 		getAdminApps,
 		getAdminAudit,
 		getAdminInvites,
@@ -13,6 +14,9 @@
 		syncCustomerBilling,
 		revokeUserSessions,
 		setAppEnabled,
+		setUserBillingExempt,
+		setUserGrace,
+		setUserSuspension,
 		setReleaseVersion,
 		updateAppRelease,
 		updateUserRole,
@@ -47,6 +51,10 @@
 	let message = $state('');
 	let busy = $state('');
 	let loading = $state(true);
+	let expandedUser = $state<string | null>(null);
+	let supportLink = $state('');
+	let supportEmail = $state('');
+	let supportCopied = $state(false);
 
 	onMount(() => {
 		void load();
@@ -106,6 +114,60 @@
 			error = err instanceof Error ? err.message : 'could not update customer';
 		} finally {
 			busy = '';
+		}
+	}
+
+	async function accountAction(
+		user: AdminUser,
+		action: 'suspend' | 'restore' | 'comp' | 'uncomp' | 'grace' | 'clear-grace' | 'reset'
+	) {
+		busy = user.id;
+		error = '';
+		message = '';
+		supportLink = '';
+		supportEmail = '';
+		try {
+			if (action === 'suspend') {
+				const reason = window.prompt(`Reason for suspending ${user.email}?`, 'support hold') ?? '';
+				await setUserSuspension(user.id, true, reason);
+				message = `${user.email} is suspended`;
+			} else if (action === 'restore') {
+				await setUserSuspension(user.id, false);
+				message = `${user.email} is restored`;
+			} else if (action === 'comp') {
+				await setUserBillingExempt(user.id, true);
+				message = `${user.email} now has complimentary access`;
+			} else if (action === 'uncomp') {
+				await setUserBillingExempt(user.id, false);
+				message = `${user.email} no longer has complimentary access`;
+			} else if (action === 'grace') {
+				await setUserGrace(user.id, 7);
+				message = `${user.email} has 7 days of grace access`;
+			} else if (action === 'clear-grace') {
+				await setUserGrace(user.id, 0);
+				message = `${user.email} grace access cleared`;
+			} else {
+				const result = await createSupportPasswordReset(user.id);
+				supportLink = result.url;
+				supportEmail = result.email;
+				message = `reset link created for ${result.email}`;
+			}
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not update account';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function copySupportLink() {
+		if (!supportLink) return;
+		try {
+			await navigator.clipboard.writeText(supportLink);
+			supportCopied = true;
+			setTimeout(() => (supportCopied = false), 1800);
+		} catch {
+			error = 'clipboard access was denied';
 		}
 	}
 
@@ -424,8 +486,87 @@
 							>
 								[ revoke sessions ]
 							</button>
+							<button
+								class="action mono"
+								disabled={busy === user.id}
+								onclick={() => (expandedUser = expandedUser === user.id ? null : user.id)}
+							>
+								{expandedUser === user.id ? '[ close ]' : '[ details ]'}
+							</button>
 						</div>
 					</div>
+					{#if expandedUser === user.id}
+						<div class="customer-detail">
+							<div class="detail-state">
+								<span class="mono">email {user.emailVerified ? 'verified' : 'unverified'}</span>
+								<span class="mono">suspended {user.suspendedAt ? 'yes' : 'no'}</span>
+								<span class="mono">
+									grace {user.graceUntil ? customerDate(user.graceUntil) : 'none'}
+								</span>
+							</div>
+							{#if user.suspendedReason}
+								<p class="mono detail-note">reason: {user.suspendedReason}</p>
+							{/if}
+							<div class="detail-actions">
+								{#if user.suspendedAt}
+									<button
+										class="action mono"
+										disabled={busy === user.id}
+										onclick={() => accountAction(user, 'restore')}
+									>
+										[ restore ]
+									</button>
+								{:else}
+									<button
+										class="action danger mono"
+										disabled={busy === user.id}
+										onclick={() => accountAction(user, 'suspend')}
+									>
+										[ suspend ]
+									</button>
+								{/if}
+								<button
+									class="action mono"
+									disabled={busy === user.id}
+									onclick={() => accountAction(user, user.billingExempt ? 'uncomp' : 'comp')}
+								>
+									{user.billingExempt ? '[ remove comp ]' : '[ make comp ]'}
+								</button>
+								<button
+									class="action mono"
+									disabled={busy === user.id}
+									onclick={() => accountAction(user, 'grace')}
+								>
+									[ +7d grace ]
+								</button>
+								{#if user.graceUntil}
+									<button
+										class="action mono"
+										disabled={busy === user.id}
+										onclick={() => accountAction(user, 'clear-grace')}
+									>
+										[ clear grace ]
+									</button>
+								{/if}
+								<button
+									class="action mono"
+									disabled={busy === user.id}
+									onclick={() => accountAction(user, 'reset')}
+								>
+									[ create reset link ]
+								</button>
+							</div>
+							{#if supportLink && supportEmail === user.email}
+								<div class="support-link">
+									<span class="mono">reset link for {supportEmail}</span>
+									<code>{supportLink}</code>
+									<button class="action mono" onclick={copySupportLink}>
+										{supportCopied ? '[ copied ]' : '[ copy ]'}
+									</button>
+								</div>
+							{/if}
+						</div>
+					{/if}
 				{:else}
 					<p class="empty mono">no matching customers</p>
 				{/each}
@@ -802,6 +943,54 @@
 	.customer-filter:focus {
 		outline: none;
 		border-color: var(--forge-cyan);
+	}
+
+	.customer-detail {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 12px 14px;
+		border-top: 1px solid var(--forge-border-soft);
+		background: rgba(10, 12, 15, 0.45);
+	}
+
+	.detail-state,
+	.detail-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 14px;
+		align-items: center;
+	}
+
+	.detail-state span,
+	.detail-note {
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.support-link {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		flex-wrap: wrap;
+		padding-top: 8px;
+		border-top: 1px solid var(--forge-border-soft);
+	}
+
+	.support-link span {
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.support-link code {
+		flex: 1;
+		min-width: 240px;
+		padding: 6px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-cyan);
+		font-size: 9px;
+		overflow-wrap: anywhere;
 	}
 
 	.customer-row {

@@ -3,7 +3,12 @@
 	import {
 		changePassword,
 		getAccountPreferences,
+		getAccountSessions,
+		resendEmailVerification,
+		revokeAccountSession,
+		revokeOtherAccountSessions,
 		saveAccountPreferences,
+		type AccountSession,
 		type Session
 	} from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
@@ -34,6 +39,12 @@
 	let customizeBusy = $state(false);
 	let customizeMessage = $state('');
 	let customizeError = $state('');
+	let sessions = $state<AccountSession[]>([]);
+	let sessionBusy = $state('');
+	let sessionMessage = $state('');
+	let sessionError = $state('');
+	let verificationMessage = $state('');
+	let verificationError = $state('');
 	const accentOptions = ['#22d3ee', '#34d399', '#fbbf24', '#f472b6', '#818cf8'];
 
 	onMount(() => {
@@ -44,7 +55,10 @@
 		customizeMode = session.desktopMode === 'windowed' ? 'windowed' : 'tiling';
 		customizeGap = session.desktopGap ?? 20;
 		customizeAccent = session.accent || '#22d3ee';
-		if (session.mode === 'account') void loadCustomization();
+		if (session.mode === 'account') {
+			void loadCustomization();
+			void loadSessions();
+		}
 	});
 
 	async function loadCustomization() {
@@ -77,6 +91,86 @@
 			customizeError = err instanceof Error ? err.message : 'could not save customization';
 		} finally {
 			customizeBusy = false;
+		}
+	}
+
+	function deviceLabel(userAgent: string) {
+		const browser = /Edg\//.test(userAgent)
+			? 'Edge'
+			: /Chrome\//.test(userAgent)
+				? 'Chrome'
+				: /Firefox\//.test(userAgent)
+					? 'Firefox'
+					: /Safari\//.test(userAgent)
+						? 'Safari'
+						: 'Browser';
+		const platform = /Windows/.test(userAgent)
+			? 'Windows'
+			: /Mac OS/.test(userAgent)
+				? 'macOS'
+				: /Android/.test(userAgent)
+					? 'Android'
+					: /Linux/.test(userAgent)
+						? 'Linux'
+						: 'unknown device';
+		return `${browser} on ${platform}`;
+	}
+
+	async function loadSessions() {
+		try {
+			sessions = await getAccountSessions();
+		} catch (err) {
+			sessionError = err instanceof Error ? err.message : 'could not load signed-in devices';
+		}
+	}
+
+	async function resendVerification() {
+		verificationError = '';
+		verificationMessage = '';
+		try {
+			const result = await resendEmailVerification();
+			verificationMessage = result.alreadyVerified
+				? 'email is already verified'
+				: 'verification email sent';
+		} catch (err) {
+			verificationError = err instanceof Error ? err.message : 'could not send verification email';
+		}
+	}
+
+	async function revokeSession(id: string, current: boolean) {
+		if (sessionBusy) return;
+		sessionBusy = id;
+		sessionError = '';
+		sessionMessage = '';
+		try {
+			await revokeAccountSession(id);
+			if (current) {
+				window.location.assign('/');
+				return;
+			}
+			sessionMessage = 'device signed out';
+			await loadSessions();
+		} catch (err) {
+			sessionError = err instanceof Error ? err.message : 'could not revoke session';
+		} finally {
+			sessionBusy = '';
+		}
+	}
+
+	async function revokeOthers() {
+		if (sessionBusy) return;
+		sessionBusy = 'others';
+		sessionError = '';
+		sessionMessage = '';
+		try {
+			const revoked = await revokeOtherAccountSessions();
+			sessionMessage =
+				revoked === 1 ? 'signed out 1 other device' : `signed out ${revoked} other devices`;
+			await loadSessions();
+		} catch (err) {
+			sessionError = err instanceof Error ? err.message : 'could not revoke other sessions';
+		} finally {
+			sessionBusy = '';
 		}
 	}
 
@@ -313,12 +407,34 @@
 							<span>expires</span><strong>{new Date(session.expiresAt).toLocaleString()}</strong>
 						</div>
 						<div>
-							<span>persistence</span><strong>
-								{session.mode === 'guest' ? 'ephemeral' : 'postgres'}
+							<span>workspace</span><strong>
+								{session.mode === 'guest' ? 'temporary' : 'saved to account'}
 							</strong>
 						</div>
+						{#if session.mode === 'account'}
+							<div>
+								<span>email</span><strong class:accent-ok={session.emailVerified}>
+									{session.emailVerified ? 'verified' : 'not verified'}
+								</strong>
+							</div>
+						{/if}
 					</div>
 				</div>
+				{#if session.mode === 'account' && !session.emailVerified}
+					<div class="verification-panel">
+						<p class="panel-label mono">[ email verification ]</p>
+						<p class="device-note">Verify your email to make account recovery safer.</p>
+						{#if verificationError}<p class="password-error mono">
+								[ error ] {verificationError}
+							</p>{/if}
+						{#if verificationMessage}<p class="password-ok mono">
+								[ ok ] {verificationMessage}
+							</p>{/if}
+						<button class="cap-link mono" onclick={resendVerification}>
+							[ send verification email ]
+						</button>
+					</div>
+				{/if}
 				{#if session.user.role === 'admin'}
 					<button class="cap-link mono" onclick={() => onOpen('admin')}>[ open admin ]</button>
 				{/if}
@@ -342,9 +458,42 @@
 						{passwordBusy ? '[ updating ]' : '[ update password ]'}
 					</button>
 				</div>
-				<p class="device-note mono">
-					Email verification, password reset, and passkeys are still pending.
-				</p>
+				<div class="session-panel">
+					<div class="session-head">
+						<p class="panel-label mono">[ signed-in devices ]</p>
+						<button class="text-action mono" onclick={revokeOthers} disabled={sessionBusy !== ''}>
+							[ sign out other devices ]
+						</button>
+					</div>
+					{#if sessionError}<p class="password-error mono">[ error ] {sessionError}</p>{/if}
+					{#if sessionMessage}<p class="password-ok mono">[ ok ] {sessionMessage}</p>{/if}
+					{#each sessions as item (item.id)}
+						<div class="session-row">
+							<div>
+								<strong>{deviceLabel(item.userAgent)}</strong>
+								<span>
+									last seen {new Date(item.lastSeenAt).toLocaleString()} · expires {new Date(
+										item.expiresAt
+									).toLocaleDateString()}
+								</span>
+							</div>
+							{#if item.current}
+								<span class="session-current mono">[ this device ]</span>
+							{:else}
+								<button
+									class="text-action mono"
+									onclick={() => revokeSession(item.id, item.current)}
+									disabled={sessionBusy !== ''}
+								>
+									[ sign out ]
+								</button>
+							{/if}
+						</div>
+					{:else}
+						<p class="device-note">No active account sessions.</p>
+					{/each}
+				</div>
+				<p class="device-note mono">Passkeys and customer MFA are still pending.</p>
 			{/if}
 		</section>
 	</div>
@@ -659,7 +808,13 @@
 		font-weight: 500;
 	}
 
-	.password-panel {
+	.account-rows strong.accent-ok {
+		color: var(--forge-green);
+	}
+
+	.password-panel,
+	.verification-panel,
+	.session-panel {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
@@ -667,6 +822,59 @@
 		padding: 12px;
 		border: 1px solid var(--forge-border-soft);
 		background: rgba(10, 12, 15, 0.35);
+	}
+
+	.session-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.session-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 8px 0;
+		border-top: 1px solid var(--forge-border-soft);
+	}
+
+	.session-row > div {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.session-row strong {
+		color: var(--forge-text);
+		font-size: 10px;
+		font-weight: 500;
+	}
+
+	.session-row span {
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.session-current {
+		color: var(--forge-green);
+		white-space: nowrap;
+	}
+
+	.text-action {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--forge-cyan);
+		font-size: 9px;
+		white-space: nowrap;
+	}
+
+	.text-action:hover:not(:disabled) {
+		color: var(--forge-white);
+		text-decoration: underline;
 	}
 
 	.panel-label {

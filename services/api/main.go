@@ -17,7 +17,10 @@ import (
 	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/httpapi"
 	"forgedesktop/api/internal/mailer"
+	"forgedesktop/api/internal/ratelimit"
 	"forgedesktop/api/internal/store"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -62,9 +65,16 @@ func main() {
 			slog.Info("bootstrap admin ensured", "email", cfg.BootstrapAdminEmail)
 		}
 	}
+	apiServer := httpapi.New(cfg, authService, catalogService, desktopService, billingService, mailerService)
+	apiServer.SetRateLimiters(
+		ratelimit.NewDatabase(pool, "login", 30, time.Minute),
+		ratelimit.NewDatabase(pool, "signup", 20, time.Hour),
+		ratelimit.NewDatabase(pool, "guest", 10, time.Hour),
+		ratelimit.NewDatabase(pool, "reset", 10, time.Hour),
+	)
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(cfg, authService, catalogService, desktopService, billingService, mailerService).Handler(),
+		Handler:           apiServer.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -74,6 +84,7 @@ func main() {
 	cleanupCtx, cleanupCancel := context.WithCancel(context.Background())
 	defer cleanupCancel()
 	go cleanupSessions(cleanupCtx, authService)
+	go cleanupRateLimits(cleanupCtx, pool)
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -99,6 +110,21 @@ func main() {
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		slog.Error("graceful shutdown failed", "error", err)
 		os.Exit(1)
+	}
+}
+
+func cleanupRateLimits(ctx context.Context, pool *pgxpool.Pool) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if _, err := pool.Exec(ctx, `DELETE FROM rate_limits WHERE window_start < now() - interval '2 days'`); err != nil {
+				slog.Warn("rate limit cleanup failed", "error", err)
+			}
+		}
 	}
 }
 

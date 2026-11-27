@@ -59,6 +59,17 @@ test('login shows browser capabilities and no host prompt', async ({ page }) => 
 	await expect(page.locator('.capability', { hasText: 'SharedArrayBuffer' })).toBeVisible();
 });
 
+test('legal pages render', async ({ page }) => {
+	await page.goto('/terms');
+	await expect(page.getByRole('heading', { name: 'Terms of Service' })).toBeVisible();
+	await page.goto('/privacy');
+	await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+	await page.goto('/acceptable-use');
+	await expect(page.getByRole('heading', { name: 'Acceptable Use' })).toBeVisible();
+	await page.goto('/refunds');
+	await expect(page.getByRole('heading', { name: 'Refund Policy' })).toBeVisible();
+});
+
 test('guest entry starts a timed demo session', async ({ page }) => {
 	await enterAsGuest(page);
 	await expect(page.locator('.guest-clock')).toBeVisible();
@@ -87,6 +98,23 @@ test('welcome is customer-facing and launches radio apps', async ({ page }) => {
 	).toBeVisible({
 		timeout: 15000
 	});
+});
+
+test('reset page rejects an invalid recovery token', async ({ page }) => {
+	await page.goto('/reset?token=invalid-token');
+	await page.locator('input[autocomplete="new-password"]').first().fill('new-password-1');
+	await page.locator('input[autocomplete="new-password"]').nth(1).fill('new-password-1');
+	await page.getByRole('button', { name: /set new password/i }).click();
+	await expect(page.locator('.error')).toContainText(/invalid|expired|already used/i);
+});
+
+test('settings lists and revokes account sessions', async ({ page }) => {
+	await signupAccount(page);
+	const settings = windowByTitle(page, 'Settings');
+	await settings.locator('.nav-item', { hasText: 'account' }).click();
+	await expect(settings.getByText('[ signed-in devices ]')).toBeVisible();
+	await expect(settings.locator('.session-row').first()).toBeVisible();
+	await expect(settings.getByText('[ this device ]')).toBeVisible();
 });
 
 test('account signup, logout, and login', async ({ page }) => {

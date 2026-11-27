@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -26,6 +28,10 @@ import (
 
 const CookieName = "forge_session"
 
+type Limiter interface {
+	Allow(key string) bool
+}
+
 type AuthService interface {
 	Ping(ctx context.Context) error
 	Signup(ctx context.Context, input auth.SignupInput, ip, userAgent string) (auth.Session, string, error)
@@ -37,15 +43,26 @@ type AuthService interface {
 	AdminOverview(ctx context.Context) (auth.AdminOverview, error)
 	ListUsers(ctx context.Context) ([]auth.AdminUser, error)
 	UpdateUserRole(ctx context.Context, actorID, userID, role string) (auth.AdminUser, error)
+	SetUserSuspension(ctx context.Context, actorID, userID string, suspended bool, reason string) (auth.AdminUser, error)
+	SetUserBillingExempt(ctx context.Context, actorID, userID string, exempt bool) (auth.AdminUser, error)
+	SetUserGrace(ctx context.Context, actorID, userID string, days int) (auth.AdminUser, error)
+	CreateSupportPasswordReset(ctx context.Context, actorID, userID string) (string, string, error)
 	RevokeUserSessions(ctx context.Context, actorID, userID string) (int64, error)
 	ListAudit(ctx context.Context, limit int) ([]auth.AuditEvent, error)
 	ReleaseVersion(ctx context.Context) (string, time.Time, error)
 	SetReleaseVersion(ctx context.Context, actorID, version string) (string, time.Time, error)
-	ChangePassword(ctx context.Context, userID, currentPassword, newPassword string) error
+	ChangePassword(ctx context.Context, userID, currentPassword, newPassword, currentSessionID string) error
 	CreateSessionForUser(ctx context.Context, userID, ip, userAgent string) (auth.Session, string, error)
 	CreateInvite(ctx context.Context, actorID string, ttl time.Duration) (auth.CreateInviteResult, error)
 	ListInvites(ctx context.Context, limit int) ([]auth.Invite, error)
 	SignupWithInvite(ctx context.Context, input auth.SignupInput, inviteToken, ip, userAgent string) (auth.Session, string, error)
+	CreateEmailVerificationToken(ctx context.Context, userID string) (string, string, error)
+	VerifyEmail(ctx context.Context, token string) (string, error)
+	RequestPasswordReset(ctx context.Context, email string) (string, string, error)
+	ResetPassword(ctx context.Context, token, newPassword string) (string, error)
+	ListUserSessions(ctx context.Context, userID, currentSessionID string) ([]auth.AccountSession, error)
+	RevokeUserSession(ctx context.Context, userID, sessionID string) error
+	RevokeOtherUserSessions(ctx context.Context, userID, currentSessionID string) (int64, error)
 }
 
 type CatalogService interface {
@@ -66,6 +83,8 @@ type EmailService interface {
 	AdminSettings(ctx context.Context) (mailer.AdminSettings, error)
 	UpdateSettings(ctx context.Context, actorID string, input mailer.SettingsInput) (mailer.AdminSettings, error)
 	SendTest(ctx context.Context, recipient string) error
+	Configured(ctx context.Context) (bool, error)
+	Send(ctx context.Context, recipient, subject, text string) error
 }
 
 type BillingService interface {
@@ -93,9 +112,10 @@ type Server struct {
 	email       EmailService
 	started     time.Time
 	now         func() time.Time
-	loginLimit  *ratelimit.Limiter
-	signupLimit *ratelimit.Limiter
-	guestLimit  *ratelimit.Limiter
+	loginLimit  Limiter
+	signupLimit Limiter
+	guestLimit  Limiter
+	resetLimit  Limiter
 }
 
 type User struct {
@@ -115,6 +135,7 @@ type SessionResponse struct {
 	Accent              string `json:"accent"`
 	OnboardingCompleted bool   `json:"onboardingCompleted"`
 	BillingExempt       bool   `json:"billingExempt"`
+	EmailVerified       bool   `json:"emailVerified"`
 	ExpiresAt           string `json:"expiresAt"`
 	ServerNow           string `json:"serverNow"`
 }
@@ -144,6 +165,22 @@ func New(cfg config.Config, authService AuthService, catalogService CatalogServi
 		loginLimit:  ratelimit.New(30, time.Minute),
 		signupLimit: ratelimit.New(20, time.Hour),
 		guestLimit:  ratelimit.New(10, time.Hour),
+		resetLimit:  ratelimit.New(10, time.Hour),
+	}
+}
+
+func (s *Server) SetRateLimiters(login, signup, guest, reset Limiter) {
+	if login != nil {
+		s.loginLimit = login
+	}
+	if signup != nil {
+		s.signupLimit = signup
+	}
+	if guest != nil {
+		s.guestLimit = guest
+	}
+	if reset != nil {
+		s.resetLimit = reset
 	}
 }
 
@@ -156,7 +193,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/guest", s.handleGuest)
 	mux.HandleFunc("POST /api/v1/auth/guest/renew", s.handleRenewGuest)
 	mux.HandleFunc("POST /api/v1/logout", s.handleLogout)
+	mux.HandleFunc("POST /api/v1/auth/password/forgot", s.handleForgotPassword)
+	mux.HandleFunc("POST /api/v1/auth/password/reset", s.handleResetPassword)
+	mux.HandleFunc("POST /api/v1/auth/email/verify", s.handleVerifyEmail)
+	mux.HandleFunc("POST /api/v1/account/email/verification", s.handleResendEmailVerification)
 	mux.HandleFunc("POST /api/v1/account/password", s.handleChangePassword)
+	mux.HandleFunc("GET /api/v1/account/sessions", s.handleAccountSessions)
+	mux.HandleFunc("DELETE /api/v1/account/sessions/{id}", s.handleRevokeAccountSession)
+	mux.HandleFunc("POST /api/v1/account/sessions/revoke-others", s.handleRevokeOtherAccountSessions)
 	mux.HandleFunc("GET /api/v1/account/desktop", s.handleGetDesktopLayout)
 	mux.HandleFunc("PUT /api/v1/account/desktop", s.handlePutDesktopLayout)
 	mux.HandleFunc("GET /api/v1/account/preferences", s.handleAccountPreferences)
@@ -171,6 +215,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/admin/invites", s.handleAdminCreateInvite)
 	mux.HandleFunc("GET /api/v1/admin/users", s.handleAdminUsers)
 	mux.HandleFunc("PATCH /api/v1/admin/users/{id}", s.handleAdminUpdateUser)
+	mux.HandleFunc("PATCH /api/v1/admin/users/{id}/suspension", s.handleAdminSuspension)
+	mux.HandleFunc("PATCH /api/v1/admin/users/{id}/billing-exempt", s.handleAdminBillingExempt)
+	mux.HandleFunc("PATCH /api/v1/admin/users/{id}/grace", s.handleAdminGrace)
+	mux.HandleFunc("POST /api/v1/admin/users/{id}/password-reset", s.handleAdminPasswordReset)
 	mux.HandleFunc("POST /api/v1/admin/users/{id}/sessions/revoke", s.handleAdminRevokeSessions)
 	mux.HandleFunc("POST /api/v1/admin/customers/{id}/billing/sync", s.handleAdminCustomerBillingSync)
 	mux.HandleFunc("POST /api/v1/admin/customers/{id}/billing/cancel", s.handleAdminCustomerBillingCancel)
@@ -230,6 +278,9 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.setSessionCookie(w, token, session)
+		if err := s.sendVerificationEmail(r.Context(), session.UserID); err != nil {
+			slog.Warn("send signup verification email failed", "error", err)
+		}
 		s.writeSession(w, http.StatusCreated, session)
 		return
 	}
@@ -267,6 +318,9 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setSessionCookie(w, token, session)
+	if err := s.sendVerificationEmail(r.Context(), session.UserID); err != nil {
+		slog.Warn("send signup verification email failed", "error", err)
+	}
 	s.writeSession(w, http.StatusCreated, session)
 }
 
@@ -396,7 +450,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if err := s.auth.ChangePassword(r.Context(), session.UserID, req.CurrentPassword, req.NewPassword); err != nil {
+	if err := s.auth.ChangePassword(r.Context(), session.UserID, req.CurrentPassword, req.NewPassword, session.ID); err != nil {
 		switch {
 		case errors.Is(err, auth.ErrCurrentPassword):
 			writeError(w, http.StatusForbidden, "current password is incorrect")
@@ -409,6 +463,179 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
+	if !s.resetLimit.Allow(s.clientIP(r)) {
+		writeError(w, http.StatusTooManyRequests, "too many password reset attempts")
+		return
+	}
+	var req struct {
+		Email string `json:"email"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	configured, err := s.email.Configured(r.Context())
+	if err != nil {
+		slog.Error("email configuration check failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load email configuration")
+		return
+	}
+	if !configured {
+		writeError(w, http.StatusServiceUnavailable, "password reset email is not configured")
+		return
+	}
+	token, recipient, err := s.auth.RequestPasswordReset(r.Context(), req.Email)
+	if err != nil {
+		slog.Error("request password reset failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not start password reset")
+		return
+	}
+	if token != "" {
+		if err := s.sendPasswordResetEmail(r.Context(), token, recipient); err != nil {
+			slog.Error("send password reset email failed", "error", err)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleResetPassword(w http.ResponseWriter, r *http.Request) {
+	if !s.resetLimit.Allow(s.clientIP(r)) {
+		writeError(w, http.StatusTooManyRequests, "too many password reset attempts")
+		return
+	}
+	var req struct {
+		Token       string `json:"token"`
+		NewPassword string `json:"newPassword"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if _, err := s.auth.ResetPassword(r.Context(), req.Token, req.NewPassword); err != nil {
+		s.writeAuthError(w, err)
+		return
+	}
+	s.clearCookie(w)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleVerifyEmail(w http.ResponseWriter, r *http.Request) {
+	if !s.resetLimit.Allow(s.clientIP(r)) {
+		writeError(w, http.StatusTooManyRequests, "too many verification attempts")
+		return
+	}
+	var req struct {
+		Token string `json:"token"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if _, err := s.auth.VerifyEmail(r.Context(), req.Token); err != nil {
+		s.writeAuthError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleResendEmailVerification(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	if session.EmailVerified {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "alreadyVerified": true})
+		return
+	}
+	configured, err := s.email.Configured(r.Context())
+	if err != nil {
+		slog.Error("email configuration check failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load email configuration")
+		return
+	}
+	if !configured {
+		writeError(w, http.StatusServiceUnavailable, "verification email is not configured")
+		return
+	}
+	if err := s.sendVerificationEmail(r.Context(), session.UserID); err != nil {
+		slog.Error("send verification email failed", "error", err)
+		writeError(w, http.StatusBadGateway, "could not send verification email")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleAccountSessions(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	sessions, err := s.auth.ListUserSessions(r.Context(), session.UserID, session.ID)
+	if err != nil {
+		slog.Error("list account sessions failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load sessions")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": sessions})
+}
+
+func (s *Server) handleRevokeAccountSession(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	targetID := r.PathValue("id")
+	if err := s.auth.RevokeUserSession(r.Context(), session.UserID, targetID); err != nil {
+		if errors.Is(err, auth.ErrSessionNotFound) {
+			writeError(w, http.StatusNotFound, "session not found")
+			return
+		}
+		slog.Error("revoke account session failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not revoke session")
+		return
+	}
+	current := targetID == session.ID
+	if current {
+		s.clearCookie(w)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "current": current})
+}
+
+func (s *Server) handleRevokeOtherAccountSessions(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	revoked, err := s.auth.RevokeOtherUserSessions(r.Context(), session.UserID, session.ID)
+	if err != nil {
+		slog.Error("revoke other account sessions failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not revoke sessions")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "revoked": revoked})
+}
+
+func (s *Server) sendVerificationEmail(ctx context.Context, userID string) error {
+	configured, err := s.email.Configured(ctx)
+	if err != nil {
+		return err
+	}
+	if !configured {
+		return nil
+	}
+	token, recipient, err := s.auth.CreateEmailVerificationToken(ctx, userID)
+	if err != nil {
+		return err
+	}
+	link := s.cfg.PublicOrigin + "/?verify=" + url.QueryEscape(token)
+	text := "Verify your SpectrumDesktop email address:\n\n" + link + "\n\nThis link expires in 24 hours."
+	return s.email.Send(ctx, recipient, "Verify your SpectrumDesktop email", text)
+}
+
+func (s *Server) sendPasswordResetEmail(ctx context.Context, token, recipient string) error {
+	link := s.cfg.PublicOrigin + "/reset?token=" + url.QueryEscape(token)
+	text := "Reset your SpectrumDesktop password:\n\n" + link + "\n\nThis link expires in one hour. If you did not request this, you can ignore this email."
+	return s.email.Send(ctx, recipient, "Reset your SpectrumDesktop password", text)
 }
 
 func (s *Server) handleAccountPreferences(w http.ResponseWriter, r *http.Request) {
@@ -751,6 +978,9 @@ func (s *Server) handleBillingComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setSessionCookie(w, token, session)
+	if err := s.sendVerificationEmail(r.Context(), session.UserID); err != nil {
+		slog.Warn("send checkout verification email failed", "error", err)
+	}
 	s.writeSession(w, http.StatusOK, session)
 }
 
@@ -990,6 +1220,78 @@ func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"user": user})
 }
 
+func (s *Server) handleAdminSuspension(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Suspended bool   `json:"suspended"`
+		Reason    string `json:"reason"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	user, err := s.auth.SetUserSuspension(r.Context(), session.UserID, r.PathValue("id"), req.Suspended, req.Reason)
+	if err != nil {
+		s.writeAdminError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": user})
+}
+
+func (s *Server) handleAdminBillingExempt(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Exempt bool `json:"exempt"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	user, err := s.auth.SetUserBillingExempt(r.Context(), session.UserID, r.PathValue("id"), req.Exempt)
+	if err != nil {
+		s.writeAdminError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": user})
+}
+
+func (s *Server) handleAdminGrace(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Days int `json:"days"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	user, err := s.auth.SetUserGrace(r.Context(), session.UserID, r.PathValue("id"), req.Days)
+	if err != nil {
+		s.writeAdminError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": user})
+}
+
+func (s *Server) handleAdminPasswordReset(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	token, email, err := s.auth.CreateSupportPasswordReset(r.Context(), session.UserID, r.PathValue("id"))
+	if err != nil {
+		s.writeAdminError(w, err)
+		return
+	}
+	link := s.cfg.PublicOrigin + "/reset?token=" + url.QueryEscape(token)
+	writeJSON(w, http.StatusOK, map[string]any{"email": email, "url": link})
+}
+
 func (s *Server) handleAdminRevokeSessions(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.requireAdmin(w, r)
 	if !ok {
@@ -1071,6 +1373,10 @@ func (s *Server) writeAdminError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "cannot remove the last admin")
 	case errors.Is(err, auth.ErrSelfDemote):
 		writeError(w, http.StatusConflict, "cannot demote your own admin account")
+	case errors.Is(err, auth.ErrSelfSuspend):
+		writeError(w, http.StatusConflict, "cannot suspend your own admin account")
+	case errors.Is(err, auth.ErrInvalidGrace):
+		writeError(w, http.StatusBadRequest, "grace period must be between 0 and 365 days")
 	default:
 		slog.Error("admin request failed", "error", err)
 		writeError(w, http.StatusInternalServerError, "admin service error")
@@ -1095,6 +1401,10 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusGone, "guest sessions cannot be renewed")
 	case errors.Is(err, auth.ErrSubscription):
 		writeError(w, http.StatusPaymentRequired, "an active $15/month subscription is required")
+	case errors.Is(err, auth.ErrAccountSuspended):
+		writeError(w, http.StatusForbidden, "this account is suspended; contact support")
+	case errors.Is(err, auth.ErrTokenInvalid):
+		writeError(w, http.StatusBadRequest, "this link is invalid, expired, or already used")
 	case errors.Is(err, auth.ErrSessionNotFound):
 		writeError(w, http.StatusUnauthorized, "session is not valid")
 	default:
@@ -1105,6 +1415,9 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 
 func sessionEntitled(session auth.Session) bool {
 	if session.Mode == "guest" || session.Role == "admin" || session.BillingExempt {
+		return true
+	}
+	if session.GraceUntil != nil && session.GraceUntil.After(time.Now()) {
 		return true
 	}
 	return session.SubscriptionStatus == "active" || session.SubscriptionStatus == "trialing"
@@ -1121,6 +1434,7 @@ func (s *Server) writeSession(w http.ResponseWriter, status int, session auth.Se
 		Accent:              session.Accent,
 		OnboardingCompleted: session.OnboardingCompleted,
 		BillingExempt:       session.BillingExempt,
+		EmailVerified:       session.EmailVerified,
 		ExpiresAt:           session.ExpiresAt.UTC().Format(time.RFC3339),
 		ServerNow:           s.now().UTC().Format(time.RFC3339),
 	})
@@ -1229,9 +1543,20 @@ func (w *statusWriter) Write(body []byte) (int, error) {
 func (s *Server) withLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		requestID := strings.TrimSpace(r.Header.Get("X-Request-ID"))
+		if len(requestID) == 0 || len(requestID) > 64 {
+			random := make([]byte, 8)
+			if _, err := rand.Read(random); err == nil {
+				requestID = hex.EncodeToString(random)
+			} else {
+				requestID = strconv.FormatInt(start.UnixNano(), 36)
+			}
+		}
+		w.Header().Set("X-Request-ID", requestID)
 		recorder := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(recorder, r)
 		slog.Info("request",
+			"request_id", requestID,
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", recorder.status,

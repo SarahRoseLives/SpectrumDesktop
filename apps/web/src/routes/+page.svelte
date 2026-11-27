@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { AuthInput, Session } from '../lib/api';
-	import { completeBillingCheckout, getHealth } from '../lib/api';
+	import { completeBillingCheckout, getHealth, verifyEmail } from '../lib/api';
 	import { authenticateSession, logoutSession, restoreSession, startGuest } from '../lib/session';
 	import BootScreen from '../lib/components/BootScreen.svelte';
 	import LoginScreen from '../lib/components/LoginScreen.svelte';
@@ -25,7 +25,20 @@
 		}
 		const checkout = params.get('checkout');
 		const checkoutToken = params.get('token');
+		const verifyToken = params.get('verify');
+		if (params.get('reset') === 'success') {
+			loginNotice = 'password updated; sign in with your new password';
+		}
 		void (async () => {
+			if (verifyToken) {
+				try {
+					await verifyEmail(verifyToken);
+					loginNotice = 'email verified; welcome aboard';
+				} catch (err) {
+					loginNotice = err instanceof Error ? err.message : 'could not verify email';
+				}
+				history.replaceState(null, '', window.location.pathname);
+			}
 			const health = await getHealth();
 			apiOnline = health !== null;
 			if (checkout === 'success' && checkoutToken) {

@@ -115,7 +115,15 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID string, input Sett
 	return s.AdminSettings(ctx)
 }
 
-func (s *Service) SendTest(ctx context.Context, recipient string) error {
+func (s *Service) Configured(ctx context.Context) (bool, error) {
+	current, err := s.load(ctx)
+	if err != nil {
+		return false, err
+	}
+	return len(current.APIKey) > 0 && current.FromEmail != "", nil
+}
+
+func (s *Service) Send(ctx context.Context, recipient, subject, text string) error {
 	current, err := s.load(ctx)
 	if err != nil {
 		return err
@@ -134,8 +142,8 @@ func (s *Service) SendTest(ctx context.Context, recipient string) error {
 	payload := map[string]any{
 		"from":    from,
 		"to":      []string{recipient},
-		"subject": "SpectrumDesktop email test",
-		"text":    "Resend is configured for SpectrumDesktop. This is a test message.",
+		"subject": subject,
+		"text":    text,
 	}
 	if current.ReplyTo != "" {
 		payload["reply_to"] = current.ReplyTo
@@ -165,6 +173,13 @@ func (s *Service) SendTest(ctx context.Context, recipient string) error {
 			return fmt.Errorf("%w: %s", ErrResend, resendErr.Message)
 		}
 		return fmt.Errorf("%w: status %d", ErrResend, resp.StatusCode)
+	}
+	return nil
+}
+
+func (s *Service) SendTest(ctx context.Context, recipient string) error {
+	if err := s.Send(ctx, recipient, "SpectrumDesktop email test", "Resend is configured for SpectrumDesktop. This is a test message."); err != nil {
+		return err
 	}
 	_, _ = s.pool.Exec(ctx, `
 		INSERT INTO audit_log (action, subject)

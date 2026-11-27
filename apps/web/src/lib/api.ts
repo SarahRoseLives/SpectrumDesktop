@@ -20,6 +20,7 @@ export interface Session {
 	accent: string;
 	onboardingCompleted: boolean;
 	billingExempt: boolean;
+	emailVerified: boolean;
 	expiresAt: string;
 	serverNow: string;
 }
@@ -220,6 +221,10 @@ export interface AdminUser {
 	cancelAtPeriodEnd: boolean;
 	stripeLinked: boolean;
 	billingExempt: boolean;
+	emailVerified: boolean;
+	suspendedAt?: string;
+	suspendedReason?: string;
+	graceUntil?: string;
 	createdAt: string;
 	lastSeenAt?: string;
 	sessionCount: number;
@@ -258,6 +263,53 @@ export async function updateUserRole(userId: string, role: 'admin' | 'member'): 
 	});
 	const body = await readJSON<{ user: AdminUser }>(response);
 	return body.user;
+}
+
+export async function setUserSuspension(
+	userId: string,
+	suspended: boolean,
+	reason = ''
+): Promise<AdminUser> {
+	const response = await fetch(`/api/v1/admin/users/${encodeURIComponent(userId)}/suspension`, {
+		method: 'PATCH',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ suspended, reason })
+	});
+	const body = await readJSON<{ user: AdminUser }>(response);
+	return body.user;
+}
+
+export async function setUserBillingExempt(userId: string, exempt: boolean): Promise<AdminUser> {
+	const response = await fetch(`/api/v1/admin/users/${encodeURIComponent(userId)}/billing-exempt`, {
+		method: 'PATCH',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ exempt })
+	});
+	const body = await readJSON<{ user: AdminUser }>(response);
+	return body.user;
+}
+
+export async function setUserGrace(userId: string, days: number): Promise<AdminUser> {
+	const response = await fetch(`/api/v1/admin/users/${encodeURIComponent(userId)}/grace`, {
+		method: 'PATCH',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ days })
+	});
+	const body = await readJSON<{ user: AdminUser }>(response);
+	return body.user;
+}
+
+export async function createSupportPasswordReset(
+	userId: string
+): Promise<{ email: string; url: string }> {
+	const response = await fetch(`/api/v1/admin/users/${encodeURIComponent(userId)}/password-reset`, {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<{ email: string; url: string }>(response);
 }
 
 export async function revokeUserSessions(userId: string): Promise<number> {
@@ -441,6 +493,76 @@ export async function saveDesktopLayout(
 		keepalive
 	});
 	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+	const response = await fetch('/api/v1/auth/password/forgot', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ email })
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+	const response = await fetch('/api/v1/auth/password/reset', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ token, newPassword })
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function verifyEmail(token: string): Promise<void> {
+	const response = await fetch('/api/v1/auth/email/verify', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ token })
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function resendEmailVerification(): Promise<{ alreadyVerified?: boolean }> {
+	const response = await fetch('/api/v1/account/email/verification', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<{ ok: boolean; alreadyVerified?: boolean }>(response);
+}
+
+export interface AccountSession {
+	id: string;
+	userAgent: string;
+	createdAt: string;
+	lastSeenAt: string;
+	expiresAt: string;
+	current: boolean;
+}
+
+export async function getAccountSessions(): Promise<AccountSession[]> {
+	const response = await fetch('/api/v1/account/sessions', { credentials: 'include' });
+	const body = await readJSON<{ sessions: AccountSession[] }>(response);
+	return body.sessions;
+}
+
+export async function revokeAccountSession(id: string): Promise<{ current: boolean }> {
+	const response = await fetch(`/api/v1/account/sessions/${encodeURIComponent(id)}`, {
+		method: 'DELETE',
+		credentials: 'include'
+	});
+	return readJSON<{ ok: boolean; current: boolean }>(response);
+}
+
+export async function revokeOtherAccountSessions(): Promise<number> {
+	const response = await fetch('/api/v1/account/sessions/revoke-others', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	const body = await readJSON<{ ok: boolean; revoked: number }>(response);
+	return body.revoked;
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {

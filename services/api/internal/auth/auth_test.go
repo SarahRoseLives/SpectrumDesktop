@@ -63,13 +63,34 @@ func TestAuthIntegration(t *testing.T) {
 	if _, _, err := service.Login(ctx, email, "wrong-password", "127.0.0.1", "test"); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("expected ErrInvalidCredentials, got %v", err)
 	}
-	if _, loginToken, err := service.Login(ctx, email, password, "127.0.0.1", "test"); err != nil || loginToken == "" {
+	_, loginToken, err := service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil || loginToken == "" {
 		t.Fatalf("login: %v token=%q", err, loginToken)
 	}
 
+	if _, err := pool.Exec(ctx, `UPDATE users SET role = 'admin' WHERE id = $1::uuid`, session.UserID); err != nil {
+		t.Fatalf("promote user directly: %v", err)
+	}
+	found, err = service.LookupSession(ctx, token)
+	if err != nil {
+		t.Fatalf("lookup promoted session: %v", err)
+	}
+	if found.Role != "admin" {
+		t.Fatalf("session should reflect live admin role, got %q", found.Role)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET role = 'member' WHERE id = $1::uuid`, session.UserID); err != nil {
+		t.Fatalf("demote user directly: %v", err)
+	}
+
 	newPassword := "forge-demo-password-2"
-	if err := service.ChangePassword(ctx, session.UserID, password, newPassword); err != nil {
+	if err := service.ChangePassword(ctx, session.UserID, password, newPassword, session.ID); err != nil {
 		t.Fatalf("change password: %v", err)
+	}
+	if _, err := service.LookupSession(ctx, loginToken); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("other session should be revoked after password change, got %v", err)
+	}
+	if _, err := service.LookupSession(ctx, token); err != nil {
+		t.Fatalf("current session should survive password change: %v", err)
 	}
 	if _, _, err := service.Login(ctx, email, password, "127.0.0.1", "test"); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("expected old password to fail, got %v", err)
@@ -132,5 +153,110 @@ func TestAuthIntegration(t *testing.T) {
 	}
 	if _, err := service.LookupSession(ctx, token); !errors.Is(err, ErrSessionNotFound) {
 		t.Fatalf("expected ErrSessionNotFound, got %v", err)
+	}
+}
+
+func TestAccountSecurityIntegration(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, err := store.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	defer pool.Close()
+	if err := store.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	service := New(pool, []byte("01234567890123456789012345678901"))
+	email := fmt.Sprintf("security-%d@forge.local", time.Now().UnixNano())
+	password := "forge-demo-password"
+	defer func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE email = $1`, email)
+	}()
+
+	session, token, err := service.Signup(ctx, SignupInput{Email: email, Name: "Security Pilot", Password: password}, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("signup: %v", err)
+	}
+	verification, recipient, err := service.CreateEmailVerificationToken(ctx, session.UserID)
+	if err != nil || verification == "" || recipient != email {
+		t.Fatalf("create verification token: %q %q %v", verification, recipient, err)
+	}
+	if _, err := service.VerifyEmail(ctx, verification); err != nil {
+		t.Fatalf("verify email: %v", err)
+	}
+	verified, err := service.LookupSession(ctx, token)
+	if err != nil || !verified.EmailVerified {
+		t.Fatalf("expected verified session, got %+v %v", verified, err)
+	}
+	if _, err := service.VerifyEmail(ctx, verification); !errors.Is(err, ErrTokenInvalid) {
+		t.Fatalf("expected verification token reuse to fail, got %v", err)
+	}
+
+	_, secondToken, err := service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("second login: %v", err)
+	}
+	sessions, err := service.ListUserSessions(ctx, session.UserID, token)
+	if err != nil || len(sessions) < 2 {
+		t.Fatalf("expected at least two sessions, got %+v %v", sessions, err)
+	}
+	for _, item := range sessions {
+		if item.ID == token {
+			t.Fatalf("session IDs should not expose raw tokens")
+		}
+		if item.Current && item.ID == "" {
+			t.Fatalf("current session should have an id")
+		}
+	}
+	if err := service.RevokeUserSession(ctx, session.UserID, sessions[0].ID); err != nil {
+		t.Fatalf("revoke listed session: %v", err)
+	}
+
+	resetToken, resetEmail, err := service.RequestPasswordReset(ctx, email)
+	if err != nil || resetToken == "" || resetEmail != email {
+		t.Fatalf("request reset: %q %q %v", resetToken, resetEmail, err)
+	}
+	newPassword := "forge-demo-password-3"
+	if _, err := service.ResetPassword(ctx, resetToken, newPassword); err != nil {
+		t.Fatalf("reset password: %v", err)
+	}
+	if _, err := service.LookupSession(ctx, secondToken); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("reset should revoke sessions, got %v", err)
+	}
+	if _, err := service.ResetPassword(ctx, resetToken, "another-password"); !errors.Is(err, ErrTokenInvalid) {
+		t.Fatalf("expected reset token reuse to fail, got %v", err)
+	}
+	if _, _, err := service.Login(ctx, email, password, "127.0.0.1", "test"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("old password should fail after reset, got %v", err)
+	}
+	if _, _, err := service.Login(ctx, email, newPassword, "127.0.0.1", "test"); err != nil {
+		t.Fatalf("login with reset password: %v", err)
+	}
+
+	if _, err := service.SetUserBillingExempt(ctx, "", session.UserID, true); err != nil {
+		t.Fatalf("set comp: %v", err)
+	}
+	if _, err := service.SetUserGrace(ctx, "", session.UserID, 7); err != nil {
+		t.Fatalf("set grace: %v", err)
+	}
+	if _, err := service.SetUserSuspension(ctx, "", session.UserID, true, "test hold"); err != nil {
+		t.Fatalf("suspend user: %v", err)
+	}
+	if _, _, err := service.Login(ctx, email, newPassword, "127.0.0.1", "test"); !errors.Is(err, ErrAccountSuspended) {
+		t.Fatalf("expected suspended login to fail, got %v", err)
+	}
+	if _, err := service.SetUserSuspension(ctx, "", session.UserID, false, ""); err != nil {
+		t.Fatalf("restore user: %v", err)
+	}
+	if _, _, err := service.Login(ctx, email, newPassword, "127.0.0.1", "test"); err != nil {
+		t.Fatalf("login after restore: %v", err)
+	}
+	if supportToken, _, err := service.CreateSupportPasswordReset(ctx, "", session.UserID); err != nil || supportToken == "" {
+		t.Fatalf("create support reset token: %q %v", supportToken, err)
 	}
 }

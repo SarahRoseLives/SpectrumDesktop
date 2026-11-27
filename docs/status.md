@@ -13,7 +13,7 @@ Last updated: 2026-11-27
 | Layout milestone | Phase 3b account layout persistence (`in progress`)                                                          |
 | SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                                                |
 | DECT milestone   | Phase 7 DeDECTive dynamic catalog app (`in progress`)                                                        |
-| Implementation   | Production blue/green deploy with onboarding, invitations, SEO/AEO, customer billing, and live SDR/DECT apps |
+| Implementation   | Production blue/green deploy with account recovery, admin support, customer billing, and live SDR/DECT apps |
 | Local URL        | http://127.0.0.1:5173                                                                                        |
 | API URL          | http://127.0.0.1:8080                                                                                        |
 | Database         | Postgres at 127.0.0.1:5432                                                                                   |
@@ -35,15 +35,16 @@ Last updated: 2026-11-27
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
 - Windows in inactive workspaces remain mounted and hidden, so SDR apps, workers, WebUSB leases, and audio continue across workspace switches.
-- Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, and session revocation.
+- Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, session revocation, suspension, complimentary access, grace access, and one-time reset links.
+- Account recovery is deployed: email verification, self-serve password reset, signed-in device listing/revocation, and live role enforcement. Password changes preserve the current session and revoke the others; role changes revoke target sessions.
 - Guest access is deployed as one 15-minute grant per IP per UTC day, stored in Postgres, with no renewal. `FORGE_GUEST_DAILY_BYPASS` is unset in production and set only for local/E2E.
 - App frames now use a revised asset path (`/app-assets/_v2/...`) to bypass browser-cached responses from the duplicate-CORP era, and app HTML is served with `Cache-Control: no-cache`. Customer sessions load DeDECTive and Spectrum SDR from both `www.spectrumdesktop.com` and the `:8443` fallback.
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
-- Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is available for encrypted email credentials and test sends; Resend credentials are not configured yet.
-- Production release marker `spectrum-20261127-19` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, daily guest quota, 15-second catalog polling, app-update notifications, the new tower emblem, login capability checks, cross-workspace app persistence, and the customer-facing Welcome app are deployed.
+- Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials; verification and reset emails use it.
+- Production release marker `spectrum-20261127-21` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Customer billing, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, daily guest quota, 15-second catalog polling, app-update notifications, cross-workspace app persistence, and the customer-facing Welcome app are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 16 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
-- Immediate next step: create a new production invitation and validate invite signup, onboarding, and SEO preview; then sync the demo customer from Stripe and validate its billing flow. The customer confirmed that app iframe loading is fixed on release 16. The customer-facing Welcome screen is live in release 19.
+- Playwright is 19 headless tests plus 4 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive, Spectrum SDR); Go auth, security, billing, admin, catalog, and desktop-layout tests pass against Postgres.
+- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Account recovery, admin support controls, legal pages, shared rate limits, and webhook dedupe are live in release 21.
 
 ## What was completed
 
@@ -151,9 +152,8 @@ Last updated: 2026-11-27
 
 ## In progress
 
-- Email verification, password reset, passkeys, a full plans/entitlements matrix, and dunning are not implemented. Customer billing and the daily guest quota are deployed.
+- Passkeys/MFA, a full plans/entitlements matrix, automatic dunning, and legal pages remain open. Email verification, password reset, and device management are deployed.
 - The blue/green Compose stack has not been run end-to-end in this environment because Docker bridge networking is unavailable. Images build, Compose config validates, the Caddyfile validates, and the scripts pass syntax checks; validate deploy and rollback on the VPS or a bridge-capable host.
-- Rate limiting is in-memory and per-process. Move it to Postgres or Redis before running multiple API instances.
 - Account-scoped files and general settings sync are still Phase 4 work. Desktop layout persistence is implemented.
 - DeviceBroker core is implemented for trusted shell apps, and the dynamic-app MessagePort IQ bridge is built. Dynamic DeDECTive hardware streaming still needs validation.
 - RTL Test and HackRF Test are validated on one device each; the DeDECTive narrowband core was validated on one test setup. The dynamic bridge is not yet hardware-validated. More variants, disconnect handling, and long runs remain.
@@ -161,7 +161,7 @@ Last updated: 2026-11-27
 - DeviceBroker owns WebUSB for trusted built-in apps. Trusted dynamic apps request IQ through the MessagePort bridge; third-party/capability RPC grants remain pending.
 - VFS and Files are not built; the fake Files app was removed.
 - Marketing product/blog/page content admin is not built. App catalog publishing is live.
-- Local disk layout, CI, staging, and backup restore drills are still pending. Blue/green deploy and rollback scripts exist but need VPS validation.
+- Local disk layout, CI, staging, and an executed backup restore drill are still pending. Logical backup/restore scripts exist; blue/green deploy and rollback are validated on the VPS. Legal copy is live and should receive counsel review.
 - PWA behavior, full accessibility audit, visual regression, and broader SDR hardware coverage are pending.
 - WebGPU still needs a normal, non-headless Chromium check.
 
@@ -173,28 +173,26 @@ Last updated: 2026-11-27
 4. Build the minimal VFS and Files app.
 5. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
 6. Validate a rollback and a second no-downtime release through the local `pnpm deploy` workflow.
-7. Add plans, entitlements, email verification/reset, and a mail interface.
+7. Add customer email/name change, account export/delete, passkeys/MFA, and a full plans/entitlements matrix.
 8. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
 9. Add the dynamic content admin for products, blog, and pages.
-10. Move rate limiting to a shared store before adding more API instances.
+10. Review legal pages with counsel and add a public support contact if different from the reply-to address.
 11. Extend the RTL/HackRF drivers to full tuning/DSP and a catalog SDR app.
 12. Build the real VFS/Files implementation and general settings sync.
-13. Add CI, staging, and the backup restore drill.
+13. Add CI, staging, external uptime checks, metrics, and the executed backup restore drill.
 14. Add visual regression, keyboard, hotplug, and more hardware variants.
 15. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
 16. Port the full DeDECTive ImGui/SDL2 UI.
 17. Optimize full-band DECT scanning with WASM threads/SIMD.
-18. Enter Resend credentials in the admin-only Resend app, then wire verification/password-reset email flows.
+18. Add admin session detail, audit filtering/export, and automated dunning/grace messaging.
 19. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
-20. Add production monitoring, backup verification, and cert-renewal checks.
+20. Add production metrics, alert delivery, frontend error tracking, and cert-renewal checks.
 
 ## Blockers and risks
 
 | Item                          | Type          | Notes                                                                                                                                            |
 | ----------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Docker bridge networking here | Environment   | Local containers cannot get bridge endpoints. Use host-network DB for dev; validate Compose on the VPS.                                          |
-| Email flows                   | Deferred      | Resend credentials can be configured and test-sent from the admin app; verification and password reset are not wired yet.                        |
-| In-memory rate limits         | Constraint    | Per-process only; not suitable for blue/green or multiple instances.                                                                             |
 | Firefox WebUSB                | Confirmed gap | Firefox `160.0.1` lacks WebUSB; Chromium/Edge is the SDR target per D-029.                                                                       |
 | WebGPU                        | Risk          | Headless Chromium returned no adapter; confirm in a normal browser session.                                                                      |
 | Hardware coverage             | Risk          | First passes are one Blog V4 / R828D, one HackRF One, and one DECT test setup. More variants, disconnect handling, and long runs are unverified. |
@@ -202,8 +200,9 @@ Last updated: 2026-11-27
 | DeviceBroker bridge           | Risk          | The dynamic MessagePort IQ bridge is built but has not been hardware-validated against DeDECTive.                                                |
 | DeDECTive wideband            | Risk          | 18.432 MS/s is ~5× slower than real time in single-thread WASM; narrowband/hopping is the first target.                                          |
 | No domain yet                 | Constraint    | Local origins only; Caddy production TLS waits for the domain.                                                                                   |
-| Provider backups              | Risk          | Restore drill still needs to be documented and tested.                                                                                           |
-| Password reset                | Risk          | Self-service password change exists; email-based reset is still pending.                                                                         |
+| Provider backups              | Risk          | Logical backup/restore scripts are implemented and a production dump exists; the restore drill has not been run.                                |
+| Legal review                  | Risk          | Terms, privacy, acceptable-use, and refund pages are live but still need counsel review and confirmed business entity/jurisdiction details.      |
+| Monitoring                    | Risk          | Request IDs and health checks exist; metrics, alerts, uptime monitoring, and frontend error tracking are still pending.                          |
 
 ## Open decisions
 
@@ -228,16 +227,17 @@ FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
-pnpm deploy spectrum-20261127-08
+pnpm deploy spectrum-20261127-21
+sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/backup.sh'
 curl -fsS https://spectrumdesktop.com/api/v1/health
 curl -fsS https://spectrumdesktop.com/
 FORGE_APPS_DIR=./data/apps go run ./services/api/cmd/forge-app publish examples/forge-notes --visibility admin --rollout 0
 docker compose -f deploy/compose.yml --profile blue config
 docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh
+bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 10 headless tests plus three hardware-gated tests (RTL, HackRF, and DeDECTive); the Go auth/admin/catalog/desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-08` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 19 headless tests plus four hardware-gated tests (RTL, HackRF, DeDECTive, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-21` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -273,6 +273,26 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Release 21: legal and policy pages
+
+- Added `/terms`, `/privacy`, `/acceptable-use`, and `/refunds` as prerendered pages with plain-language policy copy.
+- Added legal and privacy links to the public login footer.
+- Deployed `spectrum-20261127-21`; green is active and blue is retained for rollback.
+- Legal copy still needs counsel review and confirmed entity/jurisdiction details.
+
+### 2026-11-27 - Release 20: account recovery, admin support, and operations
+
+- Enforced live roles from `users.role` and revoke sessions on role changes.
+- Password changes now preserve the current session and revoke other sessions.
+- Added email verification, self-serve password reset, and a `/reset` page using one-time hashed tokens.
+- Added customer signed-in device listing, per-device revocation, and sign-out-other-devices.
+- Added admin suspension/restoration, complimentary access, grace access, and one-time support reset links.
+- Added login success/failure/suspended audit events; request IDs are returned as `X-Request-ID`.
+- Moved login/signup/guest/reset rate limits to Postgres; duplicate Stripe webhooks are deduped.
+- Added `deploy/backup.sh` and `deploy/restore.sh`; wrote a production Postgres and app-bundle backup before deploy.
+- Deployed `spectrum-20261127-20`; blue is active and green is retained for rollback.
+- Verified production session responses include verification state, account session listing works, `/reset` serves, password recovery accepts requests, and the new migrations exist.
 
 ### 2026-11-27 - Release 19: customer-facing Welcome app
 

@@ -562,6 +562,49 @@ func (s *Service) HandleWebhook(ctx context.Context, payload []byte, signature s
 	if err := json.Unmarshal(payload, &event); err != nil {
 		return fmt.Errorf("decode webhook: %w", err)
 	}
+	if event.ID != "" {
+		claimed, err := s.claimWebhookEvent(ctx, event.ID, event.Type)
+		if err != nil {
+			return err
+		}
+		if !claimed {
+			return nil
+		}
+		if err := s.processWebhookEvent(ctx, event); err != nil {
+			s.releaseWebhookEvent(ctx, event.ID)
+			return err
+		}
+		s.completeWebhookEvent(ctx, event.ID)
+		return nil
+	}
+	return s.processWebhookEvent(ctx, event)
+}
+
+func (s *Service) claimWebhookEvent(ctx context.Context, eventID, eventType string) (bool, error) {
+	tag, err := s.pool.Exec(ctx, `
+		INSERT INTO stripe_webhook_events (event_id, event_type)
+		VALUES ($1, $2)
+		ON CONFLICT (event_id) DO NOTHING
+	`, eventID, eventType)
+	if err != nil {
+		return false, fmt.Errorf("claim stripe webhook: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func (s *Service) completeWebhookEvent(ctx context.Context, eventID string) {
+	if _, err := s.pool.Exec(ctx, `UPDATE stripe_webhook_events SET processed_at = now() WHERE event_id = $1`, eventID); err != nil {
+		slog.Warn("complete stripe webhook event", "event_id", eventID, "error", err)
+	}
+}
+
+func (s *Service) releaseWebhookEvent(ctx context.Context, eventID string) {
+	if _, err := s.pool.Exec(ctx, `DELETE FROM stripe_webhook_events WHERE event_id = $1 AND processed_at IS NULL`, eventID); err != nil {
+		slog.Warn("release stripe webhook event", "event_id", eventID, "error", err)
+	}
+}
+
+func (s *Service) processWebhookEvent(ctx context.Context, event stripeEvent) error {
 	switch event.Type {
 	case "checkout.session.completed":
 		var session checkoutSession

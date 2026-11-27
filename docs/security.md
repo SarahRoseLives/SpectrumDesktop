@@ -36,7 +36,7 @@ App origin:
 - Strict app CSP.
 - No access to shell cookies or DOM.
 - Capability handshake with the shell.
-- Signed manifests and immutable content hashes.
+- Immutable content hashes; app publisher signatures remain pending.
 
 ## Authentication and sessions
 
@@ -45,14 +45,15 @@ App origin:
 - HttpOnly, Secure, SameSite cookies.
 - New session on login; logout deletes the session row.
 - Strict Origin checks on mutating requests.
-- In-memory per-IP rate limits for login, signup, guest creation, and guest renewal. Move to a shared limiter before running multiple API instances.
+- Postgres-backed fixed-window rate limits for login, signup, guest creation, and password recovery. Limits survive blue/green switches and API restarts; keys are SHA-256 hashes, not raw IPs.
 - Admin accounts are promoted only through the startup bootstrap email or the admin CLI. No public admin registration exists.
-- Audit signup and login success events. Add login-failure, admin, entitlement, and publishing audit events as those flows land.
-- Email verification and self-serve reset are deferred until the mail backend exists. Until then, reset is admin-assisted and must be audited.
+- Audit signup, login success/failure, suspended login attempts, password changes/resets, session revocation, admin account changes, billing, invitations, and publishing.
+- Email verification and self-serve password reset use one-time hashed tokens with expiry. Password reset and password change revoke sessions; the current session survives a password change but not a reset.
+- Admin support can suspend accounts, revoke sessions, grant/remove complimentary access, grant grace access, and create one-time reset links. Suspension blocks login and invalidates existing sessions.
 - Passwords use Argon2id with a random 16-byte salt. The demo cookie/local-storage fallback has been removed.
 - Self-service password change verifies the current password and records an audit event.
 - Admin APIs require `users.role = 'admin'`. Self-demotion and removing the last admin are blocked.
-- Admin actions for role changes, session revocation, customer plan sync/cancel/resume, invitation creation, and release notices are audited.
+- Admin actions for role changes, suspension/restoration, complimentary access, grace access, support reset links, session revocation, customer plan sync/cancel/resume, invitation creation, and release notices are audited.
 - Account invitations store only SHA-256 token hashes, expire after seven days, are single-use, and create a billing-exempt account. The raw token is shown to the admin once and removed from the browser URL after it is read.
 - Customer billing is read from Postgres, reconciled from Stripe webhooks, and refreshed by an admin sync action. Stripe Billing Portal handles payment/invoice changes; direct cancel/resume uses the Stripe subscription API.
 - Inactive customers can authenticate into a billing-only screen. Catalog and desktop-layout APIs return 402 until the account is entitled again.
@@ -71,15 +72,14 @@ App origin:
 - Coarse device signals and Turnstile are still pending.
 - No persistent server files for guests.
 - Guest app allowlist and demo-only catalog are still pending.
-- Auth/guest endpoint rate limits exist; broader API and asset limits are pending.
+- Auth, recovery, and guest endpoint rate limits are shared in Postgres; broader API and asset limits are pending.
 - Clear upgrade path and countdown.
 
 ## App and content isolation
 
 - App iframes are treated as untrusted by default.
 - The shell enforces capability grants; apps cannot request arbitrary shell internals.
-- App bundles are validated, hashed, and signed.
-- The shell verifies signatures where practical and enforces catalog compatibility.
+- App bundles are validated and content-addressed; publisher signatures and compatibility filtering remain pending.
 - Content is sanitized and rendered from trusted Markdown/HTML rules.
 - Admin preview and draft content require authorization.
 - Media uploads are validated by type, size, and content; never trust the extension.
@@ -146,7 +146,8 @@ App origin:
 ## Backups and recovery
 
 - Provider backups are the primary safety net.
-- Maintain logical Postgres backups and a documented restore drill.
+- Maintain logical Postgres and app-bundle backups with `deploy/backup.sh`; retention defaults to 14 days.
+- Restore with `deploy/restore.sh` in a maintenance window, then run the documented drill.
 - Test restoring files and database together.
 - Protect backups from deletion through account compromise.
 - Record RPO/RTO before launch.

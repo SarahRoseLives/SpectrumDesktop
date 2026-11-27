@@ -20,6 +20,11 @@ export default function globalSetup() {
 		{ stdio: 'inherit' }
 	);
 	execFileSync(
+		'docker',
+		['exec', container, 'psql', '-U', 'forge', '-d', 'forge', '-c', 'DELETE FROM rate_limits'],
+		{ stdio: 'inherit' }
+	);
+	execFileSync(
 		'go',
 		[
 			'run',

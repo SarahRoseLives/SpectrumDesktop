@@ -52,8 +52,8 @@ Local topology:
 - `127.0.0.1:8080` - Go API
 - `127.0.0.1:5432` - Postgres
 - `127.0.0.1:5173/capabilities` - browser and device capability probe
-- Vite proxies `/api` to the Go API
-- App iframe origin is not wired yet
+- Vite proxies `/api` and `/app-assets` to the Go API
+- App frames load through the configured app origin (production: `https://www.spectrumdesktop.com`)
 
 `pnpm dev:all` starts the database, the Go API, and the web tier. The database helper uses Docker host networking because this environment does not support bridge networks; the production-shaped Compose file uses normal service networking.
 
@@ -73,7 +73,7 @@ Auth endpoints:
 - `GET /api/v1/session`
 - `POST /api/v1/logout`
 
-Accounts and sessions live in Postgres. Passwords use Argon2id. Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and to encrypt Stripe and Resend credentials at rest; rotating it requires re-entering those credentials. Email verification and password reset are not implemented yet.
+Accounts and sessions live in Postgres. Passwords use Argon2id. Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and to encrypt Stripe and Resend credentials at rest; rotating it requires re-entering those credentials. Email verification, self-serve password reset, and signed-in device management are implemented. Account actions use one-time hashed tokens in `account_action_tokens`; password changes and resets revoke sessions.
 
 ### Stripe billing and registration
 
@@ -87,7 +87,7 @@ Configure Stripe to send `checkout.session.completed` and `customer.subscription
 
 ### Resend email
 
-The admin-only Resend app stores the Resend API key encrypted in Postgres, plus the from email, from name, and reply-to. Secrets are never returned by the API. The app can send a real test email to the signed-in admin; the from address must be on a domain verified in Resend. Email verification, password reset, and other transactional flows are not wired yet.
+The admin-only Resend app stores the Resend API key encrypted in Postgres, plus the from email, from name, and reply-to. Secrets are never returned by the API. The app can send a real test email to the signed-in admin; the from address must be on a domain verified in Resend. Verification and password-reset emails use the same Resend configuration. Production currently uses `no-reply@spectrumdesktop.com` with reply-to `sarah@giddings.me`.
 
 ### Admin, passwords, and releases
 
@@ -101,7 +101,7 @@ go run ./services/api/cmd/forge-admin demote <email>
 go run ./services/api/cmd/forge-admin release [version]
 ```
 
-`passwd` revokes existing sessions for that account. Users can change their own password from Settings > Account.
+`passwd` revokes existing sessions for that account. Users can change their own password from Settings > Account, revoke other signed-in devices, and recover a password from the login screen. Admin customer details can suspend/restore an account, grant or remove complimentary access, grant 7-day grace access, revoke sessions, and create a one-time password-reset link for support.
 
 Release workflow:
 
@@ -139,6 +139,10 @@ App bundles are public at the app origin; do not put secrets in them. Visibility
 The app origin must send exactly one `Cross-Origin-Resource-Policy: cross-origin` header. Caddy must not duplicate the API header; duplicate CORP headers cause Chrome to block app iframes under COEP. The fallback app origin is `https://spectrumdesktop.com:8443`, exposed through Caddy and the host firewall.
 
 The API serves app frames under `/app-assets/_v2/...`; `_v2` is the cache-breaking revision. Change `catalog.AssetRevision` when app embedding headers change without changing bundle contents. HTML assets use `Cache-Control: no-cache`; content-addressed JS/WASM/CSS remain immutable.
+
+### Legal and support pages
+
+Public policies are served at `/terms`, `/privacy`, `/acceptable-use`, and `/refunds`. They use the reply-to address `sarah@giddings.me` as the public contact until a dedicated support address exists. Review the copy with counsel and confirm the business entity and jurisdiction before relying on it.
 
 ### Customer invitations and onboarding
 
@@ -181,7 +185,7 @@ This environment can build both Docker images but cannot launch bridge networks.
 - App origin: `https://www.spectrumdesktop.com` until a dedicated app hostname has DNS
 - Provider/VPS: `155.138.217.28`, Debian 13
 - Source: kept locally only; the server has deployment assets in `/srv/forge/deploy` and no application source checkout
-- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-19`
+- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-21`
 - TLS: Caddy automatic Let's Encrypt certificates, account email `sarahroselives@protonmail.com`
 - Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, 443/udp, and 8443/tcp
 - App data: `/srv/forge/apps`, owned by the API container UID `10001`
@@ -279,7 +283,7 @@ The web tier is served by blue/green Node containers. Static assets are content-
 - Postgres is a single instance; this design provides zero-downtime application deploys, not database high availability.
 - The Caddyfile is generated for the active color. Keep the runtime directory writable by the deploy user.
 - The local development environment cannot validate the bridge-network stack; test deploy/rollback on the VPS.
-- Caddy TLS/domain configuration is still pending.
+- Caddy TLS is live for `spectrumdesktop.com`, `www.spectrumdesktop.com`, and the `:8443` app fallback.
 
 ### App and content publishing
 
@@ -301,6 +305,22 @@ In addition, maintain:
 - A way to restore files and database to a consistent point.
 - Retention and RPO/RTO documented before launch.
 
+Implemented logical backups:
+
+```text
+sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/backup.sh'
+```
+
+The script writes `forge-<timestamp>.dump` and `apps-<timestamp>.tar.gz` under `/srv/forge/backups`, mode `0600`, and prunes files older than `FORGE_BACKUP_RETENTION_DAYS` (default 14). Run it before releases and after major account changes.
+
+Restore in a maintenance window:
+
+```text
+sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/restore.sh /srv/forge/backups/forge-<timestamp>.dump /srv/forge/backups/apps-<timestamp>.tar.gz'
+```
+
+The restore script stops the active API/web containers, runs `pg_restore --clean --if-exists`, restores app bundles, and starts the containers again. It is destructive; do not run it without a current backup and a verified file path.
+
 Restore drill outline:
 
 1. Provision a clean staging environment.
@@ -315,11 +335,15 @@ Provider snapshots alone are not proof of recoverability.
 ## Monitoring and alerts
 
 - Caddy access and error logs.
-- Go API structured logs with request IDs.
+- Go API structured logs with `request_id`; the same ID is returned as `X-Request-ID`.
+- Shared Postgres-backed rate limits for login, signup, guest creation, and password recovery. The limiter survives blue/green switches and restarts.
+- Webhook event IDs are stored in `stripe_webhook_events`; duplicate deliveries are ignored and failed processing releases the event for retry.
 - Metrics: request latency, error rate, auth failures, guest creation, publish operations, disk usage, backup status.
 - Alerts: API down, elevated 5xx, disk above threshold, backup failure, webhook failure.
 - Frontend error reporting with source maps.
 - Uptime check for the public site, API health, and app origin.
+
+Still pending: a metrics endpoint, external uptime monitor, alert delivery, and a frontend error tracker.
 
 ## CI/CD
 

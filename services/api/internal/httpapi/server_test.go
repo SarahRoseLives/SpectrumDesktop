@@ -96,6 +96,32 @@ func (f *fakeAuth) SignupWithInvite(_ context.Context, input auth.SignupInput, _
 	return f.session, "invite-session", f.err
 }
 
+func (f *fakeAuth) CreateEmailVerificationToken(context.Context, string) (string, string, error) {
+	return "verify-token", "sarah@forge.local", f.err
+}
+
+func (f *fakeAuth) VerifyEmail(context.Context, string) (string, error) {
+	return "sarah@forge.local", f.err
+}
+
+func (f *fakeAuth) RequestPasswordReset(context.Context, string) (string, string, error) {
+	return "reset-token", "sarah@forge.local", f.err
+}
+
+func (f *fakeAuth) ResetPassword(context.Context, string, string) (string, error) {
+	return "sarah@forge.local", f.err
+}
+
+func (f *fakeAuth) ListUserSessions(context.Context, string, string) ([]auth.AccountSession, error) {
+	return []auth.AccountSession{{ID: "session-1", Current: true}}, f.err
+}
+
+func (f *fakeAuth) RevokeUserSession(context.Context, string, string) error { return f.err }
+
+func (f *fakeAuth) RevokeOtherUserSessions(context.Context, string, string) (int64, error) {
+	return 1, f.err
+}
+
 type fakeBilling struct {
 	configured bool
 	started    bool
@@ -144,9 +170,12 @@ func (f *fakeBilling) StartReactivation(context.Context, string) (billing.Checko
 }
 
 type fakeEmail struct {
-	err      error
-	settings mailer.AdminSettings
-	sentTo   string
+	err        error
+	configured bool
+	settings   mailer.AdminSettings
+	sentTo     string
+	subject    string
+	text       string
 }
 
 func (f *fakeEmail) AdminSettings(context.Context) (mailer.AdminSettings, error) {
@@ -157,6 +186,13 @@ func (f *fakeEmail) UpdateSettings(context.Context, string, mailer.SettingsInput
 }
 func (f *fakeEmail) SendTest(_ context.Context, recipient string) error {
 	f.sentTo = recipient
+	return f.err
+}
+func (f *fakeEmail) Configured(context.Context) (bool, error) { return f.configured, f.err }
+func (f *fakeEmail) Send(_ context.Context, recipient, subject, text string) error {
+	f.sentTo = recipient
+	f.subject = subject
+	f.text = text
 	return f.err
 }
 
@@ -369,6 +405,22 @@ func (f *fakeAuth) UpdateUserRole(_ context.Context, _, userID, role string) (au
 	return auth.AdminUser{ID: userID, Email: "member@forge.local", Name: "member", Role: role}, f.err
 }
 
+func (f *fakeAuth) SetUserSuspension(_ context.Context, _, userID string, _ bool, reason string) (auth.AdminUser, error) {
+	return auth.AdminUser{ID: userID, Role: "member", SuspendedReason: reason}, f.err
+}
+
+func (f *fakeAuth) SetUserBillingExempt(_ context.Context, _, userID string, exempt bool) (auth.AdminUser, error) {
+	return auth.AdminUser{ID: userID, Role: "member", BillingExempt: exempt}, f.err
+}
+
+func (f *fakeAuth) SetUserGrace(_ context.Context, _, userID string, _ int) (auth.AdminUser, error) {
+	return auth.AdminUser{ID: userID, Role: "member"}, f.err
+}
+
+func (f *fakeAuth) CreateSupportPasswordReset(context.Context, string, string) (string, string, error) {
+	return "reset-token", "member@forge.local", f.err
+}
+
 func (f *fakeAuth) RevokeUserSessions(context.Context, string, string) (int64, error) {
 	return 2, f.err
 }
@@ -388,7 +440,7 @@ func (f *fakeAuth) SetReleaseVersion(_ context.Context, _, version string) (stri
 	return version, time.Now(), f.err
 }
 
-func (f *fakeAuth) ChangePassword(context.Context, string, string, string) error {
+func (f *fakeAuth) ChangePassword(context.Context, string, string, string, string) error {
 	return f.err
 }
 

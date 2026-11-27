@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import type { AuthInput, AuthMode } from '../api';
+	import { requestPasswordReset, type AuthInput, type AuthMode } from '../api';
 	import Icon from './Icon.svelte';
 	import SpectrumEmblem from './SpectrumEmblem.svelte';
 
@@ -14,8 +14,10 @@
 
 	let { apiOnline, loginNotice = '', onAuthenticate, onGuest }: Props = $props();
 	let authMode = $state<AuthMode>('login');
-	let busy = $state<AuthMode | 'guest' | null>(null);
+	let busy = $state<AuthMode | 'guest' | 'forgot' | null>(null);
 	let error = $state('');
+	let notice = $state('');
+	let recovering = $state(false);
 	let inviteToken = $state('');
 
 	$effect(() => {
@@ -93,8 +95,21 @@
 	async function submit() {
 		if (busy) return;
 		error = '';
+		notice = '';
 		if (!email.trim()) {
 			error = 'enter your email address';
+			return;
+		}
+		if (recovering) {
+			busy = 'forgot';
+			try {
+				await requestPasswordReset(email.trim());
+				notice = 'if that email has an account, a reset link is on the way';
+			} catch (err) {
+				error = errorMessage(err);
+			} finally {
+				busy = null;
+			}
 			return;
 		}
 		if (!password) {
@@ -141,7 +156,9 @@
 
 	function switchMode() {
 		authMode = authMode === 'login' ? 'signup' : 'login';
+		recovering = false;
 		error = '';
+		notice = '';
 	}
 </script>
 
@@ -229,8 +246,10 @@
 					</h2>
 					<p class="auth-sub">
 						{authMode === 'login'
-							? 'Use your SpectrumDesktop account. Email verification and password reset arrive in Phase 8.'
-							: 'Accounts are stored in Postgres. Email verification and password reset arrive in Phase 8.'}
+							? recovering
+								? 'Enter your account email and we will send a password reset link.'
+								: 'Use your SpectrumDesktop account, or recover it with an email link.'
+							: 'Create your account, then verify your email from the welcome message.'}
 					</p>
 				</div>
 
@@ -260,31 +279,58 @@
 					/>
 				</label>
 
-				<label class="field">
-					<span class="field-label mono">password</span>
-					<input
-						bind:value={password}
-						type="password"
-						name="password"
-						autocomplete={authMode === 'signup' ? 'new-password' : 'current-password'}
-						placeholder={authMode === 'signup' ? 'at least 8 characters' : 'password'}
-					/>
-				</label>
+				{#if !recovering}
+					<label class="field">
+						<span class="field-label mono">password</span>
+						<input
+							bind:value={password}
+							type="password"
+							name="password"
+							autocomplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+							placeholder={authMode === 'signup' ? 'at least 8 characters' : 'password'}
+						/>
+					</label>
+				{/if}
 
 				{#if error}
 					<p class="auth-error mono">[ error ] {error}</p>
 				{/if}
+				{#if notice}
+					<p class="auth-notice mono">[ ok ] {notice}</p>
+				{/if}
 
 				<button class="primary-button" type="submit" disabled={busy !== null}>
-					{#if busy === authMode}
+					{#if busy === 'forgot'}
+						<span class="spinner"></span>
+						sending reset link
+					{:else if busy === authMode}
 						<span class="spinner"></span>
 						{authMode === 'login' ? 'mounting workspace' : 'creating account'}
 					{:else}
 						<span class="button-bracket">[</span>
-						{authMode === 'login' ? 'enter spectrum' : 'continue to checkout'}
+						{recovering
+							? 'send reset link'
+							: authMode === 'login'
+								? 'enter spectrum'
+								: 'continue to checkout'}
 						<span class="button-bracket">]</span>
 					{/if}
 				</button>
+
+				{#if authMode === 'login'}
+					<button
+						class="mode-switch mono"
+						type="button"
+						onclick={() => {
+							recovering = !recovering;
+							error = '';
+							notice = '';
+						}}
+						disabled={busy !== null}
+					>
+						{recovering ? 'back to sign in' : 'forgot password?'}
+					</button>
+				{/if}
 
 				<button
 					class="mode-switch mono"
@@ -313,7 +359,7 @@
 			<div class="pane-foot mono">
 				<span class="dot"></span>
 				<span>{apiOnline ? 'spectrum-api: connected' : 'spectrum-api: unreachable'}</span>
-				<span class="dim">/ auth: postgres</span>
+				<span class="dim">/ auth: secure session</span>
 			</div>
 		</div>
 	</section>
@@ -324,6 +370,8 @@
 			<a class="sys-link" href={resolve('/capabilities')} target="_blank" rel="noopener">
 				[ capability probe ]
 			</a>
+			<a class="sys-link" href={resolve('/terms')}>[ terms ]</a>
+			<a class="sys-link" href={resolve('/privacy')}>[ privacy ]</a>
 			<span class="dim">press enter to sign in</span>
 		</span>
 	</footer>
@@ -726,6 +774,15 @@
 		border: 1px solid rgba(239, 68, 68, 0.42);
 		background: rgba(239, 68, 68, 0.06);
 		color: var(--forge-red);
+		font-size: 10px;
+		line-height: 1.4;
+	}
+
+	.auth-notice {
+		padding: 7px 8px;
+		border: 1px solid rgba(52, 211, 153, 0.4);
+		background: rgba(52, 211, 153, 0.06);
+		color: var(--forge-green);
 		font-size: 10px;
 		line-height: 1.4;
 	}

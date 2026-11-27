@@ -72,7 +72,8 @@ Goal: a working local and staging platform with zero-downtime release mechanics.
 - [x] Add blue/green web deploys and rollback scripts.
 - [ ] Add CI for Go tests, frontend checks, builds, and migrations.
 - [ ] Add staging configuration and secret handling.
-- [ ] Add backup and restore scripts; document the provider-backed restore process.
+- [x] Add backup and restore scripts; document the provider-backed restore process.
+- [ ] Run the restore drill on a clean staging host.
 - [x] Create the initial design-token package.
 
 Exit criteria:
@@ -85,13 +86,13 @@ Exit criteria:
 
 ## Phase 2 - Identity, guest, and entitlements
 
-Goal: account and trial foundations without the email backend.
+Goal: account, recovery, and trial foundations.
 
 - [x] Add users, passwords (Argon2id), sessions, and secure cookies.
 - [x] Add signup, login, and logout.
 - [x] Add self-service password change.
-- [ ] Add session listing and email-based password reset.
-- [x] Add CSRF/origin checks and auth rate limiting. Rate limiting is currently in-memory.
+- [x] Add session/device listing, revocation, email verification, and email-based password reset.
+- [x] Add CSRF/origin checks and shared Postgres-backed auth rate limiting.
 - [x] Add server-enforced 15-minute guest sessions with one grant per IP per UTC day and no renewal.
 - [x] Add database-backed guest daily IP quotas and rate limits.
 - [ ] Add Turnstile and coarse device signals.
@@ -100,15 +101,17 @@ Goal: account and trial foundations without the email backend.
 - [x] Add first-login desktop customization and account preferences.
 - [x] Add admin bootstrap via CLI/env, admin APIs, and audit events. Signup/login and admin actions are audited.
 - [x] Add a Resend configuration app with encrypted API key storage and test sends.
-- [ ] Add real verification/reset email flows using Resend.
+- [x] Add real verification/reset email flows using Resend.
 - [ ] Ensure guest storage and layout are ephemeral.
+- [x] Add admin suspension/restoration, complimentary access, grace access, and one-time support reset links.
+- [ ] Add customer email/name change and account data export/deletion.
 
 Exit criteria:
 
 - Signup, login, guest start, guest expiry, and logout are covered by end-to-end tests.
 - Account-scoped API requests cannot access another account's data.
 - Guest sessions are enforced server-side, not only in the client.
-- Email-dependent flows are explicitly deferred, not faked.
+- Email verification and password recovery work end to end with Resend.
 
 ## Phase 3a - Desktop shell
 
@@ -290,13 +293,13 @@ Goal: ready to charge and operate.
 - [x] Add one-time billing-free invitation links for customers.
 - [x] Add SEO/AEO metadata, structured data, sitemap, robots, and an Open Graph image.
 - [ ] Add a full plans/entitlements matrix; registration is currently gated by subscription status.
-- [ ] Add grace periods, dunning states, and subscription status UI.
-- [ ] Add the email provider and verification/password reset flows.
-- [ ] Add terms, privacy, acceptable use, and refund pages.
+- [ ] Add automatic dunning/payment-failure handling and related emails. Admin grace access is implemented.
+- [x] Add the email provider and verification/password reset flows.
+- [x] Add terms, privacy, acceptable use, and refund pages. Counsel review remains pending.
 - [ ] Complete the security review and threat-model checklist.
 - [ ] Run load tests for login, catalog, content, and file traffic.
 - [ ] Run backup restore and disaster-recovery drills.
-- [ ] Add monitoring, alerts, and uptime checks.
+- [ ] Add metrics, alerts, uptime checks, and frontend error reporting. Request IDs and shared rate limits are implemented.
 - [ ] Run a closed beta and record launch blockers.
 
 Exit criteria:
