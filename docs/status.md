@@ -36,7 +36,7 @@ Last updated: 2026-11-27
 - KissConsole 0.1.0 is an admin-only dynamic `control` catalog app using the shell TNC MessagePort bridge. The old built-in app is removed. Serial/BLE transport is mocked in tests; real TNC hardware is not yet validated and the app is not promoted to all users.
 - Predict 0.1.2 remains LIVE and 0.1.3 is published admin-only with a per-account minimum pass elevation (default 35°), a 24-hour pass table for every tracked satellite, and activity hooks for tracking/pass completion. It is not published or promoted to all users; config remains localStorage-only per browser/account.
 - Spectrum Connect 0.1.0 is published admin-only at 0% as a group-first `social` catalog app. It includes profiles with optional unique callsigns/grids/avatars, public and invite-only private groups, discovery, roles, invitations, group chat, durable `connect_events` with SSE replay and polling fallback, private-by-default activity with previews/throttles, reporting, blocking, and an Admin moderation tab. Exact-origin credentialed CORS was added for the app origin; it is not promoted to all users.
-- The account-only public changelog is implemented in the working tree: automatic shell/app entries, a top-bar history panel next to the bell, browser-local unread state, and Admin hide/delete corrections. It is not deployed. No backfill was created.
+- The account-only public changelog is live on release 35: automatic shell/app entries, a top-bar history panel next to the bell, browser-local unread state, and Admin hide/delete corrections. Release 35 generated the first shell entry; no historical backfill was created.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -48,7 +48,7 @@ Last updated: 2026-11-27
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Free account registration needs no payment. Premium is an optional `$15/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
-- Production release marker `spectrum-20261127-34` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, the OpenITC/Predict/KissConsole/Connect admin candidates are deployed.
+- Production release marker `spectrum-20261127-35` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, the OpenITC/Predict/KissConsole/Connect admin candidates are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - Playwright is 38 headless tests plus 7 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
 - Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC/Predict/KissConsole/Connect admin candidates, catalog organization/search, accessibility scaling, top-used apps, lock screen, PWA installability, and admin-only DEV badges are live in release 33.
@@ -268,7 +268,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 38 headless tests plus seven hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, and Spectrum SDR Airspy); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-34` is healthy on the VPS; Spectrum SDR 0.4.0 is published admin-only at 0% with 0.2.2 still LIVE; Connect 0.1.0 and Predict 0.1.3 remain admin-only; OpenITC and KissConsole remain admin-only candidates; the release notice is live; and the blue/green deploy path completed without downtime.
+Results: all checks and tests pass locally; Playwright is 38 headless tests plus seven hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, and Spectrum SDR Airspy); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-35` is healthy on the VPS; Spectrum SDR 0.4.0 is published admin-only at 0% with 0.2.2 still LIVE; Connect 0.1.0 and Predict 0.1.3 remain admin-only; OpenITC and KissConsole remain admin-only candidates; the release notice is live; migration 0020 applied; release 35 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
 
 Local processes used during this session:
 
@@ -279,6 +279,14 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-27 - Release 35: automatic public changelog
+
+- Committed and pushed `8642a2d` (`Add automatic public changelog`).
+- Deployed `spectrum-20261127-35`; green is active, blue is retained for rollback, and the release notice is live.
+- Migration 0020 applied and the release notice generated `Desktop update spectrum-20261127-35` with two public bullet items.
+- Verified health/version and that the changelog API returns `401` without an account session.
+- App promotions and Admin hide/delete corrections are live; no historical backfill was created.
 
 ### 2026-11-27 - Automatic public changelog
 
