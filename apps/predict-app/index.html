@@ -21,6 +21,7 @@
 					<label>lat <input id="obs-lat" type="number" step="0.0001" value="55.6761" /></label>
 					<label>lon <input id="obs-lon" type="number" step="0.0001" value="12.5683" /></label>
 					<label>alt <input id="obs-alt" type="number" step="1" value="0" /> m</label>
+					<label title="Passes must reach this elevation">min el <input id="min-elevation" class="min-el-input" type="number" min="0" max="90" step="1" value="35" />°</label>
 					<label>grid <input id="obs-grid" class="grid-input" maxlength="8" placeholder="JO65" spellcheck="false" /></label>
 					<button id="grid-apply" class="mini">[ apply grid ]</button>
 					<button id="locate" class="mini">[ locate ]</button>
@@ -96,7 +97,13 @@
 					</section>
 
 					<section class="panel detail-panel">
-						<div class="panel-head mono"><span>[ tracking ]</span><span id="detail-id">--</span></div>
+						<div class="panel-head mono">
+							<span class="detail-tabs">
+								<button id="tracking-tab" class="detail-tab active" type="button" aria-pressed="true">[ tracking ]</button>
+								<button id="passes-tab" class="detail-tab" type="button" aria-pressed="false">[ passes ]</button>
+							</span>
+							<span id="detail-id">--</span>
+						</div>
 						<div id="details" class="details mono">
 							<div class="empty">select a satellite</div>
 						</div>

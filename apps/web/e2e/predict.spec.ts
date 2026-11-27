@@ -43,6 +43,16 @@ test('Predict loads TLEs and renders tracking data', async ({ page }) => {
 	await app.locator('#grid-apply').click();
 	await expect(app.locator('#obs-lat')).toHaveValue('41.5000');
 	await expect(app.locator('#obs-lon')).toHaveValue('-73.0000');
+	await expect(app.locator('#min-elevation')).toHaveValue('35');
+
+	await app.locator('#min-elevation').fill('0');
+	await app.locator('#min-elevation').dispatchEvent('change');
+	await app.locator('#passes-tab').click();
+	await expect(app.locator('.pass-table thead')).toContainText('AOS');
+	await expect(app.locator('.pass-table tbody tr').first()).toBeVisible({ timeout: 15000 });
+	await expect(app.locator('.pass-note')).toContainText('max elevation ≥ 0°');
+	await app.locator('#tracking-tab').click();
+	await expect(app.locator('#details')).toContainText('Next AOS / LOS');
 
 	await app.locator('.sat-config summary').click();
 	await app.locator('.available-row', { hasText: 'FUNCUBE-1 (AO-73)' }).click();
@@ -62,5 +72,6 @@ test('Predict loads TLEs and renders tracking data', async ({ page }) => {
 		.filter({ has: page.locator('.title', { hasText: 'Predict' }) })
 		.frameLocator('iframe');
 	await expect(reopened.locator('#obs-grid')).toHaveValue(/^FN31/);
+	await expect(reopened.locator('#min-elevation')).toHaveValue('0');
 	await expect(reopened.locator('.sat-row')).toHaveCount(3);
 });

@@ -3,12 +3,17 @@ const EARTH_RADIUS_KM = 6378.137;
 const SPEED_OF_LIGHT_KM_S = 299792.458;
 const DOPPLER_REFERENCE_HZ = 100_000_000;
 const DEFAULT_TRACKED = ['25544', '27607'];
+const DEFAULT_MIN_ELEVATION = 35;
+const PASS_WINDOW_HOURS = 24;
+const PASS_SCAN_STEP_MS = 20_000;
+const PASS_LIMIT = 24;
 const $ = (id) => document.getElementById(id);
 
 const ui = {
 	lat: $('obs-lat'),
 	lon: $('obs-lon'),
 	alt: $('obs-alt'),
+	minEl: $('min-elevation'),
 	locate: $('locate'),
 	tleStatus: $('tle-status'),
 	tleRefresh: $('tle-refresh'),
@@ -32,6 +37,8 @@ const ui = {
 	availableSearch: $('available-search'),
 	availableList: $('available-list'),
 	resetSats: $('reset-sats'),
+	trackingTab: $('tracking-tab'),
+	passesTab: $('passes-tab'),
 	detailId: $('detail-id'),
 	details: $('details')
 };
@@ -44,12 +51,17 @@ let observer = { lat: 55.6761, lon: 12.5683, altM: 0 };
 let allRecords = [];
 let records = [];
 let trackedKeys = [...DEFAULT_TRACKED];
+let minElevation = DEFAULT_MIN_ELEVATION;
 let snapshots = [];
 let selectedKey = '';
 let tleLoaded = false;
+let tleRevision = 0;
 let availableQuery = '';
 let nextPassCache = { key: '', at: 0, result: null };
+let passCache = { key: '', at: 0, result: null };
+let detailView = 'tracking';
 let listQuery = '';
+const passStates = new Map();
 let lastListRender = 0;
 const mapLayers = new Map();
 let trackLayer = null;
@@ -91,6 +103,21 @@ function formatDuration(seconds) {
 	const mins = Math.floor(seconds / 60);
 	const secs = Math.round(seconds % 60);
 	return `${mins}m ${String(secs).padStart(2, '0')}s`;
+}
+
+function formatElevation(value) {
+	return Number.isInteger(value) ? `${value}°` : `${value.toFixed(1)}°`;
+}
+
+function formatPassTime(date) {
+	if (!date || !Number.isFinite(date.getTime())) return '--';
+	return date.toLocaleString(undefined, {
+		month: 'short',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		hour12: false
+	});
 }
 
 function setStatus(text, error = false) {
@@ -152,6 +179,10 @@ function observerStorageKey() {
 	return `predict.observer.v1:${userId}`;
 }
 
+function minElevationStorageKey() {
+	return `predict.minElevation.v1:${userId}`;
+}
+
 function applyObserverFields() {
 	ui.lat.value = observer.lat.toFixed(4);
 	ui.lon.value = observer.lon.toFixed(4);
@@ -185,6 +216,32 @@ function saveObserverConfig() {
 	}
 }
 
+function applyMinElevationField() {
+	ui.minEl.value = String(minElevation);
+}
+
+function loadMinElevationConfig() {
+	minElevation = DEFAULT_MIN_ELEVATION;
+	try {
+		const raw = localStorage.getItem(minElevationStorageKey());
+		const parsed = Number(raw);
+		if (raw !== null && Number.isFinite(parsed) && parsed >= 0 && parsed <= 90) {
+			minElevation = parsed;
+		}
+	} catch {
+		// Keep the default when local storage is unavailable.
+	}
+	applyMinElevationField();
+}
+
+function saveMinElevationConfig() {
+	try {
+		localStorage.setItem(minElevationStorageKey(), String(minElevation));
+	} catch {
+		// A blocked storage context leaves the setting session-local.
+	}
+}
+
 function loadTrackedConfig() {
 	try {
 		const raw = localStorage.getItem(storageKey());
@@ -211,8 +268,17 @@ function saveTrackedConfig() {
 	}
 }
 
+function resetPassCaches() {
+	nextPassCache = { key: '', at: 0, result: null };
+	passCache = { key: '', at: 0, result: null };
+}
+
 function applyTracked() {
 	records = allRecords.filter((record) => trackedKeys.includes(record.noradId));
+	const activeKeys = new Set(records.map((record) => record.key));
+	for (const key of passStates.keys()) {
+		if (!activeKeys.has(key)) passStates.delete(key);
+	}
 	if (!records.some((record) => record.key === selectedKey)) {
 		const preferred = records.find((record) => /ISS|ZARYA/i.test(record.name)) ??
 			records.find((record) => /SO-50|SAUDISAT/i.test(record.name)) ??
@@ -220,7 +286,7 @@ function applyTracked() {
 		selectedKey = preferred?.key ?? '';
 	}
 	snapshots = [];
-	nextPassCache = { key: '', at: 0, result: null };
+	resetPassCaches();
 	if (records.length) tick();
 	else renderEmptyState();
 }
@@ -272,6 +338,7 @@ function renderAvailable() {
 			saveTrackedConfig();
 			applyTracked();
 			renderAvailable();
+			void publishSatelliteActivity('satellite.tracked', record);
 		});
 		fragment.append(row);
 	}
@@ -294,7 +361,40 @@ function parseObserver() {
 	ui.grid.value = latLonToGrid(observer.lat, observer.lon);
 	ui.tleError.textContent = '';
 	saveObserverConfig();
-	nextPassCache = { key: '', at: 0, result: null };
+	resetPassCaches();
+	return true;
+}
+
+function publishSatelliteActivity(kind, record) {
+	if (!apiBase) return;
+	const body = {
+		kind,
+		subjectKey: record.noradId,
+		payload: {
+			noradId: record.noradId,
+			satelliteName: record.name
+		}
+	};
+	void fetch(`${apiBase}/api/v1/connect/activity`, {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(body)
+	}).catch(() => undefined);
+}
+
+function parseMinElevation() {
+	const value = Number(ui.minEl.value);
+	if (!Number.isFinite(value) || value < 0 || value > 90) {
+		ui.tleError.textContent = 'minimum elevation must be between 0 and 90';
+		ui.minEl.value = String(minElevation);
+		return false;
+	}
+	minElevation = value;
+	applyMinElevationField();
+	ui.tleError.textContent = '';
+	saveMinElevationConfig();
+	resetPassCaches();
 	return true;
 }
 
@@ -353,7 +453,9 @@ function setTleSource(text, source) {
 		return;
 	}
 	tleLoaded = true;
+	tleRevision += 1;
 	ui.tleError.textContent = '';
+	resetPassCaches();
 	applyTracked();
 	setStatus(`${records.length} tracked of ${allRecords.length} · ${source}`);
 	renderAvailable();
@@ -421,7 +523,15 @@ function updateSnapshots(now) {
 	const next = [];
 	for (const record of records) {
 		const snapshot = snapshotFor(record, now, observerEcf, sun);
-		if (snapshot) next.push(snapshot);
+		if (snapshot) {
+			next.push(snapshot);
+			const wasUp = passStates.get(record.key);
+			const isUp = snapshot.look.el > 0;
+			if (wasUp === true && !isUp) {
+				void publishSatelliteActivity('satellite.pass_completed', record);
+			}
+			passStates.set(record.key, isUp);
+		}
 	}
 	snapshots = next;
 	if (!records.some((record) => record.key === selectedKey) && records[0]) selectedKey = records[0].key;
@@ -445,12 +555,48 @@ function lookAt(record, date) {
 	};
 }
 
-function nextPass(record, now) {
-	const cacheKey = `${record.key}:${observer.lat.toFixed(4)}:${observer.lon.toFixed(4)}:${Math.floor(now.getTime() / 15000)}`;
-	if (nextPassCache.key === cacheKey) return nextPassCache.result;
-	const step = 20_000;
+function findPasses(record, now) {
+	const step = PASS_SCAN_STEP_MS;
 	const start = now.getTime();
-	const end = start + 24 * 60 * 60 * 1000;
+	const end = start + PASS_WINDOW_HOURS * 60 * 60 * 1000;
+	const passes = [];
+	let active = null;
+	for (let time = start; time <= end; time += step) {
+		const date = new Date(time);
+		const look = lookAt(record, date);
+		if (!look) break;
+		const up = look.el > 0;
+		if (up) {
+			if (!active) {
+				active = { aos: date, aosAz: look.az, maxEl: look.el, maxAt: date, maxAz: look.az };
+			} else if (look.el > active.maxEl) {
+				active.maxEl = look.el;
+				active.maxAt = date;
+				active.maxAz = look.az;
+			}
+		} else if (active) {
+			active.los = date;
+			active.losAz = look.az;
+			active.duration = (date.getTime() - active.aos.getTime()) / 1000;
+			passes.push(active);
+			active = null;
+		}
+	}
+	if (active) {
+		active.los = new Date(end);
+		active.losAz = active.maxAz;
+		active.duration = (end - active.aos.getTime()) / 1000;
+		passes.push(active);
+	}
+	return passes;
+}
+
+function nextPass(record, now) {
+	const cacheKey = `${record.key}:${observer.lat.toFixed(4)}:${observer.lon.toFixed(4)}:${Math.round(observer.altM)}:${minElevation}:${tleRevision}:${Math.floor(now.getTime() / 15000)}`;
+	if (nextPassCache.key === cacheKey) return nextPassCache.result;
+	const step = PASS_SCAN_STEP_MS;
+	const start = now.getTime();
+	const end = start + PASS_WINDOW_HOURS * 60 * 60 * 1000;
 	let wasUp = false;
 	let aos = null;
 	let maxEl = -90;
@@ -469,12 +615,42 @@ function nextPass(record, now) {
 			maxEl = look.el;
 			maxAt = time;
 		} else if (aos && !up) {
-			result = { aos, los: date, maxEl, maxAt: new Date(maxAt), duration: (time - aos.getTime()) / 1000 };
-			break;
+			if (maxEl >= minElevation) {
+				result = { aos, los: date, maxEl, maxAt: new Date(maxAt), duration: (time - aos.getTime()) / 1000 };
+				break;
+			}
+			aos = null;
+			maxEl = -90;
+			maxAt = 0;
 		}
 		wasUp = up;
 	}
+	if (!result && aos && maxEl >= minElevation) {
+		result = {
+			aos,
+			los: new Date(end),
+			maxEl,
+			maxAt: new Date(maxAt),
+			duration: (end - aos.getTime()) / 1000
+		};
+	}
 	nextPassCache = { key: cacheKey, at: now.getTime(), result };
+	return result;
+}
+
+function upcomingPasses(now) {
+	const bucket = Math.floor(now.getTime() / 30000);
+	const cacheKey = `${trackedKeys.join(',')}:${observer.lat.toFixed(4)}:${observer.lon.toFixed(4)}:${Math.round(observer.altM)}:${minElevation}:${tleRevision}:${bucket}`;
+	if (passCache.key === cacheKey) return passCache.result;
+	const passes = [];
+	for (const record of records) {
+		for (const pass of findPasses(record, now)) {
+			if (pass.maxEl >= minElevation) passes.push({ ...pass, record });
+		}
+	}
+	passes.sort((a, b) => a.aos - b.aos);
+	const result = { total: passes.length, passes: passes.slice(0, PASS_LIMIT) };
+	passCache = { key: cacheKey, at: now.getTime(), result };
 	return result;
 }
 
@@ -513,7 +689,76 @@ function detailLine(label, value, tone = '') {
 	return line;
 }
 
+function renderPassTable(now) {
+	if (!records.length) {
+		ui.detailId.textContent = '--';
+		ui.details.replaceChildren(
+			Object.assign(document.createElement('div'), {
+				className: 'empty',
+				textContent: 'add a satellite from the configuration panel'
+			})
+		);
+		return;
+	}
+	const result = upcomingPasses(now);
+	const threshold = formatElevation(minElevation);
+	ui.detailId.textContent = result.total ? `${result.total} ≥ ${threshold}` : `none ≥ ${threshold}`;
+	if (!result.passes.length) {
+		ui.details.replaceChildren(
+			Object.assign(document.createElement('div'), {
+				className: 'pass-empty',
+				textContent: `no tracked-satellite passes reach ${threshold} in the next ${PASS_WINDOW_HOURS} hours`
+			})
+		);
+		return;
+	}
+	const table = document.createElement('table');
+	table.className = 'pass-table';
+	const head = document.createElement('thead');
+	const headRow = document.createElement('tr');
+	for (const label of ['satellite', 'AOS', 'LOS', 'max el', 'duration']) {
+		const cell = document.createElement('th');
+		cell.textContent = label;
+		headRow.append(cell);
+	}
+	head.append(headRow);
+	const body = document.createElement('tbody');
+	for (const pass of result.passes) {
+		const row = document.createElement('tr');
+		row.className = 'pass-row';
+		const name = document.createElement('td');
+		name.className = 'pass-name';
+		name.textContent = pass.record.name;
+		const aos = document.createElement('td');
+		aos.className = 'pass-time';
+		aos.textContent = formatPassTime(pass.aos);
+		aos.title = pass.aos.toLocaleString();
+		const los = document.createElement('td');
+		los.className = 'pass-time';
+		los.textContent = formatPassTime(pass.los);
+		los.title = pass.los.toLocaleString();
+		const max = document.createElement('td');
+		max.className = 'pass-max';
+		max.textContent = `${pass.maxEl.toFixed(1)}°`;
+		const duration = document.createElement('td');
+		duration.className = 'pass-duration';
+		duration.textContent = formatDuration(pass.duration);
+		row.append(name, aos, los, max, duration);
+		body.append(row);
+	}
+	table.append(head, body);
+	const note = document.createElement('p');
+	note.className = 'detail-note pass-note';
+	const suffix = result.total > result.passes.length ? ` · showing the first ${result.passes.length}` : '';
+	note.textContent = `local times · horizon 0° · max elevation ≥ ${threshold}${suffix}`;
+	ui.details.replaceChildren(table, note);
+}
+
 function renderDetails(snapshot, pass) {
+	if (detailView === 'passes') {
+		renderPassTable(snapshot?.now ?? new Date());
+		return;
+	}
 	const record = snapshot?.record;
 	if (!record) {
 		ui.detailId.textContent = '--';
@@ -541,7 +786,7 @@ function renderDetails(snapshot, pass) {
 	const delay = (snapshot.look.range / SPEED_OF_LIGHT_KM_S) * 1000;
 	const loss = snapshot.look.range > 0 ? 20 * Math.log10(snapshot.look.range) + 20 * Math.log10(100) + 32.44 : NaN;
 	const visibility = snapshot.shadow >= 0.98 ? 'Eclipse' : snapshot.shadow > 0.05 ? 'Penumbra' : 'Sunlit';
-	const passText = pass ? `${formatTime(pass.aos)} / ${formatTime(pass.los)}` : 'no pass in 24h';
+	const passText = pass ? `${formatTime(pass.aos)} / ${formatTime(pass.los)}` : `none ≥ ${formatElevation(minElevation)}`;
 
 	grid.append(
 		detailLine('Azimuth', `${snapshot.look.az.toFixed(2)}°`),
@@ -562,7 +807,9 @@ function renderDetails(snapshot, pass) {
 	);
 	const note = document.createElement('p');
 	note.className = 'detail-note';
-	note.textContent = pass ? `Max elevation ${pass.maxEl.toFixed(1)}° at ${formatTime(pass.maxAt)} · pass ${formatDuration(pass.duration)}` : 'No AOS within the next 24 hours.';
+	note.textContent = pass
+		? `Max elevation ${pass.maxEl.toFixed(1)}° at ${formatTime(pass.maxAt)} · pass ${formatDuration(pass.duration)} · minimum ${formatElevation(minElevation)}`
+		: `No pass at or above ${formatElevation(minElevation)} within the next ${PASS_WINDOW_HOURS} hours.`;
 	ui.details.replaceChildren(title, id, grid, note);
 }
 
@@ -611,7 +858,7 @@ function renderList() {
 		row.append(name, el, az, remove);
 		row.addEventListener('click', () => {
 			selectedKey = snapshot.record.key;
-			nextPassCache = { key: '', at: 0, result: null };
+			resetPassCaches();
 			renderSelected();
 		});
 		fragment.append(row);
@@ -710,7 +957,7 @@ function renderMap(now) {
 			marker.bindTooltip(tooltip, { permanent: true, direction: 'right', className: 'sat-label', offset: [4, 0] });
 			marker.on('click', () => {
 				selectedKey = snapshot.record.key;
-				nextPassCache = { key: '', at: 0, result: null };
+				resetPassCaches();
 				renderSelected();
 			});
 			layer = { marker, footprint: footprintLayer };
@@ -780,6 +1027,16 @@ function renderSelected() {
 	renderList();
 }
 
+function setDetailView(view) {
+	detailView = view === 'passes' ? 'passes' : 'tracking';
+	const showingPasses = detailView === 'passes';
+	ui.trackingTab.classList.toggle('active', !showingPasses);
+	ui.trackingTab.setAttribute('aria-pressed', String(!showingPasses));
+	ui.passesTab.classList.toggle('active', showingPasses);
+	ui.passesTab.setAttribute('aria-pressed', String(showingPasses));
+	renderSelected();
+}
+
 function tick() {
 	const now = new Date();
 	updateClock(now);
@@ -802,6 +1059,7 @@ function applyGrid() {
 function init() {
 	ensureMap();
 	loadTrackedConfig();
+	loadMinElevationConfig();
 	ui.grid.value = latLonToGrid(observer.lat, observer.lon);
 	renderAvailable();
 	setStatus('waiting for TLE source');
@@ -810,6 +1068,11 @@ function init() {
 }
 
 ui.tleRefresh.addEventListener('click', () => void loadAmateurTles());
+ui.trackingTab.addEventListener('click', () => setDetailView('tracking'));
+ui.passesTab.addEventListener('click', () => setDetailView('passes'));
+ui.minEl.addEventListener('change', () => {
+	if (parseMinElevation()) renderSelected();
+});
 ui.tleApply.addEventListener('click', () => setTleSource(ui.tleInput.value, 'manual import'));
 ui.gridApply.addEventListener('click', applyGrid);
 ui.grid.addEventListener('keydown', (event) => {
@@ -861,6 +1124,8 @@ window.addEventListener('message', (event) => {
 			userId = nextUser;
 			loadTrackedConfig();
 			loadObserverConfig();
+			loadMinElevationConfig();
+			resetPassCaches();
 			if (allRecords.length) applyTracked();
 			renderAvailable();
 			tick();

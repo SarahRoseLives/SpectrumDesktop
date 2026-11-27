@@ -14,6 +14,8 @@ track, and pass information.
 - Azimuth/elevation sky plot.
 - Range, range rate, altitude, velocity, footprint, next AOS/LOS/max elevation,
   Doppler at 100 MHz, signal delay/loss, and sun/shadow state.
+- Per-account minimum pass elevation (default **35°**) and a 24-hour pass table
+  for every tracked satellite, with AOS, LOS, maximum elevation, and duration.
 - Leaflet map rendering (BSD-2-Clause). The world image is the Wikimedia
 Commons `Whole world - land and oceans 12000` map (CC BY-SA 4.0), loaded from
 Wikimedia at runtime with visible attribution.
