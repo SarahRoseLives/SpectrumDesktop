@@ -172,15 +172,15 @@ Planned catalog-app path:
 
 Core tables:
 
-- `users`, `sessions`, `apps`, `app_releases`, `app_trial_usage`, `app_trial_sessions`
+- `users`, `sessions`, `apps`, `app_releases`, `app_usage`, `app_trial_usage`, `app_trial_sessions`
 - `plans`, `subscriptions`, `entitlements`
 - `content_items` for products, blog posts, and pages
 - `content_media`
-- `apps`, `app_releases` (implemented); future `app_installs`
+- `apps` with function category, `app_releases` (implemented); future `app_installs`
 - `files`, `file_versions`, `file_blobs`
 - `settings` with user and app namespaces
 - `desktop_layouts` keyed by user, storing the workspace/window JSON (implemented)
-- `account_preferences` for onboarding layout, gap, accent, and completion state
+- `account_preferences` for onboarding layout, gap, accent, display scale, and completion state
 - `account_invites` for hashed, expiring, single-use billing-free account links
 - `publish_tokens`, `audit_log`, `feature_flags`
 - `usage_counters`

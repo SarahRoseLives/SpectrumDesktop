@@ -1,3 +1,5 @@
+import type { AppCategory } from './app-catalog';
+
 export type AppId =
 	'welcome' | 'admin' | 'stripe' | 'email' | 'settings' | 'rtltest' | 'hackrftest';
 
@@ -26,6 +28,8 @@ export interface AppDefinition {
 	minHeight: number;
 	singleInstance: boolean;
 	preferredMode: 'tile' | 'float';
+	category: AppCategory;
+	capabilities: string[];
 	adminOnly?: boolean;
 	premium?: boolean;
 }
@@ -42,7 +46,9 @@ export const APPS: Record<AppId, AppDefinition> = {
 		minWidth: 520,
 		minHeight: 360,
 		singleInstance: true,
-		preferredMode: 'tile'
+		preferredMode: 'tile',
+		category: 'utilities',
+		capabilities: []
 	},
 	admin: {
 		id: 'admin',
@@ -56,6 +62,8 @@ export const APPS: Record<AppId, AppDefinition> = {
 		minHeight: 480,
 		singleInstance: true,
 		preferredMode: 'tile',
+		category: 'system',
+		capabilities: [],
 		adminOnly: true
 	},
 	stripe: {
@@ -70,6 +78,8 @@ export const APPS: Record<AppId, AppDefinition> = {
 		minHeight: 480,
 		singleInstance: true,
 		preferredMode: 'tile',
+		category: 'system',
+		capabilities: [],
 		adminOnly: true
 	},
 	email: {
@@ -84,6 +94,8 @@ export const APPS: Record<AppId, AppDefinition> = {
 		minHeight: 440,
 		singleInstance: true,
 		preferredMode: 'tile',
+		category: 'system',
+		capabilities: [],
 		adminOnly: true
 	},
 	settings: {
@@ -97,7 +109,9 @@ export const APPS: Record<AppId, AppDefinition> = {
 		minWidth: 480,
 		minHeight: 340,
 		singleInstance: true,
-		preferredMode: 'float'
+		preferredMode: 'float',
+		category: 'utilities',
+		capabilities: []
 	},
 	rtltest: {
 		id: 'rtltest',
@@ -110,7 +124,9 @@ export const APPS: Record<AppId, AppDefinition> = {
 		minWidth: 640,
 		minHeight: 460,
 		singleInstance: true,
-		preferredMode: 'tile'
+		preferredMode: 'tile',
+		category: 'diagnostics',
+		capabilities: ['sdr.rtl']
 	},
 	hackrftest: {
 		id: 'hackrftest',
@@ -123,7 +139,9 @@ export const APPS: Record<AppId, AppDefinition> = {
 		minWidth: 640,
 		minHeight: 460,
 		singleInstance: true,
-		preferredMode: 'tile'
+		preferredMode: 'tile',
+		category: 'diagnostics',
+		capabilities: ['sdr.hackrf']
 	}
 };
 

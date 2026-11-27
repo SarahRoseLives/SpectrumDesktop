@@ -65,6 +65,7 @@
 			desktopMode: mode,
 			desktopGap: gap,
 			accent,
+			uiScale: session.uiScale ?? 100,
 			onboardingCompleted: true
 		};
 		try {

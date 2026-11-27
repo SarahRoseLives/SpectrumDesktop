@@ -70,4 +70,20 @@ func TestDesktopLayoutIntegration(t *testing.T) {
 	if err := service.SaveLayout(ctx, userID, json.RawMessage(`{"version":1}`)); err == nil {
 		t.Fatal("expected invalid layout to be rejected")
 	}
+
+	prefs := Preferences{DesktopMode: "windowed", DesktopGap: 12, Accent: "#34d399", UIScale: 125, OnboardingCompleted: true}
+	if err := service.SavePreferences(ctx, userID, prefs); err != nil {
+		t.Fatalf("save preferences: %v", err)
+	}
+	storedPrefs, err := service.GetPreferences(ctx, userID)
+	if err != nil {
+		t.Fatalf("get preferences: %v", err)
+	}
+	if storedPrefs.UIScale != 125 || storedPrefs.DesktopGap != 12 {
+		t.Fatalf("unexpected preferences: %+v", storedPrefs)
+	}
+	prefs.UIScale = 10
+	if err := service.SavePreferences(ctx, userID, prefs); err == nil {
+		t.Fatal("expected invalid UI scale to be rejected")
+	}
 }

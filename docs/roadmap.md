@@ -127,6 +127,8 @@ Goal: the desktop exists and feels like the SpectrumDesktop identity.
 - [x] Remove mock apps and inert settings; ship only real console, admin, settings, and update notifications.
 - [x] Add settings shell, themes, wallpaper, and lock/logout.
 - [ ] Add PWA offline shell caching. Manifest, icons, installability, and a no-cache service worker are implemented.
+- [x] Add account-scoped interface text/display scaling with 90-150% presets.
+- [x] Track app launches and show the account's top 10 used apps on the empty desktop.
 - [ ] Add keyboard focus management, ARIA roles, and reduced-motion support.
 - [ ] Add responsive single-column fallback for narrow screens.
 - [x] Add Playwright smoke tests for boot, login, free-account, and desktop.
@@ -203,6 +205,8 @@ Goal: add or update software and marketing content without downtime.
 - [x] Add per-release disable and app kill switch.
 - [ ] Add version compatibility filtering.
 - [ ] Add catalog SSE updates. The shell polls the catalog for now.
+- [x] Add a compact searchable catalog grouped by function with hardware filters and badges.
+- [x] Allow admins to recategorize catalog apps without republishing.
 - [ ] Add full app store UI. The launcher and Admin catalog panel are live.
 - [x] Add cross-origin sandboxed app iframes and session handshake.
 - [ ] Add capability prompts and RPC.

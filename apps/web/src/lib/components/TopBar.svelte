@@ -1,8 +1,17 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import type { Session } from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import Icon from './Icon.svelte';
+	import {
+		APP_CATEGORY_META,
+		categoryLabel,
+		groupAppsByCategory,
+		hardwareFilterOptions,
+		hardwareForCapabilities,
+		matchesHardwareFilter,
+		type HardwareFilter
+	} from '../desktop/app-catalog';
 
 	interface Props {
 		store: DesktopStore;
@@ -13,6 +22,7 @@
 		catalogUpdate: { name: string; version: string } | null;
 		layoutStatus: 'loading' | 'saving' | 'saved' | 'error' | 'guest';
 		dragWorkspaceTarget: number | null;
+		onAppUsed: (appId: string) => void;
 		onLock: () => void;
 		onRestart: () => void;
 		onLogout: () => void;
@@ -27,6 +37,7 @@
 		catalogUpdate,
 		layoutStatus,
 		dragWorkspaceTarget,
+		onAppUsed,
 		onLock,
 		onRestart,
 		onLogout
@@ -36,6 +47,9 @@
 	let launcherOpen = $state(false);
 	let userOpen = $state(false);
 	let notificationsOpen = $state(false);
+	let catalogQuery = $state('');
+	let hardwareFilter = $state<HardwareFilter>('all');
+	let searchInput = $state<HTMLInputElement | null>(null);
 
 	onMount(() => {
 		const timer = setInterval(() => {
@@ -49,6 +63,31 @@
 			(app) => !app.adminOnly || session.user.role === 'admin' || store.hasCatalogApp(app.id)
 		)
 	);
+
+	let hardwareOptions = $derived(hardwareFilterOptions(visibleApps));
+
+	let filteredApps = $derived.by(() => {
+		const query = catalogQuery.trim().toLowerCase();
+		return visibleApps.filter((app) => {
+			if (!matchesHardwareFilter(app.capabilities, hardwareFilter)) return false;
+			if (!query) return true;
+			const hardware = hardwareForCapabilities(app.capabilities)
+				.flatMap((item) => [item.label, item.short])
+				.join(' ');
+			const haystack = [
+				app.name,
+				app.shortName,
+				app.category,
+				categoryLabel(app.category),
+				hardware
+			]
+				.join(' ')
+				.toLowerCase();
+			return haystack.includes(query);
+		});
+	});
+
+	let catalogSections = $derived(groupAppsByCategory(filteredApps));
 
 	let layoutLabel = $derived(
 		layoutStatus === 'guest'
@@ -70,33 +109,59 @@
 		}).format(new Date(now))
 	);
 
-	function openApp(appId: string) {
-		store.openApp(appId);
-		launcherOpen = false;
+	function resetCatalog() {
+		catalogQuery = '';
+		hardwareFilter = 'all';
 	}
 
-	function toggleLauncher() {
-		launcherOpen = !launcherOpen;
+	async function toggleLauncher() {
+		if (launcherOpen) {
+			closeMenus();
+			return;
+		}
+		resetCatalog();
+		launcherOpen = true;
 		userOpen = false;
 		notificationsOpen = false;
+		await tick();
+		searchInput?.focus();
+	}
+
+	function openApp(appId: string) {
+		const opened = store.openApp(appId);
+		if (opened) onAppUsed(appId);
+		closeMenus();
 	}
 
 	function toggleUser() {
 		userOpen = !userOpen;
 		launcherOpen = false;
 		notificationsOpen = false;
+		resetCatalog();
 	}
 
 	function toggleNotifications() {
 		notificationsOpen = !notificationsOpen;
 		launcherOpen = false;
 		userOpen = false;
+		resetCatalog();
 	}
 
 	function closeMenus() {
 		launcherOpen = false;
 		userOpen = false;
 		notificationsOpen = false;
+		resetCatalog();
+	}
+
+	function onSearchKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		if (catalogQuery) {
+			catalogQuery = '';
+			return;
+		}
+		closeMenus();
 	}
 </script>
 
@@ -182,26 +247,72 @@
 	<section class="launcher-panel" aria-label="Application launcher">
 		<div class="panel-head mono">
 			<span>[ application catalog ]</span>
-			<span class="dim">workspace {store.activeWorkspace}</span>
+			<span class="dim">{filteredApps.length} of {visibleApps.length} apps</span>
 		</div>
-		<div class="app-grid">
-			{#each visibleApps as app (app.id)}
-				<button class="app-tile" onclick={() => openApp(app.id)}>
-					<span class="app-icon" style={`--accent:${app.accent}`}>
-						<Icon name={app.icon} size={18} />
-						{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
-					</span>
-					<span class="app-meta">
-						<strong>{app.shortName}</strong>
-						<span>{app.name === app.shortName ? 'open application' : app.name}</span>
-					</span>
-					<span class="app-open mono">[ open ]</span>
-				</button>
+		<div class="catalog-tools">
+			<label class="catalog-search">
+				<span class="mono">[ find ]</span>
+				<input
+					bind:this={searchInput}
+					bind:value={catalogQuery}
+					onkeydown={onSearchKeydown}
+					type="search"
+					placeholder="search apps, hardware, or category"
+					aria-label="Search application catalog"
+					spellcheck="false"
+				/>
+			</label>
+			<div class="hardware-filters" role="group" aria-label="Filter apps by hardware">
+				{#each hardwareOptions as option (option.id)}
+					<button
+						class="filter-chip mono"
+						class:active={hardwareFilter === option.id}
+						aria-pressed={hardwareFilter === option.id}
+						onclick={() => (hardwareFilter = option.id)}
+					>
+						{option.label}
+					</button>
+				{/each}
+			</div>
+		</div>
+		<div class="catalog-scroll">
+			{#each catalogSections as section (section.category)}
+				<div class="app-section">
+					<div class="app-section-head mono">
+						<span>[ {section.label} ]</span>
+						<span>{section.description}</span>
+						<strong>{section.apps.length}</strong>
+					</div>
+					{#each section.apps as app (app.id)}
+						<button class="app-tile" onclick={() => openApp(app.id)}>
+							<span class="app-icon" style={`--accent:${app.accent}`}>
+								<Icon name={app.icon} size={18} />
+								{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+							</span>
+							<span class="app-meta">
+								<strong>{app.shortName}</strong>
+								<span class="app-subline">
+									<span class="app-desc">
+										{app.name === app.shortName
+											? APP_CATEGORY_META[app.category].description
+											: app.name}
+									</span>
+									{#each hardwareForCapabilities(app.capabilities) as hardware (hardware.id)}
+										<span class={`hardware-badge ${hardware.tone} mono`}>{hardware.short}</span>
+									{/each}
+								</span>
+							</span>
+							<span class="app-open mono">[ open ]</span>
+						</button>
+					{/each}
+				</div>
+			{:else}
+				<p class="catalog-empty mono">[ no matching apps ]</p>
 			{/each}
 		</div>
 		<div class="panel-foot mono">
 			<span>drag titlebar to a workspace</span>
-			<span>SPECTRUM opens apps</span>
+			<span>workspace {store.activeWorkspace}</span>
 		</div>
 	</section>
 {/if}
@@ -550,7 +661,10 @@
 
 	.launcher-panel {
 		left: 8px;
-		width: min(440px, calc(100vw - 16px));
+		display: flex;
+		flex-direction: column;
+		width: min(500px, calc(100vw - 16px));
+		max-height: min(560px, calc(100vh - var(--forge-topbar) - 20px));
 	}
 
 	.user-panel {
@@ -575,11 +689,121 @@
 		color: var(--forge-text-dim);
 	}
 
-	.app-grid {
+	.catalog-tools {
 		display: flex;
 		flex-direction: column;
-		gap: 1px;
-		padding: 6px;
+		gap: 6px;
+		padding: 7px;
+		border-bottom: 1px solid var(--forge-border-soft);
+		background: rgba(10, 12, 15, 0.45);
+	}
+
+	.catalog-search {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+	}
+
+	.catalog-search > span {
+		color: var(--forge-text-dim);
+		font-size: 9px;
+		white-space: nowrap;
+	}
+
+	.catalog-search input {
+		flex: 1;
+		min-width: 0;
+		height: 28px;
+		padding: 0 8px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-white);
+		font-family: var(--forge-font-mono);
+		font-size: 9px;
+		outline: none;
+	}
+
+	.catalog-search input:focus {
+		border-color: var(--forge-cyan);
+	}
+
+	.catalog-search input::placeholder {
+		color: var(--forge-text-dim);
+	}
+
+	.hardware-filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.filter-chip {
+		padding: 3px 6px;
+		border: 1px solid var(--forge-border);
+		background: transparent;
+		color: var(--forge-text-dim);
+		font-size: 8px;
+	}
+
+	.filter-chip:hover {
+		border-color: var(--forge-text-dim);
+		color: var(--forge-white);
+	}
+
+	.filter-chip.active {
+		border-color: rgba(34, 211, 238, 0.55);
+		background: rgba(34, 211, 238, 0.09);
+		color: var(--forge-cyan);
+	}
+
+	.catalog-scroll {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+		padding: 4px 6px 6px;
+	}
+
+	.app-section + .app-section {
+		margin-top: 5px;
+		border-top: 1px solid var(--forge-border-soft);
+	}
+
+	.app-section-head {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 5px 3px 4px;
+		color: var(--forge-text-dim);
+		font-size: 8px;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.app-section-head > span:first-child {
+		color: var(--forge-cyan);
+	}
+
+	.app-section-head > span:nth-child(2) {
+		overflow: hidden;
+		flex: 1;
+		color: var(--forge-text-dim);
+		font-size: 7px;
+		letter-spacing: 0;
+		text-overflow: ellipsis;
+		text-transform: none;
+		white-space: nowrap;
+	}
+
+	.app-section-head strong {
+		color: var(--forge-text-dim);
+		font-weight: 500;
+	}
+
+	.catalog-empty {
+		padding: 18px 8px;
+		color: var(--forge-text-dim);
+		font-size: 9px;
+		text-align: center;
 	}
 
 	.app-tile {
@@ -639,12 +863,51 @@
 		font-weight: 500;
 	}
 
-	.app-meta span {
+	.app-subline {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		min-width: 0;
+	}
+
+	.app-desc {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		font-family: var(--forge-font-mono);
-		font-size: 10px;
+		font-size: 9px;
+		color: var(--forge-text-dim);
+	}
+
+	.hardware-badge {
+		flex: 0 0 auto;
+		padding: 1px 4px;
+		border: 1px solid var(--forge-border);
+		font-size: 7px;
+		letter-spacing: 0.04em;
+	}
+
+	.hardware-badge.cyan {
+		border-color: rgba(34, 211, 238, 0.35);
+		color: var(--forge-cyan);
+	}
+
+	.hardware-badge.violet {
+		border-color: rgba(129, 140, 248, 0.45);
+		color: #a5b4fc;
+	}
+
+	.hardware-badge.amber {
+		border-color: rgba(251, 191, 36, 0.35);
+		color: var(--forge-amber);
+	}
+
+	.hardware-badge.green {
+		border-color: rgba(52, 211, 153, 0.35);
+		color: var(--forge-green);
+	}
+
+	.hardware-badge.slate {
 		color: var(--forge-text-dim);
 	}
 

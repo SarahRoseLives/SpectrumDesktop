@@ -18,6 +18,7 @@ export interface Session {
 	desktopMode: 'tiling' | 'windowed';
 	desktopGap: number;
 	accent: string;
+	uiScale: number;
 	onboardingCompleted: boolean;
 	billingExempt: boolean;
 	emailVerified: boolean;
@@ -332,6 +333,7 @@ export interface DesktopPreferences {
 	desktopMode: 'tiling' | 'windowed';
 	desktopGap: number;
 	accent: string;
+	uiScale: number;
 	onboardingCompleted: boolean;
 }
 
@@ -617,6 +619,7 @@ export interface CatalogApp {
 	summary: string;
 	icon: string;
 	accent: string;
+	category: import('./desktop/app-catalog').AppCategory;
 	version: string;
 	entry: string;
 	assetBase: string;
@@ -625,6 +628,12 @@ export interface CatalogApp {
 	visibility: 'admin' | 'all';
 	rolloutPercent: number;
 	window: CatalogWindowHints;
+}
+
+export interface AppUsage {
+	appId: string;
+	launchCount: number;
+	lastUsedAt: string;
 }
 
 export interface AdminAppRelease {
@@ -643,6 +652,8 @@ export interface AdminCatalogApp {
 	accent: string;
 	enabled: boolean;
 	premium: boolean;
+	category: import('./desktop/app-catalog').AppCategory;
+	capabilities: string[];
 	releases: AdminAppRelease[];
 }
 
@@ -650,6 +661,22 @@ export async function getCatalog(): Promise<CatalogApp[]> {
 	const response = await fetch('/api/v1/catalog', { credentials: 'include' });
 	const body = await readJSON<{ apps: CatalogApp[] }>(response);
 	return body.apps;
+}
+
+export async function getAppUsage(limit = 10): Promise<AppUsage[]> {
+	const response = await fetch(`/api/v1/account/app-usage?limit=${limit}`, {
+		credentials: 'include'
+	});
+	const body = await readJSON<{ apps: AppUsage[] }>(response);
+	return body.apps;
+}
+
+export async function recordAppUsage(appId: string): Promise<void> {
+	const response = await fetch(`/api/v1/account/app-usage/${encodeURIComponent(appId)}`, {
+		method: 'POST',
+		credentials: 'include'
+	});
+	await readJSON<{ ok: boolean }>(response);
 }
 
 export async function getAdminApps(): Promise<AdminCatalogApp[]> {
@@ -664,6 +691,19 @@ export async function setAppPremium(appId: string, premium: boolean): Promise<vo
 		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ premium })
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function setAppCategory(
+	appId: string,
+	category: import('./desktop/app-catalog').AppCategory
+): Promise<void> {
+	const response = await fetch(`/api/v1/admin/apps/${encodeURIComponent(appId)}/category`, {
+		method: 'PATCH',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ category })
 	});
 	await readJSON<{ ok: boolean }>(response);
 }

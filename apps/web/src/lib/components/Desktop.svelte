@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { onMount, setContext } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Session } from '../api';
 	import {
+		getAppUsage,
 		getCatalog,
 		getDesktopLayout,
 		getSystemVersion,
+		recordAppUsage,
 		saveDesktopLayout,
+		type AppUsage,
 		type CatalogApp
 	} from '../api';
 	import { DesktopStore } from '../desktop/desktop.svelte';
@@ -26,6 +29,7 @@
 	import OnboardingWizard from './OnboardingWizard.svelte';
 	import LockScreen from './LockScreen.svelte';
 	import Icon from './Icon.svelte';
+	import { applyUiScale } from '../accessibility';
 
 	interface Props {
 		session: Session;
@@ -56,6 +60,7 @@
 	let catalogUpdate = $state<{ name: string; version: string } | null>(null);
 	let previousCatalog = new Map<string, CatalogApp>();
 	let catalogLoaded = false;
+	let appUsage = $state<AppUsage[]>([]);
 	let onboarding = $state(false);
 	let locked = $state(false);
 
@@ -98,6 +103,29 @@
 	let drag = $state<DragState | null>(null);
 	let ghost = $state<Ghost | null>(null);
 	let dragWorkspaceTarget = $state<number | null>(null);
+
+	let emptyWorkspaceApps = $derived.by(() => {
+		const visible = store.allApps.filter(
+			(app) => !app.adminOnly || session.user.role === 'admin' || store.hasCatalogApp(app.id)
+		);
+		const byId = new Map(visible.map((app) => [app.id, app]));
+		const selected: typeof visible = [];
+		const seen = new SvelteSet<string>();
+		for (const item of appUsage) {
+			const app = byId.get(item.appId);
+			if (!app || seen.has(app.id)) continue;
+			selected.push(app);
+			seen.add(app.id);
+			if (selected.length === 10) return selected;
+		}
+		for (const app of visible) {
+			if (selected.length === 10) break;
+			if (seen.has(app.id)) continue;
+			selected.push(app);
+			seen.add(app.id);
+		}
+		return selected;
+	});
 
 	let allWindowItems = $derived.by(() => {
 		const items: Array<{
@@ -188,6 +216,7 @@
 	}
 
 	function applyAppearance() {
+		applyUiScale(session.uiScale ?? 100);
 		store.setGap(session.desktopGap ?? 20);
 		if (session.accent) document.documentElement.style.setProperty('--forge-cyan', session.accent);
 	}
@@ -196,9 +225,11 @@
 		desktopMode: 'tiling' | 'windowed';
 		desktopGap: number;
 		accent: string;
+		uiScale?: number;
 		onboardingCompleted: boolean;
 	}) {
 		onboarding = false;
+		if (preferences.uiScale) applyUiScale(preferences.uiScale);
 		store.setAllModes(preferences.desktopMode);
 		store.setGap(preferences.desktopGap);
 		document.documentElement.style.setProperty('--forge-cyan', preferences.accent);
@@ -248,6 +279,7 @@
 		onboarding = session.mode === 'account' && !session.onboardingCompleted;
 		deviceBroker.start();
 		applyAppearance();
+		void loadAppUsage();
 		const hintTimer = setTimeout(() => (showHint = false), 9000);
 
 		const checkVersion = async () => {
@@ -327,10 +359,18 @@
 		location.reload();
 	}
 
+	function stageScale() {
+		const element = contentEl;
+		const rect = element?.getBoundingClientRect();
+		if (!element || !rect || element.clientWidth <= 0) return 1;
+		return rect.width / element.clientWidth;
+	}
+
 	function localPoint(event: PointerEvent | MouseEvent) {
 		const rect = contentEl?.getBoundingClientRect();
 		if (!rect) return { x: 0, y: 0 };
-		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+		const scale = stageScale();
+		return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
 	}
 
 	function startTitleDrag(event: PointerEvent, id: string) {
@@ -432,8 +472,9 @@
 			dragWorkspaceTarget = workspaceFromPoint(event.clientX, event.clientY);
 		}
 		if (drag.kind === 'float') {
-			const dx = event.clientX - drag.startX;
-			const dy = event.clientY - drag.startY;
+			const scale = stageScale();
+			const dx = (event.clientX - drag.startX) / scale;
+			const dy = (event.clientY - drag.startY) / scale;
 			store.setFloatingRect(drag.id, {
 				x: drag.orig.x + dx,
 				y: drag.orig.y + dy,
@@ -444,8 +485,9 @@
 		}
 
 		if (drag.kind === 'resize') {
-			const dx = event.clientX - drag.startX;
-			const dy = event.clientY - drag.startY;
+			const scale = stageScale();
+			const dx = (event.clientX - drag.startX) / scale;
+			const dy = (event.clientY - drag.startY) / scale;
 			let { x, y, w, h } = drag.orig;
 			if (drag.dir.includes('e')) w = drag.orig.w + dx;
 			if (drag.dir.includes('s')) h = drag.orig.h + dy;
@@ -467,12 +509,13 @@
 
 		if (drag.kind === 'divider') {
 			const bounds = contentEl?.getBoundingClientRect();
+			const scale = stageScale();
 			const ratio = resizeRatioFromPointer(
 				drag.divider,
-				event.clientX,
-				event.clientY,
-				bounds?.left ?? 0,
-				bounds?.top ?? 0,
+				(event.clientX - (bounds?.left ?? 0)) / scale,
+				(event.clientY - (bounds?.top ?? 0)) / scale,
+				0,
+				0,
 				store.gap
 			);
 			store.resizeDivider(drag.divider.nodeId, ratio);
@@ -528,8 +571,35 @@
 		dragWorkspaceTarget = null;
 	}
 
+	async function loadAppUsage() {
+		if (session.mode !== 'account') return;
+		try {
+			appUsage = await getAppUsage(10);
+		} catch {
+			// Fall back to catalog order when usage is temporarily unavailable.
+		}
+	}
+
+	function trackAppUsage(appId: string) {
+		const now = new Date().toISOString();
+		const current = appUsage.find((item) => item.appId === appId);
+		appUsage = [
+			...(current
+				? appUsage.map((item) =>
+						item.appId === appId
+							? { ...item, launchCount: item.launchCount + 1, lastUsedAt: now }
+							: item
+					)
+				: [...appUsage, { appId, launchCount: 1, lastUsedAt: now }])
+		].sort(
+			(a, b) => b.launchCount - a.launchCount || Date.parse(b.lastUsedAt) - Date.parse(a.lastUsedAt)
+		);
+		void recordAppUsage(appId).catch(() => undefined);
+	}
+
 	function openApp(appId: string) {
-		store.openApp(appId);
+		const opened = store.openApp(appId);
+		if (opened) trackAppUsage(appId);
 	}
 </script>
 
@@ -549,6 +619,7 @@
 		{catalogUpdate}
 		{layoutStatus}
 		{dragWorkspaceTarget}
+		onAppUsed={trackAppUsage}
 		onLock={() => (locked = true)}
 		onRestart={restart}
 		{onLogout}
@@ -573,7 +644,7 @@
 				<h2>Nothing mounted here yet.</h2>
 				<p>Open an application, or press the SPECTRUM menu in the top bar.</p>
 				<div class="empty-grid">
-					{#each store.allApps.filter((app) => !app.adminOnly || session.user.role === 'admin' || store.hasCatalogApp(app.id)) as app (app.id)}
+					{#each emptyWorkspaceApps as app (app.id)}
 						<button
 							class="empty-app"
 							style={`--accent:${app.accent}`}

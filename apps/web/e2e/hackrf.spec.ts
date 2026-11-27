@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { enterAsFree } from './free-account';
 
 test('HackRF Test reads samples from the connected device', async ({ page, context }) => {

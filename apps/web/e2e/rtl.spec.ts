@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { enterAsFree } from './free-account';
 
 test('RTL Test reads samples from the connected dongle', async ({ page, context }) => {

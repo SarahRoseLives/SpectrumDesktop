@@ -20,6 +20,9 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 - A desktop that persists across sessions and devices.
 - New software delivered continuously without forcing a full desktop update.
 - A distinctive, premium interface rather than a generic SaaS dashboard.
+- Account-scoped display scaling so the desktop can be enlarged without changing the browser.
+- A grouped, searchable catalog with hardware-aware filters for RTL-SDR, HackRF, and future radios.
+- A desktop that surfaces the account's ten most-used apps without an inner scrollbar.
 
 ## Product pillars
 

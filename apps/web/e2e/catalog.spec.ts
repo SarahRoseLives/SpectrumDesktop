@@ -1,0 +1,61 @@
+import { expect, test } from './test';
+import { enterAsFree } from './free-account';
+
+test('application catalog groups by category, searches, and filters hardware', async ({ page }) => {
+	await enterAsFree(page);
+	await page.locator('.forge-button').click();
+
+	const panel = page.locator('.launcher-panel');
+	await expect(panel).toBeVisible();
+	const search = panel.getByRole('searchbox', { name: 'Search application catalog' });
+	await expect(search).toBeFocused();
+
+	const bounds = await panel.boundingBox();
+	expect(bounds?.height ?? 0).toBeLessThanOrEqual(570);
+	const overflow = await panel
+		.locator('.catalog-scroll')
+		.evaluate((element) => getComputedStyle(element).overflowY);
+	expect(overflow).toBe('auto');
+
+	await expect(panel.locator('.app-section-head', { hasText: 'receive' })).toBeVisible();
+	await expect(panel.locator('.app-section-head', { hasText: 'decode' })).toBeVisible();
+	await expect(panel.locator('.app-section-head', { hasText: 'utilities' })).toBeVisible();
+	await expect(panel.locator('.app-section-head', { hasText: 'diagnostics' })).toBeVisible();
+
+	const multi = panel.locator('.app-tile').filter({ hasText: 'Multi-SDR Test' });
+	await expect(multi).toBeVisible();
+	await expect(multi.locator('.hardware-badge')).toHaveText(['RTL', 'HACKRF']);
+
+	await panel.locator('.filter-chip', { hasText: 'HackRF' }).click();
+	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'Multi-SDR Test' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toHaveCount(0);
+
+	await panel.locator('.filter-chip', { hasText: 'RTL-SDR' }).click();
+	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'OpenITC' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'Multi-SDR Test' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toHaveCount(0);
+
+	await panel.locator('.filter-chip', { hasText: 'no radio' }).click();
+	await expect(panel.locator('.app-tile', { hasText: 'Settings' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toHaveCount(0);
+
+	await panel.locator('.filter-chip', { hasText: 'all' }).click();
+	await search.fill('openitc');
+	await expect(panel.locator('.app-tile')).toHaveCount(1);
+	await expect(panel.locator('.app-tile', { hasText: 'OpenITC' })).toBeVisible();
+	await expect(panel.locator('.app-section-head', { hasText: 'decode' })).toBeVisible();
+
+	await search.press('Escape');
+	await expect(search).toHaveValue('');
+	await expect(panel).toBeVisible();
+	await search.press('Escape');
+	await expect(panel).toHaveCount(0);
+
+	while ((await page.locator('.window:visible .window-action.close').count()) > 0) {
+		await page.locator('.window:visible .window-action.close').first().click();
+	}
+	await expect(page.locator('.empty-workspace')).toBeVisible();
+	await expect(page.locator('.empty-grid .empty-app').first()).toBeVisible();
+});

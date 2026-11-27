@@ -71,6 +71,9 @@ type CatalogService interface {
 	UpdateRelease(ctx context.Context, actorID, appID, version, visibility string, rollout int, status string) error
 	SetAppEnabled(ctx context.Context, actorID, appID string, enabled bool) error
 	SetAppPremium(ctx context.Context, actorID, appID string, premium bool) error
+	SetAppCategory(ctx context.Context, actorID, appID, category string) error
+	RecordAppUsage(ctx context.Context, userID, appID string) error
+	TopAppUsage(ctx context.Context, userID string, limit int) ([]catalog.AppUsage, error)
 	AppPremium(ctx context.Context, appID string) (bool, error)
 }
 
@@ -135,6 +138,7 @@ type SessionResponse struct {
 	DesktopMode         string `json:"desktopMode"`
 	DesktopGap          int    `json:"desktopGap"`
 	Accent              string `json:"accent"`
+	UIScale             int    `json:"uiScale"`
 	OnboardingCompleted bool   `json:"onboardingCompleted"`
 	BillingExempt       bool   `json:"billingExempt"`
 	EmailVerified       bool   `json:"emailVerified"`
@@ -209,6 +213,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/account/desktop", s.handleGetDesktopLayout)
 	mux.HandleFunc("PUT /api/v1/account/desktop", s.handlePutDesktopLayout)
 	mux.HandleFunc("GET /api/v1/account/preferences", s.handleAccountPreferences)
+	mux.HandleFunc("GET /api/v1/account/app-usage", s.handleGetAppUsage)
+	mux.HandleFunc("POST /api/v1/account/app-usage/{appId}", s.handleRecordAppUsage)
 	mux.HandleFunc("PUT /api/v1/account/preferences", s.handleSaveAccountPreferences)
 	mux.HandleFunc("GET /api/v1/account/billing", s.handleAccountBilling)
 	mux.HandleFunc("POST /api/v1/account/billing/portal", s.handleAccountBillingPortal)
@@ -240,6 +246,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/admin/apps", s.handleAdminApps)
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}", s.handleAdminAppEnabled)
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/premium", s.handleAdminAppPremium)
+	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/category", s.handleAdminAppCategory)
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/releases/{version}", s.handleAdminAppRelease)
 	mux.HandleFunc("GET /api/v1/catalog", s.handleCatalog)
 	mux.HandleFunc("GET /api/v1/system/version", s.handleSystemVersion)
@@ -677,6 +684,43 @@ func (s *Server) handleUnlock(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) handleGetAppUsage(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	limit := 10
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			limit = parsed
+		}
+	}
+	usage, err := s.catalog.TopAppUsage(r.Context(), session.UserID, limit)
+	if err != nil {
+		slog.Error("load app usage failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load app usage")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"apps": usage})
+}
+
+func (s *Server) handleRecordAppUsage(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	if err := s.catalog.RecordAppUsage(r.Context(), session.UserID, r.PathValue("appId")); err != nil {
+		if errors.Is(err, catalog.ErrInvalidApp) {
+			writeError(w, http.StatusBadRequest, "invalid app id")
+			return
+		}
+		slog.Error("record app usage failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not record app usage")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 func (s *Server) handleAccountPreferences(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.requireAccount(w, r)
 	if !ok {
@@ -1108,6 +1152,24 @@ func (s *Server) handleAdminAppPremium(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) handleAdminAppCategory(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Category string `json:"category"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := s.catalog.SetAppCategory(r.Context(), session.UserID, r.PathValue("id"), req.Category); err != nil {
+		s.writeCatalogError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 func (s *Server) handleAdminAppRelease(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.requireAdmin(w, r)
 	if !ok {
@@ -1467,6 +1529,7 @@ func (s *Server) writeSession(w http.ResponseWriter, status int, session auth.Se
 		DesktopMode:         session.DesktopMode,
 		DesktopGap:          session.DesktopGap,
 		Accent:              session.Accent,
+		UIScale:             session.UIScale,
 		OnboardingCompleted: session.OnboardingCompleted,
 		BillingExempt:       session.BillingExempt,
 		EmailVerified:       session.EmailVerified,

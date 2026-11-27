@@ -13,11 +13,11 @@
 
 The first real app-catalog slice is live:
 
-- `apps` and `app_releases` tables; release visibility is `admin` or `all`, with an optional rollout percentage, a `published`/`disabled` status, and an app-level `premium` flag.
+- `apps`, `app_releases`, and `app_usage` tables; release visibility is `admin` or `all`, with an optional rollout percentage, a `published`/`disabled` status, an app-level `premium` flag, and an admin-editable function category.
 - A publisher CLI validates `forge.app.json`, hashes the bundle, writes immutable files under `FORGE_APPS_DIR/<id>/<version>/<sha256>/`, and publishes as `admin` by default.
 - The Admin app lists catalog apps and releases. A newer admin-only release is a CANDIDATE while the current LIVE release stays public. Admins can open the candidate, test it, then publish it live; the previous LIVE release becomes PREVIOUS. Disable/enable and app kill switches remain available.
 - `/api/v1/catalog` returns the latest eligible release per app. Admins see admin-only releases; other sessions see only `all` releases that pass the rollout hash.
-- The shell polls the catalog every 15 seconds in the working tree, merges dynamic apps into the launcher, and opens them in a sandboxed cross-origin iframe. Version/visibility changes raise an app-update notification with a restart action; production release 09 still uses the previous 60-second poll.
+- The shell polls the catalog every 15 seconds in the working tree, groups apps by category in the compact searchable SPECTRUM launcher, and opens them in a sandboxed cross-origin iframe. Version/visibility changes raise an app-update notification with a restart action; production release 09 still uses the previous 60-second poll.
 - The example `examples/forge-notes` app (display name `Spectrum Notes`) is published admin-only by default so Sarah can test it, then promote it to everyone from the Admin app.
 - `openitc@0.1.0` is a proprietary dynamic SDR app with `sdr.rtl`, published to production admin-only at 0%. It receives RTL IQ through the DeviceBroker, decodes ITC in a WebAssembly Worker, and renders a beacon map/WIU/frame dashboard. Its core builds with `bash apps/openitc-core/build_web.sh`.
 - App bundles are immutable and served with long-lived cache headers from the app origin.
@@ -49,6 +49,7 @@ Example manifest shape:
   "icon": "note",
   "accent": "var(--forge-amber)",
   "summary": "Local operator notes saved on this device.",
+  "category": "utilities",
   "capabilities": [],
   "window": {
     "defaultWidth": 760,
@@ -70,13 +71,15 @@ Rules:
 - Signatures use Ed25519; the shell can verify the manifest with WebCrypto.
 - No absolute imports outside the app bundle except the SDK.
 - Bundles are treated as copyable; do not put secrets in them.
+- `category` is optional and defaults to `utilities`; new apps seed the app-level category from the manifest.
 
 ## Catalog model
 
 Current tables:
 
-- `apps`: id, name, summary, icon, accent, enabled, timestamps.
+- `apps`: id, name, summary, icon, accent, category, premium, enabled, timestamps.
 - `app_releases`: app id, version, manifest JSON, bundle path, bundle SHA-256, visibility (`admin`/`all`), rollout percent, status (`published`/`disabled`), published_at.
+- `app_usage`: per-account app launch counts and last-used timestamps.
 - `audit_log`: publish, promote, restrict, enable/disable actions.
 
 Future tables:
@@ -236,6 +239,21 @@ The catalog keeps immutable versioned bundles. Each app can have multiple releas
 - Withdrawing a LIVE release is an emergency action, not part of the normal update workflow.
 - DeDECTive is a dynamic catalog app (`dedective`) with `sdr.hackrf`. It receives IQ from the shell DeviceBroker over a MessagePort; it does not access WebUSB directly.
 - OpenITC is a dynamic catalog app (`openitc`) with `sdr.rtl`. It receives IQ through the same bridge, requests the RTL bias tee through start options, and runs the ITC decode pipeline in a Worker.
+
+## App organization
+
+Apps use one function category:
+
+`receive` -> `decode` -> `control` -> `track` -> `utilities` -> `diagnostics` -> `system`
+
+- New apps seed `apps.category` from `forge.app.json`.
+- Admins can change the category from Admin -> App Catalog without republishing; later releases do not overwrite it.
+- Hardware support is derived from the capability array, not duplicated in category metadata.
+- `sdr.rtl` shows RTL-SDR, `sdr.hackrf` shows HackRF, and future `sdr.*` or `serial` capabilities add their own labels and filters automatically.
+- A multi-hardware app appears once in its category, shows every hardware badge, and matches every supported hardware filter.
+- The SPECTRUM launcher searches name, category, and hardware; caps its height and scrolls the grouped list internally.
+- The empty desktop keeps a flat, non-scrolling icon grid showing the account's top 10 most-used visible apps, filled from catalog order when needed.
+- App opens from the launcher, Welcome, or desktop increment `app_usage`; automatic initial apps do not.
 
 ## Premium apps and free previews
 

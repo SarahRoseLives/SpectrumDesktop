@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './test';
 import { completeOnboarding } from './onboarding';
 import { enterAsFree } from './free-account';
 
@@ -97,6 +98,60 @@ test('settings lists and revokes account sessions', async ({ page }) => {
 	await expect(settings.getByText('[ signed-in devices ]')).toBeVisible();
 	await expect(settings.locator('.session-row').first()).toBeVisible();
 	await expect(settings.getByText('[ this device ]')).toBeVisible();
+});
+
+test('accessibility scale enlarges and persists across sessions', async ({ page }) => {
+	await enterAsFree(page);
+	const settings = windowByTitle(page, 'Settings');
+	await settings.locator('.nav-item', { hasText: 'accessibility' }).click();
+	await expect(settings.getByText('Display scale')).toBeVisible();
+	await settings.getByRole('button', { name: '125%', exact: true }).click();
+	await expect
+		.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).zoom))
+		.toBe('1.25');
+	await settings.getByRole('button', { name: /save accessibility/i }).click();
+	await expect(settings.getByText(/display scale saved at 125%/)).toBeVisible();
+
+	await page.evaluate(() => localStorage.removeItem('forge.ui-scale'));
+	await page.reload();
+	await expect(page.locator('.topbar')).toBeVisible();
+	await expect
+		.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).zoom))
+		.toBe('1.25');
+
+	const reloaded = windowByTitle(page, 'Settings');
+	await reloaded.locator('.nav-item', { hasText: 'desktop' }).click();
+	await reloaded.getByRole('button', { name: /TILING/ }).click();
+	await expect(reloaded.locator('.title-mode')).toHaveText('FLOAT');
+	const before = await reloaded.boundingBox();
+	const titlebar = await reloaded.locator('.titlebar').boundingBox();
+	if (!before || !titlebar) throw new Error('window bounds unavailable');
+	await page.mouse.move(titlebar.x + 100, titlebar.y + 10);
+	await page.mouse.down();
+	await page.mouse.move(titlebar.x + 200, titlebar.y + 10, { steps: 8 });
+	await page.mouse.up();
+	const after = await reloaded.boundingBox();
+	expect(Math.round((after?.x ?? 0) - before.x)).toBe(100);
+});
+
+test('top used apps lead the empty desktop', async ({ page }) => {
+	await enterAsFree(page);
+	for (let index = 0; index < 2; index += 1) {
+		await page.locator('.forge-button').click();
+		const search = page.getByRole('searchbox', { name: 'Search application catalog' });
+		await search.fill('openitc');
+		await page
+			.locator('.app-tile')
+			.filter({ has: page.locator('.app-meta strong', { hasText: /^OpenITC$/ }) })
+			.click();
+		await expect(windowByTitle(page, 'OpenITC')).toBeVisible();
+		await windowByTitle(page, 'OpenITC').locator('.window-action.close').click();
+	}
+	while ((await page.locator('.window:visible .window-action.close').count()) > 0) {
+		await page.locator('.window:visible .window-action.close').first().click();
+	}
+	await expect(page.locator('.empty-workspace')).toBeVisible();
+	await expect(page.locator('.empty-grid .empty-app strong').first()).toHaveText('OpenITC');
 });
 
 test('account desktop locks and unlocks with the password', async ({ page }) => {
@@ -210,7 +265,7 @@ test('settings navigation remains available in narrow windows', async ({ page })
 	await page.setViewportSize({ width: 640, height: 800 });
 	const settings = windowByTitle(page, 'Settings');
 	await expect(settings.locator('.settings-nav')).toBeVisible();
-	await expect(settings.locator('.nav-item')).toHaveCount(5);
+	await expect(settings.locator('.nav-item')).toHaveCount(6);
 	await settings.locator('.nav-item', { hasText: 'devices' }).click();
 	await expect(settings.getByRole('heading', { name: /browser hardware support/i })).toBeVisible();
 });

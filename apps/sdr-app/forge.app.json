@@ -7,7 +7,9 @@
 	"icon": "radio",
 	"accent": "var(--forge-cyan)",
 	"summary": "Live RTL-SDR spectrum, waterfall, and AM/NFM/WFM receiver.",
-	"capabilities": ["sdr.rtl"],
+	"capabilities": [
+		"sdr.rtl"
+	],
 	"window": {
 		"defaultWidth": 1120,
 		"defaultHeight": 720,
@@ -16,5 +18,6 @@
 		"resizable": true,
 		"preferredMode": "tile",
 		"singleInstance": true
-	}
+	},
+	"category": "receive"
 }

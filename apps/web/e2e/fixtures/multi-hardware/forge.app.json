@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "test.catalog.multi",
+	"name": "Multi-SDR Test",
+	"version": "0.0.1",
+	"entry": "index.html",
+	"icon": "radio",
+	"accent": "var(--forge-amber)",
+	"summary": "Test fixture for multi-hardware catalog grouping.",
+	"category": "receive",
+	"capabilities": ["sdr.rtl", "sdr.hackrf"],
+	"window": {
+		"defaultWidth": 640,
+		"defaultHeight": 420,
+		"minWidth": 420,
+		"minHeight": 280,
+		"resizable": true,
+		"preferredMode": "float",
+		"singleInstance": true
+	}
+}

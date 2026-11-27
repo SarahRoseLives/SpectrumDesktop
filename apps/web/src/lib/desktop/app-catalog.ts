@@ -1,0 +1,129 @@
+export const APP_CATEGORY_ORDER = [
+	'receive',
+	'decode',
+	'control',
+	'track',
+	'utilities',
+	'diagnostics',
+	'system'
+] as const;
+
+export type AppCategory = (typeof APP_CATEGORY_ORDER)[number];
+
+export const APP_CATEGORY_META: Record<AppCategory, { label: string; description: string }> = {
+	receive: { label: 'receive', description: 'Live receivers, spectrum, and audio' },
+	decode: { label: 'decode', description: 'Protocol and signal decoders' },
+	control: { label: 'control', description: 'Radio programming and control' },
+	track: { label: 'track', description: 'Satellite and orbital tools' },
+	utilities: { label: 'utilities', description: 'Notes, settings, and general tools' },
+	diagnostics: { label: 'diagnostics', description: 'Hardware checks and probes' },
+	system: { label: 'system', description: 'Administration and system services' }
+};
+
+export type HardwareTone = 'cyan' | 'violet' | 'amber' | 'green' | 'slate';
+
+export interface HardwareSupport {
+	id: string;
+	short: string;
+	label: string;
+	tone: HardwareTone;
+}
+
+const KNOWN_HARDWARE: Record<string, HardwareSupport> = {
+	'sdr.rtl': { id: 'sdr.rtl', short: 'RTL', label: 'RTL-SDR', tone: 'cyan' },
+	'sdr.hackrf': { id: 'sdr.hackrf', short: 'HACKRF', label: 'HackRF', tone: 'violet' },
+	serial: { id: 'serial', short: 'SERIAL', label: 'Serial', tone: 'amber' }
+};
+
+function titleCase(value: string): string {
+	return value
+		.split(/[._-]+/)
+		.filter(Boolean)
+		.map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
+		.join(' ');
+}
+
+export function hardwareForCapabilities(capabilities: string[]): HardwareSupport[] {
+	const hardware: HardwareSupport[] = [];
+	for (const capability of capabilities) {
+		const known = KNOWN_HARDWARE[capability];
+		if (known) {
+			hardware.push(known);
+			continue;
+		}
+		if (capability.startsWith('sdr.')) {
+			const name = capability.slice(4);
+			hardware.push({
+				id: capability,
+				short: name.toUpperCase(),
+				label: titleCase(name),
+				tone: 'slate'
+			});
+		}
+	}
+	return hardware;
+}
+
+export type HardwareFilter = string;
+
+export interface HardwareFilterOption {
+	id: HardwareFilter;
+	label: string;
+}
+
+export function hardwareFilterOptions(
+	apps: Array<{ capabilities: string[] }>
+): HardwareFilterOption[] {
+	const found = new Map<string, HardwareSupport>();
+	for (const app of apps) {
+		for (const hardware of hardwareForCapabilities(app.capabilities)) {
+			if (!found.has(hardware.id)) found.set(hardware.id, hardware);
+		}
+	}
+	const knownOrder = Object.keys(KNOWN_HARDWARE);
+	const options = [...found.values()].sort((a, b) => {
+		const ai = knownOrder.indexOf(a.id);
+		const bi = knownOrder.indexOf(b.id);
+		if (ai !== -1 || bi !== -1) {
+			if (ai === -1) return 1;
+			if (bi === -1) return -1;
+			return ai - bi;
+		}
+		return a.label.localeCompare(b.label);
+	});
+	return [
+		{ id: 'all', label: 'all' },
+		...options.map((item) => ({ id: item.id, label: item.label })),
+		...(apps.some((app) => hardwareForCapabilities(app.capabilities).length === 0)
+			? [{ id: 'none', label: 'no radio' }]
+			: [])
+	];
+}
+
+export function matchesHardwareFilter(capabilities: string[], filter: HardwareFilter): boolean {
+	if (filter === 'all') return true;
+	if (filter === 'none') return hardwareForCapabilities(capabilities).length === 0;
+	return hardwareForCapabilities(capabilities).some((hardware) => hardware.id === filter);
+}
+
+export interface AppCategorySection<T> {
+	category: AppCategory;
+	label: string;
+	description: string;
+	apps: T[];
+}
+
+export function groupAppsByCategory<T extends { category: AppCategory }>(
+	apps: T[]
+): AppCategorySection<T>[] {
+	return APP_CATEGORY_ORDER.map((category) => ({
+		category,
+		label: APP_CATEGORY_META[category].label,
+		description: APP_CATEGORY_META[category].description,
+		apps: apps.filter((app) => app.category === category)
+	})).filter((section) => section.apps.length > 0);
+}
+
+export function categoryLabel(category: AppCategory): string {
+	return APP_CATEGORY_META[category].label;
+}

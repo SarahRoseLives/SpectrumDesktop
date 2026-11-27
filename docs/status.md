@@ -31,6 +31,8 @@ Last updated: 2026-11-27
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
 - The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
 - Account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Free and premium accounts both persist.
+- Settings -> Accessibility provides account-scoped 90-150% display scaling. It applies immediately, persists in `account_preferences.ui_scale`, survives reload/session restore, and normalizes drag/drop/divider coordinates.
+- The local SPECTRUM catalog now groups apps by function, derives RTL/HackRF badges from capabilities, supports a multi-hardware app, and uses a compact searchable scroll area. The empty desktop remains a flat, non-scrolling icon grid showing the account's top 10 used apps. Not deployed.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -44,7 +46,7 @@ Last updated: 2026-11-27
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
 - Production release marker `spectrum-20261127-27` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, and the OpenITC admin candidate are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 26 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, and desktop-layout tests pass against Postgres.
+- Playwright is 29 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, and desktop-layout tests pass against Postgres.
 - Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC admin candidate, lock screen, and PWA installability are live in release 27.
 
 ## What was completed
@@ -165,7 +167,7 @@ Last updated: 2026-11-27
 - VFS and Files are not built; the fake Files app was removed.
 - Marketing product/blog/page content admin is not built. App catalog publishing is live.
 - Local disk layout, CI, staging, and an executed backup restore drill are still pending. Logical backup/restore scripts exist; blue/green deploy and rollback are validated on the VPS. Legal copy is live and should receive counsel review.
-- PWA offline shell caching, full accessibility audit, visual regression, and broader SDR hardware coverage are pending.
+- Account display scaling is implemented; full keyboard, screen-reader, reduced-motion, and contrast audits remain pending. PWA offline shell caching, visual regression, and broader SDR hardware coverage are also pending.
 - WebGPU still needs a normal, non-headless Chromium check.
 
 ## Next actions
@@ -251,7 +253,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 26 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-27` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, OpenITC 0.1.0 is published admin-only at 0% and its assets return 200; the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 29 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-27` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, OpenITC 0.1.0 is published admin-only at 0% and its assets return 200; the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -287,6 +289,35 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Top used apps on the desktop
+
+- Added `app_usage` per account/app with launch count and last-used time.
+- Added account-only usage record and top-list endpoints.
+- Recorded launches from the catalog, Welcome, and desktop; automatic initial apps remain uncounted.
+- Empty desktop now shows up to ten visible apps ordered by usage, filled from catalog order when needed, without an inner scrollbar.
+- Added Go usage ordering test and Playwright coverage that repeated OpenITC launches place it first on the empty desktop.
+
+### 2026-11-27 - App catalog organization
+
+- Added app categories: receive, decode, control, track, utilities, diagnostics, and system.
+- Added migration `0016_app_categories`, manifest category seeding, admin category updates, and category/hardware fields in catalog and admin responses.
+- Derived hardware badges and filters from capabilities; a multi-capability test app shows RTL and HackRF and matches both filters.
+- Rebuilt the SPECTRUM launcher as a compact, height-capped searchable catalog with hardware chips and category sections.
+- Kept the empty desktop as a flat icon grid without an inner scrollbar.
+- Added E2E coverage for grouping, search, hardware filters, multi-hardware badges, Escape behavior, and empty-desktop layout.
+- Added an E2E fixture app and made Spectrum SDR live during the test run.
+- Not deployed.
+
+### 2026-11-27 - Accessibility display scale
+
+- Added Settings -> Accessibility with 90%, 100%, 110%, 125%, and 150% display presets.
+- Persisted the choice in `account_preferences.ui_scale` through migration `0015_ui_scale`.
+- Applied CSS `zoom` before the desktop layout loads, cached the last scale for the pre-login screen, and included `uiScale` in session responses.
+- Clamped floating windows when the CSS viewport changes and normalized pointer deltas, drop coordinates, and divider math so drag/resize remain accurate at any scale.
+- Added E2E coverage for immediate 125% scaling, account save, reload without the local cache, and floating-window dragging at 125%.
+- Ran `pnpm check`, `pnpm lint`, `pnpm build`, 27 headless Playwright tests with 5 hardware-gated skips, and the Go test suite against Postgres.
+- Not deployed.
 
 ### 2026-11-27 - Release 27 and OpenITC admin candidate
 

@@ -24,17 +24,18 @@ type Preferences struct {
 	DesktopMode         string `json:"desktopMode"`
 	DesktopGap          int    `json:"desktopGap"`
 	Accent              string `json:"accent"`
+	UIScale             int    `json:"uiScale"`
 	OnboardingCompleted bool   `json:"onboardingCompleted"`
 }
 
 func (s *Service) GetPreferences(ctx context.Context, userID string) (Preferences, error) {
-	preferences := Preferences{DesktopMode: "tiling", DesktopGap: 20, Accent: "#22d3ee"}
+	preferences := Preferences{DesktopMode: "tiling", DesktopGap: 20, Accent: "#22d3ee", UIScale: 100}
 	err := s.pool.QueryRow(ctx, `
-		SELECT desktop_mode, desktop_gap, accent, onboarding_completed
+		SELECT desktop_mode, desktop_gap, accent, ui_scale, onboarding_completed
 		FROM account_preferences WHERE user_id = $1::uuid
 	`, userID).Scan(
 		&preferences.DesktopMode, &preferences.DesktopGap, &preferences.Accent,
-		&preferences.OnboardingCompleted,
+		&preferences.UIScale, &preferences.OnboardingCompleted,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -55,17 +56,24 @@ func (s *Service) SavePreferences(ctx context.Context, userID string, preference
 	if !colorPattern.MatchString(preferences.Accent) {
 		return ErrInvalidPreferences
 	}
+	if preferences.UIScale == 0 {
+		preferences.UIScale = 100
+	}
+	if preferences.UIScale < 75 || preferences.UIScale > 200 {
+		return ErrInvalidPreferences
+	}
 	if _, err := s.pool.Exec(ctx, `
 		INSERT INTO account_preferences
-			(user_id, desktop_mode, desktop_gap, accent, onboarding_completed, updated_at)
-		VALUES ($1::uuid, $2, $3, $4, $5, now())
+			(user_id, desktop_mode, desktop_gap, accent, ui_scale, onboarding_completed, updated_at)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, now())
 		ON CONFLICT (user_id) DO UPDATE
 		SET desktop_mode = EXCLUDED.desktop_mode,
 		    desktop_gap = EXCLUDED.desktop_gap,
 		    accent = EXCLUDED.accent,
+		    ui_scale = EXCLUDED.ui_scale,
 		    onboarding_completed = EXCLUDED.onboarding_completed,
 		    updated_at = now()
-	`, userID, preferences.DesktopMode, preferences.DesktopGap, preferences.Accent, preferences.OnboardingCompleted); err != nil {
+	`, userID, preferences.DesktopMode, preferences.DesktopGap, preferences.Accent, preferences.UIScale, preferences.OnboardingCompleted); err != nil {
 		return fmt.Errorf("save account preferences: %w", err)
 	}
 	return nil

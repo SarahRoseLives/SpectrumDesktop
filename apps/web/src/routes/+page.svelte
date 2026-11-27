@@ -6,6 +6,7 @@
 	import BootScreen from '../lib/components/BootScreen.svelte';
 	import LoginScreen from '../lib/components/LoginScreen.svelte';
 	import Desktop from '../lib/components/Desktop.svelte';
+	import { applyUiScale, cachedUiScale } from '../lib/accessibility';
 
 	type Phase = 'boot' | 'login' | 'desktop';
 
@@ -18,6 +19,7 @@
 	let loginNotice = $state('');
 
 	onMount(() => {
+		applyUiScale(cachedUiScale());
 		const params = new URLSearchParams(location.search);
 		if (import.meta.env.DEV && params.get('boot') === 'skip') {
 			booted = true;

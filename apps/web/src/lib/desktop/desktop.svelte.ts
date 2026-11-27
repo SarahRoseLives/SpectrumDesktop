@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import {
 	cascadeRect,
@@ -58,6 +59,8 @@ function catalogDefinition(app: CatalogApp): AppDefinition {
 		minHeight: app.window?.minHeight || 280,
 		singleInstance: app.window?.singleInstance ?? true,
 		preferredMode: app.window?.preferredMode === 'float' ? 'float' : 'tile',
+		category: app.category,
+		capabilities: app.capabilities,
 		premium: app.premium
 	};
 }
@@ -259,6 +262,13 @@ export class DesktopStore {
 
 	setBounds(w: number, h: number) {
 		this.bounds = { x: 0, y: 0, w: Math.max(1, w), h: Math.max(1, h) };
+		untrack(() => {
+			for (const workspace of this.workspaces) {
+				for (const window of workspace.windows) {
+					window.floating = clampRect(window.floating, this.bounds);
+				}
+			}
+		});
 	}
 
 	setWorkspace(id: number) {

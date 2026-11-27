@@ -34,7 +34,7 @@ func TestCatalogVisibility(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM apps WHERE id = $1`, appID)
 	}()
 
-	source := writeCatalogApp(t, appID, version)
+	source := writeCatalogApp(t, appID, version, "decode")
 
 	service := New(pool, t.TempDir(), "http://127.0.0.1:8080")
 	if _, err := service.Publish(ctx, source, "admin", 0); err != nil {
@@ -58,6 +58,23 @@ func TestCatalogVisibility(t *testing.T) {
 	if !containsApp(adminApps, appID) {
 		t.Fatalf("expected admin to see app, got %+v", adminApps)
 	}
+	if got := appCategory(adminApps, appID); got != "decode" {
+		t.Fatalf("manifest category should seed app, got %q", got)
+	}
+
+	if err := service.SetAppCategory(ctx, "user-admin", appID, "receive"); err != nil {
+		t.Fatalf("set app category: %v", err)
+	}
+	adminApps, err = service.ListCatalog(ctx, admin)
+	if err != nil {
+		t.Fatalf("admin catalog after category: %v", err)
+	}
+	if got := appCategory(adminApps, appID); got != "receive" {
+		t.Fatalf("expected admin category update, got %q", got)
+	}
+	if err := service.SetAppCategory(ctx, "user-admin", appID, "invalid"); err == nil {
+		t.Fatal("expected invalid category to be rejected")
+	}
 
 	if err := service.UpdateRelease(ctx, "user-admin", appID, version, "all", 100, "published"); err != nil {
 		t.Fatalf("promote release: %v", err)
@@ -70,7 +87,7 @@ func TestCatalogVisibility(t *testing.T) {
 		t.Fatalf("expected member to see promoted app, got %+v", memberApps)
 	}
 
-	nextSource := writeCatalogApp(t, appID, "0.0.2")
+	nextSource := writeCatalogApp(t, appID, "0.0.2", "decode")
 	if _, err := service.Publish(ctx, nextSource, "admin", 0); err != nil {
 		t.Fatalf("publish DEV release: %v", err)
 	}
@@ -80,6 +97,9 @@ func TestCatalogVisibility(t *testing.T) {
 	}
 	if got := appVersion(memberApps, appID); got != "0.0.1" {
 		t.Fatalf("member should stay on LIVE 0.0.1 during DEV, got %q", got)
+	}
+	if got := appCategory(memberApps, appID); got != "receive" {
+		t.Fatalf("publishing should preserve admin category, got %q", got)
 	}
 	adminApps, err = service.ListCatalog(ctx, admin)
 	if err != nil {
@@ -128,6 +148,15 @@ func containsApp(apps []CatalogApp, id string) bool {
 	return false
 }
 
+func appCategory(apps []CatalogApp, id string) string {
+	for _, app := range apps {
+		if app.ID == id {
+			return app.Category
+		}
+	}
+	return ""
+}
+
 func appVersion(apps []CatalogApp, id string) string {
 	for _, app := range apps {
 		if app.ID == id {
@@ -137,17 +166,22 @@ func appVersion(apps []CatalogApp, id string) string {
 	return ""
 }
 
-func writeCatalogApp(t *testing.T, appID, version string) string {
+func writeCatalogApp(t *testing.T, appID, version string, category ...string) string {
 	t.Helper()
 	source := t.TempDir()
+	appCategory := "utilities"
+	if len(category) > 0 {
+		appCategory = category[0]
+	}
 	manifest := fmt.Sprintf(`{
 		"schemaVersion": 1,
 		"id": %q,
 		"name": "Catalog Test",
 		"version": %q,
 		"entry": "index.html",
+		"category": %q,
 		"window": {"defaultWidth": 640, "defaultHeight": 420}
-	}`, appID, version)
+	}`, appID, version, appCategory)
 	if err := os.WriteFile(filepath.Join(source, "forge.app.json"), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}

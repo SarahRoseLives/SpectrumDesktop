@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { enterAsFree } from './free-account';
 
 test('OpenITC loads the decoder and asks for RTL permission', async ({ page }) => {

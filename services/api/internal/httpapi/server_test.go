@@ -218,6 +218,18 @@ func (f *fakeCatalog) SetAppPremium(context.Context, string, string, bool) error
 	return f.err
 }
 
+func (f *fakeCatalog) SetAppCategory(context.Context, string, string, string) error {
+	return f.err
+}
+
+func (f *fakeCatalog) RecordAppUsage(context.Context, string, string) error {
+	return f.err
+}
+
+func (f *fakeCatalog) TopAppUsage(context.Context, string, int) ([]catalog.AppUsage, error) {
+	return nil, f.err
+}
+
 func (f *fakeCatalog) AppPremium(context.Context, string) (bool, error) {
 	return false, f.err
 }
@@ -239,7 +251,7 @@ func (f *fakeDesktop) SaveLayout(_ context.Context, _ string, layout json.RawMes
 }
 
 func (f *fakeDesktop) GetPreferences(context.Context, string) (desktop.Preferences, error) {
-	return desktop.Preferences{DesktopMode: "tiling", DesktopGap: 20, Accent: "#22d3ee", OnboardingCompleted: true}, f.err
+	return desktop.Preferences{DesktopMode: "tiling", DesktopGap: 20, Accent: "#22d3ee", UIScale: 100, OnboardingCompleted: true}, f.err
 }
 
 func (f *fakeDesktop) SavePreferences(context.Context, string, desktop.Preferences) error {

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './test';
 import { completeOnboarding } from './onboarding';
 
 const container = process.env.FORGE_DB_CONTAINER ?? 'forge-postgres';
@@ -49,7 +50,10 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 			.filter({ has: page.locator('.title', { hasText: 'Admin' }) });
 		if (!(await admin.isVisible())) {
 			await page.locator('.forge-button').click();
-			await page.locator('.app-tile', { hasText: 'Admin' }).click();
+			await page
+				.locator('.app-tile')
+				.filter({ has: page.locator('.app-meta strong', { hasText: /^Admin$/ }) })
+				.click();
 		}
 		await expect(admin).toBeVisible();
 		await expect(admin.getByText('System control')).toBeVisible();
@@ -70,6 +74,10 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 		await expect(admin.getByText('Spectrum Notes')).toBeVisible();
 		const notesRow = admin.locator('.app-row').filter({ hasText: 'Spectrum Notes' });
 		await expect(notesRow).toContainText('standard');
+		await notesRow.locator('.category-control select').selectOption('control');
+		await expect(admin.getByText(/moved to control/)).toBeVisible();
+		await notesRow.locator('.category-control select').selectOption('utilities');
+		await expect(admin.getByText(/moved to utilities/)).toBeVisible();
 		await notesRow.getByRole('button', { name: /make premium/i }).click();
 		await expect(notesRow).toContainText('premium');
 		await notesRow.getByRole('button', { name: /make standard/i }).click();
@@ -107,6 +115,7 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 				`UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'forge.notes'`
 			);
 			sql(`UPDATE apps SET premium = false WHERE id = 'forge.notes'`);
+			sql(`UPDATE apps SET category = 'utilities' WHERE id = 'forge.notes'`);
 		} catch {
 			void 0;
 		}

@@ -14,6 +14,7 @@
 		resumeCustomerBilling,
 		syncCustomerBilling,
 		revokeUserSessions,
+		setAppCategory,
 		setAppEnabled,
 		setAppPremium,
 		setUserBillingExempt,
@@ -33,6 +34,12 @@
 	import Icon from '../components/Icon.svelte';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import { APP_LIST } from '../desktop/apps';
+	import {
+		APP_CATEGORY_META,
+		APP_CATEGORY_ORDER,
+		hardwareForCapabilities,
+		type AppCategory
+	} from '../desktop/app-catalog';
 
 	interface Props {
 		session: Session;
@@ -394,6 +401,22 @@
 			await load();
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'could not update release';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function changeCategory(app: AdminCatalogApp, category: AppCategory) {
+		if (app.category === category) return;
+		busy = app.id;
+		error = '';
+		message = '';
+		try {
+			await setAppCategory(app.id, category);
+			message = `${app.id} moved to ${APP_CATEGORY_META[category].label}`;
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not update app category';
 		} finally {
 			busy = '';
 		}
@@ -777,10 +800,31 @@
 										<span class="status-pill premium-pill" class:standard={!app.premium}>
 											{app.premium ? 'premium' : 'standard'}
 										</span>
+										<span class="status-pill category-pill">
+											{APP_CATEGORY_META[app.category].label}
+										</span>
+										{#each hardwareForCapabilities(app.capabilities) as hardware (hardware.id)}
+											<span class={`status-pill hardware-pill ${hardware.tone}`}>
+												{hardware.short}
+											</span>
+										{/each}
 									</div>
 									<span class="app-id mono">{app.id}</span>
 								</div>
 								<div class="app-actions">
+									<label class="category-control mono">
+										<span>category</span>
+										<select
+											value={app.category}
+											disabled={busy === app.id}
+											onchange={(event) =>
+												changeCategory(app, event.currentTarget.value as AppCategory)}
+										>
+											{#each APP_CATEGORY_ORDER as category (category)}
+												<option value={category}>{APP_CATEGORY_META[category].label}</option>
+											{/each}
+										</select>
+									</label>
 									<button
 										class="action"
 										disabled={busy === app.id}
@@ -906,7 +950,13 @@
 						<div class="builtin-row">
 							<div class="app-info">
 								<strong>{app.name}</strong>
-								<span class="app-id mono">{app.id}</span>
+								<span class="app-id mono">
+									{APP_CATEGORY_META[app.category].label}
+									{#each hardwareForCapabilities(app.capabilities) as hardware (hardware.id)}
+										· {hardware.short}
+									{/each}
+									· {app.id}
+								</span>
 							</div>
 							<span class="status-pill" class:off={builtinRestricted(app.id, app.adminOnly)}>
 								{builtinVisibility(app.id, app.adminOnly)}
@@ -1496,6 +1546,60 @@
 	.app-id {
 		color: var(--forge-text-dim);
 		font-size: 10px;
+	}
+
+	.category-control {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		color: var(--forge-text-dim);
+		font-size: 8px;
+		text-transform: uppercase;
+	}
+
+	.category-control select {
+		height: 24px;
+		padding: 0 4px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-text);
+		font-family: var(--forge-font-mono);
+		font-size: 8px;
+		outline: none;
+	}
+
+	.category-control select:focus {
+		border-color: var(--forge-cyan);
+	}
+
+	.category-pill {
+		border-color: rgba(34, 211, 238, 0.3);
+		color: var(--forge-cyan);
+	}
+
+	.hardware-pill.cyan {
+		border-color: rgba(34, 211, 238, 0.35);
+		color: var(--forge-cyan);
+	}
+
+	.hardware-pill.violet {
+		border-color: rgba(129, 140, 248, 0.45);
+		color: #a5b4fc;
+	}
+
+	.hardware-pill.amber {
+		border-color: rgba(251, 191, 36, 0.35);
+		color: var(--forge-amber);
+	}
+
+	.hardware-pill.green {
+		border-color: rgba(52, 211, 153, 0.35);
+		color: var(--forge-green);
+	}
+
+	.hardware-pill.slate {
+		border-color: var(--forge-border);
+		color: var(--forge-text-dim);
 	}
 
 	.status-pill {

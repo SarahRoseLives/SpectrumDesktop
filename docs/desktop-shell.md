@@ -58,6 +58,19 @@ Login:
 - Returning paid users can skip most of the boot animation.
 - Reduced-motion preferences shorten or disable the sequence.
 
+## SPECTRUM catalog
+
+The SPECTRUM menu is a compact application catalog:
+
+- Search is pinned at the top and focused when the menu opens. It matches app name, category, and hardware labels.
+- Hardware filter chips are generated from the capabilities present in the catalog: all, RTL-SDR, HackRF, no radio, and future SDR/serial capabilities.
+- Apps are grouped by function: receive, decode, control, track, utilities, diagnostics, and system.
+- Each app row shows compact hardware badges; an app supporting multiple devices shows all of them.
+- The panel is capped at about 560px, or seven rows, and scrolls internally. Search and filters remain fixed above the scroll area.
+- `Escape` clears the search first, then closes the catalog.
+- The empty desktop keeps a flat icon grid, shows the top 10 used apps, and does not introduce an inner scrollbar.
+- Opening an app from the launcher, Welcome, or desktop records account usage; automatic starting apps do not.
+
 ## Top bar
 
 Contents, left to right:
@@ -139,7 +152,7 @@ The shell serves a web app manifest, 192/512 icons, Apple touch icon, and a serv
 - Nine workspaces, numbered 1-9, matching the site's top bar.
 - Independent layout trees and mode state per workspace.
 - Switch by click, or drag a titlebar onto a workspace number.
-- Empty workspace shows a launcher and recent apps.
+- Empty workspace shows a flat, non-scrolling grid of the account's top 10 most-used visible apps, filled from catalog order when needed.
 - All account layouts persist; free accounts are persistent accounts, not guests.
 
 The login screen no longer shows a local `sarah@spectrum` host prompt. It reports the browser capabilities that matter before entry: WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer, with a ready/limited summary.
@@ -174,10 +187,17 @@ Implemented per account:
 - tiling/windowed mode per workspace
 - window state, z-order, and app instance identity
 - debounced autosave with a keepalive flush on tab hide/unload
+- display scale through Settings -> Accessibility
 
 Stored in Postgres `desktop_layouts` through account-only `GET`/`PUT /api/v1/account/desktop`. The client validates restored windows and trees, clamps geometry to the current viewport, and preserves unknown catalog windows as unavailable until the catalog returns. All account layouts persist.
 
-Reset-layout command restores the default master-stack layout. App storage is namespaced by app id, not by app version, so updates preserve state. Gap size and theme preference are not persisted yet.
+Reset-layout command restores the default master-stack layout. App storage is namespaced by app id, not by app version, so updates preserve state. Gap, accent, layout mode, and display scale persist in `account_preferences`.
+
+## Accessibility
+
+Settings -> Accessibility provides an account-scoped display scale of 90%, 100%, 110%, 125%, or 150%. It scales text, controls, spacing, and app content through CSS `zoom`; tiled layouts reflow and floating windows are clamped to the new viewport. The last scale is cached in local storage so the login screen also respects it before the session is restored.
+
+Pointer deltas, drop coordinates, divider math, and floating-window resizing normalize by the rendered/CSS stage ratio, so controls remain under the cursor at every scale. The server stores `ui_scale` in `account_preferences` and includes it in the session response. Browser page zoom remains available for larger magnification.
 
 ## Keyboard and accessibility
 

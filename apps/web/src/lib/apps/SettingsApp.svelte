@@ -13,6 +13,7 @@
 	} from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import Icon from '../components/Icon.svelte';
+	import { applyUiScale, UI_SCALE_OPTIONS } from '../accessibility';
 	import BillingPanel from '../components/BillingPanel.svelte';
 
 	interface Props {
@@ -22,7 +23,7 @@
 	}
 
 	let { store, session, onOpen }: Props = $props();
-	const sections = ['desktop', 'customize', 'devices', 'plan', 'account'] as const;
+	const sections = ['desktop', 'customize', 'accessibility', 'devices', 'plan', 'account'] as const;
 	let section = $state<(typeof sections)[number]>('desktop');
 	let webusb = $state(false);
 	let webserial = $state(false);
@@ -36,6 +37,10 @@
 	let customizeMode = $state<'tiling' | 'windowed'>('tiling');
 	let customizeGap = $state(20);
 	let customizeAccent = $state('#22d3ee');
+	let accessibilityScale = $state(100);
+	let accessibilityBusy = $state(false);
+	let accessibilityMessage = $state('');
+	let accessibilityError = $state('');
 	let customizeBusy = $state(false);
 	let customizeMessage = $state('');
 	let customizeError = $state('');
@@ -55,6 +60,7 @@
 		customizeMode = session.desktopMode === 'windowed' ? 'windowed' : 'tiling';
 		customizeGap = session.desktopGap ?? 20;
 		customizeAccent = session.accent || '#22d3ee';
+		accessibilityScale = session.uiScale ?? 100;
 		if (session.mode === 'account') {
 			void loadCustomization();
 			void loadSessions();
@@ -67,6 +73,8 @@
 			customizeMode = preferences.desktopMode;
 			customizeGap = preferences.desktopGap;
 			customizeAccent = preferences.accent;
+			accessibilityScale = preferences.uiScale ?? session.uiScale ?? 100;
+			applyUiScale(accessibilityScale);
 		} catch {
 			// Keep the session values when preferences are temporarily unavailable.
 		}
@@ -81,6 +89,7 @@
 				desktopMode: customizeMode,
 				desktopGap: customizeGap,
 				accent: customizeAccent,
+				uiScale: accessibilityScale,
 				onboardingCompleted: true
 			});
 			store.setAllModes(customizeMode);
@@ -91,6 +100,35 @@
 			customizeError = err instanceof Error ? err.message : 'could not save customization';
 		} finally {
 			customizeBusy = false;
+		}
+	}
+
+	function chooseScale(value: number) {
+		accessibilityScale = value;
+		accessibilityMessage = '';
+		accessibilityError = '';
+		applyUiScale(value);
+	}
+
+	async function saveAccessibility() {
+		accessibilityBusy = true;
+		accessibilityMessage = '';
+		accessibilityError = '';
+		try {
+			await saveAccountPreferences({
+				desktopMode: customizeMode,
+				desktopGap: customizeGap,
+				accent: customizeAccent,
+				uiScale: accessibilityScale,
+				onboardingCompleted: true
+			});
+			applyUiScale(accessibilityScale);
+			accessibilityMessage = `display scale saved at ${accessibilityScale}%`;
+		} catch (err) {
+			accessibilityError =
+				err instanceof Error ? err.message : 'could not save accessibility settings';
+		} finally {
+			accessibilityBusy = false;
 		}
 	}
 
@@ -205,7 +243,7 @@
 		<aside class="settings-nav">
 			<div class="nav-head mono">[ settings ]</div>
 			{#each sections as item (item)}
-				{#if (item !== 'plan' || (session.mode === 'account' && session.user.role !== 'admin')) && (item !== 'customize' || session.mode === 'account')}
+				{#if (item !== 'plan' || (session.mode === 'account' && session.user.role !== 'admin')) && (item !== 'customize' || session.mode === 'account') && (item !== 'accessibility' || session.mode === 'account')}
 					<button
 						class:active={section === item}
 						class="nav-item mono"
@@ -333,6 +371,51 @@
 				{#if customizeMessage}<p class="password-ok mono">[ ok ] {customizeMessage}</p>{/if}
 				<button class="cap-link mono" onclick={saveCustomization} disabled={customizeBusy}>
 					{customizeBusy ? '[ saving ]' : '[ save customization ]'}
+				</button>
+			{:else if section === 'accessibility'}
+				<div class="section-head">
+					<p class="eyebrow mono">[ accessibility ]</p>
+					<h2>Display scale</h2>
+					<p>
+						Enlarge text and controls across the desktop. Layout reflows to fit the available space.
+					</p>
+				</div>
+
+				<div class="customize-block">
+					<div class="setting-row accessibility-row">
+						<div>
+							<strong>Interface scale</strong>
+							<span>Text, controls, spacing, and app content</span>
+						</div>
+						<div class="scale-controls" role="group" aria-label="Interface scale">
+							{#each UI_SCALE_OPTIONS as value (value)}
+								<button
+									class="scale-option mono"
+									class:selected={accessibilityScale === value}
+									aria-pressed={accessibilityScale === value}
+									onclick={() => chooseScale(value)}
+								>
+									{value}%
+								</button>
+							{/each}
+						</div>
+					</div>
+				</div>
+
+				<p class="device-note">
+					Current scale: <strong class="value mono">{accessibilityScale}%</strong>. Browser page
+					zoom can enlarge further. Your choice is saved to this account and applied on your next
+					session.
+				</p>
+
+				{#if accessibilityError}<p class="password-error mono">
+						[ error ] {accessibilityError}
+					</p>{/if}
+				{#if accessibilityMessage}<p class="password-ok mono">
+						[ ok ] {accessibilityMessage}
+					</p>{/if}
+				<button class="cap-link mono" onclick={saveAccessibility} disabled={accessibilityBusy}>
+					{accessibilityBusy ? '[ saving ]' : '[ save accessibility ]'}
 				</button>
 			{:else if section === 'devices'}
 				<div class="section-head">
@@ -660,6 +743,39 @@
 	}
 
 	.segment.selected {
+		background: color-mix(in srgb, var(--forge-cyan) 12%, var(--forge-header));
+		color: var(--forge-cyan);
+	}
+
+	.accessibility-row {
+		align-items: flex-start;
+	}
+
+	.setting-row .scale-controls {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 4px;
+		justify-content: flex-end;
+		max-width: 300px;
+	}
+
+	.scale-option {
+		min-width: 46px;
+		padding: 6px 7px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.scale-option:hover {
+		border-color: var(--forge-dim);
+		color: var(--forge-white);
+	}
+
+	.scale-option.selected {
+		border-color: var(--forge-cyan);
 		background: color-mix(in srgb, var(--forge-cyan) 12%, var(--forge-header));
 		color: var(--forge-cyan);
 	}

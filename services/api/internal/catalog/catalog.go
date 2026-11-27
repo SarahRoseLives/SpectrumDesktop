@@ -45,6 +45,20 @@ var reservedIDs = map[string]bool{
 	"hackrftest": true,
 }
 
+var AppCategories = map[string]bool{
+	"receive":     true,
+	"decode":      true,
+	"control":     true,
+	"track":       true,
+	"utilities":   true,
+	"diagnostics": true,
+	"system":      true,
+}
+
+func ValidCategory(category string) bool {
+	return AppCategories[category]
+}
+
 type WindowHints struct {
 	DefaultWidth   int    `json:"defaultWidth"`
 	DefaultHeight  int    `json:"defaultHeight"`
@@ -64,6 +78,7 @@ type Manifest struct {
 	Icon          string      `json:"icon"`
 	Accent        string      `json:"accent"`
 	Summary       string      `json:"summary"`
+	Category      string      `json:"category"`
 	Capabilities  []string    `json:"capabilities"`
 	Window        WindowHints `json:"window"`
 }
@@ -74,6 +89,7 @@ type CatalogApp struct {
 	Summary        string      `json:"summary"`
 	Icon           string      `json:"icon"`
 	Accent         string      `json:"accent"`
+	Category       string      `json:"category"`
 	Version        string      `json:"version"`
 	Capabilities   []string    `json:"capabilities"`
 	Entry          string      `json:"entry"`
@@ -93,14 +109,22 @@ type Release struct {
 }
 
 type AdminApp struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Summary  string    `json:"summary"`
-	Icon     string    `json:"icon"`
-	Accent   string    `json:"accent"`
-	Enabled  bool      `json:"enabled"`
-	Premium  bool      `json:"premium"`
-	Releases []Release `json:"releases"`
+	ID           string    `json:"id"`
+	Name         string    `json:"name"`
+	Summary      string    `json:"summary"`
+	Icon         string    `json:"icon"`
+	Accent       string    `json:"accent"`
+	Enabled      bool      `json:"enabled"`
+	Premium      bool      `json:"premium"`
+	Category     string    `json:"category"`
+	Capabilities []string  `json:"capabilities"`
+	Releases     []Release `json:"releases"`
+}
+
+type AppUsage struct {
+	AppID       string    `json:"appId"`
+	LaunchCount int64     `json:"launchCount"`
+	LastUsedAt  time.Time `json:"lastUsedAt"`
 }
 
 type Service struct {
@@ -156,6 +180,12 @@ func (s *Service) Publish(ctx context.Context, sourceDir, visibility string, rol
 	if manifest.Accent == "" {
 		manifest.Accent = "var(--forge-cyan)"
 	}
+	if manifest.Category == "" {
+		manifest.Category = "utilities"
+	}
+	if !ValidCategory(manifest.Category) {
+		return Manifest{}, fmt.Errorf("%w: invalid app category", ErrInvalidApp)
+	}
 	if manifest.Window.DefaultWidth == 0 {
 		manifest.Window = WindowHints{
 			DefaultWidth:   760,
@@ -193,15 +223,15 @@ func (s *Service) Publish(ctx context.Context, sourceDir, visibility string, rol
 	defer tx.Rollback(ctx)
 
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO apps (id, name, summary, icon, accent)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO apps (id, name, summary, icon, accent, category)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
 			summary = EXCLUDED.summary,
 			icon = EXCLUDED.icon,
 			accent = EXCLUDED.accent,
 			updated_at = now()
-	`, manifest.ID, manifest.Name, manifest.Summary, manifest.Icon, manifest.Accent); err != nil {
+	`, manifest.ID, manifest.Name, manifest.Summary, manifest.Icon, manifest.Accent, manifest.Category); err != nil {
 		return Manifest{}, fmt.Errorf("upsert app: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
@@ -239,7 +269,7 @@ func (s *Service) Publish(ctx context.Context, sourceDir, visibility string, rol
 
 func (s *Service) ListCatalog(ctx context.Context, session auth.Session) ([]CatalogApp, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT a.id, a.name, a.summary, a.icon, a.accent, a.premium,
+		SELECT a.id, a.name, a.summary, a.icon, a.accent, a.premium, a.category,
 		       r.version, r.manifest, r.bundle_path, r.visibility, r.rollout_percent
 		FROM apps a
 		JOIN app_releases r ON r.app_id = a.id
@@ -258,7 +288,7 @@ func (s *Service) ListCatalog(ctx context.Context, session auth.Session) ([]Cata
 		var manifestJSON []byte
 		var bundlePath string
 		if err := rows.Scan(
-			&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent, &app.Premium,
+			&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent, &app.Premium, &app.Category,
 			&app.Version, &manifestJSON, &bundlePath, &app.Visibility, &app.RolloutPercent,
 		); err != nil {
 			return nil, fmt.Errorf("scan catalog: %w", err)
@@ -294,8 +324,8 @@ func (s *Service) ListCatalog(ctx context.Context, session auth.Session) ([]Cata
 
 func (s *Service) ListAdmin(ctx context.Context) ([]AdminApp, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT a.id, a.name, a.summary, a.icon, a.accent, a.enabled, a.premium,
-		       r.version, r.visibility, r.rollout_percent, r.status, r.published_at
+		SELECT a.id, a.name, a.summary, a.icon, a.accent, a.enabled, a.premium, a.category,
+		       r.version, r.visibility, r.rollout_percent, r.status, r.published_at, r.manifest
 		FROM apps a
 		LEFT JOIN app_releases r ON r.app_id = a.id
 		ORDER BY a.id, r.published_at DESC
@@ -311,13 +341,20 @@ func (s *Service) ListAdmin(ctx context.Context) ([]AdminApp, error) {
 		var version, visibility, status *string
 		var rollout *int
 		var publishedAt *time.Time
-		if err := rows.Scan(&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent, &app.Enabled, &app.Premium,
-			&version, &visibility, &rollout, &status, &publishedAt); err != nil {
+		var manifestJSON []byte
+		if err := rows.Scan(&app.ID, &app.Name, &app.Summary, &app.Icon, &app.Accent, &app.Enabled, &app.Premium, &app.Category,
+			&version, &visibility, &rollout, &status, &publishedAt, &manifestJSON); err != nil {
 			return nil, fmt.Errorf("scan admin app: %w", err)
 		}
 		existing, ok := byID[app.ID]
 		if !ok {
 			app.Releases = make([]Release, 0)
+			if len(manifestJSON) > 0 {
+				var manifest Manifest
+				if json.Unmarshal(manifestJSON, &manifest) == nil {
+					app.Capabilities = manifest.Capabilities
+				}
+			}
 			byID[app.ID] = &app
 			order = append(order, app.ID)
 			existing = &app
@@ -398,6 +435,66 @@ func (s *Service) SetAppPremium(ctx context.Context, actorID, appID string, prem
 		return ErrAppNotFound
 	}
 	_, _ = s.pool.Exec(ctx, `INSERT INTO audit_log (actor_user_id, action, subject) VALUES (NULLIF($1, '')::uuid, 'admin.app.premium', $2)`, actorID, appID)
+	return nil
+}
+
+func (s *Service) RecordAppUsage(ctx context.Context, userID, appID string) error {
+	if !safeID.MatchString(appID) {
+		return ErrInvalidApp
+	}
+	if _, err := s.pool.Exec(ctx, `
+		INSERT INTO app_usage (user_id, app_id, launch_count, last_used_at)
+		VALUES ($1::uuid, $2, 1, now())
+		ON CONFLICT (user_id, app_id) DO UPDATE
+		SET launch_count = app_usage.launch_count + 1,
+		    last_used_at = now()
+	`, userID, appID); err != nil {
+		return fmt.Errorf("record app usage: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) TopAppUsage(ctx context.Context, userID string, limit int) ([]AppUsage, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT app_id, launch_count, last_used_at
+		FROM app_usage
+		WHERE user_id = $1::uuid
+		ORDER BY launch_count DESC, last_used_at DESC
+		LIMIT $2
+	`, userID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("top app usage: %w", err)
+	}
+	defer rows.Close()
+	usage := make([]AppUsage, 0)
+	for rows.Next() {
+		var item AppUsage
+		if err := rows.Scan(&item.AppID, &item.LaunchCount, &item.LastUsedAt); err != nil {
+			return nil, fmt.Errorf("scan app usage: %w", err)
+		}
+		usage = append(usage, item)
+	}
+	return usage, rows.Err()
+}
+
+func (s *Service) SetAppCategory(ctx context.Context, actorID, appID, category string) error {
+	if !ValidCategory(category) {
+		return ErrInvalidApp
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE apps SET category = $1, updated_at = now() WHERE id = $2`, category, appID)
+	if err != nil {
+		return fmt.Errorf("update app category: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrAppNotFound
+	}
+	_, _ = s.pool.Exec(ctx, `INSERT INTO audit_log (actor_user_id, action, subject) VALUES (NULLIF($1, '')::uuid, 'admin.app.category', $2)`, actorID, appID)
 	return nil
 }
 

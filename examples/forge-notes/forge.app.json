@@ -16,5 +16,6 @@
 		"resizable": true,
 		"preferredMode": "float",
 		"singleInstance": true
-	}
+	},
+	"category": "utilities"
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 test('capability probe reports the core APIs', async ({ page }) => {
 	await page.goto('/capabilities');
