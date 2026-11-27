@@ -1,7 +1,7 @@
 import type { AppCategory } from './app-catalog';
 
 export type AppId =
-	'welcome' | 'admin' | 'stripe' | 'email' | 'settings' | 'rtltest' | 'hackrftest';
+	'welcome' | 'admin' | 'stripe' | 'email' | 'settings' | 'rtltest' | 'hackrftest' | 'kissconsole';
 
 export type IconName =
 	| 'hammer'
@@ -127,6 +127,21 @@ export const APPS: Record<AppId, AppDefinition> = {
 		preferredMode: 'tile',
 		category: 'diagnostics',
 		capabilities: ['sdr.rtl']
+	},
+	kissconsole: {
+		id: 'kissconsole',
+		name: 'KissConsole',
+		shortName: 'KissConsole',
+		icon: 'terminal',
+		accent: 'var(--forge-amber)',
+		defaultWidth: 1080,
+		defaultHeight: 720,
+		minWidth: 720,
+		minHeight: 480,
+		singleInstance: true,
+		preferredMode: 'tile',
+		category: 'control',
+		capabilities: ['serial', 'bluetooth']
 	},
 	hackrftest: {
 		id: 'hackrftest',

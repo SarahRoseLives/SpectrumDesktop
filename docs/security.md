@@ -61,6 +61,8 @@ App origin:
 - Release notices are admin-only writes; clients read the public version endpoint and must still restart to load deployed assets.
 - Account desktop layouts require an account session, are scoped to `sessions.user_id`, are capped at 256 KiB, and are validated before JSONB storage.
 - RTL Test is trusted shell code and requests WebUSB through the browser chooser. Dynamic app iframes never receive direct USB access; DeviceBroker capability grants are required before that changes.
+- The Predict TLE proxy fetches only a fixed Celestrak URL, caps the response size, times out, and serves a cached copy; it exposes no user-controlled outbound URL.
+- KissConsole is trusted shell code. Web Serial ports and Web Bluetooth GATT devices are opened by the DeviceBroker; the app receives only a data/write lease, never raw browser device objects. Bluetooth Classic SPP is supported only when the OS exposes it as a serial port.
 - Release notifications never reload the desktop automatically. The user clicks restart, which is required to load new shell assets.
 
 ## Free-account and premium-trial abuse controls

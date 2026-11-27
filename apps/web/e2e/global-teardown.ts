@@ -23,6 +23,7 @@ export default function globalTeardown() {
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'forge.notes'",
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'openitc'",
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'spectrum-sdr'",
+					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'predict'",
 					"DELETE FROM apps WHERE id LIKE 'test.catalog.%'",
 					"DELETE FROM audit_log WHERE subject LIKE 'test.catalog.%'"
 				].join('; ')

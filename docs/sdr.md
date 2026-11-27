@@ -162,6 +162,50 @@ shell DeviceBroker over a MessagePort; it never opens WebUSB directly.
 The decoder runs in `apps/openitc-core` and the UI in `apps/openitc-app`. It is a
 admin-only production candidate pending real ITC signal validation; it is not promoted to all users.
 
+## KissConsole and KISS TNC transport
+
+KissConsole is a built-in `control` app for AX.25 packet operation over KISS. The shell DeviceBroker owns the browser transports; the app receives only a `TncLease` with write and data callbacks.
+
+- Web Serial: serial port picker, configurable baud/data/stop/parity/flow. This also covers Bluetooth Classic SPP when the OS exposes it as a serial port.
+- Web Bluetooth: BLE UART with configurable service, write, and notify UUIDs; defaults to the Nordic UART service.
+- KISS FEND/FESC/TFEND/TFESC framing, port/command parsing, and streaming decode.
+- AX.25 UI frame encode/decode with source, destination, digipeater path, control/PID, and info payload.
+- TX/RX/KISS console log with clear and export.
+- No audio, APRS parser, connected-mode AX.25 state machine, or TNC firmware configuration yet.
+
+Transport and codec are covered by mocked serial/BLE browser tests. Real TNC hardware validation remains pending.
+
+### Linux Bluetooth Classic SPP
+
+Web Serial cannot open Bluetooth Classic SPP directly. Pair the TNC in the OS, expose it as an rfcomm serial device, then select that port in KissConsole. On Arch Linux:
+
+```text
+sudo pacman -S bluez-deprecated-tools
+sudo sdptool browse <MAC>
+sudo rfcomm bind 0 <MAC> <SPP-channel>
+```
+
+Use the Serial Port channel reported by `sdptool` (often 1), then choose `/dev/rfcomm0` in the browser port picker. `rfcomm` creates the device as root-only; grant the browser user access with a udev rule:
+
+```text
+KERNEL=="rfcomm[0-9]*", GROUP="uucp", MODE="0660", TAG+="uaccess"
+```
+
+Save it as `/etc/udev/rules.d/99-rfcomm.rules`, then run `sudo udevadm control --reload-rules`. As a temporary fallback, `sudo chown root:uucp /dev/rfcomm0 && sudo chmod 660 /dev/rfcomm0`. Release the binding with `sudo rfcomm release 0`. The VR-N76 advertises Bluetooth Classic Serial Port, not BLE, so this is the supported browser path until a USB serial cable is used.
+
+If `bluetoothctl connect` fails with `br-connection-key-missing`, or the serial port opens then immediately closes, the OS bond is stale. Put the radio in pairing mode, remove and pair it again, then release and re-bind rfcomm:
+
+```text
+bluetoothctl remove <MAC>
+bluetoothctl scan on
+bluetoothctl pair <MAC>
+bluetoothctl trust <MAC>
+sudo rfcomm release 0
+sudo rfcomm bind 0 <MAC> <SPP-channel>
+```
+
+Also confirm the radio is in its Bluetooth KISS/data mode rather than a headset-only mode.
+
 ## DSP and rendering
 
 Planned data path for catalog apps:

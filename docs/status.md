@@ -33,6 +33,8 @@ Last updated: 2026-11-27
 - Account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Free and premium accounts both persist.
 - Settings -> Accessibility provides account-scoped 90-150% display scaling. It applies immediately, persists in `account_preferences.ui_scale`, survives reload/session restore, and normalizes drag/drop/divider coordinates.
 - The SPECTRUM catalog groups apps by function, derives RTL/HackRF badges from capabilities, supports multi-hardware apps, and uses a compact searchable scroll area. The empty desktop is a flat, non-scrolling grid showing the account's top 10 used apps. Deployed in release 28.
+- KissConsole is a built-in control app for AX.25 UI over KISS through Web Serial and Bluetooth LE. Serial/BLE transport is mocked in tests; real TNC hardware is not yet validated. Not deployed.
+- Predict is a local dynamic track app using satellite.js and Leaflet, with a 24-hour in-memory server cache for Celestrak amateur TLEs. It defaults to ISS and SO-50, supports observer grid-square/browser location and per-account tracked-satellite selection, and renders map, sky, pass, and tracking data. Tracking config is localStorage-only per browser/account; not deployed.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -46,8 +48,8 @@ Last updated: 2026-11-27
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
 - Production release marker `spectrum-20261127-28` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and the OpenITC admin candidate are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 29 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, and desktop-layout tests pass against Postgres.
-- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC admin candidate, catalog organization/search, accessibility scaling, top-used apps, lock screen, and PWA installability are live in release 28.
+- Playwright is 34 headless tests plus 5 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive decode, DeDECTive permission, Spectrum SDR); Go auth, security, billing, admin, catalog, trials, and desktop-layout tests pass against Postgres.
+- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC admin candidate, catalog organization/search, accessibility scaling, top-used apps, lock screen, and PWA installability are in the working tree; KissConsole is also in the working tree but not deployed or hardware-validated.
 
 ## What was completed
 
@@ -175,26 +177,29 @@ Last updated: 2026-11-27
 1. Add an Argon2 concurrency gate, throttle session `last_seen_at` writes, and add polling jitter.
 2. Run baseline load tests at 100/250/500/1,000 concurrent desktops plus signup/login bursts, then record the supported envelope.
 3. Hardware-validate the OpenITC admin candidate against real ITC traffic on an RTL-SDR, including bias tee, then promote it from Admin → App Catalog.
-4. Validate DeDECTive live voice/audio with the two test phones.
-5. Port the existing DeDECTive ImGui/SDL2 UI to WASM.
-6. Add the same automatic device-prompt flow to future dynamic SDR apps.
-7. Build the minimal VFS and Files app.
-8. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
-9. Validate a rollback and a second no-downtime release through the local `pnpm deploy` workflow.
-10. Add customer email/name change, account export/delete, passkeys/MFA, and a full plans/entitlements matrix.
-11. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
-12. Add the dynamic content admin for products, blog, and pages.
-13. Review legal pages with counsel and add a public support contact if different from the reply-to address.
-14. Extend the RTL/HackRF drivers to full tuning/DSP and a catalog SDR app.
-15. Build the real VFS/Files implementation and general settings sync.
-16. Add CI, staging, external uptime checks, metrics, and the executed backup restore drill.
-17. Add visual regression, keyboard, hotplug, and more hardware variants.
-18. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
-19. Port the full DeDECTive ImGui/SDL2 UI.
-20. Optimize full-band DECT scanning with WASM threads/SIMD.
-21. Add admin session detail, audit filtering/export, and automated dunning/grace messaging.
-22. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
-23. Add production metrics, alert delivery, frontend error tracking, and cert-renewal checks.
+4. Hardware- and data-validate Predict against current Celestrak TLEs, then check pass/Doppler values against an independent tracker.
+5. Add account-scoped Predict satellite preferences if cross-device tracking is required.
+6. Hardware-validate KissConsole with a serial KISS TNC and a BLE TNC; test Bluetooth Classic SPP exposed as a serial port.
+7. Validate DeDECTive live voice/audio with the two test phones.
+8. Port the existing DeDECTive ImGui/SDL2 UI to WASM.
+9. Add the same automatic device-prompt flow to future dynamic SDR apps.
+10. Build the minimal VFS and Files app.
+11. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
+12. Validate a rollback and a second no-downtime release through the local `pnpm deploy` workflow.
+13. Add customer email/name change, account export/delete, passkeys/MFA, and a full plans/entitlements matrix.
+14. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
+15. Add the dynamic content admin for products, blog, and pages.
+16. Review legal pages with counsel and add a public support contact if different from the reply-to address.
+17. Extend the RTL/HackRF drivers to full tuning/DSP and a catalog SDR app.
+18. Build the real VFS/Files implementation and general settings sync.
+19. Add CI, staging, external uptime checks, metrics, and the executed backup restore drill.
+20. Add visual regression, keyboard, hotplug, and more hardware variants.
+21. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
+22. Port the full DeDECTive ImGui/SDL2 UI.
+23. Optimize full-band DECT scanning with WASM threads/SIMD.
+24. Add admin session detail, audit filtering/export, and automated dunning/grace messaging.
+25. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
+26. Add production metrics, alert delivery, frontend error tracking, and cert-renewal checks.
 
 ## Blockers and risks
 
@@ -215,6 +220,9 @@ Last updated: 2026-11-27
 | Argon2 burst memory           | Risk          | Each password hash allocates 64 MiB on a 1 GB host. Concurrent signup/login can OOM or stall the API; add a global semaphore before promotion.     |
 | Session write amplification   | Risk          | Every authenticated request updates `last_seen_at`; catalog polling makes this a steady write load. Throttle before 250+ concurrent desktops.       |
 | OpenITC signal validation     | Risk          | The decoder/dashboard/bias tee path is built and loads locally, but no real ITC signal has been captured or decoded in SpectrumDesktop yet.             |
+| KissConsole TNC validation    | Risk          | Serial and BLE paths are tested with browser mocks only. Real serial/BLE TNC behavior and Bluetooth Classic SPP exposure are unverified.                  |
+| Predict TLE availability      | Risk          | The server proxy depends on Celestrak and keeps a 24-hour in-memory cache. A process restart refetches; no persistent cache exists.                      |
+| Predict config sync           | Risk          | Tracked-satellite selection is localStorage-only per browser/account, not synced across devices. Add an account-scoped preference if needed.               |
 
 ## Open decisions
 
@@ -253,7 +261,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 29 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-28` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, OpenITC 0.1.0 is published admin-only at 0% and its assets return 200; migrations 0015-0017 applied; app categories are receive/decode/utilities; the local-to-server blue/green deploy path was exercised without downtime.
+Results: all checks and tests pass locally; Playwright is 34 headless tests plus five hardware-gated tests (RTL, HackRF, DeDECTive decode, DeDECTive permission, and Spectrum SDR); the Go auth, account-security, billing, admin, catalog, and desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-28` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, OpenITC 0.1.0 is published admin-only at 0% and its assets return 200; migrations 0015-0017 applied; app categories are receive/decode/utilities; the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -289,6 +297,25 @@ Web       http://127.0.0.1:5173
 - Hardware-validated on the RTL-SDR Blog V4 in headed Chromium: VFO drag, FFT resize, painted waterfall, and receiving/audio state. Tuned 102.5 MHz WFM and measured live AudioWorklet output (RMS ~0.14, peak ~0.49). No long animation frames were observed during a 2-second sample. `apps/web/e2e/sdr.spec.ts` covers the flow.
 - Published the local admin-only DEV bundle `spectrum-sdr@0.2.0`; it is not deployed.
 - Added waterfall drag-to-pan in `spectrum-sdr@0.2.2`: horizontal drags on the waterfall retune the hardware center frequency on the fly while preserving the VFO offset; retunes are throttled during the drag and flushed on release. The spectrum keeps the direct VFO drag. The RTL driver pauses outstanding bulk reads while retuning and resets the USB buffer before resuming, which prevents the I2C control-transfer stall found during the first pass. `apps/web/e2e/sdr.spec.ts` covers both gestures and verifies the stream stays in `receiving`.
+
+### 2026-11-27 - Predict
+
+- Added Predict as a dynamic `track` catalog app.
+- Used satellite.js 7.2.0 (MIT) for SGP4/SDP4, transforms, Doppler, sun, and shadow calculations.
+- Used Leaflet 1.9.4 with the Wikimedia Commons world map image (CC BY-SA 4.0).
+- Added map subpoints, footprints, selected ground track, sky plot, observer grid-square/browser location, pass prediction, Doppler, signal delay/loss, and sun/shadow state.
+- Defaulted tracking to ISS and SO-50; added per-account add/remove configuration and local persistence.
+- Added a fixed Celestrak amateur TLE proxy with a 24-hour in-memory cache and stale fallback; manual TLE import remains available.
+- Added E2E coverage with mocked TLEs and real satellite.js calculations; not deployed.
+
+### 2026-11-27 - KissConsole
+
+- Added a built-in `control` app for AX.25 UI over KISS with Web Serial and Bluetooth LE transports.
+- Extended DeviceBroker with serial/BLE TNC leases; the app never accesses browser serial/Bluetooth objects directly.
+- Added KISS escaping/stream decoding and AX.25 UI encode/decode with digipeater paths.
+- Added TX/RX/KISS console logging, clear/export, and Bluetooth UUID configuration.
+- Added codec tests plus mocked serial and BLE end-to-end send/receive coverage.
+- Real TNC hardware validation remains pending; not deployed.
 
 ### 2026-11-27 - Release 28: catalog, accessibility, and usage
 

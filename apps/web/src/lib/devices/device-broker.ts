@@ -1,5 +1,15 @@
 import { RtlSdr, describeRtlDevice, type RtlSdrInfo, type UsbDeviceLike } from '../sdr/rtl-sdr';
 import { HackrfDevice, describeHackrf, type HackrfInfo } from '../sdr/hackrf';
+import {
+	bluetoothSupported,
+	requestBluetoothTnc,
+	requestSerialTnc,
+	serialSupported,
+	type BluetoothTncOptions,
+	type SerialTncOptions,
+	type TncInfo,
+	type TncTransport
+} from './tnc';
 
 export type DeviceKind = 'rtl' | 'hackrf';
 
@@ -73,7 +83,15 @@ export interface HackrfLease extends LeaseBase {
 	driver: HackrfDevice;
 }
 
-export type DeviceLease = RtlLease | HackrfLease;
+export interface TncLease extends LeaseBase {
+	kind: 'serial' | 'bluetooth';
+	info: TncInfo;
+	write(data: Uint8Array): Promise<void>;
+	onData(handler: (data: Uint8Array) => void): void;
+	onClose(handler: (message: string) => void): void;
+}
+
+export type DeviceLease = RtlLease | HackrfLease | TncLease;
 
 function usbManager(): UsbManagerLike | null {
 	return (navigator as Navigator & { usb?: UsbManagerLike }).usb ?? null;
@@ -130,6 +148,14 @@ export class DeviceBroker {
 
 	get available(): boolean {
 		return usbManager() !== null;
+	}
+
+	get serialAvailable(): boolean {
+		return serialSupported();
+	}
+
+	get bluetoothAvailable(): boolean {
+		return bluetoothSupported();
 	}
 
 	start() {
@@ -243,6 +269,47 @@ export class DeviceBroker {
 		}
 	}
 
+	async openSerialTnc(options: SerialTncOptions): Promise<TncLease> {
+		const transport = await requestSerialTnc(options);
+		return this.registerTnc(transport);
+	}
+
+	async openBluetoothTnc(options: BluetoothTncOptions): Promise<TncLease> {
+		const transport = await requestBluetoothTnc(options);
+		return this.registerTnc(transport);
+	}
+
+	private async registerTnc(transport: TncTransport): Promise<TncLease> {
+		let release: { release: () => void };
+		try {
+			release = await this.acquire(transport.info.key);
+		} catch (error) {
+			await transport.close().catch(() => undefined);
+			throw error;
+		}
+		try {
+			const key = transport.info.key;
+			const lease: TncLease = {
+				kind: transport.info.kind,
+				key,
+				...transport,
+				close: async () => {
+					if (this.leases.get(key) !== lease) return;
+					await transport.close().catch(() => undefined);
+					this.leases.delete(key);
+					this.releaseLock(key);
+				}
+			};
+			this.leases.set(key, lease);
+			this.releases.set(key, release.release);
+			return lease;
+		} catch (error) {
+			await transport.close().catch(() => undefined);
+			release.release();
+			throw new DeviceError('open-failed', error instanceof Error ? error.message : String(error));
+		}
+	}
+
 	private remember(device: UsbDeviceLike, kind: DeviceKind) {
 		this.known.set(deviceKey(device, kind), device);
 	}
@@ -313,7 +380,8 @@ export class DeviceBroker {
 
 	private async forceClose(lease: DeviceLease) {
 		if (lease.kind === 'rtl') await this.closeRtlLease(lease);
-		else await this.closeHackrfLease(lease);
+		else if (lease.kind === 'hackrf') await this.closeHackrfLease(lease);
+		else await lease.close();
 	}
 
 	private releaseLock(key: string) {

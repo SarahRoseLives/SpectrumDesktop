@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"forgedesktop/api/internal/auth"
@@ -121,6 +123,9 @@ type Server struct {
 	loginLimit  Limiter
 	signupLimit Limiter
 	resetLimit  Limiter
+	tleMu       sync.Mutex
+	tleBody     string
+	tleAt       time.Time
 }
 
 type User struct {
@@ -193,6 +198,7 @@ func (s *Server) SetRateLimiters(login, signup, reset Limiter) {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.handleHealth)
+	mux.HandleFunc("GET /api/v1/tle/amateur", s.handleAmateurTLE)
 	mux.HandleFunc("GET /api/v1/session", s.handleSession)
 	mux.HandleFunc("POST /api/v1/auth/signup", s.handleSignup)
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
@@ -253,6 +259,63 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/admin/release", s.handleAdminRelease)
 	mux.HandleFunc("GET /app-assets/", s.handleAppAsset)
 	return s.withHeaders(s.withCSRF(s.withLogging(mux)))
+}
+
+const amateurTLEURL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=tle"
+
+func (s *Server) handleAmateurTLE(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+
+	s.tleMu.Lock()
+	body := s.tleBody
+	cachedAt := s.tleAt
+	s.tleMu.Unlock()
+	if body != "" && time.Since(cachedAt) < 24*time.Hour {
+		w.Header().Set("X-TLE-Cache", "hit")
+		_, _ = io.WriteString(w, body)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, amateurTLEURL, nil)
+	if err == nil {
+		req.Header.Set("User-Agent", "SpectrumDesktop-Predict/1.0")
+	}
+	if err == nil {
+		resp, requestErr := http.DefaultClient.Do(req)
+		if requestErr == nil {
+			defer resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				fresh, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+				text := string(fresh)
+				if readErr == nil && len(fresh) > 100 && strings.Contains(text, "\n1 ") && strings.Contains(text, "\n2 ") {
+					s.tleMu.Lock()
+					s.tleBody = text
+					s.tleAt = time.Now()
+					s.tleMu.Unlock()
+					w.Header().Set("X-TLE-Cache", "miss")
+					_, _ = io.WriteString(w, text)
+					return
+				}
+				err = errors.New("upstream TLE response was not valid")
+			} else {
+				err = fmt.Errorf("upstream TLE status %d", resp.StatusCode)
+			}
+		} else {
+			err = requestErr
+		}
+	}
+	if body != "" {
+		w.Header().Set("X-TLE-Cache", "stale")
+		_, _ = io.WriteString(w, body)
+		return
+	}
+	slog.Warn("amateur TLE fetch failed", "error", err)
+	writeError(w, http.StatusBadGateway, "could not load amateur TLEs")
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {

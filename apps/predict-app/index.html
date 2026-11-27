@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Predict</title>
+		<link rel="stylesheet" href="./vendor/leaflet.css" />
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="predict">
+			<header class="topbar">
+				<div class="brand">
+					<span class="brand-mark"></span>
+					<div>
+						<h1>Predict</h1>
+						<p class="mono">satellite tracking / SGP4</p>
+					</div>
+				</div>
+				<div class="observer mono">
+					<label>lat <input id="obs-lat" type="number" step="0.0001" value="55.6761" /></label>
+					<label>lon <input id="obs-lon" type="number" step="0.0001" value="12.5683" /></label>
+					<label>alt <input id="obs-alt" type="number" step="1" value="0" /> m</label>
+					<label>grid <input id="obs-grid" class="grid-input" maxlength="8" placeholder="JO65" spellcheck="false" /></label>
+					<button id="grid-apply" class="mini">[ apply grid ]</button>
+					<button id="locate" class="mini">[ locate ]</button>
+				</div>
+				<div class="tle-bar mono">
+					<span id="tle-status">waiting for TLE source</span>
+					<button id="tle-refresh" class="mini">[ refresh ]</button>
+				</div>
+				<div class="clock mono">
+					<span id="utc-clock">--:--:-- UTC</span>
+					<strong id="local-clock">--:--:--</strong>
+				</div>
+			</header>
+
+			<main class="content">
+				<section class="panel map-panel">
+					<div class="panel-head mono">
+						<span>[ world view ]</span>
+						<span id="map-state">loading satellites</span>
+					</div>
+					<div id="map" class="map"></div>
+					<div class="map-hud mono">
+						<span id="map-selected">no satellite selected</span>
+						<span id="map-next">next pass --</span>
+					</div>
+				</section>
+
+				<section class="panel list-panel">
+					<div class="panel-head mono">
+						<span>[ satellites ]</span>
+						<span id="list-count">0</span>
+					</div>
+					<div class="list-search mono">
+						<span>[ find ]</span>
+						<input id="sat-search" type="search" placeholder="filter satellites" spellcheck="false" />
+					</div>
+					<div id="sat-list" class="sat-list mono"></div>
+					<details class="sat-config mono">
+						<summary>[ configure tracked satellites ]</summary>
+						<input id="available-search" type="search" placeholder="find available satellites" spellcheck="false" />
+						<div id="available-list" class="available-list"></div>
+						<button id="reset-sats" class="mini">[ reset ISS + SO-50 ]</button>
+					</details>
+					<details class="tle-import mono">
+						<summary>[ import TLEs ]</summary>
+						<textarea id="tle-input" rows="7" spellcheck="false" placeholder="Paste 2-line or 3-line TLE data here"></textarea>
+						<button id="tle-apply" class="mini">[ apply TLEs ]</button>
+						<span id="tle-error"></span>
+					</details>
+				</section>
+
+				<div class="bottom">
+					<section class="panel sky-panel">
+						<div class="panel-head mono"><span>[ sky view ]</span><span id="sky-name">--</span></div>
+						<svg id="sky" viewBox="0 0 320 260" aria-label="Satellite azimuth and elevation">
+						<circle cx="160" cy="132" r="110" class="sky-ring" />
+						<circle cx="160" cy="132" r="73" class="sky-ring faint" />
+						<circle cx="160" cy="132" r="37" class="sky-ring faint" />
+						<line x1="160" y1="22" x2="160" y2="242" class="sky-axis" />
+						<line x1="50" y1="132" x2="270" y2="132" class="sky-axis" />
+						<text x="160" y="14" class="sky-label">N</text>
+						<text x="286" y="135" class="sky-label">E</text>
+						<text x="160" y="256" class="sky-label">S</text>
+						<text x="34" y="135" class="sky-label">W</text>
+						<text x="160" y="103" class="sky-el">60</text>
+						<text x="160" y="66" class="sky-el">30</text>
+						<g id="sky-dot" class="sky-dot">
+							<circle r="5" />
+							<text x="9" y="-7"></text>
+						</g>
+						<text id="sky-below" x="160" y="132" class="sky-below">below horizon</text>
+						</svg>
+					</section>
+
+					<section class="panel detail-panel">
+						<div class="panel-head mono"><span>[ tracking ]</span><span id="detail-id">--</span></div>
+						<div id="details" class="details mono">
+							<div class="empty">select a satellite</div>
+						</div>
+					</section>
+				</div>
+			</main>
+		</div>
+		<script src="./vendor/leaflet.js"></script>
+		<script src="./vendor/satellite.js"></script>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

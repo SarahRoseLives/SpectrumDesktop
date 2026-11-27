@@ -8,6 +8,7 @@
 	import SettingsApp from './SettingsApp.svelte';
 	import RtlTestApp from './RtlTestApp.svelte';
 	import HackrfTestApp from './HackrfTestApp.svelte';
+	import KissConsoleApp from './KissConsoleApp.svelte';
 	import DynamicApp from './DynamicApp.svelte';
 	import PremiumGuard from './PremiumGuard.svelte';
 
@@ -44,6 +45,8 @@
 		<RtlTestApp />
 	{:else if appId === 'hackrftest'}
 		<HackrfTestApp />
+	{:else if appId === 'kissconsole'}
+		<KissConsoleApp />
 	{:else if dynamicApp}
 		<PremiumGuard app={dynamicApp} {session}>
 			<DynamicApp app={dynamicApp} {session} />

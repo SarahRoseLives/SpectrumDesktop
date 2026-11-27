@@ -16,7 +16,7 @@ Run on 2026-11-27 with no SDR attached:
 | `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
 | `pnpm lint`                                                           | Pass                                                                                        |
 | `pnpm build`                                                          | Pass                                                                                        |
-| `pnpm test:e2e`                                                       | Pass, 29 Chromium tests; 5 hardware-gated tests skipped by default                           |
+| `pnpm test:e2e`                                                       | Pass, 34 Chromium tests; 5 hardware-gated tests skipped by default                           |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
 | `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed`   | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
@@ -46,6 +46,8 @@ Playwright covers:
 - Accessibility scale selection applies immediately, saves to the account, survives a reload without the local cache, and keeps the 125% root zoom
 - Catalog groups by category, caps and scrolls internally, focuses search, filters RTL/HackRF/no-radio, and handles a multi-hardware fixture
 - The empty desktop shows the top used app first after repeated launches; usage API tests cover ordering and limits
+- KISS/AX.25 codecs round-trip; mocked Web Serial and Web Bluetooth transports send and receive AX.25 UI frames
+- Predict loads mocked TLEs, defaults to ISS + SO-50, resolves a Maidenhead grid square, adds a satellite from the configuration panel, and recalculates selected pass details
 
 Go integration coverage:
 
@@ -72,7 +74,7 @@ pnpm test:e2e:ui
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 ```
 
-Free signup is the normal account path; Stripe is only used for premium upgrades. Playwright `globalSetup` starts the local Postgres helper, publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only, and publishes OpenITC live for app-load coverage unless `FORGE_SKIP_DB=1` is set. A page fixture clears `rate_limits` before each test so the suite's signup/login coverage does not trip production rate limits. `globalSetup` also publishes Spectrum SDR live and a minimal multi-hardware test app for catalog coverage. `globalTeardown` removes Playwright/e2e test accounts, test audit entries, dynamic test apps, and resets the release version, app premium flags, Spectrum Notes/OpenITC/Spectrum SDR visibility. The admin test promotes a disposable account through the local Docker Postgres fixture and toggles an app premium flag.
+Free signup is the normal account path; Stripe is only used for premium upgrades. Playwright `globalSetup` starts the local Postgres helper, publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only, and publishes OpenITC, Predict, and Spectrum SDR live for app-load coverage unless `FORGE_SKIP_DB=1` is set. A page fixture clears `rate_limits` before each test so the suite's signup/login coverage does not trip production rate limits. `globalSetup` also publishes Spectrum SDR live and a minimal multi-hardware test app for catalog coverage. `globalTeardown` removes Playwright/e2e test accounts, test audit entries, dynamic test apps, and resets the release version, app premium flags, Spectrum Notes/OpenITC/Predict/Spectrum SDR visibility. The admin test promotes a disposable account through the local Docker Postgres fixture and toggles an app premium flag.
 
 Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 

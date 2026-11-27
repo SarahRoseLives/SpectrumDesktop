@@ -51,3 +51,31 @@ driver.
 - Service: Esri World Imagery basemap tiles
 - Shipped: requested at runtime by the OpenITC beacon map; not bundled
 - Attribution: displayed in the map as `Tiles © Esri`
+
+## Predict: satellite.js
+
+- Component: SGP4/SDP4 orbital propagation and coordinate transforms
+- Version: 7.2.0
+- Source: https://github.com/shashwatak/satellite-js
+- License: MIT
+- Shipped: bundled browser JavaScript in the Predict app
+- License text: `apps/predict-app/vendor/satellite.js.LICENSE`
+- Modifications: vendored as an IIFE bundle exposing only the propagation,
+  transforms, Doppler, sun, and shadow functions used by Predict.
+
+## Predict: Leaflet
+
+- Component: Leaflet map renderer
+- Version: 1.9.4
+- Source: https://leafletjs.com/
+- License: BSD-2-Clause
+- Shipped: bundled browser JavaScript/CSS in the Predict app
+- License text: `apps/predict-app/vendor/leaflet.LICENSE`
+
+## Predict: world map image
+
+- Asset: Whole world - land and oceans 12000
+- Source: https://commons.wikimedia.org/wiki/File:Whole_world_-_land_and_oceans_12000.jpg
+- License: CC BY-SA 4.0
+- Shipped: loaded from Wikimedia at runtime; not included in the app bundle.
+  Attribution is visible in the map control.

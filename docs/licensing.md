@@ -19,6 +19,9 @@ This document records licensing constraints and clean-room provenance. It is not
 | DeDECTive | MIT | Sarah's original clean-room DECT implementation. Web core in `apps/dect-core/`; no GPL driver or decoder code. |
 | OpenITC | GPL-2.0-or-later original; proprietary SpectrumDesktop app | Sarah's original ITC channelizer/decoder, relicensed by the copyright owner for this app. Web core in `apps/openitc-core/`; no native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, or ImPlot code is shipped. |
 | gr-dect2 | GPLv3 | Pavel Yazev. Protocol reference only; no source incorporated into DeDECTive. |
+| satellite.js | MIT | SGP4/SDP4 and transforms in the Predict app; browser bundle in `apps/predict-app/vendor/`. |
+| Leaflet | BSD-2-Clause | Map renderer in the Predict app. |
+| Wikimedia world map | CC BY-SA 4.0 | Predict map image, loaded remotely with attribution; not bundled. |
 
 ## InmarScope third-party review
 
@@ -133,6 +136,15 @@ Before relicensing or porting Sarah's GPL projects:
 - Whether a GPL source-download section will be offered for future GPL components.
 - Whether any app bundles will include third-party GPL components.
 - Marketplace licensing model if third-party apps are added later.
+
+## Predict provenance
+
+Predict is a proprietary SpectrumDesktop app. Orbital calculations use
+`satellite.js` 7.2.0 (MIT) as a vendored browser bundle. Map rendering uses
+Leaflet 1.9.4 (BSD-2-Clause). The world map is the Wikimedia Commons
+`Whole world - land and oceans 12000` image (CC BY-SA 4.0), loaded remotely
+with visible attribution rather than bundled. TLEs are fetched through the
+SpectrumDesktop server proxy from Celestrak and cached for 24 hours.
 
 ## OpenITC provenance
 

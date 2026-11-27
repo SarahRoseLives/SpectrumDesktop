@@ -152,6 +152,7 @@
 			{
 				type: 'forge:init',
 				app: { id: app.id, version: app.version, capabilities: [...app.capabilities] },
+				apiBase: window.location.origin,
 				session: {
 					id: session.user.id,
 					name: session.user.name,
