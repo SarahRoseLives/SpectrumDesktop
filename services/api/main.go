@@ -11,10 +11,12 @@ import (
 	"time"
 
 	"forgedesktop/api/internal/auth"
+	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
 	"forgedesktop/api/internal/config"
 	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/httpapi"
+	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/store"
 )
 
@@ -46,6 +48,8 @@ func main() {
 	authService := auth.New(pool, cfg.SessionSecret)
 	catalogService := catalog.New(pool, cfg.AppsDir, cfg.AppOrigin)
 	desktopService := desktop.New(pool)
+	billingService := billing.New(pool, cfg.SessionSecret, cfg.PublicOrigin)
+	mailerService := mailer.New(pool, cfg.SessionSecret)
 	if cfg.BootstrapAdminEmail != "" {
 		found, err := authService.EnsureAdmin(startupCtx, cfg.BootstrapAdminEmail)
 		switch {
@@ -59,7 +63,7 @@ func main() {
 	}
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(cfg, authService, catalogService, desktopService).Handler(),
+		Handler:           httpapi.New(cfg, authService, catalogService, desktopService, billingService, mailerService).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

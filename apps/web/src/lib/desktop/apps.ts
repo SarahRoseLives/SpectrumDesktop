@@ -1,7 +1,18 @@
-export type AppId = 'welcome' | 'console' | 'admin' | 'settings' | 'rtltest' | 'hackrftest';
+export type AppId =
+	'welcome' | 'console' | 'admin' | 'stripe' | 'email' | 'settings' | 'rtltest' | 'hackrftest';
 
 export type IconName =
-	'hammer' | 'radio' | 'terminal' | 'folder' | 'sliders' | 'wave' | 'satellite' | 'cpu' | 'shield';
+	| 'hammer'
+	| 'card'
+	| 'mail'
+	| 'radio'
+	| 'terminal'
+	| 'folder'
+	| 'sliders'
+	| 'wave'
+	| 'satellite'
+	| 'cpu'
+	| 'shield';
 
 export interface AppDefinition {
 	id: string;
@@ -55,6 +66,34 @@ export const APPS: Record<AppId, AppDefinition> = {
 		defaultHeight: 720,
 		minWidth: 760,
 		minHeight: 480,
+		singleInstance: true,
+		preferredMode: 'tile',
+		adminOnly: true
+	},
+	stripe: {
+		id: 'stripe',
+		name: 'Stripe',
+		shortName: 'Stripe',
+		icon: 'card',
+		accent: 'var(--forge-green)',
+		defaultWidth: 860,
+		defaultHeight: 680,
+		minWidth: 640,
+		minHeight: 480,
+		singleInstance: true,
+		preferredMode: 'tile',
+		adminOnly: true
+	},
+	email: {
+		id: 'email',
+		name: 'Resend Email',
+		shortName: 'Email',
+		icon: 'mail',
+		accent: 'var(--forge-amber)',
+		defaultWidth: 760,
+		defaultHeight: 640,
+		minWidth: 560,
+		minHeight: 440,
 		singleInstance: true,
 		preferredMode: 'tile',
 		adminOnly: true

@@ -6,14 +6,19 @@
 
 	interface Props {
 		apiOnline: boolean;
+		loginNotice?: string;
 		onAuthenticate: (input: AuthInput) => Promise<void> | void;
 		onGuest: () => Promise<void> | void;
 	}
 
-	let { apiOnline, onAuthenticate, onGuest }: Props = $props();
+	let { apiOnline, loginNotice = '', onAuthenticate, onGuest }: Props = $props();
 	let authMode = $state<AuthMode>('login');
 	let busy = $state<AuthMode | 'guest' | null>(null);
 	let error = $state('');
+
+	$effect(() => {
+		if (loginNotice) error = loginNotice;
+	});
 	let name = $state('');
 	let email = $state('');
 	let password = $state('');
@@ -203,7 +208,7 @@
 						{authMode === 'login' ? 'mounting workspace' : 'creating account'}
 					{:else}
 						<span class="button-bracket">[</span>
-						{authMode === 'login' ? 'enter spectrum' : 'create account'}
+						{authMode === 'login' ? 'enter spectrum' : 'continue to checkout'}
 						<span class="button-bracket">]</span>
 					{/if}
 				</button>

@@ -33,7 +33,7 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 
 ## Trial model
 
-- Guest access is limited to 15 minutes, enforced server-side.
+- Account registration is a `$15/month` Stripe subscription; guests remain limited to 15 minutes, enforced server-side.
 - Guests get a demo desktop, demo apps, and bundled IQ recordings so SDR can be demonstrated without hardware.
 - Guest data and layout are ephemeral and purged on expiry.
 - Guest abuse is controlled with rate limits and Turnstile.
@@ -55,7 +55,7 @@ Phase 7 ordering is deferred until Phase 5 and Phase 6 are complete and measured
 ## Business model
 
 - Subscription access is the intended model.
-- Pricing, tiers, and billing timing are not locked.
+- Initial pricing is `$15/month`; additional tiers and entitlements are not locked.
 - Stripe is the intended payment provider.
 - Entitlements are enforced server-side; app code is not treated as a secret.
 - Guest mode is a trial, not a free tier.

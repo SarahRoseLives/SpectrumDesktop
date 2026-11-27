@@ -98,7 +98,8 @@ Goal: account and trial foundations without the email backend.
 - [ ] Add plans and entitlements data model.
 - [x] Add account settings and guest countdown UI.
 - [x] Add admin bootstrap via CLI/env, admin APIs, and audit events. Signup/login and admin actions are audited.
-- [ ] Add a real mail interface for verification and reset.
+- [x] Add a Resend configuration app with encrypted API key storage and test sends.
+- [ ] Add real verification/reset email flows using Resend.
 - [ ] Ensure guest storage and layout are ephemeral.
 
 Exit criteria:
@@ -278,8 +279,9 @@ Exit criteria:
 
 Goal: ready to charge and operate.
 
-- [ ] Add Stripe Checkout, Billing Portal, and webhook handling.
-- [ ] Map plans to entitlements and enforce them server-side.
+- [x] Add Stripe Checkout, $15/month registration, encrypted admin credentials, and signed webhook handling.
+- [ ] Add the Stripe Billing Portal and subscription-management UI.
+- [ ] Add a full plans/entitlements matrix; registration is currently gated by subscription status.
 - [ ] Add grace periods, dunning states, and subscription status UI.
 - [ ] Add the email provider and verification/password reset flows.
 - [ ] Add terms, privacy, acceptable use, and refund pages.

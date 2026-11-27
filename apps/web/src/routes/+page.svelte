@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { AuthInput, Session } from '../lib/api';
-	import { getHealth } from '../lib/api';
+	import { completeBillingCheckout, getHealth } from '../lib/api';
 	import { authenticateSession, logoutSession, restoreSession, startGuest } from '../lib/session';
 	import BootScreen from '../lib/components/BootScreen.svelte';
 	import LoginScreen from '../lib/components/LoginScreen.svelte';
@@ -15,15 +15,31 @@
 	let apiOnline = $state(false);
 	let booted = $state(false);
 	let restoring = $state(true);
+	let loginNotice = $state('');
 
 	onMount(() => {
-		if (import.meta.env.DEV && new URLSearchParams(location.search).get('boot') === 'skip') {
+		const params = new URLSearchParams(location.search);
+		if (import.meta.env.DEV && params.get('boot') === 'skip') {
 			booted = true;
 		}
+		const checkout = params.get('checkout');
+		const checkoutToken = params.get('token');
 		void (async () => {
 			const health = await getHealth();
 			apiOnline = health !== null;
-			pendingSession = await restoreSession();
+			if (checkout === 'success' && checkoutToken) {
+				try {
+					pendingSession = await completeBillingCheckout(checkoutToken);
+				} catch (err) {
+					loginNotice = err instanceof Error ? err.message : 'could not complete checkout';
+					pendingSession = await restoreSession();
+				}
+			} else {
+				pendingSession = await restoreSession();
+				if (checkout === 'cancelled') {
+					loginNotice = 'checkout cancelled; no charge was made';
+				}
+			}
 			restoring = false;
 		})();
 	});
@@ -39,10 +55,14 @@
 	});
 
 	async function handleAuthenticate(input: AuthInput) {
-		const next = await authenticateSession(input);
+		const result = await authenticateSession(input);
 		apiOnline = true;
-		session = next;
-		pendingSession = next;
+		if ('checkoutUrl' in result) {
+			window.location.assign(result.checkoutUrl);
+			return;
+		}
+		session = result;
+		pendingSession = result;
 		phase = 'desktop';
 	}
 
@@ -73,7 +93,12 @@
 {#if phase === 'boot'}
 	<BootScreen onComplete={handleBootComplete} />
 {:else if phase === 'login' && !session}
-	<LoginScreen {apiOnline} onAuthenticate={handleAuthenticate} onGuest={handleGuest} />
+	<LoginScreen
+		{apiOnline}
+		{loginNotice}
+		onAuthenticate={handleAuthenticate}
+		onGuest={handleGuest}
+	/>
 {:else if session}
 	<Desktop {session} {apiOnline} onLogout={handleLogout} onExpire={handleExpire} />
 {/if}

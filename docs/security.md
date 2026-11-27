@@ -107,9 +107,9 @@ App origin:
 
 - Stripe Checkout and Billing Portal; card data never touches the server.
 - Verify webhook signatures.
-- Store only Stripe customer/subscription identifiers.
+- Store only Stripe customer/subscription identifiers and encrypted Stripe/Resend API credentials. The Stripe secret key, Stripe webhook secret, and Resend API key are encrypted at rest and never returned by an API.
 - Handle idempotency and replay.
-- Never grant entitlements from client-side success redirects.
+- Never grant entitlements from client-side success redirects. Verify Checkout sessions server-side and reconcile subscription lifecycle from signed webhooks.
 - Reconcile subscription state from webhooks.
 
 ## Secrets and dependencies
@@ -133,7 +133,7 @@ App origin:
 ## Logging and privacy
 
 - Log request IDs, auth events, admin actions, publish operations, and errors.
-- Do not log passwords, session tokens, Stripe secrets, or full file contents.
+- Do not log passwords, session tokens, Stripe secrets, webhook secrets, or full file contents.
 - Define retention for access logs and audit logs.
 - Provide account export and deletion paths before public launch.
 - Publish privacy and acceptable-use terms.

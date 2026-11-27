@@ -10,6 +10,10 @@ if [ -f "$ROOT/.env" ]; then
 	set +a
 fi
 
+FORGE_DOMAIN="${FORGE_DOMAIN:?set FORGE_DOMAIN}"
+FORGE_APP_DOMAIN="${FORGE_APP_DOMAIN:?set FORGE_APP_DOMAIN}"
+FORGE_TLS_EMAIL="${FORGE_TLS_EMAIL:?set FORGE_TLS_EMAIL}"
+
 RUNTIME="$ROOT/deploy/runtime"
 COMPOSE=(docker compose -f "$ROOT/deploy/compose.yml")
 if [ -f "$ROOT/.env" ]; then
@@ -58,6 +62,9 @@ wait_healthy() {
 render_caddy() {
 	local color="$1"
 	sed \
+		-e "s|__PUBLIC_HOST__|${FORGE_DOMAIN}|g" \
+		-e "s|__APP_HOST__|${FORGE_APP_DOMAIN}|g" \
+		-e "s|__TLS_EMAIL__|${FORGE_TLS_EMAIL}|g" \
 		-e "s|__API_UPSTREAM__|api-${color}:8080|g" \
 		-e "s|__WEB_UPSTREAM__|web-${color}:3000|g" \
 		"$ROOT/deploy/Caddyfile.template" >"$RUNTIME/Caddyfile.tmp"

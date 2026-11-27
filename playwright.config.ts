@@ -43,7 +43,11 @@ export default defineConfig({
 			command: 'go run ./services/api',
 			url: 'http://127.0.0.1:8080/api/v1/health',
 			reuseExistingServer: true,
-			timeout: 120_000
+			timeout: 120_000,
+			env: {
+				...process.env,
+				FORGE_ALLOW_FREE_SIGNUP: '1'
+			}
 		}
 	]
 });

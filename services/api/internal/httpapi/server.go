@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"forgedesktop/api/internal/auth"
+	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
 	"forgedesktop/api/internal/config"
 	"forgedesktop/api/internal/desktop"
+	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/ratelimit"
 )
 
@@ -39,6 +41,7 @@ type AuthService interface {
 	ReleaseVersion(ctx context.Context) (string, time.Time, error)
 	SetReleaseVersion(ctx context.Context, actorID, version string) (string, time.Time, error)
 	ChangePassword(ctx context.Context, userID, currentPassword, newPassword string) error
+	CreateSessionForUser(ctx context.Context, userID, ip, userAgent string) (auth.Session, string, error)
 }
 
 type CatalogService interface {
@@ -53,11 +56,29 @@ type DesktopService interface {
 	SaveLayout(ctx context.Context, userID string, layout json.RawMessage) error
 }
 
+type EmailService interface {
+	AdminSettings(ctx context.Context) (mailer.AdminSettings, error)
+	UpdateSettings(ctx context.Context, actorID string, input mailer.SettingsInput) (mailer.AdminSettings, error)
+	SendTest(ctx context.Context, recipient string) error
+}
+
+type BillingService interface {
+	Configured(ctx context.Context) (bool, error)
+	AdminSettings(ctx context.Context) (billing.AdminSettings, error)
+	UpdateSettings(ctx context.Context, actorID string, input billing.SettingsInput) (billing.AdminSettings, error)
+	TestConnection(ctx context.Context) (string, error)
+	StartRegistration(ctx context.Context, input billing.RegistrationInput) (billing.CheckoutResult, error)
+	CompleteRegistration(ctx context.Context, sessionID string) (string, error)
+	HandleWebhook(ctx context.Context, payload []byte, signature string) error
+}
+
 type Server struct {
 	cfg         config.Config
 	auth        AuthService
 	catalog     CatalogService
 	desktop     DesktopService
+	billing     BillingService
+	email       EmailService
 	started     time.Time
 	now         func() time.Time
 	loginLimit  *ratelimit.Limiter
@@ -90,12 +111,14 @@ type loginRequest struct {
 	Password string `json:"password"`
 }
 
-func New(cfg config.Config, authService AuthService, catalogService CatalogService, desktopService DesktopService) *Server {
+func New(cfg config.Config, authService AuthService, catalogService CatalogService, desktopService DesktopService, billingService BillingService, emailService EmailService) *Server {
 	return &Server{
 		cfg:         cfg,
 		auth:        authService,
 		catalog:     catalogService,
 		desktop:     desktopService,
+		billing:     billingService,
+		email:       emailService,
 		started:     time.Now().UTC(),
 		now:         time.Now,
 		loginLimit:  ratelimit.New(30, time.Minute),
@@ -121,6 +144,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/v1/admin/users/{id}", s.handleAdminUpdateUser)
 	mux.HandleFunc("POST /api/v1/admin/users/{id}/sessions/revoke", s.handleAdminRevokeSessions)
 	mux.HandleFunc("GET /api/v1/admin/audit", s.handleAdminAudit)
+	mux.HandleFunc("GET /api/v1/admin/billing", s.handleAdminBilling)
+	mux.HandleFunc("PUT /api/v1/admin/billing", s.handleAdminBillingUpdate)
+	mux.HandleFunc("POST /api/v1/admin/billing/test", s.handleAdminBillingTest)
+	mux.HandleFunc("GET /api/v1/admin/email", s.handleAdminEmail)
+	mux.HandleFunc("PUT /api/v1/admin/email", s.handleAdminEmailUpdate)
+	mux.HandleFunc("POST /api/v1/admin/email/test", s.handleAdminEmailTest)
+	mux.HandleFunc("POST /api/v1/billing/complete", s.handleBillingComplete)
+	mux.HandleFunc("POST /api/v1/billing/webhook", s.handleBillingWebhook)
 	mux.HandleFunc("GET /api/v1/admin/apps", s.handleAdminApps)
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}", s.handleAdminAppEnabled)
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/releases/{version}", s.handleAdminAppRelease)
@@ -152,6 +183,29 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 	}
 	var req signupRequest
 	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if s.billing != nil {
+		configured, err := s.billing.Configured(r.Context())
+		if err != nil {
+			slog.Error("billing configuration check failed", "error", err)
+			writeError(w, http.StatusInternalServerError, "could not load billing configuration")
+			return
+		}
+		if configured {
+			result, err := s.billing.StartRegistration(r.Context(), billing.RegistrationInput{
+				Email: req.Email, Name: req.Name, Password: req.Password,
+			})
+			if err != nil {
+				s.writeBillingError(w, err)
+				return
+			}
+			writeJSON(w, http.StatusAccepted, result)
+			return
+		}
+	}
+	if !s.cfg.AllowFreeSignup {
+		writeError(w, http.StatusServiceUnavailable, "billing is not configured")
 		return
 	}
 	session, token, err := s.auth.Signup(
@@ -379,6 +433,175 @@ func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"apps": apps})
+}
+
+func (s *Server) handleAdminBilling(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	settings, err := s.billing.AdminSettings(r.Context())
+	if err != nil {
+		slog.Error("load billing settings failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load billing settings")
+		return
+	}
+	writeJSON(w, http.StatusOK, settings)
+}
+
+func (s *Server) handleAdminBillingUpdate(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req billing.SettingsInput
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	settings, err := s.billing.UpdateSettings(r.Context(), session.UserID, req)
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, settings)
+}
+
+func (s *Server) handleAdminBillingTest(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	accountID, err := s.billing.TestConnection(r.Context())
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "accountId": accountID})
+}
+
+func (s *Server) handleAdminEmail(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	settings, err := s.email.AdminSettings(r.Context())
+	if err != nil {
+		slog.Error("load email settings failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load email settings")
+		return
+	}
+	writeJSON(w, http.StatusOK, settings)
+}
+
+func (s *Server) handleAdminEmailUpdate(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req mailer.SettingsInput
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	settings, err := s.email.UpdateSettings(r.Context(), session.UserID, req)
+	if err != nil {
+		s.writeEmailError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, settings)
+}
+
+func (s *Server) handleAdminEmailTest(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		To string `json:"to"`
+	}
+	if r.ContentLength != 0 && !decodeJSON(w, r, &req) {
+		return
+	}
+	if req.To == "" {
+		req.To = session.Email
+	}
+	if err := s.email.SendTest(r.Context(), req.To); err != nil {
+		s.writeEmailError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) writeEmailError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, mailer.ErrNotConfigured):
+		writeError(w, http.StatusServiceUnavailable, "resend email is not configured")
+	case errors.Is(err, mailer.ErrInvalidFrom):
+		writeError(w, http.StatusBadRequest, "enter a valid from email address")
+	case errors.Is(err, mailer.ErrInvalidTo):
+		writeError(w, http.StatusBadRequest, "enter a valid recipient email address")
+	case errors.Is(err, mailer.ErrResend):
+		slog.Warn("resend request failed", "error", err)
+		writeError(w, http.StatusBadGateway, "resend request failed")
+	default:
+		slog.Error("email request failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "email service error")
+	}
+}
+
+func (s *Server) handleBillingComplete(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	userID, err := s.billing.CompleteRegistration(r.Context(), req.Token)
+	if err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	session, token, err := s.auth.CreateSessionForUser(r.Context(), userID, s.clientIP(r), r.UserAgent())
+	if err != nil {
+		s.writeAuthError(w, err)
+		return
+	}
+	s.setSessionCookie(w, token, session)
+	s.writeSession(w, http.StatusOK, session)
+}
+
+func (s *Server) handleBillingWebhook(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err != nil {
+		writeError(w, http.StatusRequestEntityTooLarge, "webhook payload is too large")
+		return
+	}
+	if err := s.billing.HandleWebhook(r.Context(), body, r.Header.Get("Stripe-Signature")); err != nil {
+		s.writeBillingError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"received": true})
+}
+
+func (s *Server) writeBillingError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, billing.ErrNotConfigured):
+		writeError(w, http.StatusServiceUnavailable, "stripe billing is not configured")
+	case errors.Is(err, billing.ErrEmailTaken):
+		writeError(w, http.StatusConflict, "email is already registered")
+	case errors.Is(err, billing.ErrInvalidEmail):
+		writeError(w, http.StatusBadRequest, "enter a valid email address")
+	case errors.Is(err, billing.ErrWeakPassword):
+		writeError(w, http.StatusBadRequest, "password must be at least 8 characters")
+	case errors.Is(err, billing.ErrPaymentPending):
+		writeError(w, http.StatusPaymentRequired, "payment is not complete")
+	case errors.Is(err, billing.ErrRegistrationGone), errors.Is(err, billing.ErrRegistrationUsed):
+		writeError(w, http.StatusGone, "registration is missing or expired")
+	case errors.Is(err, billing.ErrWebhookSignature):
+		writeError(w, http.StatusBadRequest, "invalid stripe webhook signature")
+	case errors.Is(err, billing.ErrStripe):
+		slog.Warn("stripe request failed", "error", err)
+		writeError(w, http.StatusBadGateway, "stripe request failed")
+	default:
+		slog.Error("billing request failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "billing service error")
+	}
 }
 
 func (s *Server) handleAdminApps(w http.ResponseWriter, r *http.Request) {
@@ -625,6 +848,8 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "password must be at least 8 characters")
 	case errors.Is(err, auth.ErrGuestRenewal):
 		writeError(w, http.StatusConflict, "guest session cannot be renewed")
+	case errors.Is(err, auth.ErrSubscription):
+		writeError(w, http.StatusPaymentRequired, "an active $15/month subscription is required")
 	case errors.Is(err, auth.ErrSessionNotFound):
 		writeError(w, http.StatusUnauthorized, "session is not valid")
 	default:

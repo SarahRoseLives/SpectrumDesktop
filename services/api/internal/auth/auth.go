@@ -32,6 +32,7 @@ var (
 	ErrWeakPassword       = errors.New("password is too short")
 	ErrSessionNotFound    = errors.New("session not found")
 	ErrGuestRenewal       = errors.New("guest session cannot be renewed")
+	ErrSubscription       = errors.New("an active subscription is required")
 )
 
 type SignupInput struct {
@@ -134,12 +135,12 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 	}
 
 	var user User
-	var passwordHash string
+	var passwordHash, subscriptionStatus string
 	err = s.pool.QueryRow(ctx, `
-		SELECT id::text, email, name, role, password_hash, created_at
+		SELECT id::text, email, name, role, password_hash, subscription_status, created_at
 		FROM users
 		WHERE lower(email) = $1
-	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &user.CreatedAt)
+	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &subscriptionStatus, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrInvalidCredentials
@@ -149,6 +150,9 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 	if !s.hasher.Verify(password, passwordHash) {
 		return Session{}, "", ErrInvalidCredentials
 	}
+	if user.Role != "admin" && subscriptionStatus != "active" && subscriptionStatus != "trialing" {
+		return Session{}, "", ErrSubscription
+	}
 
 	session, token, err := s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
 	if err != nil {
@@ -156,6 +160,25 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 	}
 	s.recordAudit(ctx, user.ID, "auth.login", user.Email)
 	return session, token, nil
+}
+
+func (s *Service) CreateSessionForUser(ctx context.Context, userID, ip, userAgent string) (Session, string, error) {
+	var user User
+	var subscriptionStatus string
+	err := s.pool.QueryRow(ctx, `
+		SELECT id::text, email, name, role, subscription_status, created_at
+		FROM users WHERE id = $1::uuid
+	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &subscriptionStatus, &user.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Session{}, "", ErrUserNotFound
+		}
+		return Session{}, "", fmt.Errorf("find user for session: %w", err)
+	}
+	if user.Role != "admin" && subscriptionStatus != "active" && subscriptionStatus != "trialing" {
+		return Session{}, "", ErrSubscription
+	}
+	return s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
 }
 
 func (s *Service) CreateGuest(ctx context.Context, ip, userAgent string) (Session, string, error) {

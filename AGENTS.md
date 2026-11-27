@@ -169,9 +169,10 @@ The local boot demo is scaffolded. Use the real commands below.
 - Go checks: `go vet ./services/api/...`, `go build ./services/api/...`
 - Admin CLI: `go run ./services/api/cmd/forge-admin list|passwd|promote|demote|release`
 - Local app publish: `go run ./services/api/cmd/forge-app publish <dir> --visibility admin --rollout 0`
-- Deployed app publish: `pnpm app:publish <dir> [--visibility admin|all] [--rollout N]`
+- Deployed app publish: `pnpm app:publish <dir> [--visibility admin|all] [--rollout N]` (builds/transfers locally; source stays local)
 - Password reset: `FORGE_NEW_PASSWORD='...' go run ./services/api/cmd/forge-admin passwd <email>`
-- Production-shaped deploy: `pnpm deploy [release]`, `pnpm deploy:status`, `pnpm deploy:rollback`
+- Production deploy: `pnpm deploy [release]`, `pnpm deploy:status`, `pnpm deploy:rollback` (local build + image transfer via `sshm`; server has no source checkout)
+- Local-only deploy scripts: `pnpm deploy:local`, `pnpm deploy:status:local`, `pnpm deploy:rollback:local`
 - Production stack controls: `pnpm stack:down`, `pnpm stack:logs`
 - Local URLs: `http://127.0.0.1:5173`, `http://127.0.0.1:8080`, `http://127.0.0.1:5173/capabilities`
 
@@ -181,6 +182,7 @@ Notes:
 - Root `go test ./...` does not work with the current `go.work` layout; target the module path explicitly.
 - Postgres migrations run automatically when the API starts.
 - `FORGE_BOOTSTRAP_ADMIN_EMAIL` promotes that account to `admin` on API startup. Set it in the local ignored `.env` or the host environment.
+- Local/test free signup only: `FORGE_ALLOW_FREE_SIGNUP=1`. Production leaves it unset; registration requires a configured Stripe subscription.
 - Release notifications: deploy assets first, then publish a new version from the Admin app or `forge-admin release [version]`. Clients poll the version and prompt for a restart.
 - The production-shaped blue/green Compose stack exists, but this local environment cannot create Docker bridge networks. Use the host-network DB helper for development and validate deploy/rollback on the VPS.
 - Deploy state lives in the ignored `deploy/runtime/` directory; never commit it.
@@ -198,6 +200,60 @@ A task is done when:
 - `docs/status.md` and `docs/roadmap.md` reflect the new state
 - any new decision is recorded in `docs/decisions.md`
 - the next action is unambiguous for the next session
+
+## Deploying and updating production
+
+Development source stays local. The production VPS has no application source checkout; it keeps only `/srv/forge/deploy`, `/srv/forge/.env`, and `/srv/forge/apps`.
+
+Production host: `SpectrumDesktop` (`spectrumdesktop.com`, `155.138.217.28`).
+
+Standard release flow:
+
+```text
+pnpm check
+pnpm lint
+pnpm build
+pnpm test:e2e
+pnpm deploy <release-tag>
+pnpm deploy:status
+```
+
+`pnpm deploy` builds the API and web images locally, streams them to the VPS with `sshm`, and runs the blue/green release there with `FORGE_SKIP_BUILD=1`. It starts the inactive color, waits for health, reloads Caddy, drains the old color, and publishes the release notice. Do not publish a release notice before the assets are live.
+
+When deploy scripts, Compose, or the Caddy template change, sync those operational assets first:
+
+```text
+pnpm deploy:sync
+pnpm deploy <release-tag>
+```
+
+The server deploy assets live in `/srv/forge/deploy`; `.env` is root-only. Never copy `.env`, Postgres data, or app bundles into git.
+
+App-only updates do not need a shell release:
+
+```text
+pnpm app:publish apps/dect-app --visibility admin --rollout 0
+```
+
+Test the app in an admin session, then promote it to LIVE in Admin → App Catalog. `pnpm app:publish` streams the bundle to the server and uses the active API container.
+
+Rollback:
+
+```text
+pnpm deploy:rollback
+```
+
+Only local-only deployment uses `pnpm deploy:local`, `pnpm deploy:status:local`, and `pnpm deploy:rollback:local`. These require a local Docker Compose stack and are not the production path.
+
+Useful remote checks:
+
+```text
+sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/status.sh'
+sshm exec SpectrumDesktop 'cd /srv/forge && docker compose --env-file .env -f deploy/compose.yml --profile blue --profile green logs --tail 100'
+curl -fsS https://spectrumdesktop.com/api/v1/health
+```
+
+Stripe registration is configured in the admin-only Stripe app. Resend email is configured in the admin-only Resend Email app with an encrypted API key and from/reply-to addresses; transactional email flows are still pending. Production registration is a `$15/month` Stripe subscription. Stripe and Resend secrets are encrypted at rest with keys derived from `FORGE_SESSION_SECRET`; rotating that secret requires re-entering those credentials. `FORGE_ALLOW_FREE_SIGNUP=1` is for local tests only.
 
 ## Current state
 

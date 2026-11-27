@@ -29,6 +29,7 @@ fi
 echo
 "${COMPOSE[@]}" --profile blue --profile green ps
 echo
-HTTP_PORT="${FORGE_HTTP_PORT:-8088}"
-echo "health: $(curl -fsS "http://127.0.0.1:${HTTP_PORT}/api/v1/health" 2>/dev/null || echo unavailable)"
-echo "version: $(curl -fsS "http://127.0.0.1:${HTTP_PORT}/api/v1/system/version" 2>/dev/null || echo unavailable)"
+if [ -n "${FORGE_DOMAIN:-}" ]; then
+	echo "health: $(curl -fsS --resolve "${FORGE_DOMAIN}:443:127.0.0.1" "https://${FORGE_DOMAIN}/api/v1/health" 2>/dev/null || echo unavailable)"
+	echo "version: $(curl -fsS --resolve "${FORGE_DOMAIN}:443:127.0.0.1" "https://${FORGE_DOMAIN}/api/v1/system/version" 2>/dev/null || echo unavailable)"
+fi

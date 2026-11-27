@@ -21,16 +21,19 @@ Last updated: 2026-11-26
 ## Compact snapshot
 
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
+- Production is live at https://spectrumdesktop.com on `155.138.217.28` (Debian 13, Docker Compose, Caddy automatic HTTPS). App bundles use `https://www.spectrumdesktop.com` as the separate app origin. The server keeps deploy assets and app data only; development source stays local.
 - No SDR is connected right now; RTL/HackRF/DECT hardware tests are skipped until a device is attached.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is `admin`; do not delete it.
-- The desktop ships Welcome, Spectrum Console, Admin, Settings, RTL Test, and HackRF Test. DeDECTive is a dynamic catalog app, currently live to all users.
+- The desktop ships Welcome, Spectrum Console, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. DeDECTive is a dynamic catalog app, currently live to all users.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
 - The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
 - Paid account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Guests remain ephemeral.
-- Release marker `spectrum-reskin` is published. DeDECTive 1.0.0 is a dynamic catalog app live at 100%; future DEV releases can be promoted without a shell deploy.
+- The production admin account is `sarah@giddings.me`; the former `sarahroselives@protonmail.com` account was removed.
+- Account registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores encrypted Stripe credentials; sandbox Stripe keys are configured and a checkout session was created successfully. The admin-only Resend app is available for encrypted email credentials and test sends; Resend credentials are not configured yet.
+- Production release marker `spectrum-20261127-07` is published. DeDECTive 1.0.0 is published live/all/100% on the server; future DEV releases can be promoted without a shell deploy.
 - Blue/green deploy and rollback scripts exist and validate as configuration; they still need a bridge-capable VPS run.
 - Playwright is 10 headless tests plus 3 hardware-gated tests through DeviceBroker (RTL, HackRF, DeDECTive); Go auth, admin, catalog, and desktop-layout tests pass against Postgres.
 - Immediate next step: port the existing DeDECTive ImGui/SDL2 UI; validate voice/audio and the dynamic bridge when an SDR is connected again.
@@ -71,7 +74,7 @@ Last updated: 2026-11-26
   - drain, old-color stop, retained containers for rollback
   - `deploy/deploy.sh`, `deploy/rollback.sh`, and `deploy/status.sh`
   - automatic release notice after a successful switch
-  - `pnpm deploy`, `pnpm deploy:rollback`, `pnpm deploy:status`
+  - `pnpm deploy`, `pnpm deploy:rollback`, `pnpm deploy:status` (now local build + `sshm` transfer)
 - Corrected the bootstrap admin account mapping after login failed due to an email mismatch; the account is admin.
 - Added the first real app-catalog slice:
   - `apps` and `app_releases` migrations
@@ -162,7 +165,7 @@ Last updated: 2026-11-26
 3. Validate the dynamic DeviceBroker IQ bridge with an attached SDR.
 4. Build the minimal VFS and Files app.
 5. Test Spectrum Notes in Sarah's admin session, then use the Admin app to promote it to all users.
-6. Run `pnpm deploy`, `pnpm deploy:status`, and `pnpm deploy:rollback` on the VPS or a bridge-capable host to validate the full switch, drain, rollback, cookies, and COOP/COEP end to end.
+6. Validate a rollback and a second no-downtime release through the local `pnpm deploy` workflow.
 7. Add plans, entitlements, email verification/reset, and a mail interface.
 8. Add app signatures, install records, channels, compatibility filtering, and capability RPC.
 9. Add the dynamic content admin for products, blog, and pages.
@@ -174,13 +177,16 @@ Last updated: 2026-11-26
 15. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
 16. Port the full DeDECTive ImGui/SDL2 UI.
 17. Optimize full-band DECT scanning with WASM threads/SIMD.
+18. Enter Resend credentials in the admin-only Resend app, then wire verification/password-reset email flows.
+19. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www`.
+20. Add production monitoring, backup verification, and cert-renewal checks.
 
 ## Blockers and risks
 
 | Item                          | Type          | Notes                                                                                                                                            |
 | ----------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Docker bridge networking here | Environment   | Local containers cannot get bridge endpoints. Use host-network DB for dev; validate Compose on the VPS.                                          |
-| Email flows                   | Deferred      | No verification, reset, or email provider yet.                                                                                                   |
+| Email flows                   | Deferred      | Resend credentials can be configured and test-sent from the admin app; verification and password reset are not wired yet.                         |
 | In-memory rate limits         | Constraint    | Per-process only; not suitable for blue/green or multiple instances.                                                                             |
 | Firefox WebUSB                | Confirmed gap | Firefox `160.0.1` lacks WebUSB; Chromium/Edge is the SDR target per D-029.                                                                       |
 | WebGPU                        | Risk          | Headless Chromium returned no adapter; confirm in a normal browser session.                                                                      |
@@ -196,7 +202,6 @@ Last updated: 2026-11-26
 
 - Domain and production hostname.
 - Pricing, tiers, and billing launch timing.
-- Email provider.
 - Admin roles and publisher portal.
 - Phase 7 app priority.
 - HackRF TX/firmware work and future driver licensing; RTL/HackRF browser notices are recorded in D-037/D-038.
@@ -216,13 +221,16 @@ FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
+pnpm deploy spectrum-20261127-07
+curl -fsS https://spectrumdesktop.com/api/v1/health
+curl -fsS https://spectrumdesktop.com/
 FORGE_APPS_DIR=./data/apps go run ./services/api/cmd/forge-app publish examples/forge-notes --visibility admin --rollout 0
 docker compose -f deploy/compose.yml --profile blue config
 docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh
 ```
 
-Results: all checks and tests pass; Playwright is 10 headless tests plus three hardware-gated tests (RTL, HackRF, and DeDECTive); the Go auth/admin/catalog/desktop-layout integration tests pass against Postgres; both Docker images rebuild successfully. Deploy scripts, Compose profiles, and the generated Caddyfile validate locally; the full switch/rollback still needs a bridge-capable host.
+Results: all checks and tests pass locally; Playwright is 10 headless tests plus three hardware-gated tests (RTL, HackRF, and DeDECTive); the Go auth/admin/catalog/desktop-layout integration tests pass against Postgres. Production deployment `spectrum-20261127-07` is healthy on the VPS; Caddy obtained valid Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTPS and the app origin return 200, the app catalog contains DeDECTive live/all/100% plus Spectrum Notes admin/0%, and the local-to-server blue/green deploy path was exercised without downtime.
 
 Local processes used during this session:
 
@@ -233,6 +241,39 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-27 - Resend admin app
+
+- Added the admin-only Resend Email app with encrypted API key storage, from/reply-to settings, and real test-email sending.
+- Added `email_settings` storage and admin email APIs. Transactional email flows remain pending.
+- Verified the sandbox Stripe checkout path returns a `$15/month` Checkout Session after disabling Stripe Managed Payments for the session.
+
+### 2026-11-27 - Stripe billing and paid registration
+
+- Added the admin-only Stripe app for encrypted Stripe secret/publishable/webhook credentials, connection testing, and webhook URL display.
+- Added `$15/month` Stripe Checkout registration, server-side checkout completion, and signed webhook reconciliation for subscriptions.
+- Added subscription status to users and login gating for non-admin accounts; existing admins remain exempt.
+- Added `FORGE_ALLOW_FREE_SIGNUP=1` for local tests only; production registration requires Stripe configuration.
+- Removed `sarahroselives@protonmail.com` and its sessions/audit references from production; `sarah@giddings.me` remains the admin.
+
+### 2026-11-27 - Local-only development and database migration
+
+- Imported the local `users` and `desktop_layouts` rows into production, including the `sarah@giddings.me` admin account, so the existing local password works on the server.
+- Removed `/srv/forge/ForgeDesktop` from the server; production now contains only `/srv/forge/deploy`, `/srv/forge/.env`, and `/srv/forge/apps`.
+- Added local build/transfer deployment: `scripts/deploy-remote.sh`, `scripts/publish-app-remote.sh`, and `scripts/sync-deploy-assets.sh`.
+- Migrated Caddy runtime state to `/srv/forge/deploy/runtime`; verified HTTPS, the app origin, the database, and no-downtime blue/green release `spectrum-20261127-02`.
+- The server-side deploy path uses `FORGE_SKIP_BUILD=1`; images are built locally and loaded over `sshm`.
+
+### 2026-11-26 - Production deployment
+
+- Installed Docker, Docker Compose, and Git on the SpectrumDesktop VPS.
+- Opened TCP 80/443 and UDP 443; configured UFW for public HTTP/HTTPS.
+- Copied the repository to `/srv/forge/ForgeDesktop` and created a root-only `.env` with generated Postgres and session secrets.
+- Added production Caddy configuration: automatic Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTP-to-HTTPS redirects, app-assets routing, and the separate app origin.
+- Deployed blue release `spectrum-20261126-01` with Postgres, Go API, SvelteKit web, and Caddy; verified health, TLS, the shell, and the app origin.
+- Published `dedective@1.0.0` live/all/100% and `forge.notes@1.0.0` (displayed as Spectrum Notes) admin/0%.
+- `sarah@giddings.me` remains the only production admin; `sarahroselives@protonmail.com` was removed.
+- The local account `sarah@giddings.me` and its desktop layout were imported into production; the server app catalog/release state remains independent.
 
 ### 2026-11-26 - SpectrumDesktop rebrand
 

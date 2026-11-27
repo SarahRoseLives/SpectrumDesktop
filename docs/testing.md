@@ -68,7 +68,7 @@ pnpm test:e2e:ui
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 ```
 
-Playwright `globalSetup` starts the local Postgres helper and publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only unless `FORGE_SKIP_DB=1` is set. `globalTeardown` removes Playwright/e2e test accounts, guest sessions, test audit entries, dynamic test apps, and resets the release version and Spectrum Notes visibility. The admin test promotes a disposable account through the local Docker Postgres fixture.
+Local tests use `FORGE_ALLOW_FREE_SIGNUP=1` so account tests can bypass Stripe. Playwright `globalSetup` starts the local Postgres helper and publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only unless `FORGE_SKIP_DB=1` is set. `globalTeardown` removes Playwright/e2e test accounts, guest sessions, test audit entries, dynamic test apps, and resets the release version and Spectrum Notes visibility. The admin test promotes a disposable account through the local Docker Postgres fixture.
 
 Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 

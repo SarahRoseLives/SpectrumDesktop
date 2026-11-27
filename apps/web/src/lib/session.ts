@@ -4,6 +4,7 @@ import {
 	logout,
 	startGuestSession,
 	type AuthInput,
+	type AuthResult,
 	type Session
 } from './api';
 
@@ -15,7 +16,7 @@ export async function restoreSession(): Promise<Session | null> {
 	}
 }
 
-export async function authenticateSession(input: AuthInput): Promise<Session> {
+export async function authenticateSession(input: AuthInput): Promise<AuthResult> {
 	return authenticate(input);
 }
 

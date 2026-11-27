@@ -1,4 +1,8 @@
-:80 {
+{
+	email __TLS_EMAIL__
+}
+
+https://__PUBLIC_HOST__ {
 	encode zstd gzip
 
 	handle /api/* {
@@ -26,15 +30,23 @@
 	}
 }
 
-:8089 {
+https://__APP_HOST__ {
 	encode zstd gzip
 
 	handle /app-assets/* {
 		reverse_proxy __API_UPSTREAM__
+		header {
+			Cross-Origin-Resource-Policy "cross-origin"
+			X-Content-Type-Options "nosniff"
+		}
 	}
 
-	header {
-		Cross-Origin-Resource-Policy "cross-origin"
-		X-Content-Type-Options "nosniff"
+	handle {
+		redir https://__PUBLIC_HOST__{uri} 302
+	}
+
+	log {
+		output stdout
+		format console
 	}
 }

@@ -73,7 +73,21 @@ Auth endpoints:
 - `GET /api/v1/session`
 - `POST /api/v1/logout`
 
-Accounts and sessions live in Postgres. Passwords use Argon2id. Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and rotate it deliberately. Email verification and password reset are not implemented yet.
+Accounts and sessions live in Postgres. Passwords use Argon2id. Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and to encrypt Stripe and Resend credentials at rest; rotating it requires re-entering those credentials. Email verification and password reset are not implemented yet.
+
+### Stripe billing and registration
+
+Registration is a `$15/month` Stripe subscription. The admin-only Stripe app stores the secret key, publishable key, and webhook secret; secrets are encrypted in Postgres and never returned by the API. The webhook endpoint is:
+
+```text
+https://spectrumdesktop.com/api/v1/billing/webhook
+```
+
+Configure Stripe to send `checkout.session.completed` and `customer.subscription.*` events to that endpoint. Use test keys until launch. `FORGE_ALLOW_FREE_SIGNUP=1` is for local tests only; production must leave it unset so registration requires an active Stripe configuration.
+
+### Resend email
+
+The admin-only Resend app stores the Resend API key encrypted in Postgres, plus the from email, from name, and reply-to. Secrets are never returned by the API. The app can send a real test email to the signed-in admin; the from address must be on a domain verified in Resend. Email verification, password reset, and other transactional flows are not wired yet.
 
 ### Admin, passwords, and releases
 
@@ -91,7 +105,7 @@ go run ./services/api/cmd/forge-admin release [version]
 
 Release workflow:
 
-1. `pnpm deploy [release]` builds the images, switches Caddy, drains the old color, and publishes the release notice automatically.
+1. `pnpm deploy [release]` builds the images locally, transfers them to the server, switches Caddy, drains the old color, and publishes the release notice automatically. The server runs with `FORGE_SKIP_BUILD=1`.
 2. For a manually deployed or content-only update, open the Admin app and publish a version, or run `forge-admin release <version>` after the assets are live.
 3. Connected clients poll `/api/v1/system/version` every 30 seconds, on visibility change, and immediately when an admin publishes.
 4. The client shows the update bell, notification panel, and restart toast. Restart reloads the shell and shows the boot sequence.
@@ -108,7 +122,7 @@ Local development:
 go run ./services/api/cmd/forge-app publish examples/forge-notes --visibility admin --rollout 0
 ```
 
-The API serves immutable bundles from `FORGE_APPS_DIR` at `/app-assets/...`. Local development uses `FORGE_APP_ORIGIN=http://127.0.0.1:8080`. The Compose stack exposes the app origin on port `8089` and uses `FORGE_PUBLIC_APP_ORIGIN` (default `http://127.0.0.1:8089`). In production, set it to the dedicated app domain.
+The API serves immutable bundles from `FORGE_APPS_DIR` at `/app-assets/...`. Local development uses `FORGE_APP_ORIGIN=http://127.0.0.1:8080`. In the production-shaped stack, `FORGE_PUBLIC_APP_ORIGIN` must be a separate HTTPS origin; use a dedicated app hostname when DNS is available. The current initial deployment uses `https://www.spectrumdesktop.com` as the app origin while the main site is `https://spectrumdesktop.com`.
 
 Deployed stack:
 
@@ -124,13 +138,13 @@ App bundles are public at the app origin; do not put secrets in them. Visibility
 
 ```text
 pnpm deploy [release]
-pnpm deploy:status
-pnpm deploy:rollback
+pnpm deploy:status:remote
+pnpm deploy:rollback:remote
 ```
 
-`pnpm deploy` builds immutable release-tagged API and web images, starts the inactive color, waits for both health checks, rewrites the Caddy upstreams, reloads Caddy gracefully, drains the old color, and publishes the release notice. A release tag defaults to a UTC timestamp.
+`pnpm deploy` builds immutable release-tagged API and web images locally, transfers them to the server, starts the inactive color, waits for both health checks, rewrites the Caddy upstreams, reloads Caddy gracefully, drains the old color, and publishes the release notice. A release tag defaults to a UTC timestamp.
 
-On a VPS, provide `FORGE_PUBLIC_ORIGIN`, `FORGE_ALLOWED_ORIGINS`, `FORGE_SECURE_COOKIES=1`, a real `FORGE_SESSION_SECRET`, `FORGE_BOOTSTRAP_ADMIN_EMAIL`, and `POSTGRES_PASSWORD`. Caddy currently listens on `:80`; add the TLS/domain configuration when the domain is available.
+On a VPS, provide `FORGE_DOMAIN`, `FORGE_APP_DOMAIN`, `FORGE_TLS_EMAIL`, `FORGE_PUBLIC_ORIGIN`, `FORGE_ALLOWED_ORIGINS`, `FORGE_PUBLIC_APP_ORIGIN`, `FORGE_SECURE_COOKIES=1`, `FORGE_TRUST_PROXY=1`, a real `FORGE_SESSION_SECRET`, `FORGE_BOOTSTRAP_ADMIN_EMAIL`, and `POSTGRES_PASSWORD`. Caddy obtains and renews Let's Encrypt certificates automatically for both hosts and redirects HTTP to HTTPS. Open TCP 80/443 and UDP 443 in the host firewall.
 
 Deployment state lives in `deploy/runtime/`:
 
@@ -146,6 +160,30 @@ The runtime directory is local state, not committed. `deploy/rollback.sh` starts
 Set `DRAIN_SECONDS` to control the delay before the old color is stopped (default 30). Set `DOCKER_BUILD_NETWORK=host` if the host cannot use Docker's default build network.
 
 This environment can build both Docker images but cannot launch bridge networks. Validate the full deploy and rollback on the VPS or another bridge-capable host. The product UI intentionally contains no mock SDR, files, terminal, or placeholder settings.
+
+## Current production deployment
+
+- Public URL: `https://spectrumdesktop.com`
+- App origin: `https://www.spectrumdesktop.com` until a dedicated app hostname has DNS
+- Provider/VPS: `155.138.217.28`, Debian 13
+- Source: kept locally only; the server has deployment assets in `/srv/forge/deploy` and no application source checkout
+- Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-07`
+- TLS: Caddy automatic Let's Encrypt certificates, account email `sarahroselives@protonmail.com`
+- Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, and 443/udp
+- App data: `/srv/forge/apps`, owned by the API container UID `10001`
+- Initial admin: `sarah@giddings.me`
+
+Useful operator commands from the local checkout:
+
+```text
+pnpm deploy <release>                 # build locally, transfer images, deploy blue/green remotely
+pnpm deploy:status:remote
+pnpm deploy:rollback:remote
+pnpm deploy:sync                      # sync deploy scripts/templates to the server
+pnpm app:publish <app-dir> --visibility admin --rollout 0
+```
+
+The remote deploy script builds images locally, streams them to the server with `sshm`, and runs the server-side blue/green script with `FORGE_SKIP_BUILD=1`. The server does not keep an application source checkout. Keep `.env` and Postgres/app data on the server only.
 
 ## Environments
 

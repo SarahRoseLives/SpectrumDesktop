@@ -56,15 +56,18 @@ Status values:
 | D-041 | Built-in apps can be catalog-gated | Superseded by D-042 for DeDECTive. Built-ins can still be gated for other apps if needed. |
 | D-042 | DeDECTive is a dynamic app with DEV/LIVE releases | DeDECTive is published as `dedective` with an immutable bundle and receives HackRF IQ through the shell DeviceBroker. Admin-only releases are DEV; all-user releases are LIVE. Promoting LIVE retires the previous LIVE release to DEV. This allows code updates without a shell deploy or restart. |
 | D-043 | Public product brand is SpectrumDesktop | The shell UI, boot/login, wordmark, logo, favicon, wallpaper, copy, and user-facing app labels use SpectrumDesktop and a radio-spectrum identity: radio tower with spectrum waves, cyan/green/amber/magenta signal colors, and no fake tray icons. Supersedes D-020. The repository, Go module, `@forge/*` packages, `FORGE_*` environment variables, CLI names, deployment paths, and existing app IDs remain internal `forge` identifiers to avoid migrations; do not rename them without a separate decision. |
+| D-046 | Resend is the email provider, configured from an admin-only app | The admin-only Resend app stores the Resend API key encrypted at rest with a key derived from `FORGE_SESSION_SECRET`, plus from address, from name, and reply-to. It can send a real test email. Verification, password reset, and other transactional flows still need to use this configuration. |
+| D-045 | Registration is a $15/month Stripe subscription with encrypted admin credentials | Account signup starts a Stripe Checkout subscription at $15/month (USD). The admin-only Stripe app accepts the Stripe secret key, publishable key, and webhook secret; secrets are encrypted at rest with a key derived from `FORGE_SESSION_SECRET` and are never returned to the browser. The server verifies checkout completion server-side and reconciles renewal/cancellation state from signed Stripe webhooks. Existing admin accounts are exempt from subscription gating. `FORGE_ALLOW_FREE_SIGNUP=1` is a development/test escape hatch; production keeps it unset. |
+| D-044 | Initial production uses apex shell and www app origin | The initial deployment serves the shell at `https://spectrumdesktop.com` and app bundles at `https://www.spectrumdesktop.com` because `app.spectrumdesktop.com` has no DNS record. Caddy obtains automatic Let's Encrypt certificates for both hosts. `www` is not the canonical site; it redirects non-asset paths to the apex. Move to a dedicated app hostname when DNS is available, without changing the app bridge or capability model. |
 
 ## Open decisions
 
 | ID | Question | Needed by | Notes |
 |---|---|---|---|
 | O-001 | Production domain and hostnames | Before production deploy | Local dev uses `localhost` and `app.localhost`. |
-| O-002 | Pricing, tiers, and entitlements matrix | Phase 8 | Billing is not wired yet. |
-| O-003 | When to enable Stripe | Phase 8 | Use test mode until pre-launch. |
-| O-004 | Email provider | Phase 8, earlier if reset is needed | Postmark, SES, or similar. |
+| O-002 | Pricing, tiers, and entitlements matrix | Phase 8 | Initial registration price is locked at $15/month by D-045. Additional tiers/entitlements remain open. |
+| O-003 | When to enable Stripe | Phase 8 | Resolved by D-045: admins enter credentials in the Stripe app; use test keys until launch. |
+| O-004 | Email provider | Phase 8, earlier if reset is needed | Resolved by D-046: Resend, configured in the admin app. |
 | O-005 | Self-serve publisher portal | Phase 5 | Admin roles exist; the admin app and CLI cover early operations. A publisher portal is still open. |
 | O-006 | Phase 7 app priority and v1 catalog | After Phase 5/6 gates | IridiumScope, InmarScope, CHIRP-like, gpredict-like, utilities. |
 | O-008 | HackRF driver legal review | Phase 6 | RTL uses D-037; HackRF still needs a feasibility and licensing decision. |

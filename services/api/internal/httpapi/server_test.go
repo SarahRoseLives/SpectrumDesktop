@@ -12,8 +12,10 @@ import (
 	"time"
 
 	"forgedesktop/api/internal/auth"
+	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
 	"forgedesktop/api/internal/config"
+	"forgedesktop/api/internal/mailer"
 )
 
 type fakeAuth struct {
@@ -76,10 +78,61 @@ func (f *fakeAuth) DeleteSession(_ context.Context, token string) error {
 	return f.err
 }
 
+func (f *fakeAuth) CreateSessionForUser(_ context.Context, _, _, _ string) (auth.Session, string, error) {
+	return f.session, "user-token", f.err
+}
+
+type fakeBilling struct {
+	configured bool
+	started    bool
+	err        error
+	checkout   billing.CheckoutResult
+	userID     string
+	settings   billing.AdminSettings
+}
+
+func (f *fakeBilling) Configured(context.Context) (bool, error) { return f.configured, f.err }
+func (f *fakeBilling) AdminSettings(context.Context) (billing.AdminSettings, error) {
+	return f.settings, f.err
+}
+func (f *fakeBilling) UpdateSettings(context.Context, string, billing.SettingsInput) (billing.AdminSettings, error) {
+	return f.settings, f.err
+}
+func (f *fakeBilling) TestConnection(context.Context) (string, error) { return "acct_test", f.err }
+func (f *fakeBilling) StartRegistration(context.Context, billing.RegistrationInput) (billing.CheckoutResult, error) {
+	f.started = true
+	return f.checkout, f.err
+}
+func (f *fakeBilling) CompleteRegistration(context.Context, string) (string, error) {
+	if f.userID == "" {
+		f.userID = "user-1"
+	}
+	return f.userID, f.err
+}
+func (f *fakeBilling) HandleWebhook(context.Context, []byte, string) error { return f.err }
+
+type fakeEmail struct {
+	err      error
+	settings mailer.AdminSettings
+	sentTo   string
+}
+
+func (f *fakeEmail) AdminSettings(context.Context) (mailer.AdminSettings, error) {
+	return f.settings, f.err
+}
+func (f *fakeEmail) UpdateSettings(context.Context, string, mailer.SettingsInput) (mailer.AdminSettings, error) {
+	return f.settings, f.err
+}
+func (f *fakeEmail) SendTest(_ context.Context, recipient string) error {
+	f.sentTo = recipient
+	return f.err
+}
+
 func testServer(authService AuthService) *Server {
 	return New(config.Config{
-		AllowedOrigins: []string{"http://127.0.0.1:5173"},
-	}, authService, &fakeCatalog{}, &fakeDesktop{})
+		AllowedOrigins:  []string{"http://127.0.0.1:5173"},
+		AllowFreeSignup: true,
+	}, authService, &fakeCatalog{}, &fakeDesktop{}, &fakeBilling{}, &fakeEmail{})
 }
 
 type fakeCatalog struct {
@@ -359,6 +412,31 @@ func TestAdminReleaseAsAdmin(t *testing.T) {
 	}
 }
 
+func TestSignupStartsCheckoutWhenBillingConfigured(t *testing.T) {
+	fakeAuth := newFakeAuth()
+	fakeBilling := &fakeBilling{
+		configured: true,
+		checkout:   billing.CheckoutResult{URL: "https://checkout.stripe.test/session", SessionID: "cs_test"},
+	}
+	server := New(config.Config{
+		AllowedOrigins: []string{"http://127.0.0.1:5173"},
+	}, fakeAuth, &fakeCatalog{}, &fakeDesktop{}, fakeBilling, &fakeEmail{})
+	body := bytes.NewBufferString(`{"email":"paid@example.com","name":"Paid","password":"paid-password"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/signup", body)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !fakeBilling.started {
+		t.Fatal("expected billing registration to start")
+	}
+	if !strings.Contains(rec.Body.String(), "checkout.stripe.test") {
+		t.Fatalf("unexpected body: %s", rec.Body.String())
+	}
+}
+
 func TestDesktopLayoutDefaultsToNoContent(t *testing.T) {
 	fake := newFakeAuth()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/desktop", nil)
@@ -373,7 +451,7 @@ func TestDesktopLayoutDefaultsToNoContent(t *testing.T) {
 func TestDesktopLayoutRoundTrip(t *testing.T) {
 	fake := newFakeAuth()
 	desktop := &fakeDesktop{}
-	server := New(config.Config{AllowedOrigins: []string{"http://127.0.0.1:5173"}}, fake, &fakeCatalog{}, desktop)
+	server := New(config.Config{AllowedOrigins: []string{"http://127.0.0.1:5173"}}, fake, &fakeCatalog{}, desktop, &fakeBilling{}, &fakeEmail{})
 	body := bytes.NewBufferString(testLayout(3))
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/account/desktop", body)
 	req.Header.Set("Content-Type", "application/json")

@@ -31,6 +31,13 @@ export interface AuthInput {
 	name?: string;
 }
 
+export interface CheckoutStart {
+	checkoutUrl: string;
+	sessionId?: string;
+}
+
+export type AuthResult = Session | CheckoutStart;
+
 async function readJSON<T>(response: Response): Promise<T> {
 	const body = (await response.json().catch(() => ({}))) as T & { error?: string };
 	if (!response.ok) {
@@ -56,7 +63,7 @@ export async function getSession(): Promise<Session | null> {
 	return readJSON<Session>(response);
 }
 
-export async function authenticate(input: AuthInput): Promise<Session> {
+export async function authenticate(input: AuthInput): Promise<AuthResult> {
 	const endpoint = input.mode === 'signup' ? '/api/v1/auth/signup' : '/api/v1/auth/login';
 	const body =
 		input.mode === 'signup'
@@ -67,6 +74,16 @@ export async function authenticate(input: AuthInput): Promise<Session> {
 		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(body)
+	});
+	return readJSON<AuthResult>(response);
+}
+
+export async function completeBillingCheckout(token: string): Promise<Session> {
+	const response = await fetch('/api/v1/billing/complete', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ token })
 	});
 	return readJSON<Session>(response);
 }
@@ -98,6 +115,85 @@ export async function logout(): Promise<void> {
 export interface SystemVersion {
 	version: string;
 	updatedAt: string;
+}
+
+export interface BillingSettings {
+	configured: boolean;
+	publishableKey: string;
+	secretKeySet: boolean;
+	webhookSecretSet: boolean;
+	priceCents: number;
+	currency: string;
+	webhookUrl: string;
+}
+
+export interface BillingSettingsInput {
+	secretKey: string;
+	publishableKey: string;
+	webhookSecret: string;
+}
+
+export async function getAdminBilling(): Promise<BillingSettings> {
+	const response = await fetch('/api/v1/admin/billing', { credentials: 'include' });
+	return readJSON<BillingSettings>(response);
+}
+
+export async function updateAdminBilling(input: BillingSettingsInput): Promise<BillingSettings> {
+	const response = await fetch('/api/v1/admin/billing', {
+		method: 'PUT',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(input)
+	});
+	return readJSON<BillingSettings>(response);
+}
+
+export async function testAdminBilling(): Promise<{ ok: boolean; accountId: string }> {
+	const response = await fetch('/api/v1/admin/billing/test', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<{ ok: boolean; accountId: string }>(response);
+}
+
+export interface EmailSettings {
+	configured: boolean;
+	apiKeySet: boolean;
+	fromEmail: string;
+	fromName: string;
+	replyTo: string;
+}
+
+export interface EmailSettingsInput {
+	apiKey: string;
+	fromEmail: string;
+	fromName: string;
+	replyTo: string;
+}
+
+export async function getAdminEmail(): Promise<EmailSettings> {
+	const response = await fetch('/api/v1/admin/email', { credentials: 'include' });
+	return readJSON<EmailSettings>(response);
+}
+
+export async function updateAdminEmail(input: EmailSettingsInput): Promise<EmailSettings> {
+	const response = await fetch('/api/v1/admin/email', {
+		method: 'PUT',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(input)
+	});
+	return readJSON<EmailSettings>(response);
+}
+
+export async function testAdminEmail(to: string): Promise<{ ok: boolean }> {
+	const response = await fetch('/api/v1/admin/email/test', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ to })
+	});
+	return readJSON<{ ok: boolean }>(response);
 }
 
 export interface AdminOverview {

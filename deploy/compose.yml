@@ -10,6 +10,8 @@ x-api-environment: &api-environment
   FORGE_ALLOWED_ORIGINS: ${FORGE_ALLOWED_ORIGINS:-http://localhost:8088,http://127.0.0.1:8088}
   FORGE_APPS_DIR: /srv/forge/apps
   FORGE_APP_ORIGIN: ${FORGE_PUBLIC_APP_ORIGIN:-http://127.0.0.1:8089}
+  FORGE_PUBLIC_ORIGIN: ${FORGE_PUBLIC_ORIGIN:-http://localhost:8088}
+  FORGE_ALLOW_FREE_SIGNUP: ${FORGE_ALLOW_FREE_SIGNUP:-0}
 
 x-web-environment: &web-environment
   PORT: "3000"
@@ -89,8 +91,9 @@ services:
   caddy:
     image: caddy:2-alpine
     ports:
-      - "${FORGE_HTTP_PORT:-8088}:80"
-      - "${FORGE_APP_PORT:-8089}:8089"
+      - "${FORGE_HTTP_PORT:-80}:80"
+      - "${FORGE_HTTPS_PORT:-443}:443"
+      - "${FORGE_HTTPS_PORT:-443}:443/udp"
     volumes:
       - ./runtime:/etc/caddy
       - forge-caddy-data:/data

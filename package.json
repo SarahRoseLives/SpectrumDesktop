@@ -22,10 +22,19 @@
 		"stack:down": "docker compose -f deploy/compose.yml --profile blue --profile green down",
 		"stack:logs": "docker compose -f deploy/compose.yml --profile blue --profile green logs -f",
 		"db:logs": "./scripts/db-dev.sh logs",
-		"deploy": "./deploy/deploy.sh",
-		"deploy:rollback": "./deploy/rollback.sh",
-		"deploy:status": "./deploy/status.sh",
-		"app:publish": "./deploy/publish-app.sh"
+		"deploy": "./scripts/deploy-remote.sh",
+		"deploy:rollback": "sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/rollback.sh'",
+		"deploy:status": "sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/status.sh'",
+		"app:publish": "./scripts/publish-app-remote.sh",
+		"deploy:local": "./deploy/deploy.sh",
+		"deploy:remote": "./scripts/deploy-remote.sh",
+		"deploy:sync": "./scripts/sync-deploy-assets.sh",
+		"deploy:status:remote": "sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/status.sh'",
+		"deploy:rollback:remote": "sshm exec SpectrumDesktop 'cd /srv/forge && ./deploy/rollback.sh'",
+		"app:publish:local": "./deploy/publish-app.sh",
+		"app:publish:remote": "./scripts/publish-app-remote.sh",
+		"deploy:status:local": "./deploy/status.sh",
+		"deploy:rollback:local": "./deploy/rollback.sh"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.65.1"

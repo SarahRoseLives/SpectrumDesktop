@@ -3,6 +3,22 @@ import { execFileSync } from 'node:child_process';
 export default function globalSetup() {
 	if (process.env.FORGE_SKIP_DB === '1') return;
 	execFileSync('bash', ['scripts/db-dev.sh', 'up'], { stdio: 'inherit' });
+	const container = process.env.FORGE_DB_CONTAINER ?? 'forge-postgres';
+	execFileSync(
+		'docker',
+		[
+			'exec',
+			container,
+			'psql',
+			'-U',
+			'forge',
+			'-d',
+			'forge',
+			'-c',
+			"UPDATE system_settings SET value = 'dev', updated_at = now() WHERE key = 'release_version'"
+		],
+		{ stdio: 'inherit' }
+	);
 	execFileSync(
 		'go',
 		[

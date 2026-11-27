@@ -4,6 +4,8 @@
 	import WelcomeApp from './WelcomeApp.svelte';
 	import ConsoleApp from './ConsoleApp.svelte';
 	import AdminApp from './AdminApp.svelte';
+	import StripeApp from './StripeApp.svelte';
+	import EmailApp from './EmailApp.svelte';
 	import SettingsApp from './SettingsApp.svelte';
 	import RtlTestApp from './RtlTestApp.svelte';
 	import HackrfTestApp from './HackrfTestApp.svelte';
@@ -32,6 +34,10 @@
 	<ConsoleApp {session} {onOpen} />
 {:else if appId === 'admin'}
 	<AdminApp {session} />
+{:else if appId === 'stripe'}
+	<StripeApp {session} />
+{:else if appId === 'email'}
+	<EmailApp {session} />
 {:else if appId === 'settings'}
 	<SettingsApp {store} {session} {onOpen} />
 {:else if appId === 'rtltest'}

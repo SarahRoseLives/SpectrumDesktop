@@ -37,7 +37,7 @@ if [ -z "$CONTAINER" ]; then
 fi
 
 TARGET="/tmp/forge-app-publish-$(date +%s)"
-docker exec "$CONTAINER" rm -rf "$TARGET"
+docker exec -u 0 "$CONTAINER" rm -rf "$TARGET"
 docker cp "$SOURCE" "$CONTAINER:$TARGET"
 docker exec "$CONTAINER" forge-app publish "$TARGET" "$@"
-docker exec "$CONTAINER" rm -rf "$TARGET"
+docker exec -u 0 "$CONTAINER" rm -rf "$TARGET"

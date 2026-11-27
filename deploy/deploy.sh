@@ -11,6 +11,9 @@ if [ -f "$ROOT/.env" ]; then
 fi
 
 RELEASE="${1:-$(date -u +%Y%m%d-%H%M%S)}"
+FORGE_DOMAIN="${FORGE_DOMAIN:?set FORGE_DOMAIN}"
+FORGE_APP_DOMAIN="${FORGE_APP_DOMAIN:?set FORGE_APP_DOMAIN}"
+FORGE_TLS_EMAIL="${FORGE_TLS_EMAIL:?set FORGE_TLS_EMAIL}"
 case "$RELEASE" in
 *[!A-Za-z0-9._-]*)
 	echo "release must contain only letters, numbers, dots, dashes, or underscores" >&2
@@ -60,6 +63,9 @@ wait_healthy() {
 render_caddy() {
 	local color="$1"
 	sed \
+		-e "s|__PUBLIC_HOST__|${FORGE_DOMAIN}|g" \
+		-e "s|__APP_HOST__|${FORGE_APP_DOMAIN}|g" \
+		-e "s|__TLS_EMAIL__|${FORGE_TLS_EMAIL}|g" \
 		-e "s|__API_UPSTREAM__|api-${color}:8080|g" \
 		-e "s|__WEB_UPSTREAM__|web-${color}:3000|g" \
 		"$ROOT/deploy/Caddyfile.template" >"$RUNTIME/Caddyfile.tmp"
@@ -74,10 +80,15 @@ reload_caddy() {
 	fi
 }
 
-echo "==> building ${API_IMAGE}"
-docker build "${BUILD_ARGS[@]}" -f services/api/Dockerfile -t "$API_IMAGE" services/api
-echo "==> building ${WEB_IMAGE}"
-docker build "${BUILD_ARGS[@]}" -f apps/web/Dockerfile -t "$WEB_IMAGE" .
+if [ "${FORGE_SKIP_BUILD:-0}" = "1" ]; then
+	echo "==> using preloaded images"
+	docker image inspect "$API_IMAGE" "$WEB_IMAGE" >/dev/null
+else
+	echo "==> building ${API_IMAGE}"
+	docker build "${BUILD_ARGS[@]}" -f services/api/Dockerfile -t "$API_IMAGE" services/api
+	echo "==> building ${WEB_IMAGE}"
+	docker build "${BUILD_ARGS[@]}" -f apps/web/Dockerfile -t "$WEB_IMAGE" .
+fi
 
 echo "==> starting postgres"
 "${COMPOSE[@]}" up -d postgres
@@ -136,15 +147,14 @@ if ! reload_caddy; then
 	exit 1
 fi
 
-HTTP_PORT="${FORGE_HTTP_PORT:-8088}"
 READY=0
-for _ in $(seq 1 30); do
-	if curl -fsS "http://127.0.0.1:${HTTP_PORT}/api/v1/health" >/dev/null 2>&1 &&
-		curl -fsS "http://127.0.0.1:${HTTP_PORT}/" >/dev/null 2>&1; then
+for _ in $(seq 1 60); do
+	if curl -fsS --resolve "${FORGE_DOMAIN}:443:127.0.0.1" "https://${FORGE_DOMAIN}/api/v1/health" >/dev/null 2>&1 &&
+		curl -fsS --resolve "${FORGE_DOMAIN}:443:127.0.0.1" "https://${FORGE_DOMAIN}/" >/dev/null 2>&1; then
 		READY=1
 		break
 	fi
-	sleep 1
+	sleep 2
 done
 if [ "$READY" != "1" ]; then
 	echo "caddy did not serve a healthy response" >&2
@@ -178,4 +188,4 @@ fi
 
 echo "==> active color: ${NEW_COLOR}"
 echo "==> release: ${RELEASE}"
-echo "==> public URL: http://127.0.0.1:${HTTP_PORT}"
+echo "==> public URL: https://${FORGE_DOMAIN}"
