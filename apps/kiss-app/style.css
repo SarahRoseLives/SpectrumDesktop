@@ -394,5 +394,7 @@ html, body {
 	@media (max-width: 800px) {
 		.kiss-main {
 			grid-template-columns: 1fr;
+			grid-template-rows: max-content minmax(160px, 1fr);
+			overflow: auto;
 		}
 	}
