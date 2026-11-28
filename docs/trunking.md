@@ -3,8 +3,8 @@
 ## Status
 
 Spectrum Trunking is a dynamic catalog app (`trunking`) for P25 Phase 1
-trunked systems. The first source release is `0.1.5`; it is not published to
-production yet.
+trunked systems. The first source release is `0.1.5`; it is published to production as an
+admin-only candidate at 0% rollout.
 
 Implemented:
 
