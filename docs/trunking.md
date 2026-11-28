@@ -4,9 +4,9 @@
 
 Spectrum Trunking is a dynamic catalog app (`trunking`) for P25 Phase 1
 trunked systems and conventional P25 voice channels. The current source
-release is `0.2.0`, published locally as an admin-only candidate at 0%
-rollout. Production still serves the earlier `0.1.5` admin-only candidate
-until the `0.2.0` checklist is complete and promotion is approved.
+release is `0.2.0`, published to production as an admin-only candidate at 0%
+rollout. Production users remain on the live `0.1.5` release at all/100% until
+the `0.2.0` checklist is complete and promotion is approved.
 
 Implemented:
 
@@ -62,7 +62,8 @@ Limitations:
   logic is covered by tests.
 - Conventional voice and control-channel reacquisition still need a live
   hardware pass with the lab channel plan.
-- Production is still `0.1.5`; `0.2.0` is a local admin candidate.
+- Production users remain on the live `0.1.5` release; `0.2.0` is an
+  admin-only production candidate.
 
 ## P25 and licensing
 
