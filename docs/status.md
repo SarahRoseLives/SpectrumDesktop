@@ -1,6 +1,6 @@
 # SpectrumDesktop Status
 
-Last updated: 2026-11-27
+Last updated: 2026-11-28
 
 ## Current phase
 
@@ -22,10 +22,10 @@ Last updated: 2026-11-27
 
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
 - Production is live at https://spectrumdesktop.com on `155.138.217.28` (Debian 13, Docker Compose, Caddy automatic HTTPS). App bundles use `https://www.spectrumdesktop.com` as the separate app origin. The server keeps deploy assets and app data only; development source stays local.
-- RTL-SDR Blog V4 is attached; Spectrum SDR hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session.
+- RTL-SDR Blog V4 and PlutoSDR are attached; Spectrum SDR RTL hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session. PlutoSDR hardware validation is blocked by an IIOD pipe-reset control timeout that requires a clean replug and further diagnosis.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
-- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is published to production as an admin-only dynamic candidate (`openitc@0.1.0`, 0%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It is not hardware-validated or promoted to all users. **Spectrum SDR** is live on production (`spectrum-sdr@0.2.2`, all users, 100%) with the left-sidebar/right-spectrum layout; it streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. `0.4.0` is published admin-only at 0% with RTL-SDR/HackRF/Airspy support. The working tree bumps it to `0.5.0` with PlutoSDR/PlutoSDR+ source selection, IIOD streaming, AD9361 gain and tuning, signed-12-bit IQ conversion, and source-specific controls. `0.5.0` is not published or promoted to all users; HackRF, Airspy, and Pluto app paths are UI/E2E covered but not hardware-validated in this session. DeDECTive is a dynamic catalog app, currently live to all users.
+- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is published to production as an admin-only dynamic candidate (`openitc@0.1.0`, 0%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It is not hardware-validated or promoted to all users. **Spectrum SDR** is live on production at `spectrum-sdr@0.4.0` (all users, 100%) with RTL-SDR/HackRF/Airspy support and the left-sidebar/right-spectrum layout. `0.5.0` is published admin-only at 0% with PlutoSDR/PlutoSDR+ source selection, IIOD streaming, AD9361 gain and tuning, signed-12-bit IQ conversion, and source-specific controls. `0.5.0` is not promoted to all users; HackRF, Airspy, and Pluto app paths are UI/E2E covered but not hardware-validated in this session. DeDECTive is a dynamic catalog app, currently live to all users.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
@@ -34,9 +34,9 @@ Last updated: 2026-11-27
 - Settings -> Accessibility provides account-scoped 90-150% display scaling. It applies immediately, persists in `account_preferences.ui_scale`, survives reload/session restore, and normalizes drag/drop/divider coordinates.
 - The SPECTRUM catalog groups apps by function, derives RTL/HackRF badges from capabilities, supports multi-hardware apps, and uses a compact searchable scroll area. The empty desktop is a flat, non-scrolling grid showing the account's top 10 used apps. Deployed in release 28.
 - KissConsole 0.1.0 is an admin-only dynamic `control` catalog app using the shell TNC MessagePort bridge. The old built-in app is removed. Serial/BLE transport is mocked in tests; real TNC hardware is not yet validated and the app is not promoted to all users.
-- Predict 0.1.3 is LIVE; 0.1.4 is published admin-only at 0% with a Sky View visibility fix (the SVG tracking dot was hidden by CSS even when a satellite was above the horizon). 0.1.4 is not promoted to all users. Config remains localStorage-only per browser/account.
-- Spectrum Connect 0.1.0 is published admin-only at 0% as a group-first `social` catalog app. It includes profiles with optional unique callsigns/grids/avatars, public and invite-only private groups, discovery, roles, invitations, group chat, durable `connect_events` with SSE replay and polling fallback, private-by-default activity with previews/throttles, reporting, blocking, and an Admin moderation tab. Exact-origin credentialed CORS was added for the app origin; it is not promoted to all users.
-- The account-only public changelog is live on release 35: automatic shell/app entries, a top-bar history panel next to the bell, browser-local unread state, and Admin hide/delete corrections. Release 35 generated the first shell entry; no historical backfill was created.
+- Predict 0.1.4 is LIVE/all/100% with the Sky View visibility fix (the SVG tracking dot was hidden by CSS even when a satellite was above the horizon). Config remains localStorage-only per browser/account.
+- Spectrum Connect 0.1.0 is live/all/100% as a group-first `social` catalog app. It includes profiles with optional unique callsigns/grids/avatars, public and invite-only private groups, discovery, roles, invitations, group chat, durable `connect_events` with SSE replay and polling fallback, private-by-default activity with previews/throttles, reporting, blocking, and an Admin moderation tab. Exact-origin credentialed CORS was added for the app origin.
+- The account-only public changelog is live: automatic shell/app entries, a top-bar history panel next to the bell, browser-local unread state, and Admin hide/delete corrections. Release 36 generated its shell entry, Predict 0.1.4 generated an app entry, and the admin-only Spectrum SDR 0.5.0 candidate correctly generated none; no historical backfill was created.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -48,10 +48,10 @@ Last updated: 2026-11-27
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Free account registration needs no payment. Premium is an optional `$15/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
-- Production release marker `spectrum-20261127-35` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0 and Spectrum SDR 0.2.2 are live/all/100%. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, the OpenITC/Predict/KissConsole/Connect admin candidates are deployed.
+- Production release marker `spectrum-20261127-36` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0, Spectrum SDR 0.4.0, Predict 0.1.4, and Connect 0.1.0 are live/all/100%; Spectrum SDR 0.5.0 is an admin-only candidate. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and the OpenITC/KissConsole admin candidates are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 38 headless tests plus 7 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
-- Immediate next step: run the logical backup restore drill on a clean staging host, then add uptime/error monitoring. Capacity is now a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. The redesigned Admin console, free/premium accounts, premium-app previews, account recovery, app candidates, OpenITC/Predict/KissConsole/Connect admin candidates, catalog organization/search, accessibility scaling, top-used apps, lock screen, PWA installability, and admin-only DEV badges are live in release 33.
+- Playwright is 38 headless tests plus 8 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
+- Immediate next step: finish PlutoSDR hardware validation after a clean replug, diagnose the pipe-reset timeout if it persists, and keep Spectrum SDR 0.5.0 admin-only until streaming works. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users.
 
 ## What was completed
 
@@ -268,7 +268,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 38 headless tests plus eight hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-35` is healthy on the VPS; Spectrum SDR 0.4.0 is published admin-only at 0% with 0.2.2 still LIVE; Connect 0.1.0 and Predict 0.1.3 remain admin-only; OpenITC and KissConsole remain admin-only candidates; the release notice is live; migration 0020 applied; release 35 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
+Results: all checks and tests pass locally; Playwright is 38 headless tests plus eight hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-36` is healthy on the VPS; Spectrum SDR 0.4.0, Predict 0.1.4, and Connect 0.1.0 are live/all/100%; Spectrum SDR 0.5.0 is an admin-only candidate at 0%; OpenITC and KissConsole remain admin-only candidates; the release notice is live; migration 0020 applied; release 36 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
 
 Local processes used during this session:
 
@@ -279,6 +279,15 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-28 - Release 36: Spectrum SDR PlutoSDR+ candidate
+
+- Committed and pushed `46f2c98` (`Add PlutoSDR support to Spectrum SDR`).
+- Deployed `spectrum-20261127-36`; blue is active, green is retained for rollback, and the release notice is live.
+- Published Spectrum SDR `0.5.0` as an admin-only candidate at 0%; `0.4.0` remains LIVE/all/100%.
+- Verified health, release version, the 0.5.0 manifest/assets on the app origin, and the catalog rows: 0.5.0 admin/0% and 0.4.0 all/100%.
+- The public changelog generated `shell:spectrum-20261127-36`; the admin-only 0.5.0 candidate correctly generated no app entry.
+- PlutoSDR streaming remains hardware-blocked by the IIO pipe-reset control timeout; a clean replug and direct USB diagnosis are the next steps. `0.5.0` is not promoted to all users.
 
 ### 2026-11-27 - Spectrum SDR PlutoSDR+
 
