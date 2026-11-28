@@ -5,6 +5,7 @@
 		DeviceBroker,
 		DEVICE_BROKER_CONTEXT,
 		type AirspyLease,
+		type PlutoLease,
 		type HackrfLease,
 		type RtlLease,
 		type TncLease
@@ -15,7 +16,7 @@
 		session: Session;
 	}
 
-	type SdrKind = 'rtl' | 'hackrf' | 'airspy';
+	type SdrKind = 'rtl' | 'hackrf' | 'airspy' | 'pluto';
 
 	type TncOptions =
 		| {
@@ -53,7 +54,7 @@
 	let frame = $state<HTMLIFrameElement | null>(null);
 	let ready = $state(false);
 	let appPort: MessagePort | null = null;
-	let lease: RtlLease | HackrfLease | AirspyLease | null = null;
+	let lease: RtlLease | HackrfLease | AirspyLease | PlutoLease | null = null;
 	let streaming = false;
 	let deviceRequest = $state<SdrKind | null>(null);
 	let pendingStream: StreamOptions | null = null;
@@ -206,7 +207,14 @@
 				void startStream(data.options as StreamOptions);
 			else if (data?.type === 'forge:sdr:stop') void stopStream();
 			else if (data?.type === 'forge:sdr:request-device') {
-				const kind = data.kind === 'hackrf' ? 'hackrf' : data.kind === 'airspy' ? 'airspy' : 'rtl';
+				const kind =
+					data.kind === 'hackrf'
+						? 'hackrf'
+						: data.kind === 'airspy'
+							? 'airspy'
+							: data.kind === 'pluto'
+								? 'pluto'
+								: 'rtl';
 				deviceRequest = kind;
 			} else if (data?.type === 'forge:tnc:start' && data.options) {
 				void requestTnc(data.options as TncOptions);
@@ -224,6 +232,10 @@
 						sendError(error instanceof Error ? error.message : String(error));
 					});
 				} else if (lease?.kind === 'airspy') {
+					void lease.driver.tune(data.frequencyHz).catch((error) => {
+						sendError(error instanceof Error ? error.message : String(error));
+					});
+				} else if (lease?.kind === 'pluto') {
 					void lease.driver.tune(data.frequencyHz).catch((error) => {
 						sendError(error instanceof Error ? error.message : String(error));
 					});
@@ -410,6 +422,38 @@
 						void closeLease();
 						appPort?.postMessage({ type: 'forge:sdr:stopped' });
 					});
+			} else if (kind === 'pluto') {
+				lease = await broker.openPluto(device.key);
+				appPort?.postMessage({
+					type: 'forge:sdr:started',
+					kind: 'pluto',
+					info: lease.info,
+					sampleFormat: 'i16le12',
+					sampleRateHz: options.sampleRateHz,
+					sampleRates: lease.info.sampleRates,
+					model: lease.info.model
+				});
+				void lease.driver
+					.startReceive(
+						(data) => {
+							const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+							appPort?.postMessage({ type: 'forge:sdr:iq', data: buffer }, [buffer]);
+						},
+						{
+							frequencyHz: options.frequencyHz,
+							sampleRateHz: options.sampleRateHz,
+							gain: options.gainDb ?? 40,
+							blockBytes: options.blockBytes ?? 262144
+						}
+					)
+					.catch((error) => {
+						if (streaming) sendError(error instanceof Error ? error.message : String(error));
+					})
+					.finally(() => {
+						streaming = false;
+						void closeLease();
+						appPort?.postMessage({ type: 'forge:sdr:stopped' });
+					});
 			} else {
 				lease = await broker.openHackrf(device.key);
 				appPort?.postMessage({
@@ -532,7 +576,7 @@
 		<div class="device-prompt">
 			<div>
 				<p>[ device permission ]</p>
-				<strong>{app.name} is requesting access to an {deviceRequest.toUpperCase()}-SDR.</strong>
+				<strong>{app.name} is requesting access to a {deviceRequest} SDR.</strong>
 				<span>Choose the device in your browser permission dialog.</span>
 			</div>
 			<div class="device-actions">

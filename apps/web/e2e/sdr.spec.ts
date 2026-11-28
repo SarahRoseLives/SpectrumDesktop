@@ -65,7 +65,8 @@ test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page })
 		'RTL-SDR',
 		'HackRF',
 		'Airspy R2',
-		'Airspy Mini'
+		'Airspy Mini',
+		'PlutoSDR+'
 	]);
 	await frame.locator('#sdr-kind').selectOption('hackrf');
 	await expect(frame.locator('#hackrf-controls')).toBeVisible();
@@ -103,6 +104,19 @@ test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page })
 	await expect(frame.locator('#sample-rate option')).toHaveText(['6 MS/s', '3 MS/s']);
 	await frame.locator('#sdr-kind').selectOption('airspy-r2');
 	await expect(frame.locator('#sample-rate option')).toHaveText(['10 MS/s', '2.500 MS/s']);
+
+	await frame.locator('#sdr-kind').selectOption('pluto');
+	await expect(frame.locator('#pluto-controls')).toBeVisible();
+	await expect(frame.locator('#airspy-controls')).toBeHidden();
+	await expect(frame.locator('#hackrf-controls')).toBeHidden();
+	await expect(frame.locator('#rtl-bias-field')).toBeHidden();
+	await expect(frame.locator('#frequency')).toHaveAttribute('min', '325');
+	await expect(frame.locator('#frequency')).toHaveAttribute('max', '3800');
+	await expect(frame.locator('#sample-rate option')).toHaveText([
+		'10 MS/s',
+		'5 MS/s',
+		'2.500 MS/s'
+	]);
 
 	await frame.locator('#sdr-kind').selectOption('rtl');
 	await expect(frame.locator('#airspy-controls')).toBeHidden();
@@ -277,6 +291,39 @@ test('Spectrum SDR receives IQ from an Airspy', async ({ page, context }) => {
 	await cdp.send('DeviceAccess.enable');
 	cdp.on('DeviceAccess.deviceRequestPrompted', (event) => {
 		const device = event.devices.find((item) => /airspy/i.test(item.name)) ?? event.devices[0];
+		if (device) void cdp.send('DeviceAccess.selectPrompt', { id: event.id, deviceId: device.id });
+	});
+	await frame.locator('#grant').click();
+	await expect(page.locator('.device-prompt')).toBeVisible();
+	await page.locator('.device-prompt button', { hasText: /allow/i }).click();
+	await expect(frame.locator('#device')).not.toHaveText(/no device/i, { timeout: 15000 });
+	await frame.locator('#start').click();
+	await expect(frame.locator('#status')).toHaveText('receiving', { timeout: 15000 });
+	await expect(frame.locator('#read-audio')).not.toHaveText('off');
+	await cdp.detach().catch(() => undefined);
+});
+
+test('Spectrum SDR receives IQ from a PlutoSDR', async ({ page, context }) => {
+	test.skip(process.env.FORGE_PLUTO_HW !== '1', 'set FORGE_PLUTO_HW=1 with a PlutoSDR attached');
+	await enterAsFree(page, 'Pluto Pilot');
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Spectrum SDR' }).click();
+	const frame = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+		.frameLocator('iframe');
+	await expect(frame.locator('#grant')).toBeVisible({ timeout: 15000 });
+	await frame.locator('#sdr-kind').selectOption('pluto');
+	await expect(frame.locator('#pluto-controls')).toBeVisible();
+	await frame.locator('#frequency').fill('771.181250');
+	await frame.locator('#frequency').press('Enter');
+	await expect(frame.locator('#read-center')).toHaveText('771.181250 MHz');
+
+	const cdp = await context.newCDPSession(page);
+	await cdp.send('DeviceAccess.enable');
+	cdp.on('DeviceAccess.deviceRequestPrompted', (event) => {
+		const device =
+			event.devices.find((item) => /pluto|analog/i.test(item.name)) ?? event.devices[0];
 		if (device) void cdp.send('DeviceAccess.selectPrompt', { id: event.id, deviceId: device.id });
 	});
 	await frame.locator('#grant').click();

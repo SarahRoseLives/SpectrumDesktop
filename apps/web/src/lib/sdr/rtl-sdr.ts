@@ -75,6 +75,7 @@ export interface UsbDeviceLike {
 	controlTransferIn(setup: UsbControlSetup, length: number): Promise<UsbTransferResultLike>;
 	controlTransferOut(setup: UsbControlSetup, data?: BufferSource): Promise<UsbTransferResultLike>;
 	transferIn(endpointNumber: number, length: number): Promise<UsbTransferResultLike>;
+	transferOut(endpointNumber: number, data: BufferSource): Promise<{ status: string }>;
 }
 
 interface UsbManagerLike {

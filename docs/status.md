@@ -25,7 +25,7 @@ Last updated: 2026-11-27
 - RTL-SDR Blog V4 is attached; Spectrum SDR hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
-- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is published to production as an admin-only dynamic candidate (`openitc@0.1.0`, 0%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It is not hardware-validated or promoted to all users. **Spectrum SDR** is live on production (`spectrum-sdr@0.2.2`, all users, 100%) with the left-sidebar/right-spectrum layout; it streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. `0.4.0` is published admin-only at 0% with a source picker for RTL-SDR, HackRF, Airspy R2, and Airspy Mini; HackRF LNA/VGA/amp/antenna controls; Airspy firmware sample rates and linearity gain; signed-i8 and Airspy 12-bit IQ conversion; off-by-default RTL/Airspy bias tee; ImGui-style drawers; realtime FFT preview during waterfall panning; and the redundant `Live receiver` heading removed. HackRF and Airspy app paths are UI/E2E covered but not hardware-validated in this session; it is not promoted to all users. DeDECTive is a dynamic catalog app, currently live to all users.
+- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is published to production as an admin-only dynamic candidate (`openitc@0.1.0`, 0%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It is not hardware-validated or promoted to all users. **Spectrum SDR** is live on production (`spectrum-sdr@0.2.2`, all users, 100%) with the left-sidebar/right-spectrum layout; it streams live RTL IQ with working FFT/waterfall/audio, a draggable VFO on the spectrum, waterfall drag-to-pan, and a resizable FFT. `0.4.0` is published admin-only at 0% with RTL-SDR/HackRF/Airspy support. The working tree bumps it to `0.5.0` with PlutoSDR/PlutoSDR+ source selection, IIOD streaming, AD9361 gain and tuning, signed-12-bit IQ conversion, and source-specific controls. `0.5.0` is not published or promoted to all users; HackRF, Airspy, and Pluto app paths are UI/E2E covered but not hardware-validated in this session. DeDECTive is a dynamic catalog app, currently live to all users.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
@@ -268,7 +268,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 38 headless tests plus seven hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, and Spectrum SDR Airspy); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-35` is healthy on the VPS; Spectrum SDR 0.4.0 is published admin-only at 0% with 0.2.2 still LIVE; Connect 0.1.0 and Predict 0.1.3 remain admin-only; OpenITC and KissConsole remain admin-only candidates; the release notice is live; migration 0020 applied; release 35 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
+Results: all checks and tests pass locally; Playwright is 38 headless tests plus eight hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-35` is healthy on the VPS; Spectrum SDR 0.4.0 is published admin-only at 0% with 0.2.2 still LIVE; Connect 0.1.0 and Predict 0.1.3 remain admin-only; OpenITC and KissConsole remain admin-only candidates; the release notice is live; migration 0020 applied; release 35 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
 
 Local processes used during this session:
 
@@ -279,6 +279,18 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-27 - Spectrum SDR PlutoSDR+
+
+- Added PlutoSDR/PlutoSDR+ (`0456:b673`) IIOD-over-USB support through the DeviceBroker.
+- Added IIO context parsing, AD9361 phy/RX-LO attributes, 10/5/2.5 MS/s rates, 325-3800 MHz tuning, AD9361 gain, and signed-12-bit IQ conversion.
+- Added `sdr.pluto`, the PLUTO catalog badge/filter, and Pluto source controls.
+- Fixed the shared Connect SDR routing so Pluto (and other non-RTL sources) request the selected device instead of falling back to the RTL-SDR filter.
+- Fixed Pluto tuning to write the RX_LO channel instead of the first output channel (TX_LO), and preserved MHz entry to 1 Hz instead of rounding to 1 kHz.
+- Fixed the Pluto Start hang by using the IIO interface's separate command and streaming endpoint pairs; device `OPEN`/`TIMEOUT`/`READBUF` now run on the second pipe, matching libiio's USB layout, instead of the control pipe used for context and attribute commands.
+- Added USB transfer timeouts so a stalled Pluto command or read reports an error instead of leaving Start stuck.
+- Added Pluto connection cleanup on failed open and skip redundant configuration reselection. Current hardware blocker: the IIO pipe-reset vendor control request times out before the context is read, leaving the USB interface in a claimed/wedged state; a clean replug is required before further diagnosis.
+- Bumped Spectrum SDR to 0.5.0. Check, lint, build, and the full suite pass (38 headless, 8 hardware-gated skipped). Hardware streaming is not validated.
 
 ### 2026-11-27 - Predict 0.1.4 candidate
 

@@ -14,6 +14,7 @@ This document records licensing constraints and clean-room provenance. It is not
 | rtlsdr.js (adapted) | Apache-2.0 | Browser WebUSB driver in `apps/web/src/lib/sdr/rtl-sdr.ts`; retain license and notices. |
 | hackrf.js (adapted) | MIT | Browser WebUSB driver in `apps/web/src/lib/sdr/hackrf.ts`; retain license and notices. |
 | libairspy protocol reference | BSD-3-Clause | Airspy R2/Mini WebUSB driver in `apps/web/src/lib/sdr/airspy.ts`; protocol and gain tables derived from airspyone_host with retained notice. |
+| libiio protocol reference | LGPL-2.1-or-later | PlutoSDR IIOD-over-USB driver in `apps/web/src/lib/sdr/pluto.ts`; protocol behavior implemented independently, with no libiio source or library bundled. |
 | librtlsdr | GPLv2+ | Do not copy into the proprietary platform without a decision. Not used by the current browser driver. |
 | libhackrf | GPLv2 | Not used by the current browser driver. Verify the exact version before any future use. |
 | FFTW | GPLv2+ | GPL or commercial license. Replace with a permissive FFT or comply before shipping. |

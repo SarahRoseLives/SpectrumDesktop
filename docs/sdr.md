@@ -119,15 +119,16 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 ## Spectrum SDR dynamic app
 
 The first general SDR client is `apps/sdr-app@0.2.2` LIVE, with `0.4.0` published
-as an admin-only candidate in release 34. It is a dynamic app with `sdr.rtl`, `sdr.hackrf`, and `sdr.airspy`
-capabilities. It uses the RTL-SDR, HackRF, and Airspy R2/Mini WebUSB drivers
-through the shell DeviceBroker. RTL IQ is `u8`; HackRF `i8` and Airspy 12-bit
-`u16le` IQ are converted to the core’s centered `u8` format in the audio worker
-before the Worker/WASM DSP pipeline.
+as an admin-only candidate in release 34 and `0.5.0` in the working tree. It is a
+dynamic app with `sdr.rtl`, `sdr.hackrf`, `sdr.airspy`, and `sdr.pluto`
+capabilities. It uses the RTL-SDR, HackRF, Airspy R2/Mini, and PlutoSDR WebUSB
+drivers through the shell DeviceBroker. RTL IQ is `u8`; HackRF `i8`, Airspy
+12-bit `u16`, and Pluto signed 12-bit `int16` IQ are converted to the core’s
+centered `u8` format in the audio worker before the Worker/WASM DSP pipeline.
 
 Initial scope:
 
-- RTL-SDR, HackRF, and Airspy R2/Mini sources selected from the Source drawer
+- RTL-SDR, HackRF, Airspy R2/Mini, and PlutoSDR sources selected from the Source drawer
 - AM, NFM, and WFM
 - spectrum and waterfall
 - a draggable software VFO on the spectrum; horizontal waterfall drags pan the hardware center frequency, with VFO offset preserved; the RTL driver briefly pauses bulk reads while retuning to avoid control-transfer stalls

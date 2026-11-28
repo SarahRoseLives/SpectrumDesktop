@@ -70,7 +70,13 @@ function handle(message) {
 	}
 	if (message.type === 'format') {
 		sampleFormat =
-			message.format === 'i8' ? 'i8' : message.format === 'u16le12' ? 'u16le12' : 'u8';
+			message.format === 'i8'
+				? 'i8'
+				: message.format === 'u16le12'
+					? 'u16le12'
+					: message.format === 'i16le12'
+						? 'i16le12'
+						: 'u8';
 		return;
 	}
 	if (message.type !== 'iq') return;
@@ -84,6 +90,14 @@ function handle(message) {
 		const converted = new Uint8Array(Math.floor(bytes.byteLength / 2));
 		for (let i = 0; i < converted.length; i += 1) {
 			converted[i] = source.getUint16(i * 2, true) >> 4;
+		}
+		bytes = converted;
+	} else if (sampleFormat === 'i16le12') {
+		// PlutoSDR delivers signed 12-bit samples in little-endian int16 words.
+		const source = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		const converted = new Uint8Array(Math.floor(bytes.byteLength / 2));
+		for (let i = 0; i < converted.length; i += 1) {
+			converted[i] = (source.getInt16(i * 2, true) >> 4) + 128;
 		}
 		bytes = converted;
 	}

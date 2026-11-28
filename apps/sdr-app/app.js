@@ -9,6 +9,7 @@ const ui = {
 	sourceRateRow: $('source-rate-row'), rtlPpmField: $('rtl-ppm-field'),
 	hackrfLna: $('hackrf-lna'), hackrfVga: $('hackrf-vga'), hackrfAmp: $('hackrf-amp'), hackrfAntenna: $('hackrf-antenna'),
 	airspyControls: $('airspy-controls'), airspyGain: $('airspy-gain'), airspyGainLabel: $('airspy-gain-label'),
+	plutoControls: $('pluto-controls'), plutoGain: $('pluto-gain'), plutoGainLabel: $('pluto-gain-label'),
 	lnaLabel: $('lna-label'), vgaLabel: $('vga-label'),
 	biasTee: $('bias-tee'), biasLabel: $('bias-label'), readBias: $('read-bias'),
 	squelch: $('squelch'),
@@ -50,6 +51,13 @@ const SDR_SOURCES = {
 		rates: [6000000, 3000000],
 		minHz: 24000000,
 		maxHz: 1750000000
+	},
+	pluto: {
+		kind: 'pluto',
+		label: 'PlutoSDR+',
+		rates: [10000000, 5000000, 2500000],
+		minHz: 325000000,
+		maxHz: 3800000000
 	}
 };
 
@@ -146,11 +154,12 @@ function populateSampleRates(explicitRates, preferredRate) {
 
 function updateSourceControls() {
 	const source = sourceConfig();
-	ui.rtlBiasField.hidden = source.kind === 'hackrf';
+	ui.rtlBiasField.hidden = source.kind !== 'rtl' && source.kind !== 'airspy';
 	ui.rtlPpmField.hidden = source.kind !== 'rtl';
 	ui.sourceRateRow.classList.toggle('single', source.kind !== 'rtl');
 	ui.hackrfControls.hidden = source.kind !== 'hackrf';
 	ui.airspyControls.hidden = source.kind !== 'airspy';
+	ui.plutoControls.hidden = source.kind !== 'pluto';
 	ui.frequency.min = (source.minHz / 1e6).toString();
 	ui.frequency.max = (source.maxHz / 1e6).toString();
 	ui.sourceMeta.textContent = `${source.label} · ${(sampleRate / 1e6).toFixed(3)} MS/s`;
@@ -160,9 +169,11 @@ function updateSourceControls() {
 	ui.hackrfAmp.disabled = running || starting;
 	ui.hackrfAntenna.disabled = running || starting;
 	ui.airspyGain.disabled = running || starting;
+	ui.plutoGain.disabled = running || starting;
 	ui.lnaLabel.textContent = `${ui.hackrfLna.value} dB`;
 	ui.vgaLabel.textContent = `${ui.hackrfVga.value} dB`;
 	ui.airspyGainLabel.textContent = ui.airspyGain.value;
+	ui.plutoGainLabel.textContent = `${ui.plutoGain.value} dB`;
 }
 
 function rateLabel(rate) {
@@ -555,7 +566,7 @@ async function start() {
 				sampleRateHz: sampleRate,
 				ppm: sdrKind === 'rtl' ? ppm : 0,
 				biasTee: sdrKind === 'hackrf' ? false : biasTeeOn,
-				gainDb: Number(ui.airspyGain.value),
+				gainDb: sourceConfig().kind === 'pluto' ? Number(ui.plutoGain.value) : Number(ui.airspyGain.value),
 				lnaGain: Number(ui.hackrfLna.value),
 				vgaGain: Number(ui.hackrfVga.value),
 				amp: ui.hackrfAmp.checked,
@@ -613,7 +624,9 @@ function handleBridge(event) {
 				? 'i8'
 				: data.sampleFormat === 'u16le12'
 					? 'u16le12'
-					: 'u8';
+					: data.sampleFormat === 'i16le12'
+						? 'i16le12'
+						: 'u8';
 		worker?.postMessage({ type: 'format', format: sdrFormat });
 		if (typeof data.biasTee === 'boolean') biasTeeOn = data.biasTee;
 		ui.biasTee.checked = biasTeeOn;
@@ -650,8 +663,8 @@ function handleBridge(event) {
 	if (data.type === 'forge:sdr:error') {
 		setRunning(false);
 		showError(data.message || 'SDR error');
-		if (/granted|device|RTL/i.test(data.message || '')) {
-			ui.notice.textContent = 'Select the RTL-SDR from the shell device prompt.';
+		if (/granted|device|SDR/i.test(data.message || '')) {
+			ui.notice.textContent = `Select the ${sourceConfig().label} from the shell device prompt.`;
 		}
 		return;
 	}
@@ -722,7 +735,7 @@ function setVfoValue(value, retuneIfOutside = true) {
 		if (running) send('forge:sdr:tune', { frequencyHz: centerHz });
 	}
 	vfoHz = Math.max(centerHz - half, Math.min(centerHz + half, next));
-	ui.frequency.value = (vfoHz / 1e6).toFixed(3);
+	ui.frequency.value = (vfoHz / 1e6).toFixed(6);
 	postVfo();
 	updateReadouts();
 	scheduleDraw();
@@ -805,7 +818,7 @@ function moveCenterDrag(event) {
 	vfoHz = clampFrequency(centerHz + centerStartOffset);
 	// Move the visible trace immediately while the hardware coalesces retunes.
 	shiftSpectrum(centerHz - previousCenter);
-	ui.frequency.value = (vfoHz / 1e6).toFixed(3);
+	ui.frequency.value = (vfoHz / 1e6).toFixed(6);
 	updateReadouts();
 	scheduleDraw();
 	queueCenterTune();
@@ -888,7 +901,7 @@ function wireControls() {
 		populateSampleRates();
 		centerHz = clampFrequency(centerHz);
 		vfoHz = clampFrequency(vfoHz);
-		ui.frequency.value = (vfoHz / 1e6).toFixed(3);
+		ui.frequency.value = (vfoHz / 1e6).toFixed(6);
 		ui.device.textContent = 'no device';
 		ui.notice.textContent = `Select a ${sourceConfig().label} source and press Connect.`;
 		updateSourceControls();
@@ -899,6 +912,7 @@ function wireControls() {
 	ui.hackrfLna.addEventListener('input', updateSourceControls);
 	ui.hackrfVga.addEventListener('input', updateSourceControls);
 	ui.airspyGain.addEventListener('input', updateSourceControls);
+	ui.plutoGain.addEventListener('input', updateSourceControls);
 	ui.biasTee.addEventListener('change', () => {
 		biasTeeOn = ui.biasTee.checked;
 		updateBiasReadout();

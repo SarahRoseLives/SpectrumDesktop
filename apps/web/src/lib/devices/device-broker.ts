@@ -1,6 +1,7 @@
 import { RtlSdr, describeRtlDevice, type RtlSdrInfo, type UsbDeviceLike } from '../sdr/rtl-sdr';
 import { HackrfDevice, describeHackrf, type HackrfInfo } from '../sdr/hackrf';
 import { AirspyDevice, describeAirspy, type AirspyInfo } from '../sdr/airspy';
+import { PlutoDevice, describePluto, type PlutoInfo } from '../sdr/pluto';
 import {
 	bluetoothSupported,
 	requestBluetoothTnc,
@@ -12,7 +13,7 @@ import {
 	type TncTransport
 } from './tnc';
 
-export type DeviceKind = 'rtl' | 'hackrf' | 'airspy';
+export type DeviceKind = 'rtl' | 'hackrf' | 'airspy' | 'pluto';
 
 export interface BrokerDeviceInfo {
 	key: string;
@@ -65,7 +66,8 @@ const FILTERS: Record<DeviceKind, Array<{ vendorId: number; productId: number }>
 		{ vendorId: 0x1d50, productId: 0x604b },
 		{ vendorId: 0x1d50, productId: 0xcc15 }
 	],
-	airspy: [{ vendorId: 0x1d50, productId: 0x60a1 }]
+	airspy: [{ vendorId: 0x1d50, productId: 0x60a1 }],
+	pluto: [{ vendorId: 0x0456, productId: 0xb673 }]
 };
 
 interface LeaseBase {
@@ -91,6 +93,12 @@ export interface AirspyLease extends LeaseBase {
 	driver: AirspyDevice;
 }
 
+export interface PlutoLease extends LeaseBase {
+	kind: 'pluto';
+	info: PlutoInfo;
+	driver: PlutoDevice;
+}
+
 export interface TncLease extends LeaseBase {
 	kind: 'serial' | 'bluetooth';
 	info: TncInfo;
@@ -99,7 +107,7 @@ export interface TncLease extends LeaseBase {
 	onClose(handler: (message: string) => void): void;
 }
 
-export type DeviceLease = RtlLease | HackrfLease | AirspyLease | TncLease;
+export type DeviceLease = RtlLease | HackrfLease | AirspyLease | PlutoLease | TncLease;
 
 function usbManager(): UsbManagerLike | null {
 	return (navigator as Navigator & { usb?: UsbManagerLike }).usb ?? null;
@@ -121,6 +129,11 @@ function kindFor(vendorId: number, productId: number): DeviceKind | null {
 	) {
 		return 'airspy';
 	}
+	if (
+		FILTERS.pluto.some((filter) => filter.vendorId === vendorId && filter.productId === productId)
+	) {
+		return 'pluto';
+	}
 	return null;
 }
 
@@ -134,7 +147,9 @@ function describe(device: UsbDeviceLike, kind: DeviceKind): BrokerDeviceInfo {
 			? describeRtlDevice(device)
 			: kind === 'hackrf'
 				? describeHackrf(device)
-				: describeAirspy(device);
+				: kind === 'airspy'
+					? describeAirspy(device)
+					: describePluto(device);
 	return {
 		key: deviceKey(device, kind),
 		kind,
@@ -287,6 +302,30 @@ export class DeviceBroker {
 		}
 	}
 
+	async openPluto(key: string): Promise<PlutoLease> {
+		const device = this.requireDevice(key, 'pluto');
+		this.assertNotLeased(key);
+		const release = await this.acquire(key);
+		try {
+			const driver = await PlutoDevice.open(device);
+			const lease: PlutoLease = {
+				kind: 'pluto',
+				key,
+				info: driver.info,
+				driver,
+				close: async () => {
+					await this.closePlutoLease(lease);
+				}
+			};
+			this.leases.set(key, lease);
+			this.releases.set(key, release.release);
+			return lease;
+		} catch (error) {
+			release.release();
+			throw new DeviceError('open-failed', error instanceof Error ? error.message : String(error));
+		}
+	}
+
 	async openHackrf(key: string): Promise<HackrfLease> {
 		const device = this.requireDevice(key, 'hackrf');
 		this.assertNotLeased(key);
@@ -427,10 +466,18 @@ export class DeviceBroker {
 		this.releaseLock(lease.key);
 	}
 
+	private async closePlutoLease(lease: PlutoLease) {
+		if (this.leases.get(lease.key) !== lease) return;
+		await lease.driver.close().catch(() => undefined);
+		this.leases.delete(lease.key);
+		this.releaseLock(lease.key);
+	}
+
 	private async forceClose(lease: DeviceLease) {
 		if (lease.kind === 'rtl') await this.closeRtlLease(lease);
 		else if (lease.kind === 'hackrf') await this.closeHackrfLease(lease);
 		else if (lease.kind === 'airspy') await this.closeAirspyLease(lease);
+		else if (lease.kind === 'pluto') await this.closePlutoLease(lease);
 		else await lease.close();
 	}
 
