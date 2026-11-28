@@ -114,6 +114,7 @@ App origin:
 - App bundles are public at the app origin. Visibility is a catalog gate, not file secrecy.
 - App assets are served with COOP, COEP, CORP, immutable caching, and safe path handling.
 - Dynamic apps run in a sandboxed iframe on a separate origin. Session identity is passed via `postMessage`; capability RPC is not implemented yet.
+- MeshCore runs its decoder in a Web Worker/WASM and stores radio settings plus private channel keys in account-keyed localStorage on the shared app origin. This is acceptable only while catalog apps remain trusted and admin-gated; move keys to shell-managed per-app storage before untrusted publishing.
 
 ## Device security
 

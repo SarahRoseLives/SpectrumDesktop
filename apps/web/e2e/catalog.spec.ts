@@ -35,14 +35,20 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await expect(sdr).toBeVisible();
 	await expect(sdr.locator('.hardware-badge')).toHaveText(['RTL', 'HACKRF', 'AIRSPY', 'PLUTO']);
 
+	const meshcore = panel.locator('.app-tile').filter({ hasText: 'MeshCore' });
+	await expect(meshcore).toBeVisible();
+	await expect(meshcore.locator('.hardware-badge')).toHaveText(['RTL']);
+
 	await panel.locator('.filter-chip', { hasText: 'HackRF' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Multi-SDR Test' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'MeshCore' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'RTL-SDR' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'OpenITC' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'MeshCore' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Multi-SDR Test' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toHaveCount(0);
 

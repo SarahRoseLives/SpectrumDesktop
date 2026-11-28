@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>MeshCore</title>
+		<link rel="stylesheet" href="./vendor/leaflet.css" />
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="meshcore">
+			<header class="top">
+				<div class="brand">
+					<span id="led" class="led"></span>
+					<div>
+						<h1>MeshCore</h1>
+						<p class="mono">LoRa packet and channel monitor</p>
+					</div>
+				</div>
+				<div class="chips mono">
+					<span id="device-chip" class="chip">RTL-SDR</span>
+					<span id="freq-chip" class="chip">910.525 MHz</span>
+					<span id="rate-chip" class="chip">250 kS/s</span>
+					<span id="packet-chip" class="chip">0 packets</span>
+					<span id="node-chip" class="chip">0 nodes</span>
+				</div>
+				<div class="actions mono">
+					<button id="start" class="action primary" disabled>start</button>
+					<button id="stop" class="action" disabled>stop</button>
+					<button id="clear" class="action">clear</button>
+				</div>
+			</header>
+
+			<div id="status-line" class="status-line mono">[ idle ]</div>
+			<div id="error" class="error mono" role="alert" hidden></div>
+
+			<main class="layout">
+				<aside class="rail">
+					<section class="panel">
+						<div class="panel-head mono"><span>[ radio ]</span><span id="radio-state">idle</span></div>
+						<div class="form">
+							<label>preset
+								<select id="preset">
+									<option value="us">US · 910.525 MHz</option>
+									<option value="eu">EU · 869.525 MHz</option>
+									<option value="custom">custom</option>
+								</select>
+							</label>
+							<label>center MHz
+								<input id="frequency" type="number" min="300" max="1766" step="0.000001" value="910.525000" />
+							</label>
+							<label>sample rate
+								<select id="sample-rate">
+									<option value="250000" selected>250 kS/s</option>
+									<option value="500000">500 kS/s</option>
+									<option value="1000000">1 MS/s</option>
+								</select>
+							</label>
+							<div class="pair">
+								<label>SF
+									<select id="sf">
+										<option value="7" selected>SF7</option>
+										<option value="8">SF8</option>
+										<option value="9">SF9</option>
+										<option value="10">SF10</option>
+										<option value="11">SF11</option>
+										<option value="12">SF12</option>
+									</select>
+								</label>
+								<label>bandwidth
+									<select id="bandwidth">
+										<option value="62500" selected>62.5 kHz</option>
+										<option value="125000">125 kHz</option>
+										<option value="250000">250 kHz</option>
+									</select>
+								</label>
+							</div>
+							<div class="pair">
+								<label>gain
+									<select id="gain-mode">
+										<option value="auto" selected>auto</option>
+										<option value="manual">manual</option>
+									</select>
+								</label>
+								<label>manual dB
+									<input id="gain" type="number" min="0" max="50" step="0.1" value="32" disabled />
+								</label>
+							</div>
+							<div class="pair">
+								<label>ppm
+									<input id="ppm" type="number" min="-100" max="100" step="1" value="0" />
+								</label>
+								<label>trigger dB
+									<input id="threshold" type="number" min="1" max="20" step="0.5" value="3" />
+								</label>
+							</div>
+							<label class="check"><input id="bias" type="checkbox" /> RTL bias tee</label>
+							<p class="hint mono" id="rate-hint">500 kS/s = 8× oversampling</p>
+						</div>
+					</section>
+
+					<section class="panel keys-panel">
+						<div class="panel-head mono"><span>[ channel keys ]</span><span id="key-count">1</span></div>
+						<ul id="key-list" class="key-list mono"></ul>
+						<div class="key-add">
+							<input id="key-label" type="text" placeholder="label" maxlength="32" />
+							<input id="key-value" type="text" placeholder="16/32-byte hex or base64" autocomplete="off" />
+							<button id="key-add" class="mini">add key</button>
+						</div>
+						<p id="key-error" class="key-error mono" hidden></p>
+					</section>
+
+					<section class="panel stats-panel">
+						<div class="panel-head mono"><span>[ receiver ]</span><span id="decode-state">idle</span></div>
+						<div class="kv mono">
+							<div><span>noise floor</span><strong id="stat-floor">--</strong></div>
+							<div><span>triggers</span><strong id="stat-triggers">0</strong></div>
+							<div><span>captures</span><strong id="stat-captures">0</strong></div>
+							<div><span>decode</span><strong id="stat-decode">--</strong></div>
+							<div><span>packets</span><strong id="stat-packets">0</strong></div>
+							<div><span>messages</span><strong id="stat-messages">0</strong></div>
+						</div>
+					</section>
+				</aside>
+
+				<section class="workspace">
+					<nav class="tabs mono" role="tablist" aria-label="MeshCore views">
+						<button id="tab-chat" role="tab" aria-selected="true" aria-controls="view-chat" class="active">chat</button>
+						<button id="tab-nodes" role="tab" aria-selected="false" aria-controls="view-nodes">nodes</button>
+						<button id="tab-packets" role="tab" aria-selected="false" aria-controls="view-packets">packets</button>
+						<button id="tab-map" role="tab" aria-selected="false" aria-controls="view-map">map</button>
+						<div class="tab-spacer"></div>
+						<button id="export" class="mini">export json</button>
+					</nav>
+
+					<section id="view-chat" class="view active" role="tabpanel" aria-labelledby="tab-chat">
+						<div class="view-head mono">
+							<span>[ channel traffic ]</span>
+							<label class="inline">channel
+								<select id="chat-channel"><option value="all">all</option></select>
+							</label>
+							<span id="chat-count">0 messages</span>
+						</div>
+						<div id="chat-list" class="chat-list">
+							<p class="empty">Waiting for MeshCore group text. The public channel key is enabled.</p>
+						</div>
+					</section>
+
+					<section id="view-nodes" class="view" role="tabpanel" aria-labelledby="tab-nodes" hidden>
+						<div class="view-head mono">
+							<span>[ node adverts ]</span>
+							<span id="node-count">0 nodes</span>
+						</div>
+						<div class="node-table-wrap">
+							<table class="node-table mono">
+								<thead><tr><th>node</th><th>type</th><th>location</th><th>last seen</th><th>adverts</th><th>signature</th></tr></thead>
+								<tbody id="node-list"></tbody>
+							</table>
+							<p id="node-empty" class="empty">No adverts captured yet.</p>
+						</div>
+					</section>
+
+					<section id="view-packets" class="view packet-view" role="tabpanel" aria-labelledby="tab-packets" hidden>
+						<div class="view-head mono">
+							<span>[ packet log ]</span>
+							<label class="inline">type
+								<select id="type-filter">
+									<option value="all">all</option>
+									<option value="4">ADVERT</option>
+									<option value="5">GRP_TXT</option>
+									<option value="6">GRP_DATA</option>
+									<option value="0">REQ</option>
+									<option value="1">RESPONSE</option>
+									<option value="2">TXT_MSG</option>
+									<option value="3">ACK</option>
+									<option value="7">ANON_REQ</option>
+									<option value="8">PATH</option>
+									<option value="9">TRACE</option>
+									<option value="10">MULTIPART</option>
+									<option value="11">CONTROL</option>
+									<option value="15">RAW_CUSTOM</option>
+								</select>
+							</label>
+							<input id="packet-search" type="search" placeholder="filter text / hex" aria-label="filter packets" />
+							<span id="packet-count">0 packets</span>
+						</div>
+						<div class="packet-split">
+							<div class="packet-table-wrap">
+								<table class="packet-table mono">
+									<thead><tr><th>time</th><th>type</th><th>route</th><th>hops</th><th>channel</th><th>summary</th></tr></thead>
+									<tbody id="packet-list"></tbody>
+								</table>
+								<p id="packet-empty" class="empty">No packets captured yet. Start the receiver.</p>
+							</div>
+							<aside id="inspector" class="inspector mono">
+								<p class="empty">Select a packet to inspect its fields.</p>
+							</aside>
+						</div>
+					</section>
+
+					<section id="view-map" class="view map-view" role="tabpanel" aria-labelledby="tab-map" hidden>
+						<div class="view-head mono">
+							<span>[ node map ]</span>
+							<span id="map-count">0 located nodes</span>
+							<button id="map-fit" class="mini">fit</button>
+						</div>
+						<div id="map" class="map">
+							<div id="map-empty" class="map-empty mono">No advert location yet.</div>
+						</div>
+					</section>
+				</section>
+			</main>
+		</div>
+		<script src="./vendor/leaflet.js"></script>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

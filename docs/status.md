@@ -22,10 +22,10 @@ Last updated: 2026-11-28
 
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
 - Production is live at https://spectrumdesktop.com on `155.138.217.28` (Debian 13, Docker Compose, Caddy automatic HTTPS). App bundles use `https://www.spectrumdesktop.com` as the separate app origin. The server keeps deploy assets and app data only; development source stays local.
-- RTL-SDR Blog V4 and PlutoSDR are attached; Spectrum SDR RTL hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session. PlutoSDR hardware validation is blocked by an IIOD pipe-reset control timeout that requires a clean replug and further diagnosis.
+- RTL-SDR Blog V4 and PlutoSDR are attached; Spectrum SDR RTL hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session. PlutoSDR hardware validation is blocked by an IIOD pipe-reset control timeout that requires a clean replug and further diagnosis. MeshCore advert reception reached the new app over RTL-SDR; the advert-event JSON serializer extra-quote bug is fixed in 0.1.2 and live retest is pending.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
-- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is published to production as an admin-only dynamic candidate (`openitc@0.1.0`, 0%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It is not hardware-validated or promoted to all users. **Spectrum SDR** is live on production at `spectrum-sdr@0.4.0` (all users, 100%) with RTL-SDR/HackRF/Airspy support and the left-sidebar/right-spectrum layout. `0.5.0` is published admin-only at 0% with PlutoSDR/PlutoSDR+ source selection, IIOD streaming, AD9361 gain and tuning, signed-12-bit IQ conversion, and source-specific controls. `0.5.0` is not promoted to all users; HackRF, Airspy, and Pluto app paths are UI/E2E covered but not hardware-validated in this session. DeDECTive is a dynamic catalog app, currently live to all users.
+- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is published to production as an admin-only dynamic candidate (`openitc@0.1.0`, 0%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It is not hardware-validated or promoted to all users. **Spectrum SDR** is live on production at `spectrum-sdr@0.4.0` (all users, 100%) with RTL-SDR/HackRF/Airspy support and the left-sidebar/right-spectrum layout. `0.5.0` is published admin-only at 0% with PlutoSDR/PlutoSDR+ source selection, IIOD streaming, AD9361 gain and tuning, signed-12-bit IQ conversion, and source-specific controls. `0.5.0` is not promoted to all users; HackRF, Airspy, and Pluto app paths are UI/E2E covered but not hardware-validated in this session. MeshCore `0.1.2` is a dynamic `decode` app in the local catalog with an MIT MeshCoreSniffer WASM core, RTL-SDR DeviceBroker input, public/private channel keys, chat, nodes, map, and packet inspector; it is not in the production catalog and hardware validation is pending. DeDECTive is a dynamic catalog app, currently live to all users.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
@@ -50,8 +50,8 @@ Last updated: 2026-11-28
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
 - Production release marker `spectrum-20261127-36` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0, Spectrum SDR 0.4.0, Predict 0.1.4, and Connect 0.1.0 are live/all/100%; Spectrum SDR 0.5.0 is an admin-only candidate. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and the OpenITC/KissConsole admin candidates are deployed.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 38 headless tests plus 8 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
-- Immediate next step: finish PlutoSDR hardware validation after a clean replug, diagnose the pipe-reset timeout if it persists, and keep Spectrum SDR 0.5.0 admin-only until streaming works. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users.
+- Playwright is 39 headless tests plus 8 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
+- Immediate next step: retest MeshCore 0.1.2 with a live advert, fix any remaining packet-event edge case, then hardware-validate group text and promote only after review. Also finish PlutoSDR hardware validation after a clean replug, diagnose the pipe-reset timeout if it persists, and keep Spectrum SDR 0.5.0 admin-only until streaming works. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users.
 
 ## What was completed
 
@@ -248,7 +248,10 @@ pnpm lint
 pnpm build
 pnpm test:e2e
 pnpm test:e2e apps/web/e2e/openitc.spec.ts
+pnpm test:e2e apps/web/e2e/meshcore.spec.ts
 bash apps/openitc-core/build_web.sh
+bash apps/meshcore-core/build_web.sh
+node apps/meshcore-core/check_web.mjs
 FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed
 FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed
 FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
@@ -268,7 +271,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 38 headless tests plus eight hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-36` is healthy on the VPS; Spectrum SDR 0.4.0, Predict 0.1.4, and Connect 0.1.0 are live/all/100%; Spectrum SDR 0.5.0 is an admin-only candidate at 0%; OpenITC and KissConsole remain admin-only candidates; the release notice is live; migration 0020 applied; release 36 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
+Results: all checks and tests pass locally; Playwright is 39 headless tests plus eight hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-36` is healthy on the VPS; Spectrum SDR 0.4.0, Predict 0.1.4, and Connect 0.1.0 are live/all/100%; Spectrum SDR 0.5.0 is an admin-only candidate at 0%; OpenITC and KissConsole remain admin-only candidates; the release notice is live; migration 0020 applied; release 36 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
 
 Local processes used during this session:
 
@@ -279,6 +282,15 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-28 - MeshCore dynamic app
+
+- Added `apps/meshcore-core`, adapting MeshCoreSniffer commit `99a0590` (MIT): LoRa PHY/FEC, MeshCore packet parsing, SHA-256/HMAC/AES, and Ed25519 verification compiled to WASM.
+- Added `apps/meshcore-app` (`meshcore@0.1.2`) as a dynamic `decode` app with `sdr.rtl`, a Web Worker core, channel keys, chat, advert/node map, packet inspector, and JSON export.
+- Added a public MeshCore channel key plus private 16/32-byte key management; settings and keys use account-keyed app-origin localStorage.
+- Added MIT/zlib/BSD/CC BY-SA notices and documented that no librtlsdr, ImGui, SQLite, or native GUI code is bundled.
+- Added MeshCore to E2E catalog/load coverage and a Node core check for module loading, public channel hash `0x11`, and silence handling.
+- Live advert reception surfaced a packet-event JSON parse failure at position 771. The nearby-excerpt diagnostic identified an extra quote after `"nodeType":1`; the advert serializer is fixed in `0.1.2`. The core still guards non-finite numbers, and live advert/text retest is pending. Not published to production.
 
 ### 2026-11-28 - Release 36: Spectrum SDR PlutoSDR+ candidate
 

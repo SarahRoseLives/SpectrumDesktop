@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "meshcore",
+	"name": "MeshCore",
+	"version": "0.1.2",
+	"entry": "index.html",
+	"icon": "wave",
+	"accent": "var(--forge-green)",
+	"summary": "Live MeshCore LoRa packet, channel, and node monitor for RTL-SDR.",
+	"category": "decode",
+	"capabilities": ["sdr.rtl"],
+	"window": {
+		"defaultWidth": 1180,
+		"defaultHeight": 760,
+		"minWidth": 860,
+		"minHeight": 560,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}
