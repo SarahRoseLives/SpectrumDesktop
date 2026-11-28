@@ -66,6 +66,7 @@
 			desktopGap: gap,
 			accent,
 			uiScale: session.uiScale ?? 100,
+			clockFormat: session.clockFormat ?? '12h',
 			onboardingCompleted: true
 		};
 		try {

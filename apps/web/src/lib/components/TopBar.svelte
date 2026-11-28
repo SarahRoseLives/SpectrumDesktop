@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { getChangelog, type ChangelogEntry, type Session } from '../api';
+	import {
+		getAccountPreferences,
+		getChangelog,
+		saveAccountPreferences,
+		type ChangelogEntry,
+		type Session
+	} from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import Icon from './Icon.svelte';
 	import {
@@ -44,6 +50,8 @@
 	}: Props = $props();
 
 	let now = $state(Date.now());
+	let clockFormat = $state<'12h' | '24h'>('12h');
+	let clockBusy = $state(false);
 	let launcherOpen = $state(false);
 	let userOpen = $state(false);
 	let notificationsOpen = $state(false);
@@ -57,15 +65,22 @@
 	let searchInput = $state<HTMLInputElement | null>(null);
 
 	onMount(() => {
+		clockFormat = session.clockFormat === '24h' ? '24h' : '12h';
 		lastSeenChangelogId = localStorage.getItem('forge.changelog.seen.v1') ?? '';
 		void loadChangelog();
 		const timer = setInterval(() => {
 			now = Date.now();
 		}, 1000);
 		const changelogTimer = setInterval(() => void loadChangelog(), 60_000);
+		const onClockFormat = (event: Event) => {
+			const value = (event as CustomEvent<string>).detail;
+			if (value === '12h' || value === '24h') clockFormat = value;
+		};
+		window.addEventListener('forge:clock-format', onClockFormat);
 		return () => {
 			clearInterval(timer);
 			clearInterval(changelogTimer);
+			window.removeEventListener('forge:clock-format', onClockFormat);
 		};
 	});
 
@@ -139,12 +154,43 @@
 	);
 
 	let clock = $derived(
+		new Intl.DateTimeFormat(
+			undefined,
+			clockFormat === '12h'
+				? { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' }
+				: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+		).format(new Date(now))
+	);
+
+	let utcClock = $derived(
 		new Intl.DateTimeFormat(undefined, {
 			hour: '2-digit',
 			minute: '2-digit',
-			hour12: false
+			hourCycle: 'h23',
+			timeZone: 'UTC'
 		}).format(new Date(now))
 	);
+
+	async function toggleClockFormat() {
+		if (clockBusy) return;
+		const previous = clockFormat;
+		const next = clockFormat === '12h' ? '24h' : '12h';
+		clockFormat = next;
+		session.clockFormat = next;
+		window.dispatchEvent(new CustomEvent('forge:clock-format', { detail: next }));
+		if (session.mode !== 'account') return;
+		clockBusy = true;
+		try {
+			const preferences = await getAccountPreferences();
+			await saveAccountPreferences({ ...preferences, clockFormat: next });
+		} catch {
+			clockFormat = previous;
+			session.clockFormat = previous;
+			window.dispatchEvent(new CustomEvent('forge:clock-format', { detail: previous }));
+		} finally {
+			clockBusy = false;
+		}
+	}
 
 	function resetCatalog() {
 		catalogQuery = '';
@@ -303,7 +349,16 @@
 			{#if updateAvailable || catalogUpdate}<span class="notify-dot"></span>{/if}
 		</button>
 
-		<span class="clock">{clock}</span>
+		<button
+			class="clock"
+			onclick={toggleClockFormat}
+			disabled={clockBusy}
+			title={`Switch to ${clockFormat === '12h' ? '24-hour' : '12-hour'} time`}
+			aria-label={`Local time ${clock}; switch to ${clockFormat === '12h' ? '24-hour' : '12-hour'} time`}
+		>
+			{clock}
+		</button>
+		<span class="clock-utc mono" title="Coordinated Universal Time">{utcClock} UTC</span>
 
 		<button class="user-button" onclick={toggleUser} aria-expanded={userOpen} aria-haspopup="menu">
 			<span class="avatar">{session.user.name.slice(0, 1).toUpperCase()}</span>
@@ -714,9 +769,30 @@
 
 	.clock {
 		min-width: 38px;
+		padding: 0;
+		border: 0;
+		background: none;
 		text-align: center;
 		color: var(--forge-text);
 		font-size: 10px;
+		cursor: pointer;
+	}
+
+	.clock:hover:not(:disabled) {
+		color: var(--forge-white);
+	}
+
+	.clock:disabled {
+		cursor: wait;
+		opacity: 0.7;
+	}
+
+	.clock-utc {
+		color: var(--forge-cyan);
+		font-size: 9px;
+		letter-spacing: 0.04em;
+		opacity: 0.8;
+		white-space: nowrap;
 	}
 
 	.user-button {

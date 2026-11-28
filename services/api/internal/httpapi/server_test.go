@@ -251,7 +251,7 @@ func (f *fakeDesktop) SaveLayout(_ context.Context, _ string, layout json.RawMes
 }
 
 func (f *fakeDesktop) GetPreferences(context.Context, string) (desktop.Preferences, error) {
-	return desktop.Preferences{DesktopMode: "tiling", DesktopGap: 20, Accent: "#22d3ee", UIScale: 100, OnboardingCompleted: true}, f.err
+	return desktop.Preferences{DesktopMode: "tiling", DesktopGap: 20, Accent: "#22d3ee", UIScale: 100, ClockFormat: "12h", OnboardingCompleted: true}, f.err
 }
 
 func (f *fakeDesktop) SavePreferences(context.Context, string, desktop.Preferences) error {

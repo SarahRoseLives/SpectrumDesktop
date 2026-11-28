@@ -19,6 +19,7 @@ export interface Session {
 	desktopGap: number;
 	accent: string;
 	uiScale: number;
+	clockFormat: '12h' | '24h';
 	onboardingCompleted: boolean;
 	billingExempt: boolean;
 	emailVerified: boolean;
@@ -334,6 +335,7 @@ export interface DesktopPreferences {
 	desktopGap: number;
 	accent: string;
 	uiScale: number;
+	clockFormat: '12h' | '24h';
 	onboardingCompleted: boolean;
 }
 

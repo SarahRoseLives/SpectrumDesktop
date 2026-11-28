@@ -55,6 +55,7 @@ type User struct {
 	DesktopGap          int
 	Accent              string
 	UIScale             int
+	ClockFormat         string
 	OnboardingCompleted bool
 	BillingExempt       bool
 	EmailVerified       bool
@@ -75,6 +76,7 @@ type Session struct {
 	DesktopGap          int
 	Accent              string
 	UIScale             int
+	ClockFormat         string
 	OnboardingCompleted bool
 	BillingExempt       bool
 	EmailVerified       bool
@@ -153,6 +155,7 @@ func (s *Service) Signup(ctx context.Context, input SignupInput, ip, userAgent s
 	user.DesktopGap = 10
 	user.Accent = "#22d3ee"
 	user.UIScale = 100
+	user.ClockFormat = "12h"
 
 	session, token, err := s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
 	if err != nil {
@@ -175,13 +178,14 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 		SELECT u.id::text, u.email, u.name, u.role, u.password_hash, u.subscription_status,
 		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 10),
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
+		       COALESCE(p.clock_format, '12h'),
 		       COALESCE(p.onboarding_completed, false),
 		       u.billing_exempt, u.email_verified_at IS NOT NULL, u.grace_until, u.suspended_at, u.created_at
 		FROM users u
 		LEFT JOIN account_preferences p ON p.user_id = u.id
 		WHERE lower(u.email) = $1
 	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &user.SubscriptionStatus,
-		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.OnboardingCompleted, &user.BillingExempt, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
+		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrInvalidCredentials
@@ -212,13 +216,14 @@ func (s *Service) CreateSessionForUser(ctx context.Context, userID, ip, userAgen
 		SELECT u.id::text, u.email, u.name, u.role, u.subscription_status,
 		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 10),
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
+		       COALESCE(p.clock_format, '12h'),
 		       COALESCE(p.onboarding_completed, false),
 		       u.billing_exempt, u.email_verified_at IS NOT NULL, u.grace_until, u.suspended_at, u.created_at
 		FROM users u
 		LEFT JOIN account_preferences p ON p.user_id = u.id
 		WHERE u.id = $1::uuid
 	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
-		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.OnboardingCompleted, &user.BillingExempt, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
+		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrUserNotFound
@@ -396,6 +401,7 @@ func (s *Service) SignupWithInvite(ctx context.Context, input SignupInput, invit
 	user.DesktopGap = 10
 	user.Accent = "#22d3ee"
 	user.UIScale = 100
+	user.ClockFormat = "12h"
 	user.BillingExempt = true
 	session, token, err := s.insertSession(ctx, tx, &user, "account", user.Name, user.Role, ip, userAgent, AccountSessionTTL)
 	if err != nil {
@@ -424,6 +430,7 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		       s.mode, s.name, COALESCE(u.role, s.role), COALESCE(u.subscription_status, ''),
 		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 10),
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
+		       COALESCE(p.clock_format, '12h'),
 		       COALESCE(p.onboarding_completed, s.mode = 'guest'),
 		       COALESCE(u.billing_exempt, false),
 		       COALESCE(u.email_verified_at IS NOT NULL, false), u.grace_until,
@@ -445,6 +452,7 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		&session.DesktopGap,
 		&session.Accent,
 		&session.UIScale,
+		&session.ClockFormat,
 		&session.OnboardingCompleted,
 		&session.BillingExempt,
 		&session.EmailVerified,
@@ -516,6 +524,7 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	desktopGap := 10
 	accent := "#22d3ee"
 	uiScale := 100
+	clockFormat := "12h"
 	onboardingCompleted := mode == "guest"
 	billingExempt := false
 	emailVerified := false
@@ -528,6 +537,9 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 		desktopGap = user.DesktopGap
 		accent = user.Accent
 		uiScale = user.UIScale
+		if user.ClockFormat != "" {
+			clockFormat = user.ClockFormat
+		}
 		onboardingCompleted = user.OnboardingCompleted
 		billingExempt = user.BillingExempt
 		emailVerified = user.EmailVerified
@@ -557,6 +569,7 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	session.DesktopGap = desktopGap
 	session.Accent = accent
 	session.UIScale = uiScale
+	session.ClockFormat = clockFormat
 	session.OnboardingCompleted = onboardingCompleted
 	session.BillingExempt = billingExempt
 	session.EmailVerified = emailVerified

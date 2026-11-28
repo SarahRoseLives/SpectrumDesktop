@@ -25,17 +25,18 @@ type Preferences struct {
 	DesktopGap          int    `json:"desktopGap"`
 	Accent              string `json:"accent"`
 	UIScale             int    `json:"uiScale"`
+	ClockFormat         string `json:"clockFormat"`
 	OnboardingCompleted bool   `json:"onboardingCompleted"`
 }
 
 func (s *Service) GetPreferences(ctx context.Context, userID string) (Preferences, error) {
-	preferences := Preferences{DesktopMode: "tiling", DesktopGap: 10, Accent: "#22d3ee", UIScale: 100}
+	preferences := Preferences{DesktopMode: "tiling", DesktopGap: 10, Accent: "#22d3ee", UIScale: 100, ClockFormat: "12h"}
 	err := s.pool.QueryRow(ctx, `
-		SELECT desktop_mode, desktop_gap, accent, ui_scale, onboarding_completed
+		SELECT desktop_mode, desktop_gap, accent, ui_scale, clock_format, onboarding_completed
 		FROM account_preferences WHERE user_id = $1::uuid
 	`, userID).Scan(
 		&preferences.DesktopMode, &preferences.DesktopGap, &preferences.Accent,
-		&preferences.UIScale, &preferences.OnboardingCompleted,
+		&preferences.UIScale, &preferences.ClockFormat, &preferences.OnboardingCompleted,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -62,18 +63,25 @@ func (s *Service) SavePreferences(ctx context.Context, userID string, preference
 	if preferences.UIScale < 75 || preferences.UIScale > 200 {
 		return ErrInvalidPreferences
 	}
+	if preferences.ClockFormat == "" {
+		preferences.ClockFormat = "12h"
+	}
+	if preferences.ClockFormat != "12h" && preferences.ClockFormat != "24h" {
+		return ErrInvalidPreferences
+	}
 	if _, err := s.pool.Exec(ctx, `
 		INSERT INTO account_preferences
-			(user_id, desktop_mode, desktop_gap, accent, ui_scale, onboarding_completed, updated_at)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6, now())
+			(user_id, desktop_mode, desktop_gap, accent, ui_scale, clock_format, onboarding_completed, updated_at)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, now())
 		ON CONFLICT (user_id) DO UPDATE
 		SET desktop_mode = EXCLUDED.desktop_mode,
 		    desktop_gap = EXCLUDED.desktop_gap,
 		    accent = EXCLUDED.accent,
 		    ui_scale = EXCLUDED.ui_scale,
+		    clock_format = EXCLUDED.clock_format,
 		    onboarding_completed = EXCLUDED.onboarding_completed,
 		    updated_at = now()
-	`, userID, preferences.DesktopMode, preferences.DesktopGap, preferences.Accent, preferences.UIScale, preferences.OnboardingCompleted); err != nil {
+	`, userID, preferences.DesktopMode, preferences.DesktopGap, preferences.Accent, preferences.UIScale, preferences.ClockFormat, preferences.OnboardingCompleted); err != nil {
 		return fmt.Errorf("save account preferences: %w", err)
 	}
 	return nil

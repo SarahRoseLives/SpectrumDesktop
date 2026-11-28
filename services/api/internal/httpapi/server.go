@@ -148,6 +148,7 @@ type SessionResponse struct {
 	DesktopGap          int    `json:"desktopGap"`
 	Accent              string `json:"accent"`
 	UIScale             int    `json:"uiScale"`
+	ClockFormat         string `json:"clockFormat"`
 	OnboardingCompleted bool   `json:"onboardingCompleted"`
 	BillingExempt       bool   `json:"billingExempt"`
 	EmailVerified       bool   `json:"emailVerified"`
@@ -1654,6 +1655,10 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 }
 
 func (s *Server) writeSession(w http.ResponseWriter, status int, session auth.Session) {
+	clockFormat := session.ClockFormat
+	if clockFormat != "24h" {
+		clockFormat = "12h"
+	}
 	writeJSON(w, status, SessionResponse{
 		User:                User{ID: session.UserID, Name: session.Name, Role: session.Role, Email: session.Email},
 		Mode:                session.Mode,
@@ -1663,6 +1668,7 @@ func (s *Server) writeSession(w http.ResponseWriter, status int, session auth.Se
 		DesktopGap:          session.DesktopGap,
 		Accent:              session.Accent,
 		UIScale:             session.UIScale,
+		ClockFormat:         clockFormat,
 		OnboardingCompleted: session.OnboardingCompleted,
 		BillingExempt:       session.BillingExempt,
 		EmailVerified:       session.EmailVerified,

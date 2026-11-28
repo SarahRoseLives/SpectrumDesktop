@@ -16,7 +16,7 @@ Run on 2026-11-28 with the RTL-SDR attached for the trunking checks:
 | `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
 | `pnpm lint`                                                           | Pass                                                                                        |
 | `pnpm build`                                                          | Pass                                                                                        |
-| `pnpm test:e2e`                                                       | Pass, 50 headless Chromium tests; 10 hardware-gated tests skipped by default                 |
+| `pnpm test:e2e`                                                       | Pass, 51 headless Chromium tests; 10 hardware-gated tests skipped by default                 |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
 | `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed`       | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
@@ -48,6 +48,7 @@ Playwright covers:
 - Spectrum Trunking loads, opens the RTL-SDR directly through DeviceBroker, decodes live P25 control signaling, and can wait for live voice frames plus return-to-control (hardware-gated, headed)
 - Trunking scanner logic is covered without hardware: voice-loss timeout regression, grant hijack prevention, allow/block filters, hold/skip, unit calls, identifier resolution, SCCB/primary control search with previous-channel fallback, and conventional no-return behavior
 - Trunking account settings (control frequency, gain, PPM, NAC, filter, audio) persist across a desktop reload
+- The top bar clock defaults to 12-hour time, switches to 24-hour from the clock or Settings, always shows UTC, and persists across reload
 - OpenITC loads its Worker/WASM decoder, enables Start after the device bridge is ready, defaults the bias tee off, and surfaces a cancelled RTL permission prompt
 - Accessibility scale selection applies immediately, saves to the account, survives a reload without the local cache, and keeps the 125% root zoom
 - Catalog groups by category, caps and scrolls internally, focuses search, filters RTL/HackRF/Airspy/Pluto/no-radio, and checks multi-hardware badges on Spectrum SDR

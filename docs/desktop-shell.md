@@ -80,7 +80,9 @@ Contents, left to right:
 - Workspace switcher: `1` through `9`.
 - Layout mode: `[ TILING ]` or `[ WINDOWED ]`.
 - Active window title or status.
-- Notifications, clock, and account controls. Do not show fake network/audio/device icons.
+- Notifications, clock, UTC time, and account controls. Do not show fake network/audio/device icons.
+- The local clock defaults to 12-hour time with AM/PM. Click it to toggle 12/24-hour; the choice is stored per account. A separate 24-hour UTC clock sits beside it in cyan.
+- Settings → Desktop also exposes the 12H/24H clock choice.
 - Account menu: settings, plan, lock, logout.
 
 The top bar is the primary mouse control surface for workspaces and the tiling/floating mode.

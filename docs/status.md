@@ -32,6 +32,7 @@ Last updated: 2026-11-28
 - The Admin app can promote Spectrum Notes to all users, restrict it, disable releases, and kill the app.
 - Account layouts persist in Postgres: windows, floating geometry, per-workspace trees, modes, z-order, active window, and active workspace survive reload. Free and premium accounts both persist.
 - Settings -> Accessibility provides account-scoped 90-150% display scaling. It applies immediately, persists in `account_preferences.ui_scale`, survives reload/session restore, and normalizes drag/drop/divider coordinates.
+- The top bar clock defaults to 12-hour local time with AM/PM. Clicking it, or Settings → Desktop, switches the account to 24-hour time; a 24-hour UTC clock sits beside it in cyan. The preference is stored in `account_preferences.clock_format` (migration 0022).
 - The SPECTRUM catalog groups apps by function, derives RTL/HackRF badges from capabilities, supports multi-hardware apps, and uses a compact searchable scroll area. The empty desktop is a flat, non-scrolling grid showing the account's top 10 used apps. Deployed in release 28.
 - KissConsole 0.1.1 is an admin-only dynamic `control` catalog app using the shell TNC MessagePort bridge; 0.1.0 is the previous admin release. The old built-in app is removed. Serial/BLE transport is mocked in tests; real TNC hardware is not yet validated and the app is not promoted to all users.
 - Predict 0.1.4 is LIVE/all/100% with the Sky View visibility fix (the SVG tracking dot was hidden by CSS even when a satellite was above the horizon). Config remains localStorage-only per browser/account.
@@ -50,7 +51,7 @@ Last updated: 2026-11-28
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
 - Production release marker `spectrum-20261127-38` is published; the active color is blue and green (release 37) is retained for rollback. DECT (`dedective`) 1.0.1, Spectrum SDR 0.5.0, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, and MeshCore 0.1.2 are live/all/100%; Spectrum Trunking 0.1.5 is live/all/100%, Spectrum Trunking 0.2.0 is a production admin-only candidate, and KissConsole 0.1.1 is an admin-only candidate. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, and top-used app tracking are deployed. OpenITC, Connect, and MeshCore are live; Spectrum Trunking 0.1.5 is live and 0.2.0 plus KissConsole remain admin-only candidates.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 50 headless tests plus 10 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates pass on the lab system; the conventional gate needs a known channel.
+- Playwright is 51 headless tests plus 10 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates pass on the lab system; the conventional gate needs a known channel.
 - Immediate next step: confirm audible Spectrum Trunking voice playback, observe live encrypted-grant skipping, and hardware-validate conventional monitoring with the lab channel; then review/promote the production admin-only `0.2.0` candidate. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users.
 
 ## What was completed
@@ -287,6 +288,14 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-28 - Top bar 12h/24h clock and UTC
+
+- Added an account-scoped `clock_format` preference (migration `0022_clock_format.sql`, default `12h`). Session and account-preferences responses now include `clockFormat`; old or missing values normalize to `12h`.
+- The top bar local clock defaults to 12-hour time, toggles to 24-hour on click, and persists through the account preferences API. A separate 24-hour UTC clock sits beside it in cyan.
+- Settings → Desktop has the same 12H/24H control; both controls stay in sync in the current session.
+- Lock screen uses the same local format. Added a Playwright clock test for defaults, toggling, Settings sync, UTC, and reload persistence.
+- No push or deploy was performed for this change.
 
 ### 2026-11-28 - Spectrum Trunking 0.2.0 scanner candidate
 

@@ -34,6 +34,9 @@
 	let passwordBusy = $state(false);
 	let passwordMessage = $state('');
 	let passwordError = $state('');
+	let clockFormat = $state<'12h' | '24h'>('12h');
+	let clockBusy = $state(false);
+	let clockError = $state('');
 	let customizeMode = $state<'tiling' | 'windowed'>('tiling');
 	let customizeGap = $state(20);
 	let customizeAccent = $state('#22d3ee');
@@ -61,10 +64,17 @@
 		customizeGap = session.desktopGap ?? 10;
 		customizeAccent = session.accent || '#22d3ee';
 		accessibilityScale = session.uiScale ?? 100;
+		clockFormat = session.clockFormat === '24h' ? '24h' : '12h';
+		const onClockFormat = (event: Event) => {
+			const value = (event as CustomEvent<string>).detail;
+			if (value === '12h' || value === '24h') clockFormat = value;
+		};
+		window.addEventListener('forge:clock-format', onClockFormat);
 		if (session.mode === 'account') {
 			void loadCustomization();
 			void loadSessions();
 		}
+		return () => window.removeEventListener('forge:clock-format', onClockFormat);
 	});
 
 	async function loadCustomization() {
@@ -74,9 +84,31 @@
 			customizeGap = preferences.desktopGap;
 			customizeAccent = preferences.accent;
 			accessibilityScale = preferences.uiScale ?? session.uiScale ?? 100;
+			clockFormat = preferences.clockFormat === '24h' ? '24h' : '12h';
 			applyUiScale(accessibilityScale);
 		} catch {
 			// Keep the session values when preferences are temporarily unavailable.
+		}
+	}
+
+	async function chooseClockFormat(value: '12h' | '24h') {
+		if (clockBusy || value === clockFormat) return;
+		const previous = clockFormat;
+		clockFormat = value;
+		clockError = '';
+		clockBusy = true;
+		session.clockFormat = value;
+		window.dispatchEvent(new CustomEvent('forge:clock-format', { detail: value }));
+		try {
+			const preferences = await getAccountPreferences();
+			await saveAccountPreferences({ ...preferences, clockFormat: value });
+		} catch (err) {
+			clockFormat = previous;
+			session.clockFormat = previous;
+			window.dispatchEvent(new CustomEvent('forge:clock-format', { detail: previous }));
+			clockError = err instanceof Error ? err.message : 'could not save clock format';
+		} finally {
+			clockBusy = false;
 		}
 	}
 
@@ -90,6 +122,7 @@
 				desktopGap: customizeGap,
 				accent: customizeAccent,
 				uiScale: accessibilityScale,
+				clockFormat: session.clockFormat ?? clockFormat,
 				onboardingCompleted: true
 			});
 			store.setAllModes(customizeMode);
@@ -120,6 +153,7 @@
 				desktopGap: customizeGap,
 				accent: customizeAccent,
 				uiScale: accessibilityScale,
+				clockFormat: session.clockFormat ?? clockFormat,
 				onboardingCompleted: true
 			});
 			applyUiScale(accessibilityScale);
@@ -281,6 +315,36 @@
 					</div>
 					<span class="value mono">{store.windows.length} windows</span>
 				</div>
+
+				{#if session.mode === 'account'}
+					<div class="setting-row">
+						<div>
+							<strong>Top bar clock</strong>
+							<span>Local time is 12-hour by default; UTC is always shown beside it</span>
+						</div>
+						<div class="segmented" role="group" aria-label="Top bar clock format">
+							<button
+								class="segment mono"
+								class:selected={clockFormat === '12h'}
+								aria-pressed={clockFormat === '12h'}
+								disabled={clockBusy}
+								onclick={() => chooseClockFormat('12h')}
+							>
+								12H
+							</button>
+							<button
+								class="segment mono"
+								class:selected={clockFormat === '24h'}
+								aria-pressed={clockFormat === '24h'}
+								disabled={clockBusy}
+								onclick={() => chooseClockFormat('24h')}
+							>
+								24H
+							</button>
+						</div>
+					</div>
+					{#if clockError}<p class="password-error mono">[ error ] {clockError}</p>{/if}
+				{/if}
 
 				<div class="setting-row">
 					<div>

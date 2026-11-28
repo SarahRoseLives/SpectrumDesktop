@@ -18,11 +18,12 @@
 	let input: HTMLInputElement;
 
 	let clock = $derived(
-		new Intl.DateTimeFormat(undefined, {
-			hour: '2-digit',
-			minute: '2-digit',
-			hour12: false
-		}).format(new Date(now))
+		new Intl.DateTimeFormat(
+			undefined,
+			session.clockFormat === '24h'
+				? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+				: { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' }
+		).format(new Date(now))
 	);
 	let date = $derived(
 		new Intl.DateTimeFormat(undefined, {
