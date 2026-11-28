@@ -21,6 +21,7 @@ This document records licensing constraints and clean-room provenance. It is not
 | DECT (upstream DeDECTive) | MIT | Sarah's original clean-room DECT implementation. Web core in `apps/dect-core/`; no GPL driver or decoder code. The SpectrumDesktop app name is `DECT`; the catalog id remains `dedective`. |
 | Spectrum Trunking (RadioFoundry) | MIT | P25 Phase 1 physical layer, FEC, trunking signaling, and IMBE front end adapted in `apps/trunking-core/`. Original notices retained; dsd-neo is a behavior/protocol reference only with no code copied. |
 | mbelib (via RadioFoundry) | ISC | IMBE dequantizer and tables in the P25 decoder. Notice and license text shipped with the trunking core/app. |
+| Spectrum Trunking app (SpectrumDesktop) | Proprietary | Scanner follower, conventional monitor, control supervision, AudioWorklet, and UI are original SpectrumDesktop code. |
 | MeshCoreSniffer | MIT | LoRa PHY/FEC, MeshCore parser, crypto, and advert verification in `apps/meshcore-core/`; compiled to WASM for the MeshCore app. Native librtlsdr/ImGui/SQLite GUI is excluded. |
 | Ed25519 (Orson Peters) | zlib | Vendored in `apps/meshcore-core/src/ed25519/`; notice retained in the MeshCore bundle. |
 | OpenITC | GPL-2.0-or-later original; proprietary SpectrumDesktop app | Sarah's original ITC channelizer/decoder, relicensed by the copyright owner for this app. Web core in `apps/openitc-core/`; no native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, or ImPlot code is shipped. |

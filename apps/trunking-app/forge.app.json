@@ -2,11 +2,11 @@
 	"schemaVersion": 1,
 	"id": "trunking",
 	"name": "Spectrum Trunking",
-	"version": "0.1.5",
+	"version": "0.2.0",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-amber)",
-	"summary": "P25 Phase 1 control-channel follower with voice decoding on grants.",
+	"summary": "P25 Phase 1 trunked scanner and conventional monitor with voice decoding.",
 	"capabilities": [
 		"sdr.rtl"
 	],

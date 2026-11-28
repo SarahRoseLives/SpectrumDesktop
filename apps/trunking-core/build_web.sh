@@ -21,7 +21,7 @@ em++ -O3 -std=c++17 -Icore -I. trunking_core.cpp build/*.o \
   -sMODULARIZE=1 -sEXPORT_NAME=createTrunkingModule -sEXPORT_ES6=1 \
   -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=536870912 \
   -sNO_EXIT_RUNTIME=1 \
-  -sEXPORTED_FUNCTIONS="[\"_malloc\",\"_free\",\"_tr_reset\",\"_tr_set_mode\",\"_tr_feed\",\"_tr_events\",\"_tr_stats\",\"_tr_pcm_ptr\",\"_tr_pcm_count\",\"_tr_pcm_clear\"]" \
+  -sEXPORTED_FUNCTIONS="[\"_malloc\",\"_free\",\"_tr_reset\",\"_tr_set_mode\",\"_tr_set_nac\",\"_tr_feed\",\"_tr_events\",\"_tr_stats\",\"_tr_pcm_ptr\",\"_tr_pcm_count\",\"_tr_pcm_clear\"]" \
   -sEXPORTED_RUNTIME_METHODS="[\"HEAP8\",\"HEAP16\",\"UTF8ToString\"]" \
   -o build/trunking_core.mjs
 '

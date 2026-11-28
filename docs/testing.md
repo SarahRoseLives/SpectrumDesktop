@@ -9,18 +9,20 @@
 
 ## Current test state
 
-Run on 2026-11-27 with no SDR attached:
+Run on 2026-11-28 with the RTL-SDR attached for the trunking checks:
 
 | Check                                                                 | Result                                                                                      |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
 | `pnpm lint`                                                           | Pass                                                                                        |
 | `pnpm build`                                                          | Pass                                                                                        |
-| `pnpm test:e2e`                                                       | Pass, 40 headless Chromium tests; 9 hardware-gated tests skipped by default                  |
+| `pnpm test:e2e`                                                       | Pass, 50 headless Chromium tests; 10 hardware-gated tests skipped by default                 |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
 | `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed`       | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
-| `FORGE_TRUNKING_HW=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Requires RTL-SDR + P25 control channel at 771.18125 MHz; control decode passes              |
+| `FORGE_TRUNKING_HW=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Pass with RTL-SDR + P25 control channel at 771.18125 MHz                                    |
+| `FORGE_TRUNKING_HW=1 FORGE_TRUNKING_VOICE=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Pass: decoded voice frames and returned to control on the lab system                       |
+| `FORGE_TRUNKING_CONV_HW=1 FORGE_TRUNKING_CONV_HZ='<MHz>' pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Requires RTL-SDR + a conventional P25 voice channel; pending a lab frequency               |
 | `TEST_DATABASE_URL=... go test ./services/api/...`                    | Pass, including auth, catalog, and desktop-layout integration                               |
 | `go vet ./services/api/...`                                           | Pass                                                                                        |
 | Docker image builds                                                   | API and web images build                                                                    |
@@ -43,7 +45,9 @@ Playwright covers:
 - capability probe API rows and COOP/COEP isolation
 - RTL Test and HackRF Test WebUSB selection and real IQ sample capture through DeviceBroker (hardware-gated, headed)
 - DECT dynamic catalog app loads from the catalog and decodes single-channel packets through the DeviceBroker bridge (hardware-gated, headed)
-- Spectrum Trunking loads, opens the RTL-SDR, and decodes live P25 control signaling (hardware-gated, headed)
+- Spectrum Trunking loads, opens the RTL-SDR directly through DeviceBroker, decodes live P25 control signaling, and can wait for live voice frames plus return-to-control (hardware-gated, headed)
+- Trunking scanner logic is covered without hardware: voice-loss timeout regression, grant hijack prevention, allow/block filters, hold/skip, unit calls, identifier resolution, SCCB/primary control search with previous-channel fallback, and conventional no-return behavior
+- Trunking account settings (control frequency, gain, PPM, NAC, filter, audio) persist across a desktop reload
 - OpenITC loads its Worker/WASM decoder, enables Start after the device bridge is ready, defaults the bias tee off, and surfaces a cancelled RTL permission prompt
 - Accessibility scale selection applies immediately, saves to the account, survives a reload without the local cache, and keeps the 125% root zoom
 - Catalog groups by category, caps and scrolls internally, focuses search, filters RTL/HackRF/Airspy/Pluto/no-radio, and checks multi-hardware badges on Spectrum SDR
@@ -62,11 +66,11 @@ Go integration coverage:
 - admin authorization, overview, and release endpoints
 - catalog publishing, admin-only visibility, promotion, and kill switch
 - desktop layout save/load, tamper rejection, and user cascade cleanup
-- DeviceBroker lease/open/close paths, exercised through both hardware diagnostics
+- DeviceBroker lease/open/close paths, exercised through both hardware diagnostics and the direct Spectrum Trunking hardware start
 - Dynamic app catalog loading and the DeviceBroker MessagePort error path (no-device start)
 - RTL/HackRF driver helper logic is covered by hardware end-to-end tests; unit tests for protocol math are pending
 
-Not yet covered: load/capacity testing, visual regression, keyboard workspace switching, RTL/HackRF variants, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host.
+Not yet covered: load/capacity testing, visual regression, keyboard workspace switching, RTL/HackRF variants, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host. Spectrum Trunking still needs a live encrypted-grant observation, conventional voice on a known channel, a listening check of voice audio, and a 30-minute stability run.
 
 Run local end-to-end tests with the dev stack available:
 

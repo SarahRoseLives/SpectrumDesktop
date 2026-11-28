@@ -39,14 +39,17 @@ int8_t frame_soft[P25_UNIT_SYMS_MAX]{};
 Iden idens[16]{};
 Mode mode = MODE_CONTROL;
 uint16_t nac = P25_NAC_ANY;
+uint16_t nac_filter = P25_NAC_ANY;
 uint32_t wacn = 0;
 uint16_t sysid = 0;
 uint8_t rfss = 0;
 uint8_t site = 0;
+uint16_t net_ch = 0;
+uint16_t site_ch = 0;
 uint32_t control_hz = 0;
 uint32_t grant_hz = 0;
 uint16_t pending_channel = 0;
-uint16_t pending_group = 0;
+uint32_t pending_group = 0;
 uint32_t pending_source = 0;
 bool pending_unit = false;
 bool pending_encrypted = false;
@@ -60,7 +63,32 @@ uint64_t voice_bad = 0;
 uint64_t ldu1_count = 0;
 uint64_t ldu2_count = 0;
 uint64_t call_count = 0;
+uint64_t call_frames = 0;
+uint64_t call_bad = 0;
 bool voice_started = false;
+bool call_active = false;
+bool call_reported = false;
+uint32_t call_tg = 0;
+uint32_t call_src = 0;
+uint32_t call_dst = 0;
+bool call_unit = false;
+bool call_emergency = false;
+uint32_t last_ldu_us = 0;
+struct AdjacentKey {
+	uint8_t rfss;
+	uint8_t site;
+	uint16_t ch;
+};
+struct SccbKey {
+	uint8_t rfss;
+	uint8_t site;
+	uint16_t ch0;
+	uint16_t ch1;
+};
+AdjacentKey adjacent_seen[32]{};
+unsigned adjacent_count = 0;
+SccbKey sccb_seen[16]{};
+unsigned sccb_count = 0;
 std::vector<std::string> events;
 std::string events_json;
 std::vector<int16_t> pcm;
@@ -100,10 +128,39 @@ void add_event(const char* fmt, ...) {
 	if (events.size() > 128) events.erase(events.begin(), events.begin() + 32);
 }
 
-void reset_call() {
-	encrypted = false;
+void begin_call() {
+	call_active = true;
+	call_reported = false;
 	voice_done = false;
+	voice_started = false;
+	call_frames = 0;
+	call_bad = 0;
+	call_tg = 0;
+	call_src = 0;
+	call_dst = 0;
+	call_unit = false;
+	call_emergency = false;
 	imbe_dec_init(&imbe_mem);
+}
+
+bool seen_adjacent(uint8_t adj_rfss, uint8_t adj_site, uint16_t ch) {
+	for (unsigned i = 0; i < adjacent_count; ++i)
+		if (adjacent_seen[i].rfss == adj_rfss && adjacent_seen[i].site == adj_site &&
+		    adjacent_seen[i].ch == ch)
+			return true;
+	if (adjacent_count < sizeof adjacent_seen / sizeof adjacent_seen[0])
+		adjacent_seen[adjacent_count++] = AdjacentKey{adj_rfss, adj_site, ch};
+	return false;
+}
+
+bool seen_sccb(uint8_t sccb_rfss, uint8_t sccb_site, uint16_t ch0, uint16_t ch1) {
+	for (unsigned i = 0; i < sccb_count; ++i)
+		if (sccb_seen[i].rfss == sccb_rfss && sccb_seen[i].site == sccb_site &&
+		    sccb_seen[i].ch0 == ch0 && sccb_seen[i].ch1 == ch1)
+			return true;
+	if (sccb_count < sizeof sccb_seen / sizeof sccb_seen[0])
+		sccb_seen[sccb_count++] = SccbKey{sccb_rfss, sccb_site, ch0, ch1};
+	return false;
 }
 
 void on_symbols(const air_chunk_t* chunk, void*) {
@@ -116,7 +173,7 @@ void on_lost(void*) {
 	// to control on the first lost sync cuts speech into fragments.
 }
 
-void emit_grant(uint16_t channel, uint16_t group, uint32_t source, bool unit, bool enc) {
+void emit_grant(uint16_t channel, uint32_t group, uint32_t source, bool unit, bool enc) {
 	uint8_t id = (uint8_t)(channel >> 12);
 	uint32_t hz = 0;
 	if (id < 16 && idens[id].valid)
@@ -139,8 +196,67 @@ void emit_grant(uint16_t channel, uint16_t group, uint32_t source, bool unit, bo
 	          hz, channel, group, source, unit ? "true" : "false", enc ? "true" : "false");
 }
 
+void handle_tsbk(const p25_tsbk_t& msg) {
+	if (msg.kind == P25_TSBK_NET) {
+		if (msg.u.net.wacn != wacn || msg.u.net.sysid != sysid || msg.u.net.ch != net_ch) {
+			wacn = msg.u.net.wacn;
+			sysid = msg.u.net.sysid;
+			net_ch = msg.u.net.ch;
+			add_event("{\"type\":\"network\",\"wacn\":%u,\"sysid\":%u,\"channel\":%u,\"ssc\":%u}",
+			          wacn, sysid, net_ch, msg.u.net.ssc);
+		}
+	} else if (msg.kind == P25_TSBK_RFSS) {
+		if (msg.u.site.rfss != rfss || msg.u.site.site != site || msg.u.site.ch != site_ch) {
+			rfss = msg.u.site.rfss;
+			site = msg.u.site.site;
+			site_ch = msg.u.site.ch;
+			add_event("{\"type\":\"site\",\"rfss\":%u,\"site\":%u,\"channel\":%u,\"ssc\":%u}",
+			          rfss, site, site_ch, msg.u.site.ssc);
+		}
+	} else if (msg.kind == P25_TSBK_ADJ) {
+		if (!seen_adjacent(msg.u.site.rfss, msg.u.site.site, msg.u.site.ch))
+			add_event("{\"type\":\"adjacent\",\"rfss\":%u,\"site\":%u,\"channel\":%u,\"ssc\":%u}",
+			          msg.u.site.rfss, msg.u.site.site, msg.u.site.ch, msg.u.site.ssc);
+	} else if (msg.kind == P25_TSBK_IDEN) {
+		const p25_iden_air_t& id = msg.u.iden;
+		if (id.id < 16) {
+			const uint32_t base_hz = id.base * 5u;
+			const uint16_t spacing5 = (uint16_t)(id.spacing * 25u);
+			const bool changed = !idens[id.id].valid || idens[id.id].base_hz != base_hz ||
+			                     idens[id.id].spacing5 != spacing5 || idens[id.id].slots != id.slots;
+			idens[id.id].valid = true;
+			idens[id.id].base_hz = base_hz;
+			idens[id.id].spacing5 = spacing5;
+			idens[id.id].slots = id.slots;
+			if (changed)
+				add_event("{\"type\":\"identifier\",\"id\":%u,\"base\":%u,\"spacing\":%u,\"slots\":%u}",
+				          id.id, base_hz, spacing5, id.slots);
+			if (have_pending && (uint8_t)(pending_channel >> 12) == id.id)
+				emit_grant(pending_channel, pending_group, pending_source, pending_unit, pending_encrypted);
+		}
+	} else if (msg.kind == P25_TSBK_GRANT) {
+		const p25_grant_t& g = msg.u.grant;
+		bool enc = (g.has_svc && (g.svc & P25_SVC_PROTECTED)) || msg.prot;
+		emit_grant(g.ch, g.unit ? g.dst : g.tg, g.src, g.unit, enc);
+	} else if (msg.kind == P25_TSBK_SCCB) {
+		if (!seen_sccb(msg.u.sccb.rfss, msg.u.sccb.site, msg.u.sccb.ch[0], msg.u.sccb.ch[1]))
+			add_event("{\"type\":\"control\",\"rfss\":%u,\"site\":%u,\"channel\":%u,\"channel2\":%u,"
+			          "\"ssc\":%u,\"ssc2\":%u}",
+			          msg.u.sccb.rfss, msg.u.sccb.site, msg.u.sccb.ch[0], msg.u.sccb.ch[1],
+			          msg.u.sccb.ssc[0], msg.u.sccb.ssc[1]);
+	}
+}
+
 void control_unit(const p25_rx_unit_t* u) {
-	if (u->duid != P25_DUID_TSDU && u->duid != P25_DUID_PDU) return;
+	if (u->duid == P25_DUID_PDU) {
+		uint8_t normalized[P25_TSBK_BYTES]{};
+		if (!p25_mbt_status(u, normalized)) return;
+		++packets;
+		p25_tsbk_t msg{};
+		if (p25_tsbk_parse(normalized, &msg)) handle_tsbk(msg);
+		return;
+	}
+	if (u->duid != P25_DUID_TSDU) return;
 	for (uint8_t k = 0; k < P25_TSDU_BLOCKS_MAX; ++k) {
 		if (u->nsyms < p25_block_end_sym(k)) break;
 		uint8_t block[P25_TSBK_BYTES]{};
@@ -151,46 +267,14 @@ void control_unit(const p25_rx_unit_t* u) {
 		}
 		++packets;
 		p25_tsbk_t msg{};
-		bool parsed = p25_tsbk_parse(block, &msg);
-		if (parsed) {
-			if (msg.kind == P25_TSBK_NET) {
-				if (msg.u.net.wacn != wacn || msg.u.net.sysid != sysid) {
-					wacn = msg.u.net.wacn;
-					sysid = msg.u.net.sysid;
-					add_event("{\"type\":\"network\",\"wacn\":%u,\"sysid\":%u}", wacn, sysid);
-				}
-			} else if (msg.kind == P25_TSBK_RFSS || msg.kind == P25_TSBK_ADJ) {
-				if (msg.u.site.rfss != rfss || msg.u.site.site != site) {
-					rfss = msg.u.site.rfss;
-					site = msg.u.site.site;
-					add_event("{\"type\":\"site\",\"rfss\":%u,\"site\":%u}", rfss, site);
-				}
-			} else if (msg.kind == P25_TSBK_IDEN) {
-				const p25_iden_air_t& id = msg.u.iden;
-				if (id.id < 16) {
-					idens[id.id].valid = true;
-					idens[id.id].base_hz = id.base * 5u;
-					idens[id.id].spacing5 = (uint16_t)(id.spacing * 25u);
-					idens[id.id].slots = id.slots;
-					add_event("{\"type\":\"identifier\",\"id\":%u,\"base\":%u,\"spacing\":%u,\"slots\":%u}",
-					          id.id, idens[id.id].base_hz, idens[id.id].spacing5, id.slots);
-					if (have_pending && (uint8_t)(pending_channel >> 12) == id.id)
-						emit_grant(pending_channel, pending_group, pending_source, pending_unit, pending_encrypted);
-				}
-			} else if (msg.kind == P25_TSBK_GRANT) {
-				const p25_grant_t& g = msg.u.grant;
-				bool enc = (g.has_svc && (g.svc & P25_SVC_PROTECTED)) || msg.prot;
-				emit_grant(g.ch, g.tg, g.src, g.unit, enc);
-			} else if (msg.kind == P25_TSBK_SCCB) {
-				add_event("{\"type\":\"control\",\"channel\":%u}", msg.u.sccb.ch[0]);
-			}
-		}
+		if (p25_tsbk_parse(block, &msg)) handle_tsbk(msg);
 		if ((block[0] & P25_TSBK_LB) || k == P25_TSDU_BLOCKS_MAX - 1) break;
 	}
 }
 
 void voice_unit(const p25_rx_unit_t* u) {
 	if (u->duid == P25_DUID_TDU || u->duid == P25_DUID_TDULC) {
+		call_active = false;
 		if (!voice_done) {
 			voice_done = true;
 			add_event("{\"type\":\"call-end\",\"reason\":\"terminator\"}");
@@ -199,15 +283,31 @@ void voice_unit(const p25_rx_unit_t* u) {
 	}
 	if (u->duid != P25_DUID_LDU1 && u->duid != P25_DUID_LDU2) return;
 
+	if (!call_active || (uint32_t)(u->t_us - last_ldu_us) > 1000000u) begin_call();
+	last_ldu_us = u->t_us;
+
 	if (u->duid == P25_DUID_LDU1) {
 		++ldu1_count;
 		uint8_t lc[P25_LC_BYTES]{};
 		if (p25_ldu_lc_get(u->air, lc) >= 0) {
 			p25_lc_t parsed{};
 			if (p25_lc_parse(lc, &parsed)) {
-				++call_count;
-				add_event("{\"type\":\"call\",\"group\":%u,\"source\":%u,\"unit\":%s}", parsed.tgid,
-				          parsed.src, parsed.lcf == P25_LCF_UNIT ? "true" : "false");
+				const bool unit_call = parsed.lcf == P25_LCF_UNIT;
+				const uint32_t addr = unit_call ? parsed.dst : parsed.tgid;
+				if (!call_reported || addr != call_tg || parsed.src != call_src ||
+				    unit_call != call_unit || parsed.emergency != call_emergency) {
+					call_reported = true;
+					call_tg = addr;
+					call_src = parsed.src;
+					call_dst = parsed.dst;
+					call_unit = unit_call;
+					call_emergency = parsed.emergency;
+					++call_count;
+					add_event("{\"type\":\"call\",\"group\":%u,\"source\":%u,\"unit\":%s,"
+					          "\"emergency\":%s}",
+					          addr, parsed.src, unit_call ? "true" : "false",
+					          parsed.emergency ? "true" : "false");
+				}
 			}
 		}
 	} else {
@@ -215,7 +315,9 @@ void voice_unit(const p25_rx_unit_t* u) {
 		uint8_t es[P25_ES_BYTES]{};
 		if (p25_ldu_es_get(u->air, es) >= 0) {
 			uint8_t algid = es[9];
-			if (algid != P25_ALGID_CLEAR) {
+			if (algid == P25_ALGID_CLEAR) {
+				encrypted = false;
+			} else if (!encrypted) {
 				encrypted = true;
 				add_event("{\"type\":\"encrypted\",\"algid\":%u}", algid);
 			}
@@ -227,16 +329,20 @@ void voice_unit(const p25_rx_unit_t* u) {
 		uint8_t bits[P25_IMBE_BYTES]{};
 		int errs = p25_ldu_voice_get(u->air, n, bits);
 		uint8_t packed = (uint8_t)((errs & 15) | (((errs >> 4) & 3) << 4) | (((errs >> 6) & 1) << 6));
-		if ((packed & 0x0F) >= 11 && ((packed >> 4) & 3) >= 2) ++voice_bad;
+		if ((packed & 0x0F) >= 11 && ((packed >> 4) & 3) >= 2) {
+			++voice_bad;
+			++call_bad;
+		}
 		int16_t out[MBE_FRAME_LEN]{};
 		imbe_dec_frame(&imbe_mem, bits, packed, out);
 		pcm.insert(pcm.end(), out, out + MBE_FRAME_LEN);
 		++voice_frames;
+		++call_frames;
 	}
-	if (!voice_started && voice_frames > 0) {
+	if (!voice_started && call_frames > 0) {
 		voice_started = true;
 		add_event("{\"type\":\"voice-start\",\"frames\":%llu,\"bad\":%llu}",
-		          (unsigned long long)voice_frames, (unsigned long long)voice_bad);
+		          (unsigned long long)call_frames, (unsigned long long)call_bad);
 	}
 	if (pcm.size() > 24000) pcm.erase(pcm.begin(), pcm.begin() + (pcm.size() - 24000));
 }
@@ -255,6 +361,18 @@ void init_common(Mode next, bool reset_counts) {
 	encrypted = false;
 	voice_done = false;
 	voice_started = false;
+	call_active = false;
+	call_reported = false;
+	call_frames = 0;
+	call_bad = 0;
+	call_tg = 0;
+	call_src = 0;
+	call_dst = 0;
+	call_unit = false;
+	call_emergency = false;
+	last_ldu_us = 0;
+	adjacent_count = 0;
+	sccb_count = 0;
 	if (reset_counts) {
 		packets = grants = voice_frames = voice_bad = 0;
 		ldu1_count = ldu2_count = call_count = 0;
@@ -263,6 +381,8 @@ void init_common(Mode next, bool reset_counts) {
 		sysid = 0;
 		rfss = 0;
 		site = 0;
+		net_ch = 0;
+		site_ch = 0;
 		control_hz = 0;
 		grant_hz = 0;
 		for (auto& iden : idens) iden = Iden{};
@@ -276,7 +396,7 @@ void init_common(Mode next, bool reset_counts) {
 	imbe_mem.mbe.buf = imbe_mbe_buf;
 	imbe_dec_init(&imbe_mem);
 	air_softmodem_rx_open(&modem, &p25_air_mode.profile, 48000, 0, on_symbols, nullptr);
-	p25_rx_init(&receiver, P25_NAC_ANY, unit_callback, on_lost, nullptr);
+	p25_rx_init(&receiver, nac_filter, unit_callback, on_lost, nullptr);
 	receiver.trunk = next == MODE_CONTROL;
 	air_framer_init(&framer, &p25_air_mode, &receiver, frame_hard, frame_soft, P25_UNIT_SYMS_MAX);
 	front = CirFrontEnd{};
@@ -363,6 +483,11 @@ void tr_reset(int next_mode) {
 	init_common(next_mode == MODE_VOICE ? MODE_VOICE : MODE_CONTROL, true);
 }
 
+void tr_set_nac(unsigned next_nac) {
+	nac_filter = (next_nac > 0xFFFu) ? P25_NAC_ANY : (uint16_t)next_nac;
+	receiver.nac = nac_filter;
+}
+
 void tr_set_mode(int next_mode) {
 	init_common(next_mode == MODE_VOICE ? MODE_VOICE : MODE_CONTROL, false);
 }
@@ -389,11 +514,14 @@ const char* tr_stats() {
 	std::snprintf(buffer, sizeof buffer,
 	              "{\"mode\":\"%s\",\"nac\":%u,\"wacn\":%u,\"sysid\":%u,\"rfss\":%u,\"site\":%u,"
 	              "\"grantHz\":%u,\"packets\":%llu,\"grants\":%llu,\"voiceFrames\":%llu,"
-	              "\"voiceBad\":%llu,\"ldu1\":%llu,\"ldu2\":%llu,\"calls\":%llu,"
+	              "\"voiceBad\":%llu,\"callFrames\":%llu,\"callBad\":%llu,"
+	              "\"callActive\":%s,\"ldu1\":%llu,\"ldu2\":%llu,\"calls\":%llu,"
 	              "\"encrypted\":%s,\"done\":%s,\"pcm\":%u}",
 	              mode == MODE_CONTROL ? "control" : "voice", nac, wacn, sysid, rfss, site, grant_hz,
 	              (unsigned long long)packets, (unsigned long long)grants,
 	              (unsigned long long)voice_frames, (unsigned long long)voice_bad,
+	              (unsigned long long)call_frames, (unsigned long long)call_bad,
+	              call_active ? "true" : "false",
 	              (unsigned long long)ldu1_count, (unsigned long long)ldu2_count,
 	              (unsigned long long)call_count,
 	              encrypted ? "true" : "false", voice_done ? "true" : "false",

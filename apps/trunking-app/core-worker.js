@@ -62,8 +62,13 @@ function handle(message) {
 	if (!ready) return;
 	if (message.type === 'start') {
 		mode = message.mode === 1 ? 1 : 0;
+		module._tr_set_nac(message.nac ?? 0xf7e);
 		module._tr_reset(mode);
 		self.postMessage({ type: 'mode-set', mode });
+		return;
+	}
+	if (message.type === 'nac') {
+		module._tr_set_nac(message.nac ?? 0xf7e);
 		return;
 	}
 	if (message.type === 'mode') {
@@ -80,10 +85,7 @@ function handle(message) {
 	const stats = readStats();
 	const events = readEvents();
 	const pcm = readPcm();
-	self.postMessage(
-		{ type: 'result', stats, events, pcm },
-		pcm ? [pcm.buffer] : []
-	);
+	self.postMessage({ type: 'result', stats, events, pcm }, pcm ? [pcm.buffer] : []);
 }
 
 self.onmessage = (event) => {

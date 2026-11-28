@@ -12,29 +12,52 @@
 				<div>
 					<p class="eyebrow mono">[ spectrum / trunking ]</p>
 					<h1>Spectrum Trunking</h1>
-					<p class="sub">P25 Phase 1 control-channel decoder and voice follower.</p>
+					<p class="sub">P25 Phase 1 trunked scanner and conventional monitor.</p>
 				</div>
 				<div class="head-state">
-					<span id="mode" class="mode mono">[ control ]</span>
-					<span id="status" class="state mono">[idle]</span>
+					<span id="mode" class="mode mono" aria-live="polite">[ control ]</span>
+					<span id="status" class="state mono" aria-live="polite">[idle]</span>
 				</div>
 			</header>
 
 			<div class="toolbar mono">
 				<button id="start" class="action primary" disabled>start</button>
 				<button id="stop" class="action" disabled>stop</button>
-				<label class="field">control MHz <input id="control" type="number" min="100" max="1000" step="0.00001" value="771.18125" /></label>
+				<button id="home" class="action" disabled>back to control</button>
+				<button id="skip" class="action" disabled>skip</button>
+				<button id="hold-release" class="action" disabled>release hold</button>
+				<label class="field">rx
+					<select id="rx-mode">
+						<option value="trunked">trunked</option>
+						<option value="conventional">conventional</option>
+					</select>
+				</label>
+				<label class="field" id="control-label">control MHz
+					<input id="control" type="number" min="100" max="1000" step="0.00001" value="771.18125" />
+				</label>
 				<label class="field">gain <input id="gain" type="number" min="0" max="49.6" step="0.1" value="47.2" /> dB</label>
+				<label class="field">ppm <input id="ppm" type="number" min="-100" max="100" step="1" value="0" /></label>
+				<label class="field">NAC <input id="nac-filter" type="text" maxlength="5" placeholder="any" /></label>
 				<label class="check"><input id="bias" type="checkbox" checked /> bias tee</label>
+				<label class="field">filter
+					<select id="filter-mode">
+						<option value="all">all</option>
+						<option value="allow">allow</option>
+						<option value="block">block</option>
+					</select>
+				</label>
+				<label class="check"><input id="auto-acquire" type="checkbox" checked /> auto control</label>
+				<label class="check"><input id="include-adjacent" type="checkbox" /> adjacent</label>
+				<label class="check"><input id="unit-calls" type="checkbox" checked /> unit calls</label>
 				<label class="check"><input id="audio" type="checkbox" checked /> audio</label>
 				<label class="field">volume <input id="volume" type="range" min="0" max="100" value="80" /></label>
 				<label class="field">audio gain <input id="audio-gain" type="range" min="1" max="8" step="1" value="4" /><span id="audio-gain-label">4×</span></label>
 			</div>
 
-			<div id="notice" class="notice mono">
+			<div id="notice" class="notice mono" aria-live="polite">
 				Start on the control channel. Voice follows a clear channel grant and returns to control when the call ends.
 			</div>
-			<div id="error" class="notice bad mono" role="alert" hidden></div>
+			<div id="error" class="notice bad mono" role="alert" aria-live="assertive" hidden></div>
 
 			<section class="stats">
 				<div><span>control</span><strong id="control-out">—</strong></div>
@@ -42,20 +65,32 @@
 				<div><span>WACN</span><strong id="wacn">—</strong></div>
 				<div><span>system</span><strong id="sysid">—</strong></div>
 				<div><span>RFSS / site</span><strong id="site">—</strong></div>
+				<div><span>sync</span><strong id="sync">idle</strong></div>
 				<div><span>blocks</span><strong id="blocks">0</strong></div>
 				<div><span>grants</span><strong id="grants">0</strong></div>
+				<div><span>call</span><strong id="call">—</strong></div>
+				<div><span>call frames</span><strong id="call-frames">0</strong></div>
+				<div><span>bad</span><strong id="bad">0</strong></div>
 				<div><span>voice frames</span><strong id="frames">0</strong></div>
+				<div><span>candidates</span><strong id="candidates">0</strong></div>
 				<div><span>audio</span><strong id="audio-state">off</strong></div>
 			</section>
 
 			<div class="columns">
 				<section>
-					<div class="panel-head mono"><span>[ channel grants ]</span><span id="grant-count">0</span></div>
+					<div class="panel-head mono">
+						<div class="tabs">
+							<button type="button" id="tab-grants" class="tab active">[ channel grants ]</button>
+							<button type="button" id="tab-talkgroups" class="tab">[ talkgroups ]</button>
+						</div>
+						<span id="grant-count">0</span>
+					</div>
 					<div id="grants-list" class="grants mono"></div>
+					<div id="talkgroups-list" class="talkgroups mono" hidden></div>
 				</section>
 				<section>
 					<div class="panel-head mono"><span>[ decoder log ]</span><span id="log-count">0 lines</span></div>
-					<div id="log" class="log mono"></div>
+					<div id="log" class="log mono" aria-live="polite"></div>
 				</section>
 			</div>
 		</div>

@@ -283,9 +283,12 @@ Goal: prove the ecosystem with real apps.
 - [ ] Validate the OpenITC admin candidate against real ITC traffic on an RTL-SDR, then promote it.
 - [ ] Validate the dynamic DECT bridge and voice/audio with an attached SDR.
 - [x] Add Spectrum Trunking (`trunking`) with P25 Phase 1 control-channel decode on RTL-SDR.
-- [ ] Validate P25 voice-grant follow and IMBE audio on a live clear call; check encrypted-grant skipping and return-to-control.
+- [x] Validate P25 voice-grant follow and IMBE decode with return-to-control on a live clear call.
+- [ ] Observe live encrypted-grant skipping and confirm audible voice playback on the lab system.
 - [ ] Promote Spectrum Trunking from an admin candidate after voice validation.
-- [ ] Add P25 conventional-channel mode, talk-group filtering, and scanner hold.
+- [x] Add P25 conventional-channel mode, talk-group filtering, scanner hold/skip, and per-account scanner settings.
+- [ ] Hardware-validate conventional P25 monitoring with a known lab channel.
+- [x] Add control-channel supervision, PPM correction, and SCCB/primary reacquisition with a previous-channel fallback.
 - [ ] Defer P25 Phase 2/TDMA, simulcast/LSM equalization, recording, and history.
 - [ ] Keep full-band DECT scanning deferred unless WASM threading/SIMD proves real-time.
 - [ ] Replace FFTW in iridium-sniffer with a permissive FFT or record GPL compliance.
