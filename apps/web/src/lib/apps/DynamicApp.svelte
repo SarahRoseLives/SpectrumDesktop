@@ -49,6 +49,55 @@
 		blockBytes?: number;
 	}
 
+	interface SaveRequest {
+		id: string;
+		suggestedName: string;
+		description?: string;
+		mime?: string;
+		extensions?: string[];
+	}
+
+	interface FilePatch {
+		position: number;
+		data: ArrayBuffer | Uint8Array;
+	}
+
+	type FileCommand =
+		| { type: 'write'; data: ArrayBuffer }
+		| { type: 'finish'; patches: FilePatch[] }
+		| { type: 'cancel' };
+
+	interface WritableLike {
+		write(
+			data: BufferSource | { type: 'write'; position?: number; data: BufferSource }
+		): Promise<void>;
+		seek?(offset: number): Promise<void>;
+		close(): Promise<void>;
+		abort?(): Promise<void>;
+	}
+
+	interface SaveHandleLike {
+		name: string;
+		createWritable(): Promise<WritableLike>;
+	}
+
+	interface FileSink {
+		id: string;
+		name: string;
+		writable: WritableLike;
+		queue: FileCommand[];
+		queuedBytes: number;
+		bytes: number;
+		writing: boolean;
+	}
+
+	type PickerWindow = Window & {
+		showSaveFilePicker?: (options: {
+			suggestedName: string;
+			types: Array<{ description: string; accept: Record<string, string[]> }>;
+		}) => Promise<SaveHandleLike>;
+	};
+
 	let { app, session }: Props = $props();
 	const broker = getContext<DeviceBroker>(DEVICE_BROKER_CONTEXT);
 	let frame = $state<HTMLIFrameElement | null>(null);
@@ -60,6 +109,8 @@
 	let pendingStream: StreamOptions | null = null;
 	let tncRequest = $state<TncOptions | null>(null);
 	let tncLease: TncLease | null = null;
+	let fileRequest = $state<SaveRequest | null>(null);
+	let fileSink: FileSink | null = null;
 	let resolvedBase = $state<string | null>(null);
 	let usingFallback = $state(false);
 	let readyDeadline: ReturnType<typeof setTimeout> | undefined;
@@ -84,10 +135,12 @@
 		if (readyDeadline) clearTimeout(readyDeadline);
 		await stopStream();
 		await stopTnc();
+		void abortFileSink();
 		ready = false;
 		pendingStream = null;
 		deviceRequest = null;
 		tncRequest = null;
+		fileRequest = null;
 		appPort?.close();
 		appPort = null;
 		resolvedBase = null;
@@ -202,6 +255,12 @@
 				kind?: string;
 				enabled?: boolean;
 				data?: ArrayBuffer;
+				id?: string;
+				suggestedName?: string;
+				description?: string;
+				mime?: string;
+				extensions?: string[];
+				patches?: FilePatch[];
 			};
 			if (data?.type === 'forge:sdr:start' && data.options)
 				void startStream(data.options as StreamOptions);
@@ -222,6 +281,24 @@
 				void stopTnc();
 			} else if (data?.type === 'forge:tnc:write' && data.data instanceof ArrayBuffer) {
 				void writeTnc(data.data);
+			} else if (
+				data?.type === 'forge:file:save' &&
+				typeof data.id === 'string' &&
+				typeof data.suggestedName === 'string'
+			) {
+				requestFileSave({
+					id: data.id,
+					suggestedName: data.suggestedName,
+					description: data.description,
+					mime: data.mime,
+					extensions: data.extensions
+				});
+			} else if (data?.type === 'forge:file:write' && data.id && data.data instanceof ArrayBuffer) {
+				writeFileSink(data.id, data.data);
+			} else if (data?.type === 'forge:file:finish' && data.id && Array.isArray(data.patches)) {
+				finishFileSink(data.id, data.patches);
+			} else if (data?.type === 'forge:file:cancel' && data.id) {
+				cancelFileSink(data.id);
 			} else if (data?.type === 'forge:sdr:tune' && typeof data.frequencyHz === 'number') {
 				if (lease?.kind === 'rtl') {
 					void lease.driver.setCenterFrequency(data.frequencyHz).catch((error) => {
@@ -334,6 +411,176 @@
 		tncRequest = null;
 		if (current) await current.close().catch(() => undefined);
 		appPort?.postMessage({ type: 'forge:tnc:stopped' });
+	}
+
+	function fileError(message: string, id?: string) {
+		appPort?.postMessage({ type: 'forge:file:error', id, message });
+	}
+
+	function requestFileSave(request: SaveRequest) {
+		if (!app.capabilities.includes('files')) {
+			fileError('app is not granted the files capability', request.id);
+			return;
+		}
+		if (fileRequest || fileSink) {
+			fileError('another local file save is already active', request.id);
+			return;
+		}
+		fileRequest = request;
+	}
+
+	async function allowFile() {
+		const request = fileRequest;
+		fileRequest = null;
+		if (!request) return;
+		const picker = (window as PickerWindow).showSaveFilePicker;
+		if (!picker) {
+			fileError('direct local file saving requires a Chromium browser', request.id);
+			return;
+		}
+		try {
+			const handle = await picker.call(window, {
+				suggestedName: request.suggestedName,
+				types: [
+					{
+						description: request.description ?? 'IQ recording',
+						accept: { [request.mime ?? 'application/octet-stream']: request.extensions ?? ['.wav'] }
+					}
+				]
+			});
+			const writable = await handle.createWritable();
+			fileSink = {
+				id: request.id,
+				name: handle.name,
+				writable,
+				queue: [],
+				queuedBytes: 0,
+				bytes: 0,
+				writing: false
+			};
+			appPort?.postMessage({ type: 'forge:file:opened', id: request.id, name: handle.name });
+		} catch (error) {
+			if (error instanceof DOMException && error.name === 'AbortError') {
+				appPort?.postMessage({ type: 'forge:file:cancelled', id: request.id });
+				return;
+			}
+			fileError(error instanceof Error ? error.message : String(error), request.id);
+		}
+	}
+
+	function cancelFile() {
+		const request = fileRequest;
+		fileRequest = null;
+		if (request) appPort?.postMessage({ type: 'forge:file:cancelled', id: request.id });
+	}
+
+	async function abortFileSink(message?: string, id?: string) {
+		const sink = fileSink;
+		fileSink = null;
+		if (sink) {
+			await sink.writable.abort?.().catch(() => undefined);
+			if (message) fileError(message, id ?? sink.id);
+		}
+	}
+
+	function writeFileSink(id: string, data: ArrayBuffer) {
+		if (!fileSink || fileSink.id !== id) {
+			fileError('local file sink is not open', id);
+			return;
+		}
+		const maxQueued = 64 * 1024 * 1024;
+		if (fileSink.queuedBytes + data.byteLength > maxQueued) {
+			void abortFileSink('local disk writes fell behind; recording stopped', id);
+			return;
+		}
+		fileSink.queue.push({ type: 'write', data });
+		fileSink.queuedBytes += data.byteLength;
+		void pumpFile();
+	}
+
+	function finishFileSink(id: string, patches: FilePatch[]) {
+		if (!fileSink || fileSink.id !== id) {
+			fileError('local file sink is not open', id);
+			return;
+		}
+		if (!Array.isArray(patches)) {
+			void abortFileSink('invalid WAV patch request', id);
+			return;
+		}
+		const valid = patches.every(
+			(patch) =>
+				patch &&
+				Number.isInteger(patch.position) &&
+				patch.position >= 0 &&
+				(patch.data instanceof ArrayBuffer || ArrayBuffer.isView(patch.data)) &&
+				patch.data.byteLength <= 64 * 1024
+		);
+		if (!valid) {
+			void abortFileSink('invalid WAV patch request', id);
+			return;
+		}
+		fileSink.queue.push({ type: 'finish', patches });
+		void pumpFile();
+	}
+
+	function cancelFileSink(id: string) {
+		if (fileRequest?.id === id) {
+			fileRequest = null;
+			appPort?.postMessage({ type: 'forge:file:cancelled', id });
+			return;
+		}
+		if (!fileSink || fileSink.id !== id) return;
+		void abortFileSink(undefined, id);
+		appPort?.postMessage({ type: 'forge:file:cancelled', id });
+	}
+
+	async function pumpFile() {
+		const sink = fileSink;
+		if (!sink || sink.writing) return;
+		sink.writing = true;
+		while (fileSink === sink && sink.queue.length > 0) {
+			const command = sink.queue.shift();
+			if (!command) break;
+			if (command.type === 'write') {
+				sink.queuedBytes = Math.max(0, sink.queuedBytes - command.data.byteLength);
+				try {
+					await sink.writable.write(command.data);
+					sink.bytes += command.data.byteLength;
+					appPort?.postMessage({
+						type: 'forge:file:written',
+						id: sink.id,
+						bytes: command.data.byteLength
+					});
+				} catch (error) {
+					await abortFileSink(error instanceof Error ? error.message : String(error), sink.id);
+					return;
+				}
+			} else if (command.type === 'finish') {
+				try {
+					if (!sink.writable.seek) throw new Error('local file writer cannot patch WAV metadata');
+					for (const patch of command.patches) {
+						await sink.writable.seek(patch.position);
+						await sink.writable.write(patch.data as BufferSource);
+					}
+					await sink.writable.close();
+					if (fileSink === sink) fileSink = null;
+					appPort?.postMessage({
+						type: 'forge:file:closed',
+						id: sink.id,
+						name: sink.name,
+						bytes: sink.bytes
+					});
+				} catch (error) {
+					await abortFileSink(error instanceof Error ? error.message : String(error), sink.id);
+				}
+				return;
+			} else if (command.type === 'cancel') {
+				await abortFileSink(undefined, sink.id);
+				appPort?.postMessage({ type: 'forge:file:cancelled', id: sink.id });
+				return;
+			}
+		}
+		sink.writing = false;
 	}
 
 	async function startStream(options: StreamOptions) {
@@ -564,6 +811,8 @@
 	onDestroy(() => {
 		void stopStream();
 		void stopTnc();
+		void abortFileSink();
+		fileRequest = null;
 		appPort?.close();
 	});
 </script>
@@ -598,6 +847,22 @@
 			<div class="device-actions">
 				<button onclick={allowTnc}>[ allow ]</button>
 				<button onclick={cancelTnc}>[ cancel ]</button>
+			</div>
+		</div>
+	{/if}
+	{#if fileRequest}
+		<div class="device-prompt file-prompt">
+			<div>
+				<p>[ local file save ]</p>
+				<strong>{app.name} wants to write an IQ recording to your computer.</strong>
+				<span>
+					Suggested name: <code>{fileRequest.suggestedName}</code>. Nothing is uploaded to the
+					server.
+				</span>
+			</div>
+			<div class="device-actions">
+				<button onclick={allowFile}>[ choose location ]</button>
+				<button onclick={cancelFile}>[ cancel ]</button>
 			</div>
 		</div>
 	{/if}
@@ -667,6 +932,12 @@
 	.device-prompt span {
 		color: var(--forge-text-dim);
 		font-size: 10px;
+	}
+
+	.device-prompt code {
+		color: var(--forge-cyan);
+		font-size: 9px;
+		word-break: break-all;
 	}
 
 	.device-actions {

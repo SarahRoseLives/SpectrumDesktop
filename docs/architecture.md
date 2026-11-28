@@ -41,7 +41,7 @@ Single modular monolith with internal packages:
 - `billing`, `entitlements`
 - `content`, `catalog`, `apps`, `publisher`
 - `files`, `settings`, `admin`, `audit`
-- `sdr` browser drivers and DeviceBroker in the trusted shell; cross-origin capability bridge is pending
+- `sdr` browser drivers and DeviceBroker in the trusted shell; the cross-origin IQ, TNC, and local file-save bridges are implemented
 - `connect` for groups, profiles, activity, moderation, durable event replay, and SSE
 - `changelog` for automatic public release/app entries
 - `realtime` for catalog/content SSE
@@ -154,8 +154,8 @@ Current auth behavior:
 3. Go checks entitlement and compatibility, returns a short-lived launch token.
 4. Shell loads the app iframe from the app origin.
 5. App posts `forge:ready`; the shell sends `forge:init` with app and session identity.
-6. Future capability RPC will mediate shell services; current dynamic apps have their own origin storage only.
-7. Device requests currently go through DeviceBroker leases for trusted apps; the dynamic-app bridge is still pending.
+6. Dynamic apps keep their own origin storage. The shell mediates DeviceBroker IQ/TNC streams and local file recording over the app MessagePort; other capability RPC remains pending.
+7. Device requests currently go through DeviceBroker leases for trusted apps and the implemented dynamic-app bridge.
 
 ### Hardware data
 
@@ -166,12 +166,19 @@ Current trusted apps:
 3. Broker enforces a cross-tab Web Lock and one lease per device.
 4. App receives a broker-owned driver handle and releases it on close.
 
-Planned catalog-app path:
+Implemented catalog-app path:
 
-1. App requests a capability through the shell.
-2. Shell checks the manifest grant and leases the device.
-3. IQ or serial data is transferred over `MessagePort`/`SharedArrayBuffer`.
+1. App requests a stream through the shell MessagePort.
+2. Shell checks the manifest capability and leases the device through DeviceBroker.
+3. The shell opens the browser device picker when needed; IQ or serial data is transferred over `MessagePort`.
 4. App performs DSP without direct hardware access.
+
+Local file path:
+
+1. App sends `forge:file:save` to the shell.
+2. Shell opens `showSaveFilePicker` from the top-level page after a user click and owns the writable handle.
+3. App streams transferred chunks to the shell; the shell writes them in order and patches WAV sizes on close.
+4. File bytes never reach the API server, and the app never receives a filesystem handle.
 
 ## Data model sketch
 

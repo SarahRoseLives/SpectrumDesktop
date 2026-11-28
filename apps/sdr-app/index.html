@@ -132,6 +132,72 @@
 						</div>
 					</details>
 
+					<details class="drawer" open>
+						<summary><span>IQ File</span><span id="iq-meta" class="drawer-meta">no file</span></summary>
+						<div class="drawer-body">
+							<section class="iq-section">
+								<div class="iq-head">
+									<span>record to disk</span>
+									<span id="record-state" class="iq-state">idle</span>
+								</div>
+								<div class="control-row iq-actions">
+									<button id="record" class="action" type="button" disabled>record IQ</button>
+								</div>
+								<small id="record-help" class="iq-help">
+									Start the receiver, then record a WAV IQ file to your local disk. Nothing is uploaded.
+								</small>
+								<div id="record-meta" class="iq-file-meta" hidden>
+									<strong id="record-name">—</strong>
+									<span id="record-detail">—</span>
+								</div>
+							</section>
+
+							<section class="iq-section">
+								<div class="iq-head">
+									<span>playback</span>
+									<span id="iq-state" class="iq-state">no file</span>
+								</div>
+								<div class="control-row iq-actions">
+									<button id="iq-open" class="action" type="button">open IQ file</button>
+									<button id="iq-play" class="action primary" type="button" disabled>play</button>
+									<button id="iq-stop" class="action" type="button" disabled>stop</button>
+									<button id="iq-close" class="action" type="button" disabled>close</button>
+								</div>
+								<input
+									id="iq-file"
+									type="file"
+									accept=".wav,.raw,.iq,.bin,.cu8,.cs8,.cf32,.fc32,.u8,.i8,.s16,.complex,audio/wav,application/octet-stream"
+									hidden
+								/>
+								<div id="iq-file-meta" class="iq-file-meta" hidden>
+									<strong id="iq-file-name">—</strong>
+									<span id="iq-file-detail">—</span>
+								</div>
+								<div id="iq-settings" class="iq-grid" hidden>
+									<label class="field">
+										<span>sample format</span>
+										<select id="iq-format"></select>
+									</label>
+									<label class="field">
+										<span>sample rate (MS/s)</span>
+										<input id="iq-rate" type="number" min="0.001" step="0.001" value="2.400" />
+									</label>
+									<label class="field iq-wide">
+										<span>center frequency (MHz)</span>
+										<input id="iq-center" type="number" min="0.001" step="0.000001" value="100.000000" />
+									</label>
+								</div>
+								<div id="iq-progress-wrap" class="iq-progress-wrap" hidden>
+									<input id="iq-progress" type="range" min="0" max="1000" step="1" value="0" />
+									<div class="iq-time">
+										<span id="iq-time">0:00</span>
+										<span id="iq-duration">0:00</span>
+									</div>
+								</div>
+							</section>
+						</div>
+					</details>
+
 					<div class="readout">
 						<div class="read-row"><span>center</span><strong id="read-center">100.000000 MHz</strong></div>
 						<div class="read-row"><span>vfo</span><strong id="read-vfo">100.000000 MHz</strong></div>

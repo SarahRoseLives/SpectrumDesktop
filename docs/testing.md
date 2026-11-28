@@ -16,8 +16,9 @@ Run on 2026-11-28 with the RTL-SDR attached for the trunking checks:
 | `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
 | `pnpm lint`                                                           | Pass                                                                                        |
 | `pnpm build`                                                          | Pass                                                                                        |
-| `pnpm test:e2e`                                                       | Pass, 51 headless Chromium tests; 10 hardware-gated tests skipped by default                 |
+| `pnpm test:e2e`                                                       | Pass, 53 headless Chromium tests; 11 hardware-gated tests skipped by default                 |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
+| `FORGE_RTL_HW=1 pnpm test:e2e apps/web/e2e/sdr.spec.ts --grep "records IQ to a local disk WAV" --headed` | Pass: records live RTL IQ through the shell file sink and verifies the RF64 WAV metadata |
 | `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed`       | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
 | `FORGE_TRUNKING_HW=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Pass with RTL-SDR + P25 control channel at 771.18125 MHz                                    |
@@ -46,6 +47,9 @@ Playwright covers:
 - RTL Test and HackRF Test WebUSB selection and real IQ sample capture through DeviceBroker (hardware-gated, headed)
 - DECT dynamic catalog app loads from the catalog and decodes single-channel packets through the DeviceBroker bridge (hardware-gated, headed)
 - Spectrum Trunking loads, opens the RTL-SDR directly through DeviceBroker, decodes live P25 control signaling, and can wait for live voice frames plus return-to-control (hardware-gated, headed)
+- Spectrum SDR opens a local WAV IQ file, streams it through the DSP/spectrum pipeline, pauses/stops, and closes it without hardware
+- Spectrum SDR builds and parses RF64 WAV metadata and infers raw IQ formats without hardware
+- Spectrum SDR records live RTL IQ through a mocked shell-owned save sink and validates the RF64 header, ds64 sizes, and metadata (hardware-gated, headed)
 - Trunking scanner logic is covered without hardware: voice-loss timeout regression, grant hijack prevention, allow/block filters, hold/skip, unit calls, identifier resolution, SCCB/primary control search with previous-channel fallback, and conventional no-return behavior
 - Trunking account settings (control frequency, gain, PPM, NAC, filter, audio) persist across a desktop reload
 - The top bar clock defaults to 12-hour time, switches to 24-hour from the clock or Settings, always shows UTC, and persists across reload
@@ -71,7 +75,7 @@ Go integration coverage:
 - Dynamic app catalog loading and the DeviceBroker MessagePort error path (no-device start)
 - RTL/HackRF driver helper logic is covered by hardware end-to-end tests; unit tests for protocol math are pending
 
-Not yet covered: load/capacity testing, visual regression, keyboard workspace switching, RTL/HackRF variants, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host. Spectrum Trunking still needs a live encrypted-grant observation, conventional voice on a known channel, a listening check of voice audio, and a 30-minute stability run.
+Not yet covered: load/capacity testing, visual regression, keyboard workspace switching, RTL/HackRF/Airspy/Pluto variants for IQ recording/playback, recordings larger than 4 GiB, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host. Spectrum Trunking still needs a live encrypted-grant observation, conventional voice on a known channel, a listening check of voice audio, and a 30-minute stability run.
 
 Run local end-to-end tests with the dev stack available:
 
@@ -81,7 +85,7 @@ pnpm test:e2e:ui
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 ```
 
-Free signup is the normal account path; Stripe is only used for premium upgrades. Playwright `globalSetup` starts the local Postgres helper, publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only, and publishes OpenITC, Predict, KissConsole, Spectrum SDR, MeshCore, and Spectrum Trunking live for app-load coverage unless `FORGE_SKIP_DB=1` is set. A page fixture clears `rate_limits` before each test so the suite's signup/login coverage does not trip production rate limits. `globalSetup` also publishes Spectrum SDR live for catalog coverage; there is no test App in the user-visible catalog. `globalTeardown` removes Playwright/e2e test accounts, test audit entries, dynamic test apps, and resets the release version, app premium flags, Spectrum Notes/OpenITC/Predict/Spectrum SDR/Spectrum Trunking visibility. The admin test promotes a disposable account through the local Docker Postgres fixture and toggles an app premium flag.
+Free signup is the normal account path; Stripe is only used for premium upgrades. Playwright `globalSetup` starts the local Postgres helper, publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only, and publishes OpenITC, Predict, KissConsole, Spectrum SDR, MeshCore, and Spectrum Trunking live for app-load coverage unless `FORGE_SKIP_DB=1` is set. A page fixture clears `rate_limits` before each test so the suite's signup/login coverage does not trip production rate limits. There is no test App in the user-visible catalog. `globalTeardown` removes Playwright/e2e test accounts, test audit entries, dynamic test apps, and resets the release version, app premium flags, Spectrum Notes/OpenITC/Predict/Spectrum SDR/Spectrum Trunking visibility. The admin test promotes a disposable account through the local Docker Postgres fixture and toggles an app premium flag.
 
 Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 

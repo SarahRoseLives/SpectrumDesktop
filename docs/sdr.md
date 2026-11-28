@@ -118,9 +118,9 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 
 ## Spectrum SDR dynamic app
 
-The first general SDR client is `apps/sdr-app@0.5.0` LIVE at all/100%. `0.4.0` is
-the previous admin-only release. It is a
-dynamic app with `sdr.rtl`, `sdr.hackrf`, `sdr.airspy`, and `sdr.pluto`
+Spectrum SDR `0.5.0` is LIVE at all/100%. The local `0.6.0` candidate adds
+client-side IQ recording and playback and is not deployed. It is a
+dynamic app with `sdr.rtl`, `sdr.hackrf`, `sdr.airspy`, `sdr.pluto`, and `files`
 capabilities. It uses the RTL-SDR, HackRF, Airspy R2/Mini, and PlutoSDR WebUSB
 drivers through the shell DeviceBroker. RTL IQ is `u8`; HackRF `i8`, Airspy
 12-bit `u16`, and Pluto signed 12-bit `int16` IQ are converted to the core’s
@@ -139,7 +139,7 @@ Initial scope:
 - RTL bias tee control through the DeviceBroker; off by default, live-toggleable while receiving, and disabled when the lease closes
 - Dear ImGui-style collapsible Source and Radio drawers; mode is selected with radio buttons and only implemented modes (AM, NFM, WFM) are exposed
 - AudioWorklet output
-- no IQ recording yet
+- local IQ recording to RF64 WAV and real-time local IQ playback through the same DSP pipeline
 
 DSP source is `apps/sdr-core`: user-authored SignalScope DDC and demodulators,
 new SpectrumDesktop FFT/browser adapter, and no GPL/AGPL source. The dynamic app
@@ -266,11 +266,15 @@ Guest demo assets should be small, cached, and served from local disk. They must
 
 ## IQ recording and playback
 
-- Record to OPFS with metadata and timestamps.
-- Support WAV and a compact project format.
-- Play back recorded IQ through the same DSP pipeline.
-- Enforce storage quotas.
-- Do not upload IQ recordings to the server unless the user explicitly saves them as account files.
+Spectrum SDR `0.6.0` implements client-side IQ recording and playback:
+
+- Recording uses an RF64 WAV container so files can exceed 4 GiB. The WAV `fmt ` chunk describes stereo PCM I/Q, and a custom `sdr ` JSON chunk carries the original sample format, sample rate, center frequency, source, app version, and timestamp. The data chunk stores device-native IQ bytes, so RTL `u8`, HackRF `i8`, Airspy `u16le12`, and Pluto `i16le12` samples round-trip without conversion. The ds64 sizes and sample count are patched on close.
+- The shell owns the save location: the app sends `forge:file:save`, the shell calls `showSaveFilePicker` from the top-level page, and the app streams ordered chunks over the existing app MessagePort. This is required because Chromium blocks File System Access pickers in cross-origin iframes. The app never receives a filesystem handle, and IQ data never reaches the API server.
+- Recording is enabled only while a live receiver is running and no IQ file is loaded. Starting playback stops the live receiver. Tuning the hardware center is disabled during recording so the WAV metadata stays accurate; VFO offset changes are allowed.
+- Playback uses the File API and slices the local file into approximately 50 ms blocks paced to the sample rate. It supports WAV metadata, standard 8/16-bit PCM and 32-bit float WAV, raw `u8`/`i8`/`s16le`/`u16 12-bit`/`i16 12-bit`/`f32le` IQ, pause, stop, seek, and manual format/rate/center overrides for raw files.
+- Recording requires a Chromium browser with File System Access support. Playback works in browsers with File/Blob support, including Firefox.
+- IQ recording is local-only. Do not upload IQ recordings to the server unless the user explicitly saves them as account files.
+- Not implemented: OPFS project files, bundled demo IQ, automated storage quotas, background recording while the app is closed, and recording from file playback.
 
 ## Licensing notes
 

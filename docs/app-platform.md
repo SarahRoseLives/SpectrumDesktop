@@ -25,9 +25,10 @@ The first real app-catalog slice is live:
 - Connect `0.1.0` is a proprietary dynamic `social` catalog app for groups, conversations, profiles, activity, and moderation, live at all/100%. It uses the Go `connect` service, durable `connect_events`, SSE delivery, exact-origin credentialed CORS from the app origin, and `FORGE_MEDIA_DIR` for avatars.
 - KissConsole `0.1.1` is a dynamic `control` catalog app for Web Serial and Bluetooth LE KISS TNCs, published admin-only at 0%. It reads/writes AX.25 UI frames through KISS over the shell's TNC MessagePort bridge and never receives raw browser serial/Bluetooth objects.
 - Spectrum Trunking `0.2.0` is a dynamic `decode` catalog app for P25 Phase 1 trunked systems and conventional voice channels. It uses `sdr.rtl` through the DeviceBroker, decodes the control channel, follows clear voice grants using learned identifier updates, plays IMBE PCM through an AudioWorklet, filters and holds talkgroups, and supervises/reacquires the control channel from learned primary and SCCB channels. Per-account scanner settings and talkgroup labels persist in app-origin localStorage. It is published to production as an admin-only candidate at 0%; `0.1.5` remains live at all/100% until promotion.
+- Spectrum SDR `0.6.0` is a local candidate adding IQ recording and playback to the live `0.5.0` app. It uses the `files` capability for shell-mediated local recording and the browser File API for local playback.
 - App bundles are immutable and served with long-lived cache headers from the app origin.
 
-Not yet implemented: signed manifests, install records, channels, entitlements, capability RPC beyond the session handshake, compatibility filtering, and catalog SSE.
+Not yet implemented: signed manifests, install records, channels, full entitlement enforcement, compatibility filtering, and catalog SSE. Capability bridges currently cover device IQ/TNC streams and shell-mediated local file recording; general-purpose settings, notifications, clipboard, and network RPC remain pending.
 
 ## App bundle format
 
@@ -135,11 +136,12 @@ Current runtime:
 - The shell sends `forge:init` with the app id/version and session identity after `forge:ready`.
 - App assets are served with COOP, COEP, CORP, and immutable cache headers.
 - The shell owns window chrome and iframe sizing; a transparent overlay protects drag/resize gestures.
+- The shell mediates DeviceBroker IQ/TNC streams and local file recording over the app MessagePort. File System Access pickers cannot be called from a cross-origin iframe, so the shell opens them from its top-level page.
 
 Future runtime:
 
 - A signed launch token and explicit capability grants.
-- postMessage RPC for files, settings, notifications, clipboard, audio, devices, and window state.
+- postMessage RPC for other files, settings, notifications, clipboard, audio, devices, and window state.
 - Strict app CSP and crash recovery UI.
 - App install records and offline caching.
 
@@ -147,7 +149,7 @@ Capabilities:
 
 - `usb`
 - `serial`
-- `files`
+- `files` (implemented for shell-mediated local IQ recording)
 - `settings`
 - `notifications`
 - `clipboard`
@@ -165,6 +167,16 @@ Capability prompts are stored per user and app. Denying a capability must degrad
 - Multi-tab ownership is resolved with Web Locks and a leader election.
 - The DeviceBroker exposes device metadata and health, not raw control transfers by default.
 - If an SDR app starts before a device is granted, the shell opens the device prompt and retries the pending stream after approval; cancellation returns an error to the app.
+
+## Local file save contract
+
+The shell owns local-file writes because a cross-origin app iframe cannot call `showSaveFilePicker`. Spectrum SDR `0.6.0` uses this flow:
+
+1. The app sends `forge:file:save` with an id, suggested name, MIME type, and extension. The shell shows a user-facing save prompt.
+2. The user clicks `[ choose location ]`; the shell calls `showSaveFilePicker` on the top-level page and opens a writable stream. A cancelled picker returns `forge:file:cancelled`.
+3. The app sends `forge:file:write` with transferred `ArrayBuffer` chunks. The shell queues and writes them in order, acknowledges each write with `forge:file:written`, and caps the queue at 64 MiB.
+4. The app sends `forge:file:finish` with small WAV header patches. The shell seeks, writes, closes, and returns `forge:file:closed`; failures return `forge:file:error`. `forge:file:cancel` aborts a pending request or open sink.
+5. The app never receives a filesystem handle, and no file bytes are sent to the API. Apps without the `files` capability are rejected by the shell.
 
 ## Dynamic content publishing
 

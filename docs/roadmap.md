@@ -252,8 +252,9 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
 - [ ] Implement WebGPU spectrum/waterfall with WebGL2/WASM fallback.
 - [x] Implement WebAudio/AudioWorklet demod audio in Spectrum SDR (local DEV).
-- [ ] Implement IQ recording and playback to OPFS.
+- [x] Implement local IQ recording and playback in Spectrum SDR. Recording uses a shell-owned RF64 WAV sink; playback supports WAV, raw IQ, and complex-float files. OPFS projects remain deferred.
 - [ ] Add bundled demo IQ recordings and a synthetic signal generator for free accounts.
+- [ ] Validate local IQ recording/playback across RTL/HackRF/Airspy/Pluto and long recordings >4 GiB; add recording from file playback if requested.
 - [ ] Add Firefox, Chrome, and Edge capability detection and UX.
 - [ ] Add hardware-in-the-loop tests and a 30-minute stability run.
 - [ ] Benchmark sample rates, CPU, memory, and dropped samples.

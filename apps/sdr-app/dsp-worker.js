@@ -69,14 +69,9 @@ function handle(message) {
 		return;
 	}
 	if (message.type === 'format') {
-		sampleFormat =
-			message.format === 'i8'
-				? 'i8'
-				: message.format === 'u16le12'
-					? 'u16le12'
-					: message.format === 'i16le12'
-						? 'i16le12'
-						: 'u8';
+		sampleFormat = ['i8', 'i16le', 'u16le12', 'i16le12', 'f32le'].includes(message.format)
+			? message.format
+			: 'u8';
 		return;
 	}
 	if (message.type !== 'iq') return;
@@ -84,6 +79,14 @@ function handle(message) {
 	if (sampleFormat === 'i8') {
 		// HackRF delivers signed 8-bit IQ; the WASM core consumes centered u8.
 		for (let i = 0; i < bytes.length; i += 1) bytes[i] ^= 0x80;
+	} else if (sampleFormat === 'i16le') {
+		// Standard signed 16-bit WAV/GNU Radio IQ.
+		const source = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		const converted = new Uint8Array(Math.floor(bytes.byteLength / 2));
+		for (let i = 0; i < converted.length; i += 1) {
+			converted[i] = (source.getInt16(i * 2, true) >> 8) + 128;
+		}
+		bytes = converted;
 	} else if (sampleFormat === 'u16le12') {
 		// Airspy delivers 12-bit samples in little-endian uint16 words.
 		const source = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -98,6 +101,15 @@ function handle(message) {
 		const converted = new Uint8Array(Math.floor(bytes.byteLength / 2));
 		for (let i = 0; i < converted.length; i += 1) {
 			converted[i] = (source.getInt16(i * 2, true) >> 4) + 128;
+		}
+		bytes = converted;
+	} else if (sampleFormat === 'f32le') {
+		// GNU Radio complex float32 IQ.
+		const source = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		const converted = new Uint8Array(Math.floor(bytes.byteLength / 4));
+		for (let i = 0; i < converted.length; i += 1) {
+			const sample = source.getFloat32(i * 4, true);
+			converted[i] = Math.max(0, Math.min(255, Math.round(sample * 127 + 128)));
 		}
 		bytes = converted;
 	}

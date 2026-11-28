@@ -41,6 +41,39 @@ async function login(page: Page, email: string, password: string) {
 	await expect(page.locator('.topbar')).toBeVisible();
 }
 
+function iqWavBuffer({
+	sampleRate = 2400000,
+	duration = 2,
+	offsetHz = 100000
+}: {
+	sampleRate?: number;
+	duration?: number;
+	offsetHz?: number;
+} = {}) {
+	const frames = Math.floor(sampleRate * duration);
+	const dataBytes = frames * 4;
+	const buffer = Buffer.alloc(44 + dataBytes);
+	buffer.write('RIFF', 0);
+	buffer.writeUInt32LE(36 + dataBytes, 4);
+	buffer.write('WAVE', 8);
+	buffer.write('fmt ', 12);
+	buffer.writeUInt32LE(16, 16);
+	buffer.writeUInt16LE(1, 20);
+	buffer.writeUInt16LE(2, 22);
+	buffer.writeUInt32LE(sampleRate, 24);
+	buffer.writeUInt32LE(sampleRate * 4, 28);
+	buffer.writeUInt16LE(4, 32);
+	buffer.writeUInt16LE(16, 34);
+	buffer.write('data', 36);
+	buffer.writeUInt32LE(dataBytes, 40);
+	for (let i = 0; i < frames; i += 1) {
+		const phase = (2 * Math.PI * offsetHz * i) / sampleRate;
+		buffer.writeInt16LE(Math.round(Math.cos(phase) * 12000), 44 + i * 4);
+		buffer.writeInt16LE(Math.round(Math.sin(phase) * 12000), 46 + i * 4);
+	}
+	return buffer;
+}
+
 async function selectRtl(page: Page, context: BrowserContext) {
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('DeviceAccess.enable');
@@ -50,6 +83,142 @@ async function selectRtl(page: Page, context: BrowserContext) {
 	});
 	return cdp;
 }
+
+test('Spectrum SDR opens and streams a local IQ WAV file', async ({ page }) => {
+	await enterAsFree(page, 'IQ File Pilot');
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Spectrum SDR' }).click();
+	const frame = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+		.frameLocator('iframe');
+	await expect(frame.locator('#iq-open')).toBeVisible({ timeout: 15000 });
+	await expect(frame.locator('#iq-play')).toBeDisabled();
+	await expect(frame.locator('#record')).toBeDisabled();
+
+	const chooserPromise = page.waitForEvent('filechooser');
+	await frame.locator('#iq-open').click();
+	const chooser = await chooserPromise;
+	await chooser.setFiles({
+		name: 'tone-iq.wav',
+		mimeType: 'audio/wav',
+		buffer: iqWavBuffer()
+	});
+	await expect(frame.locator('#iq-file-name')).toHaveText('tone-iq.wav');
+	await expect(frame.locator('#iq-file-detail')).toContainText('s16le');
+	await expect(frame.locator('#iq-file-detail')).toContainText('2.400 MS/s');
+	await expect(frame.locator('#iq-play')).toBeEnabled();
+	await expect(frame.locator('#iq-format')).toHaveValue('i16le');
+	await expect(frame.locator('#status')).toHaveText('file ready');
+
+	await frame.locator('#iq-play').click();
+	await expect(frame.locator('#status')).toHaveText('playing file');
+	await expect
+		.poll(async () => Number(await frame.locator('#iq-progress').inputValue()))
+		.toBeGreaterThan(0);
+	await expect
+		.poll(() =>
+			frame.locator('#spectrum').evaluate((element) => {
+				const canvas = element as HTMLCanvasElement;
+				const context = canvas.getContext('2d');
+				if (!context) return false;
+				const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+				for (let i = 0; i < data.length; i += 4) {
+					if (data[i] > 10 || data[i + 1] > 10 || data[i + 2] > 10) return true;
+				}
+				return false;
+			})
+		)
+		.toBe(true);
+
+	await frame.locator('#iq-play').click();
+	await expect(frame.locator('#status')).toHaveText('file paused');
+	await frame.locator('#iq-stop').click();
+	await expect(frame.locator('#status')).toHaveText('file ready');
+	await expect(frame.locator('#iq-progress')).toHaveValue('0');
+	await frame.locator('#iq-close').click();
+	await expect(frame.locator('#status')).toHaveText('idle');
+});
+
+test('Spectrum SDR WAV IQ containers write and parse metadata', async ({ page }) => {
+	await enterAsFree(page, 'WAV Pilot');
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Spectrum SDR' }).click();
+	const frame = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+		.frameLocator('iframe');
+	await expect(frame.locator('#iq-open')).toBeVisible({ timeout: 15000 });
+	const result = await frame.locator('body').evaluate(async () => {
+		const modulePath = './wav.js';
+		const wav = (await import(modulePath)) as {
+			buildWavHeader(meta: {
+				app: string;
+				format: string;
+				sampleRateHz: number;
+				centerHz: number;
+				source: string;
+			}): Uint8Array;
+			buildWavSizePatch(meta: { headerBytes: number; dataBytes: number; blockAlign: number }): {
+				position: number;
+				data: Uint8Array;
+			};
+			parseWavHeader(
+				buffer: ArrayBuffer,
+				fileSize: number
+			): {
+				container: string;
+				format: string;
+				sampleRateHz: number;
+				centerHz: number | null;
+				dataOffset: number;
+				dataBytes: number;
+			};
+			parseRawIq(
+				name: string,
+				fileSize: number,
+				fallback: { sampleRateHz: number; centerHz: number }
+			): { format: string; dataBytes: number };
+		};
+		const header = wav.buildWavHeader({
+			app: 'spectrum-sdr',
+			format: 'i16le',
+			sampleRateHz: 2400000,
+			centerHz: 100000000,
+			source: 'test'
+		});
+		const headerBytes = header.byteLength;
+		const patch = wav.buildWavSizePatch({ headerBytes, dataBytes: 4000, blockAlign: 4 });
+		const combined = new Uint8Array(headerBytes + 4000);
+		combined.set(header);
+		combined.fill(0x7f, headerBytes);
+		combined.set(patch.data, patch.position);
+		const parsed = wav.parseWavHeader(combined.buffer, combined.byteLength);
+		const raw = wav.parseRawIq('capture.cu8', 8000, {
+			sampleRateHz: 2400000,
+			centerHz: 100000000
+		});
+		return {
+			headerBytes,
+			container: parsed.container,
+			format: parsed.format,
+			sampleRateHz: parsed.sampleRateHz,
+			centerHz: parsed.centerHz,
+			dataOffset: parsed.dataOffset,
+			dataBytes: parsed.dataBytes,
+			rawFormat: raw.format,
+			rawBytes: raw.dataBytes
+		};
+	});
+	expect(result.container).toBe('wav');
+	expect(result.format).toBe('i16le');
+	expect(result.sampleRateHz).toBe(2400000);
+	expect(result.centerHz).toBe(100000000);
+	expect(result.dataOffset).toBe(result.headerBytes);
+	expect(result.dataBytes).toBe(4000);
+	expect(result.rawFormat).toBe('u8');
+	expect(result.rawBytes).toBe(8000);
+});
 
 test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page }) => {
 	await enterAsFree(page);
@@ -238,6 +407,127 @@ test('Spectrum SDR VFO, waterfall pan, adjustable FFT, and rendering work on har
 		return false;
 	});
 	expect(painted).toBe(true);
+	await cdp.detach().catch(() => undefined);
+});
+
+test('Spectrum SDR records IQ to a local disk WAV', async ({ page, context }) => {
+	test.skip(process.env.FORGE_RTL_HW !== '1', 'set FORGE_RTL_HW=1 with an RTL-SDR attached');
+	await enterAsFree(page, 'Record Pilot');
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Spectrum SDR' }).click();
+	const frame = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+		.frameLocator('iframe');
+	await expect(frame.locator('#grant')).toBeVisible({ timeout: 15000 });
+
+	const cdp = await selectRtl(page, context);
+	await frame.locator('#grant').click();
+	await expect(page.locator('.device-prompt')).toBeVisible();
+	await page.locator('.device-prompt button', { hasText: /allow/i }).click();
+	await expect(frame.locator('#device')).not.toHaveText(/no device/i, { timeout: 15000 });
+	await frame.locator('#start').click();
+	await expect(frame.locator('#status')).toHaveText('receiving', { timeout: 15000 });
+	await expect(frame.locator('#record')).toBeEnabled({ timeout: 15000 });
+
+	await page.evaluate(() => {
+		const parts: Array<{ position: number; bytes: Uint8Array }> = [];
+		let position = 0;
+		let length = 0;
+		const writable = {
+			write(input: ArrayBuffer | ArrayBufferView) {
+				const bytes =
+					input instanceof ArrayBuffer
+						? new Uint8Array(input)
+						: new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+				parts.push({ position, bytes });
+				position += bytes.byteLength;
+				if (position > length) length = position;
+			},
+			seek(offset: number) {
+				position = offset;
+			},
+			close() {
+				const output = new Uint8Array(length);
+				for (const part of parts) output.set(part.bytes, part.position);
+				(window as unknown as { __recordedIq?: Uint8Array }).__recordedIq = output;
+			},
+			abort() {
+				parts.length = 0;
+				length = 0;
+				position = 0;
+			}
+		};
+		(
+			window as unknown as {
+				showSaveFilePicker?: () => Promise<{
+					name: string;
+					createWritable: () => Promise<typeof writable>;
+				}>;
+			}
+		).showSaveFilePicker = () =>
+			Promise.resolve({
+				name: 'recorded-e2e.wav',
+				createWritable: () => Promise.resolve(writable)
+			});
+	});
+
+	await frame.locator('#record').click();
+	await expect(page.locator('.file-prompt')).toBeVisible();
+	await page.locator('.file-prompt button', { hasText: /choose/i }).click();
+	await expect(frame.locator('#record-state')).toHaveText('recording', { timeout: 15000 });
+	await page.waitForTimeout(1200);
+	await frame.locator('#record').click();
+	await expect(frame.locator('#record-state')).toHaveText('saved', { timeout: 15000 });
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				Boolean((window as unknown as { __recordedIq?: Uint8Array }).__recordedIq)
+			)
+		)
+		.toBe(true);
+	const info = await page.evaluate(() => {
+		const bytes = (window as unknown as { __recordedIq: Uint8Array }).__recordedIq;
+		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		const ascii = (offset: number, length: number) =>
+			String.fromCharCode(...bytes.subarray(offset, offset + length));
+		let offset = 12;
+		let ds64DataSize = 0;
+		let dataOffset = 0;
+		let metadata: Record<string, unknown> | null = null;
+		while (offset + 8 <= bytes.byteLength) {
+			const id = ascii(offset, 4);
+			const size = view.getUint32(offset + 4, true);
+			if (id === 'ds64') ds64DataSize = Number(view.getBigUint64(offset + 16, true));
+			if (id === 'sdr ') {
+				metadata = JSON.parse(
+					new TextDecoder().decode(bytes.subarray(offset + 8, offset + 8 + size))
+				) as Record<string, unknown>;
+			}
+			if (id === 'data') {
+				dataOffset = offset + 8;
+				break;
+			}
+			offset += 8 + size + (size % 2);
+		}
+		return {
+			magic: ascii(0, 4),
+			wave: ascii(8, 4),
+			bytes: bytes.byteLength,
+			ds64DataSize,
+			dataOffset,
+			metadata
+		};
+	});
+	expect(info.magic).toBe('RF64');
+	expect(info.wave).toBe('WAVE');
+	expect(info.bytes).toBeGreaterThan(info.dataOffset);
+	expect(info.ds64DataSize).toBe(info.bytes - info.dataOffset);
+	expect(info.metadata?.format).toBe('u8');
+	expect(info.metadata?.sampleRateHz).toBe(2400000);
+	expect(info.metadata?.centerHz).toBe(100000000);
+	expect(info.metadata?.source).toBe('RTL-SDR');
+	await frame.locator('#stop').click();
 	await cdp.detach().catch(() => undefined);
 });
 

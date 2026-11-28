@@ -113,8 +113,16 @@ App origin:
 - App catalog visibility and rollout are enforced server-side; admin-only releases are not returned to member sessions.
 - App bundles are public at the app origin. Visibility is a catalog gate, not file secrecy.
 - App assets are served with COOP, COEP, CORP, immutable caching, and safe path handling.
-- Dynamic apps run in a sandboxed iframe on a separate origin. Session identity is passed via `postMessage`; capability RPC is not implemented yet.
+- Dynamic apps run in a sandboxed iframe on a separate origin. Session identity is passed via `postMessage`. The shell mediates DeviceBroker IQ/TNC streams and local file recording; other capability RPC remains pending.
 - MeshCore runs its decoder in a Web Worker/WASM and stores radio settings plus private channel keys in account-keyed localStorage on the shared app origin. This is acceptable only while catalog apps remain trusted and admin-gated; move keys to shell-managed per-app storage before untrusted publishing.
+
+## Local app file recording
+
+- A cross-origin app iframe cannot open the File System Access picker. The shell opens it from the top-level page only after the user clicks the shell's `[ choose location ]` prompt.
+- The shell owns the `FileSystemFileHandle` and writable stream. Apps receive only success/error and byte acknowledgements; they never receive a handle or path.
+- Apps must hold the `files` capability. The shell rejects missing capabilities and concurrent saves.
+- IQ bytes move over the app MessagePort and are never uploaded to the API. The shell caps the pending write queue at 64 MiB and the app caps its write-ahead buffer at 32 MiB; a stalled disk stops recording rather than growing memory without bound.
+- The save prompt shows the app name and suggested filename. Users can cancel, and cancelling aborts the writable stream.
 
 ## Device security
 

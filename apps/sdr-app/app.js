@@ -1,3 +1,14 @@
+import {
+	IQ_FORMATS,
+	buildWavHeader,
+	buildWavSizePatch,
+	bytesPerFrame,
+	formatLabel,
+	parseRawIq,
+	parseWavHeader,
+	suggestedRecordingName
+} from './wav.js';
+
 const $ = (id) => document.getElementById(id);
 const ui = {
 	status: $('status'), device: $('device'), freqLabel: $('freq-label'), spanLabel: $('span-label'),
@@ -17,7 +28,15 @@ const ui = {
 	readCenter: $('read-center'), readVfo: $('read-vfo'), readMode: $('read-mode'), readRate: $('read-rate'),
 	readAudio: $('read-audio'), readFft: $('read-fft'),
 	display: document.querySelector('.display'), splitter: $('display-split'),
-	notice: $('notice'), error: $('error'), dropOverlay: $('drop-overlay')
+	notice: $('notice'), error: $('error'), dropOverlay: $('drop-overlay'),
+	iqMeta: $('iq-meta'), iqState: $('iq-state'), iqOpen: $('iq-open'), iqFile: $('iq-file'),
+	iqPlay: $('iq-play'), iqStop: $('iq-stop'), iqClose: $('iq-close'),
+	iqFileMeta: $('iq-file-meta'), iqFileName: $('iq-file-name'), iqFileDetail: $('iq-file-detail'),
+	iqSettings: $('iq-settings'), iqFormat: $('iq-format'), iqRate: $('iq-rate'), iqCenter: $('iq-center'),
+	iqProgressWrap: $('iq-progress-wrap'), iqProgress: $('iq-progress'), iqTime: $('iq-time'),
+	iqDuration: $('iq-duration'),
+	record: $('record'), recordState: $('record-state'), recordHelp: $('record-help'),
+	recordMeta: $('record-meta'), recordName: $('record-name'), recordDetail: $('record-detail')
 };
 
 const WATERFALL_ROWS = 180;
@@ -104,6 +123,21 @@ let centerStartOffset = 0;
 let centerTuneTimer = 0;
 let fftHeightPx = 0;
 let splitDragging = false;
+let playback = null;
+let playbackPlaying = false;
+let playbackTimer = 0;
+let playbackStartWall = 0;
+let liveSnapshot = null;
+let recordRequestId = null;
+let pendingRecording = null;
+let recording = null;
+let recordBuffers = [];
+let recordBufferBytes = 0;
+let recordFlushTimer = 0;
+let recordOutstanding = 0;
+let lastRecording = null;
+const RECORD_MAX_AHEAD = 32 * 1024 * 1024;
+const RECORD_CHUNK_BYTES = 256 * 1024;
 
 function mono(text) {
 	ui.status.textContent = text;
@@ -119,17 +153,137 @@ function clearError() {
 	ui.error.textContent = '';
 }
 
+function formatBytes(bytes) {
+	const value = Math.max(0, Number(bytes) || 0);
+	if (value >= 1024 ** 3) return `${(value / 1024 ** 3).toFixed(2)} GiB`;
+	if (value >= 1024 ** 2) return `${(value / 1024 ** 2).toFixed(1)} MiB`;
+	if (value >= 1024) return `${(value / 1024).toFixed(1)} KiB`;
+	return `${value} B`;
+}
+
+function formatDuration(seconds) {
+	const total = Math.max(0, Math.round(Number(seconds) || 0));
+	const hours = Math.floor(total / 3600);
+	const minutes = Math.floor((total % 3600) / 60);
+	const secs = total % 60;
+	if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+	return `${minutes}:${String(secs).padStart(2, '0')}`;
+}
+
+function recordingDuration() {
+	if (!recording) return 0;
+	return recording.dataBytes / Math.max(1, recording.sampleRateHz * recording.blockAlign);
+}
+
+function updateSourceMeta() {
+	ui.sourceMeta.textContent = playback
+		? `IQ file · ${(sampleRate / 1e6).toFixed(3)} MS/s`
+		: `${sourceConfig().label} · ${(sampleRate / 1e6).toFixed(3)} MS/s`;
+}
+
+function updateRecordUI() {
+	const choosing = Boolean(recordRequestId);
+	const writing = Boolean(recording && !recording.closing);
+	const finalizing = Boolean(recording?.closing);
+	ui.record.disabled =
+		choosing ||
+		finalizing ||
+		Boolean(playback) ||
+		(!running && !recording);
+	ui.record.textContent = choosing ? 'choose file…' : writing || finalizing ? 'stop recording' : 'record IQ';
+	ui.record.classList.toggle('active', writing || finalizing);
+	ui.recordState.textContent = choosing
+		? 'choose file'
+		: finalizing
+			? 'finalizing'
+			: writing
+				? 'recording'
+				: lastRecording
+					? 'saved'
+					: running
+						? 'ready'
+						: 'idle';
+	if (playback) {
+		ui.recordHelp.textContent = 'Close the IQ file to record live samples.';
+	} else if (choosing) {
+		ui.recordHelp.textContent = 'Choose the save location in the shell prompt.';
+	} else if (writing) {
+		ui.recordHelp.textContent = 'Writing device-native IQ to a local RF64 WAV. Nothing is uploaded.';
+	} else if (finalizing) {
+		ui.recordHelp.textContent = 'Closing the file and patching the WAV sizes.';
+	} else if (!running) {
+		ui.recordHelp.textContent = 'Start the receiver, then record a WAV IQ file to your local disk.';
+	} else {
+		ui.recordHelp.textContent = 'Record device-native IQ to a local RF64 WAV. Nothing is uploaded.';
+	}
+	const shown = recording ?? lastRecording;
+	ui.recordMeta.hidden = !shown;
+	if (!shown) return;
+	if (recording) {
+		ui.recordName.textContent = recording.name;
+		ui.recordDetail.textContent = `${formatLabel(recording.format)} · ${(recording.sampleRateHz / 1e6).toFixed(3)} MS/s · ${formatBytes(recording.dataBytes)} · ${formatDuration(recordingDuration())}`;
+	} else {
+		ui.recordName.textContent = shown.name;
+		ui.recordDetail.textContent = `${shown.detail} · ${formatDuration(shown.duration)}`;
+	}
+}
+
+function updatePlaybackUI() {
+	const active = Boolean(playback);
+	ui.iqState.textContent = !active
+		? 'no file'
+		: playbackPlaying
+			? 'playing'
+			: playback.offsetBytes >= playback.dataBytes
+				? 'complete'
+				: 'loaded';
+	ui.iqMeta.textContent = active ? `${(sampleRate / 1e6).toFixed(3)} MS/s · ${formatLabel(playback.format)}` : 'no file';
+	ui.iqPlay.textContent = playbackPlaying ? 'pause' : 'play';
+	ui.iqPlay.disabled = !active;
+	ui.iqStop.disabled = !active || (!playbackPlaying && playback.offsetBytes === 0);
+	ui.iqClose.disabled = !active;
+	ui.iqOpen.disabled = playbackPlaying;
+	ui.iqFileMeta.hidden = !active;
+	ui.iqSettings.hidden = !active;
+	ui.iqProgressWrap.hidden = !active;
+	ui.iqFormat.disabled = !active || playbackPlaying;
+	ui.iqRate.disabled = !active || playbackPlaying;
+	ui.iqCenter.disabled = !active || playbackPlaying;
+	if (!active) {
+		ui.iqProgress.value = '0';
+		ui.iqTime.textContent = '0:00';
+		ui.iqDuration.textContent = '0:00';
+		return;
+	}
+	const duration = playback.dataBytes / Math.max(1, playback.sampleRateHz * playback.frameBytes);
+	const elapsed = playback.offsetBytes / Math.max(1, playback.sampleRateHz * playback.frameBytes);
+	ui.iqFileName.textContent = playback.name;
+	ui.iqFileDetail.textContent = `${playback.container.toUpperCase()} · ${formatLabel(playback.format)} · ${(playback.sampleRateHz / 1e6).toFixed(3)} MS/s · ${formatBytes(playback.dataBytes)}`;
+	ui.iqFormat.value = playback.format;
+	ui.iqRate.value = (playback.sampleRateHz / 1e6).toFixed(6);
+	ui.iqCenter.value = (centerHz / 1e6).toFixed(6);
+	ui.iqProgress.value = String(playback.dataBytes ? Math.round((playback.offsetBytes / playback.dataBytes) * 1000) : 0);
+	ui.iqTime.textContent = formatDuration(elapsed);
+	ui.iqDuration.textContent = formatDuration(duration);
+}
+
+function updateIqUI() {
+	updateRecordUI();
+	updatePlaybackUI();
+}
+
 function setRunning(value) {
 	running = value;
 	starting = false;
-	ui.start.disabled = value;
-	ui.stop.disabled = !value;
-	ui.sampleRate.disabled = value;
-	ui.ppm.disabled = value;
-	ui.status.textContent = value ? 'receiving' : 'idle';
+	ui.start.disabled = value || Boolean(playback);
+	ui.stop.disabled = !value || Boolean(playback);
+	ui.sampleRate.disabled = value || Boolean(playback);
+	ui.ppm.disabled = value || Boolean(playback);
+	ui.status.textContent = value ? 'receiving' : playback ? 'file ready' : 'idle';
 	ui.start.classList.toggle('active', value);
 	updateSourceControls();
 	updateBiasReadout();
+	updateRecordUI();
 }
 
 function sourceConfig() {
@@ -160,16 +314,18 @@ function updateSourceControls() {
 	ui.hackrfControls.hidden = source.kind !== 'hackrf';
 	ui.airspyControls.hidden = source.kind !== 'airspy';
 	ui.plutoControls.hidden = source.kind !== 'pluto';
-	ui.frequency.min = (source.minHz / 1e6).toString();
-	ui.frequency.max = (source.maxHz / 1e6).toString();
-	ui.sourceMeta.textContent = `${source.label} · ${(sampleRate / 1e6).toFixed(3)} MS/s`;
-	ui.sdrKind.disabled = running || starting;
-	ui.hackrfLna.disabled = running || starting;
-	ui.hackrfVga.disabled = running || starting;
-	ui.hackrfAmp.disabled = running || starting;
-	ui.hackrfAntenna.disabled = running || starting;
-	ui.airspyGain.disabled = running || starting;
-	ui.plutoGain.disabled = running || starting;
+	ui.frequency.min = playback ? '0.001' : (source.minHz / 1e6).toString();
+	ui.frequency.max = playback ? '6000' : (source.maxHz / 1e6).toString();
+	updateSourceMeta();
+	ui.sdrKind.disabled = running || starting || Boolean(playback);
+	ui.sampleRate.disabled = running || starting || Boolean(playback);
+	ui.ppm.disabled = running || starting || Boolean(playback);
+	ui.hackrfLna.disabled = running || starting || Boolean(playback);
+	ui.hackrfVga.disabled = running || starting || Boolean(playback);
+	ui.hackrfAmp.disabled = running || starting || Boolean(playback);
+	ui.hackrfAntenna.disabled = running || starting || Boolean(playback);
+	ui.airspyGain.disabled = running || starting || Boolean(playback);
+	ui.plutoGain.disabled = running || starting || Boolean(playback);
 	ui.lnaLabel.textContent = `${ui.hackrfLna.value} dB`;
 	ui.vgaLabel.textContent = `${ui.hackrfVga.value} dB`;
 	ui.airspyGainLabel.textContent = ui.airspyGain.value;
@@ -195,7 +351,7 @@ function updateReadouts() {
 	ui.readFft.textContent = `${fftSize} bins`;
 	ui.squelchLabel.textContent = squelchOn ? `${ui.squelch.value} dBFS` : 'off';
 	ui.volumeLabel.textContent = `${ui.volume.value}%`;
-	ui.sourceMeta.textContent = `${sourceConfig().label} · ${(sampleRate / 1e6).toFixed(3)} MS/s`;
+	updateSourceMeta();
 	ui.radioMeta.textContent = `${MODES[mode]} · ${(bandwidth / 1000).toFixed(bandwidth % 1000 ? 1 : 0)} kHz`;
 }
 
@@ -549,8 +705,442 @@ function applyDspConfig() {
 	});
 }
 
+function initPlaybackWorker() {
+	if (!playback) return;
+	worker?.postMessage({ type: 'init', sampleRate: playback.sampleRateHz, audioRate: 48000 });
+	worker?.postMessage({ type: 'format', format: playback.format });
+	postVfo();
+	applyDspConfig();
+}
+
+function playbackBytesPerSecond() {
+	return playback ? Math.max(1, playback.sampleRateHz * playback.frameBytes) : 1;
+}
+
+function clearPlaybackTimer() {
+	if (!playbackTimer) return;
+	clearTimeout(playbackTimer);
+	playbackTimer = 0;
+}
+
+function updatePlaybackPosition(offsetBytes) {
+	if (!playback) return;
+	playback.offsetBytes =
+		Math.floor(offsetBytes / playback.frameBytes) * playback.frameBytes;
+	playback.offsetBytes = Math.max(0, Math.min(playback.dataBytes, playback.offsetBytes));
+}
+
+async function openIqFile(file) {
+	if (!file) return;
+	if (recording || recordRequestId) {
+		showError('stop the current recording before opening an IQ file');
+		ui.iqFile.value = '';
+		return;
+	}
+	clearError();
+	if (running || starting) stop();
+	const previous = playback;
+	if (previous) {
+		clearPlaybackTimer();
+		playbackPlaying = false;
+		playback = null;
+	} else {
+		liveSnapshot = {
+			sampleRate,
+			centerHz,
+			vfoHz,
+			sdrFormat
+		};
+	}
+	try {
+		const headerBytes = Math.min(file.size, 4 * 1024 * 1024);
+		const head = new Uint8Array(await file.slice(0, headerBytes).arrayBuffer());
+		const magic =
+			head.length >= 4
+				? String.fromCharCode(head[0], head[1], head[2], head[3])
+				: '';
+		const isWav = head.length >= 12 && (magic === 'RIFF' || magic === 'RF64');
+		const parsed = isWav
+			? parseWavHeader(head.buffer, file.size)
+			: parseRawIq(file.name, file.size, {
+					sampleRateHz: liveSnapshot?.sampleRate ?? sampleRate,
+					centerHz: liveSnapshot?.centerHz ?? centerHz
+				});
+		if (!parsed.dataBytes) throw new Error('IQ file has no sample data');
+		playback = {
+			...parsed,
+			file,
+			name: file.name,
+			offsetBytes: 0
+		};
+		sampleRate = parsed.sampleRateHz;
+		centerHz = Number.isFinite(parsed.centerHz) ? parsed.centerHz : centerHz;
+		vfoHz = centerHz;
+		ui.frequency.value = (vfoHz / 1e6).toFixed(6);
+		ui.device.textContent = file.name;
+		ui.status.textContent = 'file ready';
+		ui.start.disabled = true;
+		ui.stop.disabled = true;
+		ui.grant.disabled = true;
+		clearDisplayData();
+		updateReadouts();
+		updateSourceControls();
+		updateIqUI();
+		ui.notice.textContent = `${file.name} loaded. Press play to stream it through the receiver.`;
+	} catch (error) {
+		playback = previous ?? null;
+		if (!previous) {
+			liveSnapshot = null;
+			ui.start.disabled = false;
+			ui.stop.disabled = true;
+			ui.grant.disabled = false;
+			ui.status.textContent = 'idle';
+		}
+		updateIqUI();
+		showError(error instanceof Error ? error.message : String(error));
+	}
+	ui.iqFile.value = '';
+}
+
+async function playPlayback() {
+	if (!playback || playbackPlaying) return;
+	try {
+		await ensureAudio();
+		ensureWorker();
+		if (playback.offsetBytes >= playback.dataBytes) playback.offsetBytes = 0;
+		initPlaybackWorker();
+		clearDisplayData();
+		playbackPlaying = true;
+		playbackStartWall =
+			performance.now() - (playback.offsetBytes / playbackBytesPerSecond()) * 1000;
+		ui.status.textContent = 'playing file';
+		ui.notice.textContent = `Playing ${playback.name}.`;
+		updateIqUI();
+		void pumpPlayback();
+	} catch (error) {
+		showError(error instanceof Error ? error.message : String(error));
+	}
+}
+
+function pausePlayback() {
+	if (!playbackPlaying) return;
+	clearPlaybackTimer();
+	playbackPlaying = false;
+	ui.status.textContent = 'file paused';
+	ui.notice.textContent = 'IQ playback paused.';
+	updateIqUI();
+}
+
+function stopPlayback() {
+	clearPlaybackTimer();
+	playbackPlaying = false;
+	if (playback) playback.offsetBytes = 0;
+	ui.status.textContent = playback ? 'file ready' : 'idle';
+	updateIqUI();
+}
+
+function closePlayback() {
+	if (!playback) return;
+	clearPlaybackTimer();
+	playbackPlaying = false;
+	playback = null;
+	if (liveSnapshot) {
+		sampleRate = liveSnapshot.sampleRate;
+		centerHz = liveSnapshot.centerHz;
+		vfoHz = liveSnapshot.vfoHz;
+		sdrFormat = liveSnapshot.sdrFormat;
+	}
+	liveSnapshot = null;
+	ui.frequency.value = (vfoHz / 1e6).toFixed(6);
+	ui.sampleRate.value = String(sampleRate);
+	ui.device.textContent = 'no device';
+	ui.grant.disabled = false;
+	ui.start.disabled = false;
+	ui.stop.disabled = true;
+	ui.status.textContent = 'idle';
+	ui.notice.textContent = 'IQ file closed. Connect an SDR to receive again.';
+	worker?.postMessage({ type: 'init', sampleRate, audioRate: 48000 });
+	worker?.postMessage({ type: 'format', format: sdrFormat });
+	postVfo();
+	clearDisplayData();
+	updateReadouts();
+	updateSourceControls();
+	updateIqUI();
+}
+
+async function togglePlayback() {
+	if (!playback) return;
+	if (playbackPlaying) {
+		pausePlayback();
+		return;
+	}
+	await playPlayback();
+}
+
+async function pumpPlayback() {
+	const current = playback;
+	if (!current || !playbackPlaying) return;
+	const bytesPerSecond = playbackBytesPerSecond();
+	const blockTarget = Math.max(current.frameBytes * 4096, Math.round(bytesPerSecond * 0.05));
+	const blockBytes = Math.min(
+		4 * 1024 * 1024,
+		Math.max(
+			current.frameBytes,
+			Math.floor(blockTarget / current.frameBytes) * current.frameBytes
+		)
+	);
+	const start = current.dataOffset + current.offsetBytes;
+	const end = Math.min(current.dataOffset + current.dataBytes, start + blockBytes);
+	if (end <= start) {
+		current.offsetBytes = current.dataBytes;
+		playbackPlaying = false;
+		ui.status.textContent = 'file complete';
+		ui.notice.textContent = `${current.name} finished.`;
+		updateIqUI();
+		return;
+	}
+	let buffer;
+	try {
+		buffer = await current.file.slice(start, end).arrayBuffer();
+	} catch (error) {
+		showError(error instanceof Error ? error.message : String(error));
+		pausePlayback();
+		return;
+	}
+	if (!playbackPlaying || playback !== current) return;
+	if (!buffer.byteLength) {
+		current.offsetBytes = current.dataBytes;
+		playbackPlaying = false;
+		ui.status.textContent = 'file complete';
+		updateIqUI();
+		return;
+	}
+	current.offsetBytes += buffer.byteLength;
+	worker?.postMessage({ type: 'iq', data: buffer }, [buffer]);
+	updateIqUI();
+	const target =
+		playbackStartWall + (current.offsetBytes / Math.max(1, bytesPerSecond)) * 1000;
+	const delay = Math.max(0, Math.min(500, target - performance.now()));
+	clearPlaybackTimer();
+	playbackTimer = setTimeout(() => void pumpPlayback(), delay);
+}
+
+function seekPlayback(value) {
+	if (!playback) return;
+	const fraction = Math.max(0, Math.min(1, Number(value) / 1000));
+	updatePlaybackPosition(playback.dataBytes * fraction);
+	if (playback.offsetBytes >= playback.dataBytes) {
+		clearPlaybackTimer();
+		playbackPlaying = false;
+		ui.status.textContent = 'file complete';
+	} else if (playbackPlaying) {
+		clearPlaybackTimer();
+		initPlaybackWorker();
+		clearDisplayData();
+		playbackStartWall =
+			performance.now() - (playback.offsetBytes / playbackBytesPerSecond()) * 1000;
+		ui.status.textContent = 'playing file';
+		void pumpPlayback();
+	} else {
+		ui.status.textContent = 'file ready';
+	}
+	updateIqUI();
+}
+
+function changePlaybackFormat() {
+	if (!playback || playbackPlaying) return;
+	const format = ui.iqFormat.value;
+	playback.format = format;
+	playback.frameBytes = bytesPerFrame(format);
+	playback.dataBytes =
+		Math.floor((playback.file.size - playback.dataOffset) / playback.frameBytes) *
+		playback.frameBytes;
+	playback.offsetBytes = 0;
+	updateIqUI();
+	updateReadouts();
+}
+
+function changePlaybackRate() {
+	if (!playback || playbackPlaying) return;
+	const rate = Number(ui.iqRate.value) * 1e6;
+	if (!Number.isFinite(rate) || rate <= 0) return;
+	playback.sampleRateHz = Math.round(rate);
+	sampleRate = playback.sampleRateHz;
+	playback.offsetBytes = 0;
+	updateIqUI();
+	updateReadouts();
+}
+
+function changePlaybackCenter() {
+	if (!playback || playbackPlaying) return;
+	const hz = Number(ui.iqCenter.value) * 1e6;
+	if (!Number.isFinite(hz) || hz <= 0) return;
+	centerHz = hz;
+	vfoHz = hz;
+	ui.frequency.value = (vfoHz / 1e6).toFixed(6);
+	updateIqUI();
+	updateReadouts();
+}
+
+function newId() {
+	return globalThis.crypto?.randomUUID?.() ?? `rec-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function requestRecording() {
+	if (!running || playback || recording || recordRequestId) return;
+	if (!bridgePort) {
+		showError('the shell bridge is not ready yet');
+		return;
+	}
+	clearError();
+	const meta = {
+		app: 'spectrum-sdr',
+		appVersion: '0.6.0',
+		source: sourceConfig().label,
+		kind: sdrKind,
+		format: sdrFormat,
+		sampleRateHz: sampleRate,
+		centerHz,
+		ppm: sdrKind === 'rtl' ? ppm : 0,
+		createdAt: new Date().toISOString()
+	};
+	const header = buildWavHeader(meta);
+	const id = newId();
+	pendingRecording = {
+		id,
+		meta,
+		header,
+		headerBytes: header.byteLength,
+		blockAlign: bytesPerFrame(sdrFormat)
+	};
+	recordRequestId = id;
+	send('forge:file:save', {
+		id,
+		suggestedName: suggestedRecordingName({ centerHz, sampleRateHz: sampleRate }),
+		description: 'Spectrum SDR IQ WAV',
+		mime: 'application/octet-stream',
+		extensions: ['.wav']
+	});
+	updateRecordUI();
+}
+
+function beginRecording(name) {
+	const pending = pendingRecording;
+	if (!pending || !recordRequestId || !running) return false;
+	const header = pending.header;
+	const headerBytes = header.byteLength;
+	recordRequestId = null;
+	pendingRecording = null;
+	lastRecording = null;
+	recordOutstanding = headerBytes;
+	recording = {
+		id: pending.id,
+		name,
+		format: pending.meta.format,
+		sampleRateHz: pending.meta.sampleRateHz,
+		centerHz: pending.meta.centerHz,
+		blockAlign: pending.blockAlign,
+		headerBytes,
+		dataBytes: 0,
+		closing: false
+	};
+	send('forge:file:write', { id: recording.id, data: header.buffer }, [header.buffer]);
+	ui.notice.textContent = `Recording ${name} to local disk.`;
+	updateRecordUI();
+	return true;
+}
+
+function appendRecording(data) {
+	if (!recording || recording.closing) return;
+	const copy = data.slice(0);
+	recordBuffers.push(copy);
+	recordBufferBytes += copy.byteLength;
+	if (recordBufferBytes >= RECORD_CHUNK_BYTES) {
+		flushRecordingBuffer();
+		return;
+	}
+	if (!recordFlushTimer) {
+		recordFlushTimer = window.setTimeout(() => {
+			recordFlushTimer = 0;
+			flushRecordingBuffer();
+		}, 100);
+	}
+}
+
+function flushRecordingBuffer() {
+	if (recordFlushTimer) {
+		clearTimeout(recordFlushTimer);
+		recordFlushTimer = 0;
+	}
+	if (!recording || !recordBufferBytes) return;
+	const total = recordBufferBytes;
+	if (recordOutstanding + total > RECORD_MAX_AHEAD) {
+		recordBuffers = [];
+		recordBufferBytes = 0;
+		showError('local disk writes fell behind; recording stopped');
+		finishRecording();
+		return;
+	}
+	const merged = new Uint8Array(total);
+	let offset = 0;
+	for (const buffer of recordBuffers) {
+		merged.set(new Uint8Array(buffer), offset);
+		offset += buffer.byteLength;
+	}
+	recordBuffers = [];
+	recordBufferBytes = 0;
+	recording.dataBytes += total;
+	recordOutstanding += total;
+	send('forge:file:write', { id: recording.id, data: merged.buffer }, [merged.buffer]);
+	updateRecordUI();
+}
+
+function finishRecording() {
+	if (recordRequestId) {
+		send('forge:file:cancel', { id: recordRequestId });
+		recordRequestId = null;
+		pendingRecording = null;
+		updateRecordUI();
+		return;
+	}
+	if (!recording || recording.closing) return;
+	flushRecordingBuffer();
+	if (!recording || recording.closing) return;
+	const current = recording;
+	current.closing = true;
+	send('forge:file:finish', {
+		id: current.id,
+		patches: [
+			buildWavSizePatch({
+				headerBytes: current.headerBytes,
+				dataBytes: current.dataBytes,
+				blockAlign: current.blockAlign
+			})
+		]
+	});
+	updateRecordUI();
+}
+
+function resetRecordingState() {
+	recording = null;
+	pendingRecording = null;
+	recordRequestId = null;
+	recordBuffers = [];
+	recordBufferBytes = 0;
+	recordOutstanding = 0;
+	if (recordFlushTimer) {
+		clearTimeout(recordFlushTimer);
+		recordFlushTimer = 0;
+	}
+	updateRecordUI();
+}
+
 async function start() {
 	if (starting || running) return;
+	if (playback) {
+		showError('close the IQ file before starting a live receiver');
+		return;
+	}
 	clearError();
 	starting = true;
 	ui.start.disabled = true;
@@ -583,8 +1173,9 @@ async function start() {
 }
 
 function stop() {
-	if (!running && !starting) return;
-	send('forge:sdr:stop');
+	if (!running && !starting && !recording && !recordRequestId) return;
+	if (recording || recordRequestId) finishRecording();
+	if (running || starting) send('forge:sdr:stop');
 	setRunning(false);
 	ui.notice.textContent = 'Receiver stopped.';
 }
@@ -636,12 +1227,67 @@ function handleBridge(event) {
 		return;
 	}
 	if (data.type === 'forge:sdr:iq' && data.data) {
+		if (playback) return;
+		if (recording) appendRecording(data.data);
 		worker?.postMessage({ type: 'iq', data: data.data }, [data.data]);
 		return;
 	}
 	if (data.type === 'forge:sdr:stopped') {
+		if (recording || recordRequestId) finishRecording();
 		setRunning(false);
 		ui.notice.textContent = 'Receiver stopped. Bias tee is off.';
+		return;
+	}
+	if (data.type === 'forge:file:opened' && typeof data.id === 'string') {
+		if (data.id !== recordRequestId || !beginRecording(data.name || 'recording.wav')) {
+			send('forge:file:cancel', { id: data.id });
+			resetRecordingState();
+		}
+		return;
+	}
+	if (
+		data.type === 'forge:file:written' &&
+		typeof data.bytes === 'number' &&
+		recording &&
+		data.id === recording.id
+	) {
+		recordOutstanding = Math.max(0, recordOutstanding - data.bytes);
+		return;
+	}
+	if (data.type === 'forge:file:closed' && recording && data.id === recording.id) {
+		const duration = recordingDuration();
+		lastRecording = {
+			name: recording.name,
+			bytes: Number(data.bytes) || recording.dataBytes,
+			duration,
+			detail: `${formatLabel(recording.format)} · ${(recording.sampleRateHz / 1e6).toFixed(3)} MS/s · ${formatBytes(Number(data.bytes) || recording.dataBytes)}`
+		};
+		const name = recording.name;
+		resetRecordingState();
+		ui.notice.textContent = `Saved ${name} to local disk.`;
+		updateRecordUI();
+		return;
+	}
+	if (data.type === 'forge:file:error') {
+		if (
+			(recording && data.id === recording.id) ||
+			(recordRequestId && data.id === recordRequestId) ||
+			!data.id
+		) {
+			resetRecordingState();
+		}
+		showError(data.message || 'local file save failed');
+		return;
+	}
+	if (data.type === 'forge:file:cancelled') {
+		if (
+			(recording && data.id === recording.id) ||
+			(recordRequestId && data.id === recordRequestId) ||
+			!data.id
+		) {
+			resetRecordingState();
+			ui.notice.textContent = 'Recording cancelled.';
+		}
 		return;
 	}
 	if (data.type === 'forge:sdr:bias-tee') {
@@ -661,6 +1307,7 @@ function handleBridge(event) {
 		return;
 	}
 	if (data.type === 'forge:sdr:error') {
+		if (recording || recordRequestId) finishRecording();
 		setRunning(false);
 		showError(data.message || 'SDR error');
 		if (/granted|device|SDR/i.test(data.message || '')) {
@@ -698,6 +1345,7 @@ window.addEventListener('message', (event) => {
 
 function clampFrequency(value) {
 	if (!Number.isFinite(value)) return centerHz;
+	if (playback) return Math.max(1, value);
 	const source = sourceConfig();
 	return Math.max(source.minHz, Math.min(source.maxHz, value));
 }
@@ -728,7 +1376,7 @@ function clearDisplayData() {
 function setVfoValue(value, retuneIfOutside = true) {
 	let next = clampFrequency(value);
 	const half = sampleRate * 0.49;
-	if (retuneIfOutside && Math.abs(next - centerHz) > half) {
+	if (!playback && !recording && retuneIfOutside && Math.abs(next - centerHz) > half) {
 		centerHz = next;
 		next = centerHz;
 		clearDisplayData();
@@ -797,7 +1445,10 @@ function flushCenterTune() {
 }
 
 function beginCenterDrag(event) {
-	if (event.button !== 0) return;
+	if (event.button !== 0 || playback || recording) {
+		if (recording) ui.notice.textContent = 'Stop recording to pan the center frequency.';
+		return;
+	}
 	event.preventDefault();
 	centerDragging = true;
 	centerDragTarget = event.currentTarget;
@@ -841,6 +1492,7 @@ function wireCenterSurface(surface) {
 }
 
 function recenterOnVfo() {
+	if (playback || recording) return;
 	centerHz = clampFrequency(vfoHz);
 	vfoHz = centerHz;
 	if (running) send('forge:sdr:tune', { frequencyHz: centerHz });
@@ -894,6 +1546,23 @@ function wireControls() {
 	ui.grant.addEventListener('click', requestDevice);
 	ui.start.addEventListener('click', () => void start());
 	ui.stop.addEventListener('click', stop);
+	ui.record.addEventListener('click', () => {
+		if (recording) finishRecording();
+		else requestRecording();
+	});
+	ui.iqOpen.addEventListener('click', () => ui.iqFile.click());
+	ui.iqFile.addEventListener('change', () => {
+		const file = ui.iqFile.files?.[0];
+		if (file) void openIqFile(file);
+		else ui.iqFile.value = '';
+	});
+	ui.iqPlay.addEventListener('click', () => void togglePlayback());
+	ui.iqStop.addEventListener('click', stopPlayback);
+	ui.iqClose.addEventListener('click', closePlayback);
+	ui.iqProgress.addEventListener('input', () => seekPlayback(ui.iqProgress.value));
+	ui.iqFormat.addEventListener('change', changePlaybackFormat);
+	ui.iqRate.addEventListener('change', changePlaybackRate);
+	ui.iqCenter.addEventListener('change', changePlaybackCenter);
 	ui.sdrKind.addEventListener('change', () => {
 		sdrSource = SDR_SOURCES[ui.sdrKind.value] ? ui.sdrKind.value : 'rtl';
 		sdrKind = sourceConfig().kind;
@@ -972,10 +1641,14 @@ function init() {
 	makeContexts();
 	const checkedMode = [...ui.modes].find((input) => input.checked);
 	if (checkedMode) mode = Number(checkedMode.value);
+	ui.iqFormat.replaceChildren(
+		...IQ_FORMATS.map((format) => new Option(formatLabel(format), format))
+	);
 	populateSampleRates();
 	wireControls();
 	updateReadouts();
 	updateSourceControls();
+	updateIqUI();
 	setRunning(false);
 	window.parent.postMessage({ type: 'forge:ready' }, '*');
 }
