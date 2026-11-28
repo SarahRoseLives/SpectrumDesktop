@@ -38,7 +38,7 @@ Last updated: 2026-11-28
 - Spectrum Connect 0.1.0 is live/all/100% as a group-first `social` catalog app. It includes profiles with optional unique callsigns/grids/avatars, public and invite-only private groups, discovery, roles, invitations, group chat, durable `connect_events` with SSE replay and polling fallback, private-by-default activity with previews/throttles, reporting, blocking, and an Admin moderation tab. Exact-origin credentialed CORS was added for the app origin.
 - The account-only public changelog is live: automatic shell/app entries, a top-bar history panel next to the bell, browser-local unread state, and Admin hide/delete corrections. Release 36 generated its shell entry; Predict 0.1.4 and the later Spectrum SDR 0.5.0 promotion generated app entries. MeshCore 0.1.2 is admin-only and generated none; no historical backfill was created.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
-- First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 20px default gap are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
+- First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 10px default gap around and between tiled windows are implemented locally (not yet deployed). Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
 - Windows in inactive workspaces remain mounted and hidden, so SDR apps, workers, WebUSB leases, and audio continue across workspace switches.
 - Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, session revocation, suspension, complimentary access, grace access, and one-time reset links.
@@ -50,8 +50,8 @@ Last updated: 2026-11-28
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
 - Production release marker `spectrum-20261127-36` is published; the active color is blue and green is retained for rollback. DeDECTive 1.0.0, Spectrum SDR 0.5.0, Predict 0.1.4, Connect 0.1.0, and OpenITC 0.1.0 are live/all/100%; MeshCore 0.1.2 and KissConsole 0.1.0 are admin-only candidates. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, and top-used app tracking are deployed. OpenITC and Connect are live; KissConsole and MeshCore remain admin-only candidates.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 39 headless tests plus 8 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
-- Immediate next step: retest MeshCore 0.1.2 in production with a live advert, fix any remaining packet-event edge case, then hardware-validate group text and promote only after review. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users.
+- Playwright is 40 headless tests plus 8 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
+- Immediate next step: deploy the 10px gutter change and migration 0021, then verify the outer stage inset and inter-tile gap in production. Retest MeshCore 0.1.2 in production with a live advert, fix any remaining packet-event edge case, then hardware-validate group text and promote only after review. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users.
 
 ## What was completed
 
@@ -272,7 +272,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 39 headless tests plus eight hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-36` is healthy on the VPS; Spectrum SDR 0.5.0, Predict 0.1.4, Connect 0.1.0, and OpenITC 0.1.0 are live/all/100%; MeshCore 0.1.2 and KissConsole 0.1.0 are admin-only candidates; the release notice is live; migration 0020 applied; release 36 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
+Results: all checks and tests pass locally; Playwright is 40 headless tests plus eight hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-36` is healthy on the VPS; Spectrum SDR 0.5.0, Predict 0.1.4, Connect 0.1.0, and OpenITC 0.1.0 are live/all/100%; MeshCore 0.1.2 and KissConsole 0.1.0 are admin-only candidates; the release notice is live; migration 0020 applied; release 36 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
 
 Local processes used during this session:
 
@@ -283,6 +283,15 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-28 - 10px tile gaps around and between windows
+
+- Changed the default tiled window gap from 20px to 10px.
+- The tiled layout now insets the usable stage by the gap on all four sides, so every tile has the same gutter at the outer edges as between neighboring tiles. Dividers, drop targets, and divider dragging use the same inset bounds.
+- Added migration 0021 to change the `account_preferences.desktop_gap` default and reset rows still carrying the old 20px default.
+- Updated onboarding, Settings → Customize copy, design tokens, and the gap explanation.
+- Fixed KissConsole's narrow single-column layout so the compose footer is not covered by the log panel; bumped the local app source to 0.1.1 (production remains 0.1.0 admin-only).
+- Validation: Go tests and vet pass; check, lint, build, and 48 Playwright tests pass (40 headless, 8 hardware-gated skipped).
 
 ### 2026-11-28 - MeshCore dynamic app
 

@@ -391,3 +391,32 @@ test('account workspaces and floating windows survive reload', async ({ page }) 
 		expect(Math.abs(restored.y - floated.y)).toBeLessThan(4);
 	}
 });
+
+test('tiled windows use a 10px gutter around and between tiles', async ({ page }) => {
+	await enterAsFree(page);
+	await windowByTitle(page, 'Settings').locator('.window-action.close').click();
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'RTL Test' }).click();
+	await page.waitForTimeout(250);
+	const stage = await page.locator('.desktop-stage').boundingBox();
+	expect(stage).not.toBeNull();
+	if (!stage) return;
+	const boxes = await page.locator('.window:visible:not(.floating)').evaluateAll((nodes) =>
+		nodes.map((node) => {
+			const rect = node.getBoundingClientRect();
+			return { x: rect.x, y: rect.y, w: rect.width, h: rect.height };
+		})
+	);
+	expect(boxes.length).toBeGreaterThanOrEqual(2);
+	const left = Math.min(...boxes.map((box) => box.x));
+	const top = Math.min(...boxes.map((box) => box.y));
+	const right = Math.max(...boxes.map((box) => box.x + box.w));
+	const bottom = Math.max(...boxes.map((box) => box.y + box.h));
+	expect(Math.abs(left - stage.x - 10)).toBeLessThanOrEqual(1);
+	expect(Math.abs(top - stage.y - 10)).toBeLessThanOrEqual(1);
+	expect(Math.abs(stage.x + stage.width - right - 10)).toBeLessThanOrEqual(1);
+	expect(Math.abs(stage.y + stage.height - bottom - 10)).toBeLessThanOrEqual(1);
+
+	const sorted = boxes.sort((a, b) => a.x - b.x);
+	expect(Math.abs(sorted[1].x - (sorted[0].x + sorted[0].w) - 10)).toBeLessThanOrEqual(1);
+});

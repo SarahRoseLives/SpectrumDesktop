@@ -150,7 +150,7 @@ func (s *Service) Signup(ctx context.Context, input SignupInput, ip, userAgent s
 	}
 	user.SubscriptionStatus = "free"
 	user.DesktopMode = "tiling"
-	user.DesktopGap = 20
+	user.DesktopGap = 10
 	user.Accent = "#22d3ee"
 	user.UIScale = 100
 
@@ -173,7 +173,7 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 	var suspendedAt *time.Time
 	err = s.pool.QueryRow(ctx, `
 		SELECT u.id::text, u.email, u.name, u.role, u.password_hash, u.subscription_status,
-		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 20),
+		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 10),
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
 		       COALESCE(p.onboarding_completed, false),
 		       u.billing_exempt, u.email_verified_at IS NOT NULL, u.grace_until, u.suspended_at, u.created_at
@@ -210,7 +210,7 @@ func (s *Service) CreateSessionForUser(ctx context.Context, userID, ip, userAgen
 	var suspendedAt *time.Time
 	err := s.pool.QueryRow(ctx, `
 		SELECT u.id::text, u.email, u.name, u.role, u.subscription_status,
-		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 20),
+		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 10),
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
 		       COALESCE(p.onboarding_completed, false),
 		       u.billing_exempt, u.email_verified_at IS NOT NULL, u.grace_until, u.suspended_at, u.created_at
@@ -393,7 +393,7 @@ func (s *Service) SignupWithInvite(ctx context.Context, input SignupInput, invit
 	}
 	user.SubscriptionStatus = "free"
 	user.DesktopMode = "tiling"
-	user.DesktopGap = 20
+	user.DesktopGap = 10
 	user.Accent = "#22d3ee"
 	user.UIScale = 100
 	user.BillingExempt = true
@@ -422,7 +422,7 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 	err := s.pool.QueryRow(ctx, `
 		SELECT s.id::text, COALESCE(s.user_id::text, ''), COALESCE(u.email, ''),
 		       s.mode, s.name, COALESCE(u.role, s.role), COALESCE(u.subscription_status, ''),
-		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 20),
+		       COALESCE(p.desktop_mode, 'tiling'), COALESCE(p.desktop_gap, 10),
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
 		       COALESCE(p.onboarding_completed, s.mode = 'guest'),
 		       COALESCE(u.billing_exempt, false),
@@ -513,7 +513,7 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	email := ""
 	subscriptionStatus := ""
 	desktopMode := "tiling"
-	desktopGap := 20
+	desktopGap := 10
 	accent := "#22d3ee"
 	uiScale := 100
 	onboardingCompleted := mode == "guest"

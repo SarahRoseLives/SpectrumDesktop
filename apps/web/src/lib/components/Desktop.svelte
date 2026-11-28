@@ -144,7 +144,7 @@
 			const tiled =
 				workspace.mode === 'windowed'
 					? new Map<string, Rect>()
-					: new SvelteMap(collectRects(workspace.tree, store.bounds, store.gap));
+					: new SvelteMap(collectRects(workspace.tree, store.layoutBounds, store.gap));
 			for (const win of workspace.windows) {
 				let rect: Rect | undefined;
 				if (win.maximized) {
@@ -217,7 +217,7 @@
 
 	function applyAppearance() {
 		applyUiScale(session.uiScale ?? 100);
-		store.setGap(session.desktopGap ?? 20);
+		store.setGap(session.desktopGap ?? 10);
 		if (session.accent) document.documentElement.style.setProperty('--forge-cyan', session.accent);
 	}
 

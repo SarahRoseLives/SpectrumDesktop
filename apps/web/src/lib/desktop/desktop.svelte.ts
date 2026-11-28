@@ -32,7 +32,7 @@ export interface WorkspaceState {
 	windowedLayout: boolean;
 }
 
-const DEFAULT_GAP = 20;
+const DEFAULT_GAP = 10;
 const REMOVED_APP_IDS = new Set(['console']);
 
 function createWorkspaces(): WorkspaceState[] {
@@ -235,6 +235,19 @@ export class DesktopStore {
 		return this.workspaces[this.activeWorkspace - 1];
 	}
 
+	get layoutBounds(): Rect {
+		const inset = this.gap;
+		if (this.bounds.w <= inset * 2 + 1 || this.bounds.h <= inset * 2 + 1) {
+			return { x: 0, y: 0, w: this.bounds.w, h: this.bounds.h };
+		}
+		return {
+			x: this.bounds.x + inset,
+			y: this.bounds.y + inset,
+			w: this.bounds.w - inset * 2,
+			h: this.bounds.h - inset * 2
+		};
+	}
+
 	get mode(): LayoutMode {
 		return this.workspace.mode;
 	}
@@ -253,12 +266,12 @@ export class DesktopStore {
 
 	tiledRects = $derived.by(() => {
 		if (this.workspace.mode === 'windowed') return new SvelteMap<string, Rect>();
-		return new SvelteMap(collectRects(this.workspace.tree, this.bounds, this.gap));
+		return new SvelteMap(collectRects(this.workspace.tree, this.layoutBounds, this.gap));
 	});
 
 	dividers = $derived.by(() => {
 		if (this.workspace.mode === 'windowed') return [];
-		return collectDividers(this.workspace.tree, this.bounds, this.gap);
+		return collectDividers(this.workspace.tree, this.layoutBounds, this.gap);
 	});
 
 	setBounds(w: number, h: number) {

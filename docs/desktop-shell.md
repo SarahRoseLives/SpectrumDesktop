@@ -123,7 +123,7 @@ Mouse behavior:
 - Drag onto a tile edge to create a split.
 - Drag outside the tiling area to float the window.
 - Drag onto a workspace number to move the window; the target workspace highlights during the drag.
-- Drag a divider to resize adjacent tiles. The configured gap is the single source for layout, divider geometry, drop targets, and divider dragging.
+- Drag a divider to resize adjacent tiles. The configured gap is the single source for layout, outer stage inset, divider geometry, drop targets, and divider dragging.
 - Show a ghost preview of the target split or swap.
 - Use a transparent overlay over app iframes during drag/resize so iframes do not steal pointer events.
 
@@ -178,7 +178,7 @@ The Admin app is an operator console with sections for overview, customers, apps
 New account sessions without a completed preference record get a three-step setup overlay before using the desktop:
 
 - tiled or windowed layout, with tiled selected by default
-- window gap, defaulting to 20px
+- window gap, defaulting to 10px around and between tiled windows
 - accent color, defaulting to cyan
 
 The choices are saved to `account_preferences`, the layout mode is applied across workspaces, and the gap/accent are applied to the shell. Settings → Customize exposes the same controls later. Existing accounts are backfilled as completed so they are not interrupted; new accounts and invitation signups get the wizard once.

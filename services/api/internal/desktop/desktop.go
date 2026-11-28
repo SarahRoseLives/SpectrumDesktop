@@ -29,7 +29,7 @@ type Preferences struct {
 }
 
 func (s *Service) GetPreferences(ctx context.Context, userID string) (Preferences, error) {
-	preferences := Preferences{DesktopMode: "tiling", DesktopGap: 20, Accent: "#22d3ee", UIScale: 100}
+	preferences := Preferences{DesktopMode: "tiling", DesktopGap: 10, Accent: "#22d3ee", UIScale: 100}
 	err := s.pool.QueryRow(ctx, `
 		SELECT desktop_mode, desktop_gap, accent, ui_scale, onboarding_completed
 		FROM account_preferences WHERE user_id = $1::uuid

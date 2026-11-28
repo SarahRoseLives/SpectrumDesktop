@@ -58,7 +58,7 @@
 		webserial = Boolean(nav.serial);
 		webgpu = Boolean(nav.gpu);
 		customizeMode = session.desktopMode === 'windowed' ? 'windowed' : 'tiling';
-		customizeGap = session.desktopGap ?? 20;
+		customizeGap = session.desktopGap ?? 10;
 		customizeAccent = session.accent || '#22d3ee';
 		accessibilityScale = session.uiScale ?? 100;
 		if (session.mode === 'account') {
@@ -333,7 +333,7 @@
 					<div class="setting-row">
 						<div>
 							<strong>Window gap</strong>
-							<span>Space between tiled windows</span>
+							<span>Space around and between tiled windows</span>
 						</div>
 						<div class="range-control">
 							<input type="range" min="0" max="32" step="1" bind:value={customizeGap} />

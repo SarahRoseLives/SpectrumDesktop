@@ -43,7 +43,7 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 - Free accounts get a **15-minute preview per premium app per UTC day**. Preview time is server-tracked and counts while the app window is open, including when it is on an inactive workspace.
 - Premium apps are visible to everyone and marked with a premium badge. Free users see a paywall when the daily preview is exhausted.
 - Admins choose which catalog apps are premium from the Admin app.
-- New accounts get a first-login customization wizard for layout, gaps, and accent color.
+- New accounts get a first-login customization wizard for layout, a 10px gap around and between tiled windows, and accent color.
 - Admins can issue one-time, billing-free invitation accounts with premium access.
 
 ## Software ecosystem

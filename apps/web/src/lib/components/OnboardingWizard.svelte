@@ -14,7 +14,7 @@
 	let { store, session, onComplete }: Props = $props();
 	let step = $state(0);
 	let mode = $state<'tiling' | 'windowed'>('tiling');
-	let gap = $state(20);
+	let gap = $state(10);
 	let accent = $state('#22d3ee');
 	let busy = $state(false);
 	let error = $state('');
@@ -36,7 +36,7 @@
 
 	onMount(() => {
 		mode = session.desktopMode === 'windowed' ? 'windowed' : 'tiling';
-		gap = Math.max(0, Math.min(48, Number.isFinite(session.desktopGap) ? session.desktopGap : 20));
+		gap = Math.max(0, Math.min(48, Number.isFinite(session.desktopGap) ? session.desktopGap : 10));
 		accent =
 			typeof session.accent === 'string' && /^#[0-9a-f]{6}$/i.test(session.accent)
 				? session.accent
@@ -126,7 +126,7 @@
 		{:else if step === 1}
 			<section class="wizard-section">
 				<p class="section-label mono">[ spacing ]</p>
-				<h2>How much room between windows?</h2>
+				<h2>How much room around and between windows?</h2>
 				<div class="spacing-value mono">{gap}px</div>
 				<input
 					class="slider"
@@ -138,7 +138,7 @@
 					oninput={applyPreview}
 				/>
 				<div class="slider-labels mono">
-					<span>0 / tight</span><span>20 / default</span><span>32 / roomy</span>
+					<span>0 / tight</span><span>10 / default</span><span>32 / roomy</span>
 				</div>
 				<div class="preview-frame" style={`--preview-gap:${gap}px`}>
 					<span class="preview-pane"></span>
@@ -343,7 +343,7 @@
 		gap: var(--preview-gap);
 		height: 100px;
 		margin-top: 16px;
-		padding: 8px;
+		padding: var(--preview-gap);
 		border: 1px solid var(--forge-border-soft);
 		background: var(--forge-bg);
 	}
