@@ -1,6 +1,7 @@
-# DeDECTive dynamic app
+# DECT dynamic app
 
-MIT clean-room DECT probe packaged for the ForgeDesktop app catalog.
+MIT clean-room DECT decoder packaged for the SpectrumDesktop app catalog. The
+catalog id remains `dedective`; the user-facing app name is `DECT`.
 
 This app runs on the separate app origin and receives HackRF IQ from the shell DeviceBroker over a MessagePort. It does not access WebUSB directly.
 

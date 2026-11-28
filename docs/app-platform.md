@@ -24,6 +24,7 @@ The first real app-catalog slice is live:
 - Predict is a proprietary dynamic `track` app using satellite.js (MIT) and Leaflet (BSD-2-Clause), with server-proxied 24-hour amateur TLEs. Version 0.1.4 is LIVE at all/100% with a Sky View visibility fix. It adds a per-account minimum pass elevation (default 35°) and a 24-hour pass table for all tracked satellites. It defaults to ISS and SO-50; each account can add/remove tracked satellites, and tracking/minimum-elevation settings are stored in app localStorage keyed by account id.
 - Connect `0.1.0` is a proprietary dynamic `social` catalog app for groups, conversations, profiles, activity, and moderation, live at all/100%. It uses the Go `connect` service, durable `connect_events`, SSE delivery, exact-origin credentialed CORS from the app origin, and `FORGE_MEDIA_DIR` for avatars.
 - KissConsole `0.1.1` is a dynamic `control` catalog app for Web Serial and Bluetooth LE KISS TNCs, published admin-only at 0%. It reads/writes AX.25 UI frames through KISS over the shell's TNC MessagePort bridge and never receives raw browser serial/Bluetooth objects.
+- Spectrum Trunking `0.1.5` is a dynamic `decode` catalog app for P25 Phase 1 trunked systems. It uses `sdr.rtl` through the DeviceBroker, decodes the control channel, follows clear voice grants using learned identifier updates, and plays IMBE PCM. It is a local source candidate; voice/audio hardware validation and production publication are pending.
 - App bundles are immutable and served with long-lived cache headers from the app origin.
 
 Not yet implemented: signed manifests, install records, channels, entitlements, capability RPC beyond the session handshake, compatibility filtering, and catalog SSE.
@@ -241,8 +242,8 @@ The catalog keeps immutable versioned bundles. Each app can have multiple releas
 - `[ open candidate ]` refreshes the admin catalog and reloads the app window to the candidate.
 - Promoting a candidate to LIVE automatically retires the previous LIVE release to PREVIOUS, so each app has one live version.
 - Withdrawing a LIVE release is an emergency action, not part of the normal update workflow.
-- DeDECTive is a dynamic catalog app (`dedective`) with `sdr.hackrf`. It receives IQ from the shell DeviceBroker over a MessagePort; it does not access WebUSB directly.
-- OpenITC is a dynamic catalog app (`openitc`) with `sdr.rtl`. It receives IQ through the same bridge, requests the RTL bias tee through start options, and runs the ITC decode pipeline in a Worker.
+- DECT (`dedective`) is a dynamic catalog app with `sdr.hackrf`. It receives IQ from the shell DeviceBroker over a MessagePort; it does not access WebUSB directly. The user-facing name is `DECT`; `dedective` remains the stable catalog id.
+- OpenITC is a dynamic catalog app (`openitc`) with `sdr.rtl`. It receives IQ through the same bridge, requests the RTL bias tee through start options, and runs the ITC decode pipeline in a Worker. Spectrum Trunking (`trunking`) uses the same RTL path, reads the learned P25 identifier plan, and sends `forge:sdr:tune` when following a voice grant.
 
 ## App organization
 

@@ -12,7 +12,7 @@ Last updated: 2026-11-28
 | App milestone    | Phase 5 app catalog and hot publishing (`in progress`)                                                       |
 | Layout milestone | Phase 3b account layout persistence (`in progress`)                                                          |
 | SDR milestone    | Phase 6 RTL-SDR and HackRF WebUSB diagnostics (`in progress`)                                                |
-| DECT milestone   | Phase 7 DeDECTive dynamic catalog app (`in progress`)                                                        |
+| DECT milestone   | Phase 7 DECT dynamic catalog app (`in progress`)                                                             |
 | Implementation   | Production blue/green deploy with account recovery, admin support, customer billing, and live SDR/DECT apps |
 | Local URL        | http://127.0.0.1:5173                                                                                        |
 | API URL          | http://127.0.0.1:8080                                                                                        |
@@ -25,7 +25,7 @@ Last updated: 2026-11-28
 - RTL-SDR Blog V4 and PlutoSDR are attached; Spectrum SDR RTL hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session. PlutoSDR hardware validation is blocked by an IIOD pipe-reset control timeout that requires a clean replug and further diagnosis. MeshCore advert reception reached the new app over RTL-SDR; the advert-event JSON serializer extra-quote bug is fixed in 0.1.2 and live retest is pending.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
-- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is live at `openitc@0.1.0` (all users, 100%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It still needs real ITC hardware/signal validation. **Spectrum SDR** is live on production at `spectrum-sdr@0.5.0` (all users, 100%) with RTL-SDR/HackRF/Airspy/PlutoSDR source selection, AD9361 gain and IIOD streaming, signed-12-bit IQ conversion, source-specific controls, and the left-sidebar/right-spectrum layout. `0.4.0` is the previous admin-only release. Pluto, HackRF, and Airspy paths remain hardware-validation items. MeshCore `0.1.2` is live/all/100% as a `decode` app with an MIT MeshCoreSniffer WASM core, RTL-SDR DeviceBroker input, public/private channel keys, chat, nodes, map, and packet inspector. Hardware validation is still pending. DeDECTive is a dynamic catalog app, currently live to all users.
+- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, RTL Test, and HackRF Test. OpenITC is live at `openitc@0.1.0` (all users, 100%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It still needs real ITC hardware/signal validation. **Spectrum SDR** is live on production at `spectrum-sdr@0.5.0` (all users, 100%) with RTL-SDR/HackRF/Airspy/PlutoSDR source selection, AD9361 gain and IIOD streaming, signed-12-bit IQ conversion, source-specific controls, and the left-sidebar/right-spectrum layout. `0.4.0` is the previous admin-only release. Pluto, HackRF, and Airspy paths remain hardware-validation items. MeshCore `0.1.2` is live/all/100% as a `decode` app with an MIT MeshCoreSniffer WASM core, RTL-SDR DeviceBroker input, public/private channel keys, chat, nodes, map, and packet inspector. Hardware validation is still pending. DECT is a dynamic catalog app (`dedective`) currently live to all users; the source manifest is `DECT 1.0.1` but the rename has not been published yet, so production still shows the previous name. Spectrum Trunking (`trunking@0.1.5`) is a new local source app: P25 Phase 1 control-channel decode is hardware-validated on the RTL-SDR; voice-grant follow and IMBE playback still need a live clear call. The Multi-SDR Test fixture has been removed from the catalog and repository; catalog coverage uses Spectrum SDR's real multi-hardware badges.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
@@ -44,14 +44,14 @@ Last updated: 2026-11-28
 - Customer plan management is deployed: Settings shows plan status and Stripe Billing Portal, in-app cancel/resume toggles `cancel_at_period_end`, inactive customers get a billing-only reactivation screen, and Admin has customer search, plan status, Stripe sync, cancel/resume, session revocation, suspension, complimentary access, grace access, and one-time reset links.
 - Account recovery is deployed: email verification, self-serve password reset, signed-in device listing/revocation, and live role enforcement. Password changes preserve the current session and revoke the others; role changes revoke target sessions.
 - Account signup is free. Premium is an optional `$15/month` Stripe upgrade; invite accounts and admins are premium. Guest creation was removed and legacy guest endpoints return `410 Gone`.
-- App frames now use a revised asset path (`/app-assets/_v2/...`) to bypass browser-cached responses from the duplicate-CORP era, and app HTML is served with `Cache-Control: no-cache`. Customer sessions load DeDECTive and Spectrum SDR from both `www.spectrumdesktop.com` and the `:8443` fallback.
+- App frames now use a revised asset path (`/app-assets/_v2/...`) to bypass browser-cached responses from the duplicate-CORP era, and app HTML is served with `Cache-Control: no-cache`. Customer sessions load DECT and Spectrum SDR from both `www.spectrumdesktop.com` and the `:8443` fallback.
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Free account registration needs no payment. Premium is an optional `$15/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
-- Production release marker `spectrum-20261127-37` is published; the active color is green and blue is retained for rollback. DeDECTive 1.0.0, Spectrum SDR 0.5.0, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, and MeshCore 0.1.2 are live/all/100%; KissConsole 0.1.1 is an admin-only candidate. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, and top-used app tracking are deployed. OpenITC, Connect, and MeshCore are live; KissConsole remains an admin-only candidate.
+- Production release marker `spectrum-20261127-37` is published; the active color is green and blue is retained for rollback. DECT (`dedective`) 1.0.0, Spectrum SDR 0.5.0, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, and MeshCore 0.1.2 are live/all/100%; KissConsole 0.1.1 is an admin-only candidate. The `DECT` 1.0.1 source rename is not published yet. Free and premium accounts, admin-managed premium app flags, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, and top-used app tracking are deployed. OpenITC, Connect, and MeshCore are live; KissConsole remains an admin-only candidate.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright is 40 headless tests plus 8 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
-- Immediate next step: retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users.
+- Playwright is 40 headless tests plus 9 hardware-gated tests through DeviceBroker (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, and Spectrum Trunking control decode); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres.
+- Immediate next step: validate Spectrum Trunking voice-grant follow and IMBE audio on a live clear call, including return-to-control and encrypted-grant skipping; publish it as an admin candidate, then promote after validation. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users.
 
 ## What was completed
 
@@ -149,7 +149,7 @@ Last updated: 2026-11-28
   - `pnpm test:e2e` - 10 passed, 3 hardware tests skipped by default
   - `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed` - 1/1 passing with the connected Blog V4
   - `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` - 1/1 passing with the connected HackRF One
-  - `FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed` - previously passed on built-in probe; dynamic bridge not yet hardware-validated
+  - `FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed` - previously passed on built-in probe; dynamic bridge not yet hardware-validated
   - `go test ./services/api/...` with `TEST_DATABASE_URL` - including auth, admin, catalog, and desktop-layout integration tests
   - `go vet ./services/api/...`
   - Docker image builds and Compose config validation
@@ -164,9 +164,11 @@ Last updated: 2026-11-28
 - Passkeys/MFA, a full plans/entitlements matrix, and automatic dunning remain open. Free/premium accounts, app previews, email verification, password reset, device management, and legal pages are deployed.
 - The blue/green Compose stack has not been run end-to-end in this environment because Docker bridge networking is unavailable. Images build, Compose config validates, the Caddyfile validates, and the scripts pass syntax checks; validate deploy and rollback on the VPS or a bridge-capable host.
 - Account-scoped files and general settings sync are still Phase 4 work. Desktop layout persistence is implemented.
-- DeviceBroker core is implemented for trusted shell apps, and the dynamic-app MessagePort IQ bridge is built. DeDECTive HackRF permission prompting and IQ streaming are hardware-validated; live packet/voice decode still depends on the test signal.
-- RTL Test and HackRF Test are validated on one device each; the DeDECTive narrowband core was validated on one test setup. The dynamic bridge is not yet hardware-validated. More variants, disconnect handling, and long runs remain.
-- DeDECTive is a dynamic catalog app with a DEV/LIVE release flow. The current app is a narrowband probe; full ImGui/SDL2 UI parity remains pending.
+- DeviceBroker core is implemented for trusted shell apps, and the dynamic-app MessagePort IQ bridge is built. DECT HackRF permission prompting and IQ streaming are hardware-validated; live packet/voice decode still depends on the test signal.
+- RTL Test and HackRF Test are validated on one device each; the DECT single-channel core was validated on one test setup. The dynamic bridge is not yet hardware-validated. More variants, disconnect handling, and long runs remain.
+- DECT is a dynamic catalog app with a DEV/LIVE release flow. The current app is single-channel and works well; the upstream ImGui/SDL2 UI and wideband mode are deferred.
+- Spectrum Trunking is a new local source app (`trunking@0.1.5`) with P25 Phase 1 control-channel decode on RTL-SDR. The control channel at 771.18125 MHz validates NAC/WACN/system/RFSS and identifier updates; voice follow and IMBE playback need a live clear grant.
+- The Multi-SDR Test E2E fixture and its local catalog entry have been removed. Catalog coverage now uses Spectrum SDR, which genuinely supports RTL/HackRF/Airspy/Pluto.
 - DeviceBroker owns WebUSB for trusted built-in apps. Trusted dynamic apps request IQ through the MessagePort bridge; missing permission now opens the shell device prompt and retries the pending stream after approval. Third-party/capability RPC grants remain pending.
 - VFS and Files are not built; the fake Files app was removed.
 - Marketing product/blog/page content admin is not built. App catalog publishing is live.
@@ -183,8 +185,8 @@ Last updated: 2026-11-28
 4. Hardware- and data-validate Predict against current Celestrak TLEs, then check pass/Doppler values against an independent tracker.
 5. Add account-scoped Predict satellite preferences if cross-device tracking is required.
 6. Hardware-validate KissConsole with a serial KISS TNC and a BLE TNC; test Bluetooth Classic SPP exposed as a serial port.
-7. Validate DeDECTive live voice/audio with the two test phones.
-8. Port the existing DeDECTive ImGui/SDL2 UI to WASM.
+7. Validate DECT live voice/audio with the two test phones.
+8. Keep the upstream DeDECTive ImGui/SDL2 UI and wideband deferred; the supported browser path is single-channel.
 9. Add the same automatic device-prompt flow to future dynamic SDR apps.
 10. Load-test the live Connect 0.1.0 SSE path, validate avatar/media backup restore, and run two-account production QA.
 11. Verify the already-deployed automatic public changelog continues to create entries for future shell releases and public app promotions; do not backfill history.
@@ -199,9 +201,10 @@ Last updated: 2026-11-28
 20. Build the real VFS/Files implementation and general settings sync.
 21. Add CI, staging, external uptime checks, metrics, and the executed backup restore drill.
 22. Add visual regression, keyboard, hotplug, and more hardware variants.
-23. Publish the next DeDECTive bundle as DEV, test it, then promote it to LIVE.
-24. Port the full DeDECTive ImGui/SDL2 UI.
-25. Optimize full-band DECT scanning with WASM threads/SIMD.
+23. Publish `DECT 1.0.1` as a DEV candidate, test the rename, then promote it to LIVE.
+24. Keep the full upstream DeDECTive UI and full-band DECT scanning deferred.
+25. Validate Spectrum Trunking voice follow/IMBE on a live clear call, then publish an admin candidate and promote after validation.
+26. Add P25 conventional mode, talk-group filtering, and scanner hold; keep Phase 2/simulcast deferred.
 26. Add admin session detail, audit filtering/export, and automated dunning/grace messaging.
 27. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
 28. Add production metrics, alert delivery, frontend error tracking, and cert-renewal checks.
@@ -215,9 +218,10 @@ Last updated: 2026-11-28
 | WebGPU                        | Risk          | Headless Chromium returned no adapter; confirm in a normal browser session.                                                                      |
 | Connect SSE capacity          | Risk          | Connect SSE/replay is covered by two-account E2E but not load-tested; avatar media backup/restore and 7-day replay retention still need a production-shaped drill. |
 | Hardware coverage             | Risk          | First passes are one Blog V4 / R828D, one HackRF One, and one DECT test setup. More variants, disconnect handling, and long runs are unverified. |
-| DeDECTive rollout             | Risk          | The narrowband probe is live to all users; full UI and dynamic-bridge voice/audio validation remain.                                             |
-| DeviceBroker bridge           | Verified      | DeDECTive now requests HackRF permission through the shell and streams IQ after approval; live DECT voice still needs a call/test signal.          |
-| DeDECTive wideband            | Risk          | 18.432 MS/s is ~5× slower than real time in single-thread WASM; narrowband/hopping is the first target.                                          |
+| DECT rollout                  | Risk          | The single-channel decoder is live to all users; the 1.0.1 name change is an unpublished source candidate, and dynamic-bridge voice/audio validation remains. |
+| DeviceBroker bridge           | Verified      | DECT requests HackRF permission through the shell and streams IQ after approval; live DECT voice still needs a call/test signal.                    |
+| DECT wideband                 | Deferred      | 18.432 MS/s is ~3.9× slower than real time in native single-thread code (~5× in WASM); single-channel operation is the supported path.               |
+| Spectrum Trunking voice       | Risk          | Control decode and the IMBE path are validated; live continuous audio and return-to-control still need a clear call. Audio gain/limiter, voice-loss hold, and identifier-plan persistence were added. |
 | No domain yet                 | Constraint    | Local origins only; Caddy production TLS waits for the domain.                                                                                   |
 | Provider backups              | Risk          | Logical backup/restore scripts are implemented and a production dump exists; the restore drill has not been run.                                |
 | Legal review                  | Risk          | Terms, privacy, acceptable-use, and refund pages are live but still need counsel review and confirmed business entity/jurisdiction details.      |
@@ -255,7 +259,7 @@ bash apps/meshcore-core/build_web.sh
 node apps/meshcore-core/check_web.mjs
 FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed
 FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed
-FORGE_DECT_HW=1 pnpm test:e2e --grep "DeDECTive decodes" --headed
+FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 go vet ./services/api/...
 go run ./services/api/cmd/forge-admin release spectrum-reskin
@@ -272,7 +276,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 40 headless tests plus eight hardware-gated tests (RTL Test, HackRF Test, DeDECTive decode, DeDECTive permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, and Spectrum SDR Pluto); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-37` is healthy on the VPS; Spectrum SDR 0.5.0, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, and MeshCore 0.1.2 are live/all/100%; KissConsole 0.1.1 is an admin-only candidate; the release notice is live; migrations 0020 and 0021 applied; release 37 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
+Results: all checks and tests pass locally; Playwright is 40 headless tests plus nine hardware-gated tests (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, and Spectrum Trunking control decode); Go auth, account-security, billing, admin, catalog, desktop-layout, and Connect tests pass against Postgres. Production deployment `spectrum-20261127-37` is healthy on the VPS; Spectrum SDR 0.5.0, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, and MeshCore 0.1.2 are live/all/100%; KissConsole 0.1.1 is an admin-only candidate; the release notice is live; migrations 0020 and 0021 applied; release 37 generated its public shell changelog entry; the changelog API correctly requires an account session; and the blue/green deploy path completed without downtime.
 
 Local processes used during this session:
 
@@ -283,6 +287,21 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-28 - DECT rename, Multi-SDR cleanup, and Spectrum Trunking P25 control decode
+
+- Renamed the user-facing DeDECTive app to `DECT` (catalog id stays `dedective`), removed the `Narrowband DECT probe` label, and bumped the source manifest to `1.0.1`; the production rename is not published yet.
+- Removed the Multi-SDR Test fixture, its local bundle, catalog row, and E2E publishing/assertions. Catalog hardware coverage now uses Spectrum SDR's real RTL/HackRF/Airspy/Pluto capabilities.
+- Added `apps/trunking-app` (`trunking@0.1.5`) and `apps/trunking-core`: RadioFoundry MIT P25 Phase 1 physical/FEC/trunking code plus ISC mbelib IMBE, with notices and no dsd-neo code.
+- Added the RTL manual-gain register path, defaulting Spectrum Trunking to 47.2 dB with bias tee on.
+- Hardware-validated live P25 control decode at `771.18125 MHz`: NAC `0x348`, WACN `0xBEE00`, system `0x348`, RFSS 2, identifier updates, and grant-channel resolution.
+- Added pending grant resolution when the identifier arrives after the grant, and the voice-follow/return-to-control state machine. Counters now stay cumulative across control/voice retunes so the UI does not look empty after returning.
+- Fixed silent voice: the IMBE decoder's MBE state/frame/scratch pointers were null; they are now allocated and initialized. Verified against the Sigidwiki P25 CQPSK voice IQ sample: native 702 voice frames; compiled app WASM 243 frames in six seconds (38,880 PCM samples, RMS 4869), clear `ALGID 0x80`.
+- Fixed fragmented live audio: a lost voice sync was ending the call immediately. The app now waits for the no-voice timeout and re-arms it on each decoded frame. The voice timeout no longer fires once and stops checking.
+- Added a 4x default software audio gain with a tanh soft limiter, independent of the volume slider.
+- Preserved the learned identifier plan, NAC, WACN, system, RFSS, and site across control/voice retunes, so returning to control does not require relearning the band plan and grants resolve immediately.
+- Validation: `pnpm check`, `pnpm lint`, `pnpm build`, the full Playwright suite (40 headless passed, 9 hardware-gated skipped), the live `FORGE_TRUNKING_HW=1` control-decoding test, and the external P25 voice-sample decode pass; DECT rename still needs a production candidate/promotion.
+- Next: verify the continuous live voice path on a clear call, publish Trunking admin-only, then promote.
 
 ### 2026-11-28 - 10px tile gaps around and between windows
 
@@ -988,4 +1007,4 @@ Web       http://127.0.0.1:5173
 
 Read `AGENTS.md`, then this file, `roadmap.md`, `decisions.md`, and the domain document for the task.
 
-The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test and HackRF Test are real hardware code behind DeviceBroker. Admin, release, app-catalog, account-layout, RTL, and HackRF diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Spectrum Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: sync the demo customer from Stripe, validate cancel/resume/portal with that account, and port the DeDECTive ImGui/SDL2 UI.
+The stack now requires Postgres. The demo session is gone. Local development starts with `pnpm dev:all`, which brings up the host-network Postgres helper, API, and web tier. The production-shaped blue/green Compose stack must be validated on a bridge-capable host or the VPS. The no-mock policy is active: Files stays hidden until real storage exists; RTL Test and HackRF Test are real hardware code behind DeviceBroker. Admin, release, app-catalog, account-layout, RTL, and HackRF diagnostic flows are tested. Paid layouts are stored in `desktop_layouts`; guests are ephemeral. Spectrum Notes is published admin-only and ready for Sarah to test, then promote from the Admin app. Next: publish the DECT 1.0.1 rename candidate, test it, and promote it; keep the upstream DeDECTive ImGui/SDL2 UI and wideband mode deferred.

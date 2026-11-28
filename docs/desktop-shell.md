@@ -165,9 +165,9 @@ The login screen no longer shows a local `sarah@spectrum` host prompt. It report
 
 ## Welcome app
 
-The Welcome window is customer-facing. It explains the live radio workflow and provides quick launches for Spectrum SDR, DeDECTive, OpenITC, and Settings. Catalog apps appear only when the account can see them; admins reach the Admin app through the SPECTRUM launcher, not from Welcome.
+The Welcome window is customer-facing. It explains the live radio workflow and provides quick launches for Spectrum SDR, DECT, OpenITC, and Settings. Catalog apps appear only when the account can see them; admins reach the Admin app through the SPECTRUM launcher, not from Welcome.
 
-The right rail shows the active workspace, layout, and whether the layout is saved to the account. It also reports WebUSB readiness, maps RTL-SDR to Spectrum SDR and OpenITC and HackRF to DeDECTive, and keeps the tiling/floating gesture tips. Welcome does not expose database, catalog-publishing, session-role, or internal subsystem details.
+The right rail shows the active workspace, layout, and whether the layout is saved to the account. It also reports WebUSB readiness, maps RTL-SDR to Spectrum SDR and OpenITC and HackRF to DECT, and keeps the tiling/floating gesture tips. Welcome does not expose database, catalog-publishing, session-role, or internal subsystem details.
 
 ## Admin app
 

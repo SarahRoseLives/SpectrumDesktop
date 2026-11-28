@@ -18,11 +18,13 @@ This document records licensing constraints and clean-room provenance. It is not
 | librtlsdr | GPLv2+ | Do not copy into the proprietary platform without a decision. Not used by the current browser driver. |
 | libhackrf | GPLv2 | Not used by the current browser driver. Verify the exact version before any future use. |
 | FFTW | GPLv2+ | GPL or commercial license. Replace with a permissive FFT or comply before shipping. |
-| DeDECTive | MIT | Sarah's original clean-room DECT implementation. Web core in `apps/dect-core/`; no GPL driver or decoder code. |
+| DECT (upstream DeDECTive) | MIT | Sarah's original clean-room DECT implementation. Web core in `apps/dect-core/`; no GPL driver or decoder code. The SpectrumDesktop app name is `DECT`; the catalog id remains `dedective`. |
+| Spectrum Trunking (RadioFoundry) | MIT | P25 Phase 1 physical layer, FEC, trunking signaling, and IMBE front end adapted in `apps/trunking-core/`. Original notices retained; dsd-neo is a behavior/protocol reference only with no code copied. |
+| mbelib (via RadioFoundry) | ISC | IMBE dequantizer and tables in the P25 decoder. Notice and license text shipped with the trunking core/app. |
 | MeshCoreSniffer | MIT | LoRa PHY/FEC, MeshCore parser, crypto, and advert verification in `apps/meshcore-core/`; compiled to WASM for the MeshCore app. Native librtlsdr/ImGui/SQLite GUI is excluded. |
 | Ed25519 (Orson Peters) | zlib | Vendored in `apps/meshcore-core/src/ed25519/`; notice retained in the MeshCore bundle. |
 | OpenITC | GPL-2.0-or-later original; proprietary SpectrumDesktop app | Sarah's original ITC channelizer/decoder, relicensed by the copyright owner for this app. Web core in `apps/openitc-core/`; no native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, or ImPlot code is shipped. |
-| gr-dect2 | GPLv3 | Pavel Yazev. Protocol reference only; no source incorporated into DeDECTive. |
+| gr-dect2 | GPLv3 | Pavel Yazev. Protocol reference only; no source incorporated into DeDECTive or DECT. |
 | satellite.js | MIT | SGP4/SDP4 and transforms in the Predict app; browser bundle in `apps/predict-app/vendor/`. |
 | Leaflet | BSD-2-Clause | Map renderer in Predict and MeshCore; vendored browser bundles. |
 | Wikimedia world map | CC BY-SA 4.0 | Predict and MeshCore map image, loaded remotely with attribution; not bundled. |
@@ -72,8 +74,11 @@ The Phase 0/1 scaffold uses permissive tooling:
 | Emscripten runtime | MIT / University of Illinois |
 | Go standard library | BSD-3-Clause |
 
-The DeDECTive WASM core is MIT clean-room work. Its source wrapper is in
-`apps/dect-core/`; gr-dect2 is a protocol reference only. The MeshCore WASM core
+The DECT WASM core is MIT clean-room work from upstream DeDECTive. Its source
+wrapper is in `apps/dect-core/`; gr-dect2 is a protocol reference only. The
+Spectrum Trunking core adapts MIT RadioFoundry P25 code and ISC mbelib IMBE
+tables; dsd-neo is a protocol/behavior reference only and no dsd-neo code is
+incorporated. The MeshCore WASM core
 adapts MIT MeshCoreSniffer code in `apps/meshcore-core/`; its Ed25519 dependency
 is zlib-licensed. No GPL dependency has been introduced into the web scaffold. The RTL browser driver is adapted from Apache-2.0 `rtlsdr.js`; the HackRF driver is adapted from MIT `hackrf.js`; the Airspy driver uses the BSD-3-Clause airspyone_host protocol reference. Their licenses are retained under `apps/web/src/lib/sdr/` and provenance is in `THIRD_PARTY_NOTICES.md`.
 

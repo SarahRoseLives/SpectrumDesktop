@@ -40,12 +40,12 @@ driver.
 The original copyright notices and BSD license text are retained. Do not remove them when editing
 the driver.
 
-## DeDECTive WebAssembly core
+## DECT WebAssembly core (upstream DeDECTive)
 
 - Project: DeDECTive
 - Source: https://github.com/SarahRoseLives/DeDECTive (commit `cac9b77`)
 - License: MIT
-- Shipped: compiled WebAssembly in the DeDECTive ForgeDesktop app
+- Shipped: compiled WebAssembly in the SpectrumDesktop DECT app (`dedective`)
 - Source/build wrapper: `apps/dect-core/`
 - License text: `apps/web/static/third-party/DeDECTive-MIT.txt`
 - Notes: Original clean-room DECT implementation. gr-dect2 is acknowledged as a protocol reference only; no gr-dect2 source code is incorporated.
@@ -94,3 +94,14 @@ the driver.
 - License: CC BY-SA 4.0
 - Shipped: loaded from Wikimedia at runtime; not included in the app bundle.
   Attribution is visible in the map control.
+
+## Spectrum Trunking: RadioFoundry P25 / mbelib IMBE
+
+- Project: RadioFoundry
+- Source: https://github.com/RadioFoundry/RadioFoundry (commit `5168a55`)
+- License: MIT
+- Shipped: compiled WebAssembly in the SpectrumDesktop Spectrum Trunking app (`trunking`)
+- Source/build wrapper: `apps/trunking-core/`
+- License text: `apps/trunking-app/LICENSE-RadioFoundry.txt`
+- IMBE dequantizer/tables: mbelib, ISC, `apps/trunking-app/LICENSE-ISC.txt`
+- Notes: P25 receive/FEC/trunking and IMBE code adapted from RadioFoundry. dsd-neo is a protocol/behavior reference only; no code is incorporated.

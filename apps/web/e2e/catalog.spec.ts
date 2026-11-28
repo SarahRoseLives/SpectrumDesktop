@@ -23,10 +23,6 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await expect(panel.locator('.app-section-head', { hasText: 'diagnostics' })).toBeVisible();
 	await expect(panel.locator('.app-section-head', { hasText: 'control' })).toBeVisible();
 
-	const multi = panel.locator('.app-tile').filter({ hasText: 'Multi-SDR Test' });
-	await expect(multi).toBeVisible();
-	await expect(multi.locator('.hardware-badge')).toHaveText(['RTL', 'HACKRF']);
-
 	const kiss = panel.locator('.app-tile').filter({ hasText: 'KissConsole' });
 	await expect(kiss).toBeVisible();
 	await expect(kiss.locator('.hardware-badge')).toHaveText(['SERIAL', 'BLE']);
@@ -40,17 +36,16 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await expect(meshcore.locator('.hardware-badge')).toHaveText(['RTL']);
 
 	await panel.locator('.filter-chip', { hasText: 'HackRF' }).click();
-	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toBeVisible();
-	await expect(panel.locator('.app-tile', { hasText: 'Multi-SDR Test' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'MeshCore' })).toHaveCount(0);
+	await expect(panel.locator('.app-tile', { hasText: 'OpenITC' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'RTL-SDR' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'OpenITC' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'MeshCore' })).toBeVisible();
-	await expect(panel.locator('.app-tile', { hasText: 'Multi-SDR Test' })).toBeVisible();
-	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toHaveCount(0);
+	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'no radio' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'Settings' })).toBeVisible();
@@ -58,11 +53,11 @@ test('application catalog groups by category, searches, and filters hardware', a
 
 	await panel.locator('.filter-chip', { hasText: 'Airspy' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
-	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toHaveCount(0);
+	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'PlutoSDR' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
-	await expect(panel.locator('.app-tile', { hasText: 'DeDECTive' })).toHaveCount(0);
+	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'all' }).click();
 	await search.fill('openitc');

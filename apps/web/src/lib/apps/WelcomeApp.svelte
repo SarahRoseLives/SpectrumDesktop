@@ -27,7 +27,7 @@
 		},
 		{
 			id: 'dedective',
-			label: 'DeDECTive',
+			label: 'DECT',
 			hint: 'HackRF DECT decoder',
 			icon: 'radio' as const,
 			accent: 'var(--forge-violet)',
@@ -122,7 +122,7 @@
 					WebUSB
 				</div>
 				<div class="hardware-row"><span>RTL-SDR</span><strong>Spectrum SDR · OpenITC</strong></div>
-				<div class="hardware-row"><span>HackRF</span><strong>DeDECTive</strong></div>
+				<div class="hardware-row"><span>HackRF</span><strong>DECT</strong></div>
 				<p class="side-note">
 					{webusb
 						? 'Connect your radio from inside the app using Chromium or Edge. Settings → Devices checks browser support.'

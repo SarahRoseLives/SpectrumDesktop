@@ -1,0 +1,16 @@
+Spectrum Trunking includes code adapted from RadioFoundry.
+
+RadioFoundry
+Copyright (c) 2026 The RadioFoundry Authors
+License: MIT
+Source: https://github.com/RadioFoundry/RadioFoundry
+
+The IMBE dequantizer and tables in core/mbe/imbe_dec.c and
+core/mbe/imbe_tab.c are ported from mbelib.
+
+mbelib
+Copyright (C) 2010 mbelib Author
+License: ISC
+Source: https://github.com/szechyjs/mbelib
+
+The full license texts are in LICENSE-RadioFoundry.txt and LICENSE-ISC.txt.

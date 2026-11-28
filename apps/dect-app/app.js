@@ -339,7 +339,7 @@ window.addEventListener('message', (event) => {
 	const data = event.data;
 	if (data?.type === 'forge:init') {
 		version = data.app?.version ?? version;
-		log(`DeDECTive ${version} mounted`);
+		log(`DECT ${version} mounted`);
 	} else if (data?.type === 'forge:port') {
 		port = event.ports[0] ?? null;
 		if (!port) return;

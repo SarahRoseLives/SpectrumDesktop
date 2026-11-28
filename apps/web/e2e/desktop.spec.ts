@@ -63,7 +63,7 @@ test('welcome is customer-facing and launches radio apps', async ({ page }) => {
 	const welcome = windowByTitle(page, 'Welcome to SpectrumDesktop');
 
 	await expect(welcome.getByRole('heading', { name: /your radio bench/i })).toBeVisible();
-	await expect(welcome.locator('.quick', { hasText: 'DeDECTive' })).toBeVisible({
+	await expect(welcome.locator('.quick', { hasText: 'DECT' })).toBeVisible({
 		timeout: 15000
 	});
 	await expect(welcome.locator('.quick', { hasText: 'OpenITC' })).toBeVisible();
@@ -73,12 +73,10 @@ test('welcome is customer-facing and launches radio apps', async ({ page }) => {
 	await expect(welcome).not.toContainText(/\badmin\b/i);
 
 	await windowByTitle(page, 'Settings').locator('.window-action.close').click();
-	await welcome.locator('.quick', { hasText: 'DeDECTive' }).click();
-	const dect = windowByTitle(page, 'DeDECTive');
+	await welcome.locator('.quick', { hasText: 'DECT' }).click();
+	const dect = windowByTitle(page, 'DECT');
 	await expect(dect).toBeVisible();
-	await expect(
-		dect.frameLocator('iframe').getByRole('heading', { name: /narrowband dect probe/i })
-	).toBeVisible({
+	await expect(dect.frameLocator('iframe').getByRole('heading', { name: /^dect$/i })).toBeVisible({
 		timeout: 15000
 	});
 });

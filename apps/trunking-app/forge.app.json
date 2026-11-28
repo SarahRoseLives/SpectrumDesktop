@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "trunking",
+	"name": "Spectrum Trunking",
+	"version": "0.1.5",
+	"entry": "index.html",
+	"icon": "radio",
+	"accent": "var(--forge-amber)",
+	"summary": "P25 Phase 1 control-channel follower with voice decoding on grants.",
+	"capabilities": [
+		"sdr.rtl"
+	],
+	"window": {
+		"defaultWidth": 1180,
+		"defaultHeight": 760,
+		"minWidth": 860,
+		"minHeight": 560,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	},
+	"category": "decode"
+}

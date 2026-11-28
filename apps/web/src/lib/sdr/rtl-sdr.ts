@@ -423,6 +423,23 @@ class R820T {
 		]);
 	}
 
+	async setManualGain(gain: number) {
+		let step =
+			gain <= 15
+				? Math.round(1.36 + gain * (1.1118 + gain * (-0.0786 + gain * 0.0027)))
+				: Math.round(1.2068 + gain * (0.6875 + gain * (-0.01011 + gain * 0.0001587)));
+		step = Math.max(0, Math.min(30, step));
+		const lnaValue = Math.floor(step / 2);
+		const mixerValue = Math.floor((step - 1) / 2);
+		await this.writeEach([
+			[0x05, 0x10, 0x10],
+			[0x07, 0x00, 0x10],
+			[0x0c, 0x08, 0x9f],
+			[0x05, lnaValue, 0x0f],
+			[0x07, mixerValue, 0x0f]
+		]);
+	}
+
 	async setGpioOutput(gpio: number) {
 		const direction = (await this.com.readRegister(BLOCK.SYS, 0x3004, 1)) ?? 0;
 		await this.com.writeRegister(BLOCK.SYS, 0x3004, direction & ~(1 << gpio), 1);
@@ -673,6 +690,7 @@ class RTL2832U {
 		]);
 		await this.tuner.init();
 		if (this.gain === null) await this.tuner.setAutoGain();
+		else await this.tuner.setManualGain(this.gain);
 		await this.com.closeI2C();
 	}
 

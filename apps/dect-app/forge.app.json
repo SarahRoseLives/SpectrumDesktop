@@ -1,12 +1,12 @@
 {
 	"schemaVersion": 1,
 	"id": "dedective",
-	"name": "DeDECTive",
-	"version": "1.0.0",
+	"name": "DECT",
+	"version": "1.0.1",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-violet)",
-	"summary": "Narrowband DECT packet and voice decoder for HackRF.",
+	"summary": "DECT packet and voice decoder for HackRF.",
 	"capabilities": [
 		"sdr.hackrf"
 	],

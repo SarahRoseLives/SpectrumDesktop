@@ -1,5 +1,5 @@
 /*
- * DeDECTive WebAssembly core wrapper
+ * DECT WebAssembly core wrapper (upstream DeDECTive)
  * MIT. The decoder core is from DeDECTive; gr-dect2 is a reference only.
  */
 #include "phase_diff.h"

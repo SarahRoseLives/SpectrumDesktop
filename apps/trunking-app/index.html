@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Spectrum Trunking</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="trunk">
+			<header>
+				<div>
+					<p class="eyebrow mono">[ spectrum / trunking ]</p>
+					<h1>Spectrum Trunking</h1>
+					<p class="sub">P25 Phase 1 control-channel decoder and voice follower.</p>
+				</div>
+				<div class="head-state">
+					<span id="mode" class="mode mono">[ control ]</span>
+					<span id="status" class="state mono">[idle]</span>
+				</div>
+			</header>
+
+			<div class="toolbar mono">
+				<button id="start" class="action primary" disabled>start</button>
+				<button id="stop" class="action" disabled>stop</button>
+				<label class="field">control MHz <input id="control" type="number" min="100" max="1000" step="0.00001" value="771.18125" /></label>
+				<label class="field">gain <input id="gain" type="number" min="0" max="49.6" step="0.1" value="47.2" /> dB</label>
+				<label class="check"><input id="bias" type="checkbox" checked /> bias tee</label>
+				<label class="check"><input id="audio" type="checkbox" checked /> audio</label>
+				<label class="field">volume <input id="volume" type="range" min="0" max="100" value="80" /></label>
+				<label class="field">audio gain <input id="audio-gain" type="range" min="1" max="8" step="1" value="4" /><span id="audio-gain-label">4×</span></label>
+			</div>
+
+			<div id="notice" class="notice mono">
+				Start on the control channel. Voice follows a clear channel grant and returns to control when the call ends.
+			</div>
+			<div id="error" class="notice bad mono" role="alert" hidden></div>
+
+			<section class="stats">
+				<div><span>control</span><strong id="control-out">—</strong></div>
+				<div><span>NAC</span><strong id="nac">—</strong></div>
+				<div><span>WACN</span><strong id="wacn">—</strong></div>
+				<div><span>system</span><strong id="sysid">—</strong></div>
+				<div><span>RFSS / site</span><strong id="site">—</strong></div>
+				<div><span>blocks</span><strong id="blocks">0</strong></div>
+				<div><span>grants</span><strong id="grants">0</strong></div>
+				<div><span>voice frames</span><strong id="frames">0</strong></div>
+				<div><span>audio</span><strong id="audio-state">off</strong></div>
+			</section>
+
+			<div class="columns">
+				<section>
+					<div class="panel-head mono"><span>[ channel grants ]</span><span id="grant-count">0</span></div>
+					<div id="grants-list" class="grants mono"></div>
+				</section>
+				<section>
+					<div class="panel-head mono"><span>[ decoder log ]</span><span id="log-count">0 lines</span></div>
+					<div id="log" class="log mono"></div>
+				</section>
+			</div>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

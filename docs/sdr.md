@@ -168,6 +168,17 @@ shell DeviceBroker over a MessagePort; it never opens WebUSB directly.
 The decoder runs in `apps/openitc-core` and the UI in `apps/openitc-app`. It is a
 admin-only production candidate pending real ITC signal validation; it is not promoted to all users.
 
+## Spectrum Trunking dynamic app
+
+Spectrum Trunking (`trunking`) is a P25 Phase 1 receive app with `sdr.rtl`.
+It receives 2.4 MS/s `u8` IQ from the shell DeviceBroker over the dynamic-app
+MessagePort, decimates and discriminates in WASM, and runs the RadioFoundry
+P25 framer/FEC/IMBE path. The app defaults to 771.18125 MHz, 47.2 dB manual
+gain, and the RTL bias tee enabled. It retunes through
+`forge:sdr:tune` to follow clear voice grants and returns to the control
+channel after a terminator or voice loss. The RTL manual-gain path writes the
+R820T/R828D LNA and mixer registers; the app never opens WebUSB directly.
+
 ## KissConsole and KISS TNC transport
 
 KissConsole is a built-in `control` app for AX.25 packet operation over KISS. The shell DeviceBroker owns the browser transports; the app receives only a `TncLease` with write and data callbacks.

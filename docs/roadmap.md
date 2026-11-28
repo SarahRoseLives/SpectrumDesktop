@@ -274,15 +274,20 @@ Goal: prove the ecosystem with real apps.
 - [ ] Validate Spectrum SDR on hardware, then promote the DEV catalog release LIVE.
 - [ ] Port IridiumScope core and UI integration.
 - [ ] Port InmarScope DSP/decoders and UI integration.
-- [x] Add the DeDECTive narrowband decoder core and live HackRF probe.
-- [ ] Port the full DeDECTive ImGui/SDL2 UI.
-- [x] Package DeDECTive as a dynamic catalog app with DEV/LIVE releases and a DeviceBroker IQ bridge.
+- [x] Add the DeDECTive single-channel decoder core and live HackRF probe as the user-facing DECT app.
+- [ ] Keep upstream DeDECTive ImGui/SDL2 UI and wideband mode deferred.
+- [x] Package DECT (`dedective`) as a dynamic catalog app with DEV/LIVE releases and a DeviceBroker IQ bridge.
 - [x] Port OpenITC to a dynamic catalog app with a Worker/WASM ITC decoder, beacon map, WIU board, and bias tee option.
 - [x] Implement Spectrum Connect as a group-first dynamic `social` app with profiles, public/private groups, invitations, chat, durable SSE, activity, avatars, reports, blocks, and Admin moderation.
 - [ ] Load-test Connect SSE, validate media backup/restore, QA the deployed admin-only `connect@0.1.0` candidate, then promote.
 - [ ] Validate the OpenITC admin candidate against real ITC traffic on an RTL-SDR, then promote it.
-- [ ] Validate the dynamic DeDECTive bridge and voice/audio with an attached SDR.
-- [ ] Optimize full-band DECT scanning with WASM threads/SIMD.
+- [ ] Validate the dynamic DECT bridge and voice/audio with an attached SDR.
+- [x] Add Spectrum Trunking (`trunking`) with P25 Phase 1 control-channel decode on RTL-SDR.
+- [ ] Validate P25 voice-grant follow and IMBE audio on a live clear call; check encrypted-grant skipping and return-to-control.
+- [ ] Promote Spectrum Trunking from an admin candidate after voice validation.
+- [ ] Add P25 conventional-channel mode, talk-group filtering, and scanner hold.
+- [ ] Defer P25 Phase 2/TDMA, simulcast/LSM equalization, recording, and history.
+- [ ] Keep full-band DECT scanning deferred unless WASM threading/SIMD proves real-time.
 - [ ] Replace FFTW in iridium-sniffer with a permissive FFT or record GPL compliance.
 - [ ] Implement clean-room CHIRP-like radio programming.
 - [ ] Implement clean-room gpredict-like satellite tracking.

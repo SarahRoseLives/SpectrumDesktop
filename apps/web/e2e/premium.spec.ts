@@ -25,11 +25,11 @@ test('free accounts see premium badges, trials, and the paywall', async ({ page 
 		const email = await enterAsFree(page);
 
 		await page.locator('.forge-button').click();
-		const tile = page.locator('.app-tile', { hasText: 'DeDECTive' });
+		const tile = page.locator('.app-tile', { hasText: 'DECT' });
 		await expect(tile.locator('.premium-badge')).toHaveText('premium');
 		await tile.click();
 
-		const dect = windowByTitle(page, 'DeDECTive');
+		const dect = windowByTitle(page, 'DECT');
 		await expect(dect.locator('.trial-bar')).toContainText(/free preview/i, { timeout: 15000 });
 		await dect.locator('.window-action.close').click();
 
@@ -40,8 +40,8 @@ test('free accounts see premium badges, trials, and the paywall', async ({ page 
 			DO UPDATE SET seconds_used = 900`);
 
 		await page.locator('.forge-button').click();
-		await page.locator('.app-tile', { hasText: 'DeDECTive' }).click();
-		await expect(windowByTitle(page, 'DeDECTive').locator('.premium-paywall')).toContainText(
+		await page.locator('.app-tile', { hasText: 'DECT' }).click();
+		await expect(windowByTitle(page, 'DECT').locator('.premium-paywall')).toContainText(
 			/go premium/i,
 			{ timeout: 15000 }
 		);

@@ -1,6 +1,7 @@
 # DeDECTive Web Core
 
-This is the MIT web wrapper used by the DeDECTive ForgeDesktop app.
+This is the MIT web wrapper used by the SpectrumDesktop **DECT** app (catalog id
+`dedective`). The decoder source is Sarah's upstream DeDECTive project.
 
 It compiles the narrowband DECT decoder from
 [DeDECTive](https://github.com/SarahRoseLives/DeDECTive) at commit

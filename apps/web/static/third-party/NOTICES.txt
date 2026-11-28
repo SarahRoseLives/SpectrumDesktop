@@ -25,12 +25,22 @@ driver.
 - Modifications: converted to TypeScript/ESM, replaced Node USB with WebUSB, added typed
   buffers, diagnostic metadata, and ForgeDesktop HackRF Test integration.
 
-## DeDECTive WebAssembly core
+## DECT WebAssembly core (upstream DeDECTive)
 
 - Project: DeDECTive
 - Source: https://github.com/SarahRoseLives/DeDECTive (commit `cac9b77`)
 - License: MIT
-- Shipped: compiled WebAssembly in the DeDECTive ForgeDesktop app
+- Shipped: compiled WebAssembly in the SpectrumDesktop DECT app (`dedective`)
 - Source/build wrapper: `apps/dect-core/`
 - License text: `apps/web/static/third-party/DeDECTive-MIT.txt`
 - Notes: Original clean-room DECT implementation. gr-dect2 is acknowledged as a protocol reference only; no gr-dect2 source code is incorporated.
+
+## Spectrum Trunking core (RadioFoundry P25 / mbelib IMBE)
+
+- Project: RadioFoundry
+- Source: https://github.com/RadioFoundry/RadioFoundry (commit `5168a55`)
+- License: MIT; IMBE dequantizer/tables are ISC mbelib work
+- Shipped: compiled WebAssembly in the Spectrum Trunking app (`trunking`)
+- Source/build wrapper: `apps/trunking-core/`
+- License text: `apps/trunking-app/LICENSE-RadioFoundry.txt`, `apps/trunking-app/LICENSE-ISC.txt`
+- Notes: dsd-neo is a protocol/behavior reference only; no dsd-neo code is incorporated.

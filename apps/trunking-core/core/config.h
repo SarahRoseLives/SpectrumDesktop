@@ -1,0 +1,8 @@
+#ifndef RFOUNDRY_CONFIG_H
+#define RFOUNDRY_CONFIG_H
+#define CONFIG_P25 1
+#define CONFIG_P25_TRUNK 1
+#define CONFIG_IMBE 1
+#define CONFIG_MBE 1
+#define CONFIG_MBE_OPTS 0
+#endif

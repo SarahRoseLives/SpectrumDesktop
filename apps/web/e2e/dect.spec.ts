@@ -15,10 +15,7 @@ async function selectHackrf(page: Page, context: BrowserContext) {
 	return cdp;
 }
 
-test('DeDECTive dynamic app decodes packets from a live HackRF channel', async ({
-	page,
-	context
-}) => {
+test('DECT dynamic app decodes packets from a live HackRF channel', async ({ page, context }) => {
 	test.skip(process.env.FORGE_DECT_HW !== '1', 'set FORGE_DECT_HW=1 with a HackRF and DECT signal');
 	await enterAsFree(page);
 	const cdp = await selectHackrf(page, context);
@@ -34,7 +31,7 @@ test('DeDECTive dynamic app decodes packets from a live HackRF channel', async (
 	await hackrf.locator('.window-action.close').click();
 
 	await page.locator('.forge-button').click();
-	const dectTile = page.locator('.app-tile', { hasText: 'DeDECTive' });
+	const dectTile = page.locator('.app-tile', { hasText: 'DECT' });
 	await expect(dectTile).toBeVisible({ timeout: 15000 });
 	await dectTile.click();
 	const dect = page.frameLocator('.window iframe');
@@ -48,13 +45,11 @@ test('DeDECTive dynamic app decodes packets from a live HackRF channel', async (
 	await cdp.detach().catch(() => undefined);
 });
 
-test('DeDECTive requests device permission before capture starts', async ({ page }) => {
+test('DECT requests device permission before capture starts', async ({ page }) => {
 	await enterAsFree(page);
 	await page.locator('.forge-button').click();
-	await page.locator('.app-tile', { hasText: 'DeDECTive' }).click();
-	const dect = page
-		.locator('.window')
-		.filter({ has: page.locator('.title', { hasText: 'DeDECTive' }) });
+	await page.locator('.app-tile', { hasText: 'DECT' }).click();
+	const dect = page.locator('.window').filter({ has: page.locator('.title', { hasText: 'DECT' }) });
 	const frame = dect.frameLocator('iframe');
 	await expect(frame.locator('#start')).toBeEnabled({ timeout: 15000 });
 	await frame.locator('#start').click();
@@ -64,19 +59,14 @@ test('DeDECTive requests device permission before capture starts', async ({ page
 	await expect(frame.locator('#error')).toContainText(/cancelled/i);
 });
 
-test('DeDECTive asks for HackRF permission when no device is granted', async ({
-	page,
-	context
-}) => {
+test('DECT asks for HackRF permission when no device is granted', async ({ page, context }) => {
 	test.skip(process.env.FORGE_DECT_HW !== '1', 'set FORGE_DECT_HW=1 with a HackRF attached');
 	await enterAsFree(page);
 	await selectHackrf(page, context);
 
 	await page.locator('.forge-button').click();
-	await page.locator('.app-tile', { hasText: 'DeDECTive' }).click();
-	const dect = page
-		.locator('.window')
-		.filter({ has: page.locator('.title', { hasText: 'DeDECTive' }) });
+	await page.locator('.app-tile', { hasText: 'DECT' }).click();
+	const dect = page.locator('.window').filter({ has: page.locator('.title', { hasText: 'DECT' }) });
 	const frame = dect.frameLocator('iframe');
 	await expect(frame.locator('#start')).toBeEnabled({ timeout: 15000 });
 	await frame.locator('#start').click();
@@ -87,16 +77,14 @@ test('DeDECTive asks for HackRF permission when no device is granted', async ({
 	await frame.locator('#stop').click();
 });
 
-test('DeDECTive dynamic app loads from the catalog', async ({ page }) => {
+test('DECT dynamic app loads from the catalog', async ({ page }) => {
 	await enterAsFree(page);
 	await page.locator('.forge-button').click();
-	const dectTile = page.locator('.app-tile', { hasText: 'DeDECTive' });
+	const dectTile = page.locator('.app-tile', { hasText: 'DECT' });
 	await expect(dectTile).toBeVisible({ timeout: 15000 });
 	await dectTile.click();
 	const dect = page.frameLocator('.window iframe');
-	await expect(dect.getByRole('heading', { name: /narrowband dect probe/i })).toBeVisible({
-		timeout: 15000
-	});
+	await expect(dect.getByRole('heading', { name: /^dect$/i })).toBeVisible({ timeout: 15000 });
 	await expect(dect.locator('#start')).toBeVisible();
 	await dect.locator('#start').click();
 	await expect(page.locator('.device-prompt')).toBeVisible();
