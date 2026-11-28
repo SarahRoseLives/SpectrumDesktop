@@ -25,7 +25,7 @@ The first real app-catalog slice is live:
 - Connect `0.1.0` is a proprietary dynamic `social` catalog app for groups, conversations, profiles, activity, and moderation, live at all/100%. It uses the Go `connect` service, durable `connect_events`, SSE delivery, exact-origin credentialed CORS from the app origin, and `FORGE_MEDIA_DIR` for avatars.
 - KissConsole `0.1.1` is a dynamic `control` catalog app for Web Serial and Bluetooth LE KISS TNCs, published admin-only at 0%. It reads/writes AX.25 UI frames through KISS over the shell's TNC MessagePort bridge and never receives raw browser serial/Bluetooth objects.
 - Spectrum Trunking `0.2.0` is a dynamic `decode` catalog app for P25 Phase 1 trunked systems and conventional voice channels. It uses `sdr.rtl` through the DeviceBroker, decodes the control channel, follows clear voice grants using learned identifier updates, plays IMBE PCM through an AudioWorklet, filters and holds talkgroups, and supervises/reacquires the control channel from learned primary and SCCB channels. Per-account scanner settings and talkgroup labels persist in app-origin localStorage. It is published to production as an admin-only candidate at 0%; `0.1.5` remains live at all/100% until promotion.
-- Spectrum SDR `0.6.0` is a local candidate adding IQ recording and playback to the live `0.5.0` app. It uses the `files` capability for shell-mediated local recording and the browser File API for local playback.
+- Spectrum SDR `0.6.0` is published to production as an admin-only candidate adding IQ recording and playback to the live `0.5.0` app. The local `0.6.1` update moves the IQ recording/playback controls into the Source drawer as an `IQ file` source. It uses the `files` capability for shell-mediated local recording and the browser File API for local playback.
 - App bundles are immutable and served with long-lived cache headers from the app origin.
 
 Not yet implemented: signed manifests, install records, channels, full entitlement enforcement, compatibility filtering, and catalog SSE. Capability bridges currently cover device IQ/TNC streams and shell-mediated local file recording; general-purpose settings, notifications, clipboard, and network RPC remain pending.
@@ -170,7 +170,7 @@ Capability prompts are stored per user and app. Denying a capability must degrad
 
 ## Local file save contract
 
-The shell owns local-file writes because a cross-origin app iframe cannot call `showSaveFilePicker`. Spectrum SDR `0.6.0` uses this flow:
+The shell owns local-file writes because a cross-origin app iframe cannot call `showSaveFilePicker`. Spectrum SDR `0.6.x` uses this flow:
 
 1. The app sends `forge:file:save` with an id, suggested name, MIME type, and extension. The shell shows a user-facing save prompt.
 2. The user clicks `[ choose location ]`; the shell calls `showSaveFilePicker` on the top-level page and opens a writable stream. A cancelled picker returns `forge:file:cancelled`.

@@ -118,8 +118,7 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 
 ## Spectrum SDR dynamic app
 
-Spectrum SDR `0.5.0` is LIVE at all/100%. The local `0.6.0` candidate adds
-client-side IQ recording and playback and is not deployed. It is a
+Spectrum SDR `0.5.0` is LIVE at all/100%. Production has a `0.6.0` admin-only candidate; the local `0.6.1` candidate moves the IQ controls into the Source drawer. It is a
 dynamic app with `sdr.rtl`, `sdr.hackrf`, `sdr.airspy`, `sdr.pluto`, and `files`
 capabilities. It uses the RTL-SDR, HackRF, Airspy R2/Mini, and PlutoSDR WebUSB
 drivers through the shell DeviceBroker. RTL IQ is `u8`; HackRF `i8`, Airspy
@@ -140,6 +139,7 @@ Initial scope:
 - Dear ImGui-style collapsible Source and Radio drawers; mode is selected with radio buttons and only implemented modes (AM, NFM, WFM) are exposed
 - AudioWorklet output
 - local IQ recording to RF64 WAV and real-time local IQ playback through the same DSP pipeline
+- `IQ file` as a Source option; selecting it shows playback controls and hides hardware source controls, while recording controls stay available for live hardware sources
 
 DSP source is `apps/sdr-core`: user-authored SignalScope DDC and demodulators,
 new SpectrumDesktop FFT/browser adapter, and no GPL/AGPL source. The dynamic app
@@ -266,7 +266,7 @@ Guest demo assets should be small, cached, and served from local disk. They must
 
 ## IQ recording and playback
 
-Spectrum SDR `0.6.0` implements client-side IQ recording and playback:
+Spectrum SDR `0.6.x` implements client-side IQ recording and playback:
 
 - Recording uses an RF64 WAV container so files can exceed 4 GiB. The WAV `fmt ` chunk describes stereo PCM I/Q, and a custom `sdr ` JSON chunk carries the original sample format, sample rate, center frequency, source, app version, and timestamp. The data chunk stores device-native IQ bytes, so RTL `u8`, HackRF `i8`, Airspy `u16le12`, and Pluto `i16le12` samples round-trip without conversion. The ds64 sizes and sample count are patched on close.
 - The shell owns the save location: the app sends `forge:file:save`, the shell calls `showSaveFilePicker` from the top-level page, and the app streams ordered chunks over the existing app MessagePort. This is required because Chromium blocks File System Access pickers in cross-origin iframes. The app never receives a filesystem handle, and IQ data never reaches the API server.

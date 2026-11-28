@@ -15,7 +15,7 @@ Proprietary SDR client for SpectrumDesktop's dynamic app catalog.
 - AM/NFM/WFM receiver with a draggable software VFO on the spectrum and drag-to-pan center tuning on the waterfall, spectrum, waterfall, squelch, and AudioWorklet output.
 - FFT height and dB zoom are mouse-adjustable; the waterfall uses incremental scrolling.
 - Records device-native IQ to a local RF64 WAV with Spectrum SDR metadata. The shell owns the save picker and writable file handle because a cross-origin app iframe cannot open the File System Access picker; IQ chunks cross the app MessagePort and are written by the shell. Nothing is uploaded to the server.
-- Playback opens a local `.wav`, raw IQ file, or GNU Radio complex float file with the File API, streams it through the same DSP/audio/spectrum pipeline in real time, and supports pause, stop, seek, and sample-rate/format overrides for raw files. WAV playback reads the custom metadata chunk when present and falls back to standard 8/16-bit PCM or 32-bit float detection.
+- `IQ file` is a source in the Source drawer. Selecting it hides hardware source controls and shows the open/playback controls; recording controls remain visible for live hardware sources. Playback opens a local `.wav`, raw IQ file, or GNU Radio complex float file with the File API, streams it through the same DSP/audio/spectrum pipeline in real time, and supports pause, stop, seek, and sample-rate/format overrides for raw files. WAV playback reads the custom metadata chunk when present and falls back to standard 8/16-bit PCM or 32-bit float detection.
 - DEV releases are admin-only; promote through Admin → App Catalog when tested.
 
 The visible app and WASM are client-delivered and technically inspectable even

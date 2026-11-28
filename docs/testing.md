@@ -47,7 +47,7 @@ Playwright covers:
 - RTL Test and HackRF Test WebUSB selection and real IQ sample capture through DeviceBroker (hardware-gated, headed)
 - DECT dynamic catalog app loads from the catalog and decodes single-channel packets through the DeviceBroker bridge (hardware-gated, headed)
 - Spectrum Trunking loads, opens the RTL-SDR directly through DeviceBroker, decodes live P25 control signaling, and can wait for live voice frames plus return-to-control (hardware-gated, headed)
-- Spectrum SDR opens a local WAV IQ file, streams it through the DSP/spectrum pipeline, pauses/stops, and closes it without hardware
+- Spectrum SDR selects `IQ file` as a Source, hides hardware controls, and opens a local WAV IQ file to stream it through the DSP/spectrum pipeline, pause/stop, and close it without hardware
 - Spectrum SDR builds and parses RF64 WAV metadata and infers raw IQ formats without hardware
 - Spectrum SDR records live RTL IQ through a mocked shell-owned save sink and validates the RF64 header, ds64 sizes, and metadata (hardware-gated, headed)
 - Trunking scanner logic is covered without hardware: voice-loss timeout regression, grant hijack prevention, allow/block filters, hold/skip, unit calls, identifier resolution, SCCB/primary control search with previous-channel fallback, and conventional no-return behavior

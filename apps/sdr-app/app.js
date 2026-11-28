@@ -29,12 +29,13 @@ const ui = {
 	readAudio: $('read-audio'), readFft: $('read-fft'),
 	display: document.querySelector('.display'), splitter: $('display-split'),
 	notice: $('notice'), error: $('error'), dropOverlay: $('drop-overlay'),
-	iqMeta: $('iq-meta'), iqState: $('iq-state'), iqOpen: $('iq-open'), iqFile: $('iq-file'),
+	iqState: $('iq-state'), iqOpen: $('iq-open'), iqFile: $('iq-file'),
 	iqPlay: $('iq-play'), iqStop: $('iq-stop'), iqClose: $('iq-close'),
 	iqFileMeta: $('iq-file-meta'), iqFileName: $('iq-file-name'), iqFileDetail: $('iq-file-detail'),
 	iqSettings: $('iq-settings'), iqFormat: $('iq-format'), iqRate: $('iq-rate'), iqCenter: $('iq-center'),
 	iqProgressWrap: $('iq-progress-wrap'), iqProgress: $('iq-progress'), iqTime: $('iq-time'),
 	iqDuration: $('iq-duration'),
+	hardwareSourceControls: $('hardware-source-controls'), iqPlaybackSource: $('iq-playback-source'),
 	record: $('record'), recordState: $('record-state'), recordHelp: $('record-help'),
 	recordMeta: $('record-meta'), recordName: $('record-name'), recordDetail: $('record-detail')
 };
@@ -94,6 +95,7 @@ let mode = 0;
 let bandwidth = 10000;
 let ppm = 0;
 let sdrSource = 'rtl';
+let iqSource = false;
 let sdrKind = 'rtl';
 let sdrFormat = 'u8';
 let squelchOn = false;
@@ -176,8 +178,10 @@ function recordingDuration() {
 }
 
 function updateSourceMeta() {
-	ui.sourceMeta.textContent = playback
-		? `IQ file · ${(sampleRate / 1e6).toFixed(3)} MS/s`
+	ui.sourceMeta.textContent = iqSource
+		? playback
+			? `IQ file · ${(sampleRate / 1e6).toFixed(3)} MS/s`
+			: 'IQ file · no file'
 		: `${sourceConfig().label} · ${(sampleRate / 1e6).toFixed(3)} MS/s`;
 }
 
@@ -203,7 +207,9 @@ function updateRecordUI() {
 					: running
 						? 'ready'
 						: 'idle';
-	if (playback) {
+	if (iqSource) {
+		ui.recordHelp.textContent = 'Switch to an SDR source to record live IQ.';
+	} else if (playback) {
 		ui.recordHelp.textContent = 'Close the IQ file to record live samples.';
 	} else if (choosing) {
 		ui.recordHelp.textContent = 'Choose the save location in the shell prompt.';
@@ -237,7 +243,6 @@ function updatePlaybackUI() {
 			: playback.offsetBytes >= playback.dataBytes
 				? 'complete'
 				: 'loaded';
-	ui.iqMeta.textContent = active ? `${(sampleRate / 1e6).toFixed(3)} MS/s · ${formatLabel(playback.format)}` : 'no file';
 	ui.iqPlay.textContent = playbackPlaying ? 'pause' : 'play';
 	ui.iqPlay.disabled = !active;
 	ui.iqStop.disabled = !active || (!playbackPlaying && playback.offsetBytes === 0);
@@ -275,11 +280,11 @@ function updateIqUI() {
 function setRunning(value) {
 	running = value;
 	starting = false;
-	ui.start.disabled = value || Boolean(playback);
-	ui.stop.disabled = !value || Boolean(playback);
-	ui.sampleRate.disabled = value || Boolean(playback);
-	ui.ppm.disabled = value || Boolean(playback);
-	ui.status.textContent = value ? 'receiving' : playback ? 'file ready' : 'idle';
+	ui.start.disabled = value || Boolean(playback) || iqSource;
+	ui.stop.disabled = !value || Boolean(playback) || iqSource;
+	ui.sampleRate.disabled = value || Boolean(playback) || iqSource;
+	ui.ppm.disabled = value || Boolean(playback) || iqSource;
+	ui.status.textContent = value ? 'receiving' : playback ? 'file ready' : iqSource ? 'IQ source' : 'idle';
 	ui.start.classList.toggle('active', value);
 	updateSourceControls();
 	updateBiasReadout();
@@ -308,24 +313,33 @@ function populateSampleRates(explicitRates, preferredRate) {
 
 function updateSourceControls() {
 	const source = sourceConfig();
+	ui.sdrKind.value = iqSource ? 'iq' : sdrSource;
+	ui.sdrKind.disabled = running || starting;
+	ui.hardwareSourceControls.hidden = iqSource;
+	ui.iqPlaybackSource.hidden = !iqSource;
+	if (iqSource) {
+		ui.frequency.min = '0.001';
+		ui.frequency.max = '6000';
+		updateSourceMeta();
+		return;
+	}
 	ui.rtlBiasField.hidden = source.kind !== 'rtl' && source.kind !== 'airspy';
 	ui.rtlPpmField.hidden = source.kind !== 'rtl';
 	ui.sourceRateRow.classList.toggle('single', source.kind !== 'rtl');
 	ui.hackrfControls.hidden = source.kind !== 'hackrf';
 	ui.airspyControls.hidden = source.kind !== 'airspy';
 	ui.plutoControls.hidden = source.kind !== 'pluto';
-	ui.frequency.min = playback ? '0.001' : (source.minHz / 1e6).toString();
-	ui.frequency.max = playback ? '6000' : (source.maxHz / 1e6).toString();
+	ui.frequency.min = (source.minHz / 1e6).toString();
+	ui.frequency.max = (source.maxHz / 1e6).toString();
 	updateSourceMeta();
-	ui.sdrKind.disabled = running || starting || Boolean(playback);
-	ui.sampleRate.disabled = running || starting || Boolean(playback);
-	ui.ppm.disabled = running || starting || Boolean(playback);
-	ui.hackrfLna.disabled = running || starting || Boolean(playback);
-	ui.hackrfVga.disabled = running || starting || Boolean(playback);
-	ui.hackrfAmp.disabled = running || starting || Boolean(playback);
-	ui.hackrfAntenna.disabled = running || starting || Boolean(playback);
-	ui.airspyGain.disabled = running || starting || Boolean(playback);
-	ui.plutoGain.disabled = running || starting || Boolean(playback);
+	ui.sampleRate.disabled = running || starting;
+	ui.ppm.disabled = running || starting;
+	ui.hackrfLna.disabled = running || starting;
+	ui.hackrfVga.disabled = running || starting;
+	ui.hackrfAmp.disabled = running || starting;
+	ui.hackrfAntenna.disabled = running || starting;
+	ui.airspyGain.disabled = running || starting;
+	ui.plutoGain.disabled = running || starting;
 	ui.lnaLabel.textContent = `${ui.hackrfLna.value} dB`;
 	ui.vgaLabel.textContent = `${ui.hackrfVga.value} dB`;
 	ui.airspyGainLabel.textContent = ui.airspyGain.value;
@@ -739,6 +753,8 @@ async function openIqFile(file) {
 	}
 	clearError();
 	if (running || starting) stop();
+	iqSource = true;
+	ui.sdrKind.value = 'iq';
 	const previous = playback;
 	if (previous) {
 		clearPlaybackTimer();
@@ -789,13 +805,20 @@ async function openIqFile(file) {
 		ui.notice.textContent = `${file.name} loaded. Press play to stream it through the receiver.`;
 	} catch (error) {
 		playback = previous ?? null;
-		if (!previous) {
+		if (previous) {
+			ui.device.textContent = previous.name;
+			ui.status.textContent = 'file ready';
+		} else {
 			liveSnapshot = null;
-			ui.start.disabled = false;
-			ui.stop.disabled = true;
-			ui.grant.disabled = false;
-			ui.status.textContent = 'idle';
+			ui.device.textContent = 'IQ file source';
+			ui.status.textContent = 'IQ source';
 		}
+		ui.start.disabled = true;
+		ui.stop.disabled = true;
+		ui.grant.disabled = true;
+		clearDisplayData();
+		updateReadouts();
+		updateSourceControls();
 		updateIqUI();
 		showError(error instanceof Error ? error.message : String(error));
 	}
@@ -853,12 +876,14 @@ function closePlayback() {
 	liveSnapshot = null;
 	ui.frequency.value = (vfoHz / 1e6).toFixed(6);
 	ui.sampleRate.value = String(sampleRate);
-	ui.device.textContent = 'no device';
-	ui.grant.disabled = false;
-	ui.start.disabled = false;
+	ui.device.textContent = iqSource ? 'IQ file source' : 'no device';
+	ui.grant.disabled = iqSource;
+	ui.start.disabled = iqSource;
 	ui.stop.disabled = true;
-	ui.status.textContent = 'idle';
-	ui.notice.textContent = 'IQ file closed. Connect an SDR to receive again.';
+	ui.status.textContent = iqSource ? 'IQ source' : 'idle';
+	ui.notice.textContent = iqSource
+		? 'IQ file closed. Open another file or select an SDR source.'
+		: 'IQ file closed. Connect an SDR to receive again.';
 	worker?.postMessage({ type: 'init', sampleRate, audioRate: 48000 });
 	worker?.postMessage({ type: 'format', format: sdrFormat });
 	postVfo();
@@ -987,7 +1012,7 @@ function newId() {
 }
 
 function requestRecording() {
-	if (!running || playback || recording || recordRequestId) return;
+	if (iqSource || !running || playback || recording || recordRequestId) return;
 	if (!bridgePort) {
 		showError('the shell bridge is not ready yet');
 		return;
@@ -995,7 +1020,7 @@ function requestRecording() {
 	clearError();
 	const meta = {
 		app: 'spectrum-sdr',
-		appVersion: '0.6.0',
+		appVersion: '0.6.1',
 		source: sourceConfig().label,
 		kind: sdrKind,
 		format: sdrFormat,
@@ -1137,8 +1162,8 @@ function resetRecordingState() {
 
 async function start() {
 	if (starting || running) return;
-	if (playback) {
-		showError('close the IQ file before starting a live receiver');
+	if (playback || iqSource) {
+		showError('select an SDR source before starting a live receiver');
 		return;
 	}
 	clearError();
@@ -1181,6 +1206,10 @@ function stop() {
 }
 
 function requestDevice() {
+	if (iqSource) {
+		showError('select an SDR source before connecting hardware');
+		return;
+	}
 	clearError();
 	send('forge:sdr:request-device', { kind: sdrKind });
 	ui.notice.textContent = `Approve ${sourceConfig().label} access in the shell prompt.`;
@@ -1345,7 +1374,7 @@ window.addEventListener('message', (event) => {
 
 function clampFrequency(value) {
 	if (!Number.isFinite(value)) return centerHz;
-	if (playback) return Math.max(1, value);
+	if (playback || iqSource) return Math.max(1, value);
 	const source = sourceConfig();
 	return Math.max(source.minHz, Math.min(source.maxHz, value));
 }
@@ -1376,7 +1405,7 @@ function clearDisplayData() {
 function setVfoValue(value, retuneIfOutside = true) {
 	let next = clampFrequency(value);
 	const half = sampleRate * 0.49;
-	if (!playback && !recording && retuneIfOutside && Math.abs(next - centerHz) > half) {
+	if (!playback && !iqSource && !recording && retuneIfOutside && Math.abs(next - centerHz) > half) {
 		centerHz = next;
 		next = centerHz;
 		clearDisplayData();
@@ -1445,7 +1474,7 @@ function flushCenterTune() {
 }
 
 function beginCenterDrag(event) {
-	if (event.button !== 0 || playback || recording) {
+	if (event.button !== 0 || playback || iqSource || recording) {
 		if (recording) ui.notice.textContent = 'Stop recording to pan the center frequency.';
 		return;
 	}
@@ -1492,7 +1521,7 @@ function wireCenterSurface(surface) {
 }
 
 function recenterOnVfo() {
-	if (playback || recording) return;
+	if (playback || iqSource || recording) return;
 	centerHz = clampFrequency(vfoHz);
 	vfoHz = centerHz;
 	if (running) send('forge:sdr:tune', { frequencyHz: centerHz });
@@ -1564,6 +1593,30 @@ function wireControls() {
 	ui.iqRate.addEventListener('change', changePlaybackRate);
 	ui.iqCenter.addEventListener('change', changePlaybackCenter);
 	ui.sdrKind.addEventListener('change', () => {
+		if (ui.sdrKind.value === 'iq') {
+			if (running || starting) stop();
+			if (recording || recordRequestId) finishRecording();
+			iqSource = true;
+			ui.sdrKind.value = 'iq';
+			ui.device.textContent = playback?.name ?? 'IQ file source';
+			ui.grant.disabled = true;
+			ui.start.disabled = true;
+			ui.stop.disabled = true;
+			ui.status.textContent = playback
+				? playbackPlaying
+					? 'playing file'
+					: 'file ready'
+				: 'IQ source';
+			ui.notice.textContent = playback
+				? `Using local IQ file ${playback.name}.`
+				: 'Open a local IQ file to play it through the receiver.';
+			updateSourceControls();
+			updateReadouts();
+			updateIqUI();
+			return;
+		}
+		iqSource = false;
+		if (playback) closePlayback();
 		sdrSource = SDR_SOURCES[ui.sdrKind.value] ? ui.sdrKind.value : 'rtl';
 		sdrKind = sourceConfig().kind;
 		granted = false;
@@ -1572,9 +1625,14 @@ function wireControls() {
 		vfoHz = clampFrequency(vfoHz);
 		ui.frequency.value = (vfoHz / 1e6).toFixed(6);
 		ui.device.textContent = 'no device';
+		ui.grant.disabled = false;
+		ui.start.disabled = false;
+		ui.stop.disabled = true;
+		ui.status.textContent = 'idle';
 		ui.notice.textContent = `Select a ${sourceConfig().label} source and press Connect.`;
 		updateSourceControls();
 		updateReadouts();
+		updateIqUI();
 		postVfo();
 		scheduleDraw();
 	});

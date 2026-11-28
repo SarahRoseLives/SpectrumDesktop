@@ -92,7 +92,13 @@ test('Spectrum SDR opens and streams a local IQ WAV file', async ({ page }) => {
 		.locator('.window')
 		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
 		.frameLocator('iframe');
-	await expect(frame.locator('#iq-open')).toBeVisible({ timeout: 15000 });
+	await expect(frame.locator('#sdr-kind')).toBeVisible({ timeout: 15000 });
+	await expect(frame.locator('#hardware-source-controls')).toBeVisible();
+	await expect(frame.locator('#iq-playback-source')).toBeHidden();
+	await frame.locator('#sdr-kind').selectOption('iq');
+	await expect(frame.locator('#hardware-source-controls')).toBeHidden();
+	await expect(frame.locator('#iq-playback-source')).toBeVisible();
+	await expect(frame.locator('#iq-open')).toBeVisible();
 	await expect(frame.locator('#iq-play')).toBeDisabled();
 	await expect(frame.locator('#record')).toBeDisabled();
 
@@ -137,7 +143,10 @@ test('Spectrum SDR opens and streams a local IQ WAV file', async ({ page }) => {
 	await expect(frame.locator('#status')).toHaveText('file ready');
 	await expect(frame.locator('#iq-progress')).toHaveValue('0');
 	await frame.locator('#iq-close').click();
+	await expect(frame.locator('#status')).toHaveText('IQ source');
+	await frame.locator('#sdr-kind').selectOption('rtl');
 	await expect(frame.locator('#status')).toHaveText('idle');
+	await expect(frame.locator('#iq-playback-source')).toBeHidden();
 });
 
 test('Spectrum SDR WAV IQ containers write and parse metadata', async ({ page }) => {
@@ -148,7 +157,7 @@ test('Spectrum SDR WAV IQ containers write and parse metadata', async ({ page })
 		.locator('.window')
 		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
 		.frameLocator('iframe');
-	await expect(frame.locator('#iq-open')).toBeVisible({ timeout: 15000 });
+	await expect(frame.locator('#sdr-kind')).toBeVisible({ timeout: 15000 });
 	const result = await frame.locator('body').evaluate(async () => {
 		const modulePath = './wav.js';
 		const wav = (await import(modulePath)) as {
@@ -235,7 +244,8 @@ test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page })
 		'HackRF',
 		'Airspy R2',
 		'Airspy Mini',
-		'PlutoSDR+'
+		'PlutoSDR+',
+		'IQ file'
 	]);
 	await frame.locator('#sdr-kind').selectOption('hackrf');
 	await expect(frame.locator('#hackrf-controls')).toBeVisible();
