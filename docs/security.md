@@ -134,6 +134,21 @@ App origin:
 - Active Patreon membership grants premium only while the selected tier is active; there is no Patreon grace period.
 - OAuth starts, disconnects, syncs, and admin changes are audited. Patreon link, tier, and webhook changes are admin-only where appropriate.
 
+## ISM receive decoder
+
+- ISM downloads and processes RTL-SDR IQ locally. It has no transmit capability and sends no IQ or decoded payloads to the API.
+- Pulse counts, frame sizes, and message history are bounded in the Worker/UI; malformed pulse trains are discarded rather than accumulated indefinitely.
+- EV1527 decoding is purely local. It does not authenticate the remote; address/button values are self-reported over the air.
+- The app is admin-only until real-device coverage and false-positive behavior are reviewed. FSK/Manchester/weather protocols are not part of the first release.
+
+## ACARS receive decoder
+
+- ACARS receives RTL-SDR IQ locally and sends no IQ, frames, or message text to the API.
+- The channel list is bounded to 1-8 frequencies inside a 2 MHz bandpass; decoded text and raw byte records are bounded in the UI.
+- The app is receive-only and has no transmit capability.
+- ACARS messages are not authenticated; tail/address/label/text are self-reported over the air.
+- The first release supports VHF AM-MSK only; other ACARS transports remain out of scope.
+
 ## RF transmit security
 
 - Spectrum TV is the first transmit-capable catalog app. It requires the explicit `sdr.hackrf.tx` capability; a receive-capable app cannot transmit.

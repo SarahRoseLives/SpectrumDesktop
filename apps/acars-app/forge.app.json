@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "acars",
+	"name": "ACARS",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "radio",
+	"accent": "var(--forge-amber)",
+	"summary": "Multi-channel VHF ACARS receiver for RTL-SDR.",
+	"capabilities": ["sdr.rtl"],
+	"window": {
+		"defaultWidth": 1040,
+		"defaultHeight": 720,
+		"minWidth": 760,
+		"minHeight": 520,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	},
+	"category": "decode"
+}

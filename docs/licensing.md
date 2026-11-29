@@ -74,6 +74,8 @@ The Phase 0/1 scaffold uses permissive tooling:
 | PostgreSQL | PostgreSQL License |
 | Emscripten runtime | MIT / University of Illinois |
 | Spectrum TV NTSC core | SpectrumDesktop original; no third-party transmitter source |
+| ISM decoder | SpectrumDesktop original clean-room OOK/EV1527 implementation; no rtl_433 source |
+| ACARS decoder | SpectrumDesktop original clean-room VHF AM-MSK/channelizer implementation; no acarsdec source |
 | Go standard library | BSD-3-Clause |
 
 The DECT WASM core is MIT clean-room work from upstream DeDECTive. Its source

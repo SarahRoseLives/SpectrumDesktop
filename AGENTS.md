@@ -158,6 +158,13 @@ Rules:
 - Keep documentation updates in the same change as the behavior they describe.
 - Use concise commit messages that match the repository style once a style exists.
 
+## Testing policy
+
+- Run targeted tests, checks, lint, and builds while implementing.
+- Run the full Playwright suite only at a release/deploy gate, immediately before deploying.
+- Do not run the full suite for iterative changes unless the user explicitly asks.
+- Record the full-suite result in `docs/status.md` as part of the release evidence.
+
 ## Commands
 
 The local boot demo is scaffolded. Use the real commands below.

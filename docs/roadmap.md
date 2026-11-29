@@ -300,6 +300,9 @@ Goal: prove the ecosystem with real apps.
 - [ ] Defer P25 Phase 2/TDMA, simulcast/LSM equalization, recording, and history.
 - [ ] Keep full-band DECT scanning deferred unless WASM threading/SIMD proves real-time.
 - [ ] Replace FFTW in iridium-sniffer with a permissive FFT or record GPL compliance.
+- [x] Add the ACARS VHF multi-channel AM-MSK receiver and ARINC-style frame parser as a local candidate.
+- [x] Add the ISM 433.92 MHz clean-room OOK receiver and EV1527 decoder as an admin candidate.
+- [ ] Validate ISM against real remotes/weather sensors and add FSK/Manchester protocols before promotion.
 - [ ] Implement clean-room CHIRP-like radio programming.
 - [ ] Implement clean-room gpredict-like satellite tracking.
 - [x] Add a HackRF WebUSB diagnostic from the MIT `hackrf.js` baseline and verify RX on a HackRF One.

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>ISM</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="ism">
+			<header class="head">
+				<div>
+					<p class="eyebrow mono">[ ism / 433.92 mhz ]</p>
+					<h1>ISM</h1>
+					<p class="sub mono">RTL-SDR · OOK / EV1527 decoder</p>
+				</div>
+				<div class="head-status">
+					<span id="status" class="state mono">idle</span>
+					<span id="device" class="device mono">no SDR</span>
+				</div>
+			</header>
+
+			<div class="toolbar mono">
+				<label class="field">
+					frequency
+					<input id="frequency" type="number" min="1" max="6000" step="0.001" value="433.920" />
+					<span>MHz</span>
+				</label>
+				<label class="field">
+					sample rate
+					<select id="sample-rate">
+						<option value="1024000">1.024 MS/s</option>
+						<option value="2048000">2.048 MS/s</option>
+						<option value="2400000">2.400 MS/s</option>
+					</select>
+				</label>
+				<label class="field">
+					ppm
+					<input id="ppm" type="number" min="-100" max="100" step="1" value="0" />
+				</label>
+				<label class="check mono">
+					<input id="bias" type="checkbox" checked />
+					bias tee
+				</label>
+				<div class="actions">
+					<button id="start" class="action primary" type="button" disabled>start receiver</button>
+					<button id="stop" class="action" type="button" disabled>stop</button>
+					<button id="reset" class="action" type="button">clear</button>
+				</div>
+				<span class="hint">receive only · auto gain · bias tee on</span>
+			</div>
+
+			<div id="error" class="notice bad mono" role="alert" hidden></div>
+
+			<section class="stats">
+				<div><span>messages</span><strong id="stat-messages">0</strong></div>
+				<div><span>frames</span><strong id="stat-frames">0</strong></div>
+				<div><span>pulses</span><strong id="stat-pulses">0</strong></div>
+				<div><span>peak</span><strong id="stat-peak">0</strong></div>
+				<div><span>noise</span><strong id="stat-noise">0</strong></div>
+				<div><span>threshold</span><strong id="stat-threshold">auto</strong></div>
+			</section>
+
+			<section class="scope-panel">
+				<div class="panel-head mono"><span>[ pulse train · last 2s ]</span><span id="scope-meta">waiting for receiver</span></div>
+				<canvas id="scope" width="1000" height="150"></canvas>
+			</section>
+
+			<div class="main">
+				<section class="messages-panel">
+					<div class="panel-head mono"><span>[ decoded messages ]</span><span id="message-count">0</span></div>
+					<div id="messages" class="messages">
+						<div class="empty mono">No decodable OOK frames yet. EV1527 remotes are the first supported protocol.</div>
+					</div>
+				</section>
+				<aside class="pulses-panel">
+					<div class="panel-head mono"><span>[ edge inspector ]</span><span id="pulse-count">0</span></div>
+					<div id="pulses" class="pulses mono">No pulses captured.</div>
+				</aside>
+			</div>
+
+			<div class="footer mono">
+				<span>RTL-SDR DeviceBroker · local WebUSB</span>
+				<span>EV1527 · generic OOK pulse capture</span>
+			</div>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>ACARS</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="acars">
+			<header class="head">
+				<div>
+					<p class="eyebrow mono">[ acars / vhf datalink ]</p>
+					<h1>ACARS</h1>
+					<p class="sub mono">RTL-SDR · multi-channel AM-MSK</p>
+				</div>
+				<div class="head-status">
+					<span id="status" class="state mono">idle</span>
+					<span id="device" class="device mono">no SDR</span>
+				</div>
+			</header>
+
+			<div class="toolbar mono">
+				<label class="field channels-field">
+					channels
+					<input id="channels" type="text" spellcheck="false" value="131.525, 131.725, 131.825" />
+					<span>MHz</span>
+				</label>
+				<div class="actions">
+					<button id="start" class="action primary" type="button" disabled>start receiver</button>
+					<button id="stop" class="action" type="button" disabled>stop</button>
+					<button id="reset" class="action" type="button">clear</button>
+				</div>
+				<label class="check">
+					<input id="bias" type="checkbox" checked />
+					bias tee
+				</label>
+				<span id="band" class="hint">center 131.675 MHz · 2.4 MS/s</span>
+			</div>
+
+			<div id="error" class="notice bad mono" role="alert" hidden></div>
+
+			<section class="stats">
+				<div><span>messages</span><strong id="stat-messages">0</strong></div>
+				<div><span>frames</span><strong id="stat-frames">0</strong></div>
+				<div><span>last signal</span><strong id="stat-signal">—</strong></div>
+				<div><span>channels</span><strong id="stat-channels">3</strong></div>
+			</section>
+
+			<div class="workspace">
+				<section class="messages-panel">
+					<div class="panel-head mono"><span>[ acars traffic ]</span><span id="message-count">0 messages</span></div>
+					<div id="messages" class="messages">
+						<div class="empty mono">No ACARS frames yet. Start the receiver and tune an active channel.</div>
+					</div>
+				</section>
+				<aside class="channels-panel">
+					<div class="panel-head mono"><span>[ channel activity ]</span><span id="channel-count">0/3</span></div>
+					<div id="channel-list" class="channel-list"></div>
+					<div class="hint-box mono">Defaults are filtered around the selected channel group. Use any 1–8 channels within 2 MHz.</div>
+				</aside>
+			</div>
+
+			<div class="footer mono">
+				<span>RTL-SDR DeviceBroker · local WebUSB</span>
+				<span>AM-MSK · NRZI · ARINC-style frames</span>
+			</div>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

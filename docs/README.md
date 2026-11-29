@@ -22,6 +22,8 @@ This directory is the source of truth for SpectrumDesktop (repository/internal n
 | `desktop-shell.md` | Changing boot, login, window manager, workspaces, or visual design        |
 | `app-platform.md`  | Changing app bundles, catalog, publishing, sandboxing, or dynamic content |
 | `connect.md`       | Changing Connect groups, profiles, activity, moderation, or SSE delivery  |
+| `ism.md`           | Changing ISM 433 MHz reception, OOK decoding, or EV1527 support          |
+| `acars.md`         | Changing VHF ACARS reception, channelization, or MSK framing             |
 | `sdr.md`           | Changing WebUSB/WebSerial, drivers, DSP, or browser support               |
 | `trunking.md`      | Changing Spectrum Trunking, P25 control/voice, or RTL handoff             |
 | `security.md`      | Changing auth, sessions, headers, sandboxing, uploads, or guest limits    |
