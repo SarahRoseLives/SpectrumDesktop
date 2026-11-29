@@ -118,7 +118,7 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 
 ## Spectrum SDR dynamic app
 
-Spectrum SDR `0.6.1` is LIVE at all/100% and includes IQ recording/playback with the IQ controls in the Source drawer. The `0.6.2` candidate, published admin-only at 0%, adds USB/LSB; the local `0.6.3` source adds the large frequency readout. It is a
+Spectrum SDR `0.6.2` is LIVE at all/100% and includes IQ recording/playback, the Source-drawer controls, and USB/LSB. The `0.6.3` candidate, published admin-only at 0%, adds the large frequency readout. It is a
 dynamic app with `sdr.rtl`, `sdr.hackrf`, `sdr.airspy`, `sdr.pluto`, and `files`
 capabilities. It uses the RTL-SDR, HackRF, Airspy R2/Mini, and PlutoSDR WebUSB
 drivers through the shell DeviceBroker. RTL IQ is `u8`; HackRF `i8`, Airspy
