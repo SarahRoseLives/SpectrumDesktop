@@ -1,25 +1,19 @@
 <script lang="ts">
 	import { onDestroy, onMount, type Snippet } from 'svelte';
-	import {
-		reactivateAccount,
-		startAppTrial,
-		stopAppTrial,
-		type CatalogApp,
-		type Session
-	} from '../api';
+	import { startAppTrial, stopAppTrial, type CatalogApp, type Session } from '../api';
 	import Icon from '../components/Icon.svelte';
 
 	interface Props {
 		app: CatalogApp;
 		session: Session;
+		onOpen: (appId: string) => void;
 		children: Snippet;
 	}
 
-	let { app, session, children }: Props = $props();
+	let { app, session, onOpen, children }: Props = $props();
 	let phase = $state<'checking' | 'active' | 'exhausted' | 'error'>('checking');
 	let remaining = $state(0);
 	let error = $state('');
-	let upgrading = $state(false);
 	let trialActive = $state(false);
 	let destroyed = false;
 	let endsAt = 0;
@@ -87,16 +81,8 @@
 		await stopAppTrial(app.id).catch(() => undefined);
 	}
 
-	async function upgrade() {
-		upgrading = true;
-		error = '';
-		try {
-			const result = await reactivateAccount();
-			window.location.assign(result.checkoutUrl);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'could not start premium checkout';
-			upgrading = false;
-		}
+	function openPremium() {
+		onOpen('premium');
 	}
 
 	function clock(seconds: number) {
@@ -124,8 +110,8 @@
 			Your free preview for {app.name} is used up for today. Premium includes every app with no daily
 			limits.
 		</p>
-		<button class="premium-action primary mono" onclick={upgrade} disabled={upgrading}>
-			{upgrading ? '[ opening checkout ]' : '[ go premium — $15/month ]'}
+		<button class="premium-action primary mono" onclick={openPremium}>
+			[ go premium — $15/month ]
 		</button>
 		{#if error}<p class="premium-sub-error mono">{error}</p>{/if}
 	</div>
@@ -134,7 +120,7 @@
 		{#if trialActive}
 			<div class="trial-bar mono">
 				<span>[ free preview ] {clock(remaining)} left today</span>
-				<button onclick={upgrade} disabled={upgrading}>[ go premium ]</button>
+				<button onclick={openPremium}>[ go premium ]</button>
 			</div>
 		{/if}
 		<div class="premium-content">

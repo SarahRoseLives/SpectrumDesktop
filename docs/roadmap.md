@@ -98,6 +98,7 @@ Goal: free and premium accounts, recovery, and premium-app trials.
 - [x] Derive premium access from paid subscriptions, invitations, admin, and grace access.
 - [x] Add server-tracked 15-minute-per-app, per-UTC-day premium previews.
 - [x] Add admin-managed premium app flags and premium badges.
+- [x] Open premium paywalls through a desktop premium-info window before Stripe Checkout.
 - [ ] Add Turnstile and coarse device signals.
 - [ ] Add plans and entitlements data model.
 - [x] Add account settings and free/premium plan UI.
@@ -247,6 +248,7 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [x] Add the Spectrum SDR DSP worker/WASM module and dynamic app (local DEV).
 - [x] Validate Spectrum SDR IQ streaming on RTL-SDR hardware (Blog V4; FFT/waterfall/audio, AM/NFM/WFM, draggable software VFO).
 - [x] Add USB/LSB demodulation with 2.4/3 kHz bandwidth and sideband rejection; native core and RTL hardware mode-switch checks pass.
+- [x] Add a large scroll/click digit frequency readout synchronized with VFO tuning.
 - [x] Add a draggable VFO on the spectrum, drag-to-pan center tuning on the waterfall, user-resizable FFT height/dB zoom, and smooth incremental waterfall rendering.
 - [x] Publish Spectrum SDR LIVE after review.
 - [x] Add RTL bias tee control through the DeviceBroker lease.

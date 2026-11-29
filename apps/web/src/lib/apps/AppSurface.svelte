@@ -10,6 +10,7 @@
 	import HackrfTestApp from './HackrfTestApp.svelte';
 	import DynamicApp from './DynamicApp.svelte';
 	import PremiumGuard from './PremiumGuard.svelte';
+	import PremiumApp from './PremiumApp.svelte';
 
 	interface Props {
 		appId: string;
@@ -44,8 +45,10 @@
 		<RtlTestApp />
 	{:else if appId === 'hackrftest'}
 		<HackrfTestApp />
+	{:else if appId === 'premium'}
+		<PremiumApp {session} />
 	{:else if dynamicApp}
-		<PremiumGuard app={dynamicApp} {session}>
+		<PremiumGuard app={dynamicApp} {session} {onOpen}>
 			<DynamicApp app={dynamicApp} {session} />
 		</PremiumGuard>
 	{:else}

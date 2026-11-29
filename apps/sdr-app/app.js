@@ -12,6 +12,7 @@ import {
 const $ = (id) => document.getElementById(id);
 const ui = {
 	status: $('status'), device: $('device'), freqLabel: $('freq-label'), spanLabel: $('span-label'),
+	frequencyEntry: $('frequency-entry'), frequencyDigits: $('frequency-digits'),
 	fftLabel: $('fft-label'), spectrum: $('spectrum'), waterfall: $('waterfall'),
 	grant: $('grant'), start: $('start'), stop: $('stop'), frequency: $('frequency'),
 	sampleRate: $('sample-rate'), modes: document.querySelectorAll('input[name="sdr-mode"]'),
@@ -43,6 +44,7 @@ const ui = {
 const WATERFALL_ROWS = 180;
 const WATERFALL_BINS = 1024;
 const MODES = ['AM', 'NFM', 'WFM', 'USB', 'LSB'];
+const FREQUENCY_DIGITS = 12;
 const SDR_SOURCES = {
 	rtl: {
 		kind: 'rtl',
@@ -125,6 +127,8 @@ let centerStartOffset = 0;
 let centerTuneTimer = 0;
 let fftHeightPx = 0;
 let splitDragging = false;
+let frequencyDeckBuilt = false;
+let frequencyDeckHz = -1;
 let playback = null;
 let playbackPlaying = false;
 let playbackTimer = 0;
@@ -175,6 +179,97 @@ function formatDuration(seconds) {
 function recordingDuration() {
 	if (!recording) return 0;
 	return recording.dataBytes / Math.max(1, recording.sampleRateHz * recording.blockAlign);
+}
+
+function frequencyStepLabel(place) {
+	const step = 10 ** place;
+	if (place >= 9) return `${step / 1e9} GHz`;
+	if (place >= 6) return `${step / 1e6} MHz`;
+	if (place >= 3) return `${step / 1e3} kHz`;
+	return `${step} Hz`;
+}
+
+function updateFrequencyEntry() {
+	const hz = Math.max(0, Math.round(vfoHz));
+	if (hz === frequencyDeckHz) return;
+	frequencyDeckHz = hz;
+	const digits = String(hz).padStart(FREQUENCY_DIGITS, '0').slice(-FREQUENCY_DIGITS);
+	if (!frequencyDeckBuilt) {
+		const fragment = document.createDocumentFragment();
+		for (let index = 0; index < FREQUENCY_DIGITS; index += 1) {
+			if (index > 0 && index % 3 === 0) {
+				const dot = document.createElement('span');
+				dot.className = 'freq-dot mono';
+				dot.textContent = '.';
+				fragment.append(dot);
+			}
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'freq-digit';
+			button.dataset.place = String(FREQUENCY_DIGITS - 1 - index);
+			fragment.append(button);
+		}
+		ui.frequencyDigits.replaceChildren(fragment);
+		frequencyDeckBuilt = true;
+	}
+	const highest = hz > 0 ? Math.floor(Math.log10(hz)) : -1;
+	const buttons = ui.frequencyDigits.querySelectorAll('.freq-digit');
+	buttons.forEach((button, index) => {
+		const place = Number(button.dataset.place);
+		const digit = digits[index];
+		button.textContent = digit;
+		button.classList.toggle('dim', place > highest);
+		button.setAttribute('aria-label', `${digit} at ${frequencyStepLabel(place)}`);
+		button.title = `${frequencyStepLabel(place)} · scroll or click`;
+	});
+}
+
+function nudgeVfoDigit(place, direction, multiplier = 1) {
+	if (!Number.isInteger(place) || place < 0 || place >= FREQUENCY_DIGITS) return;
+	const step = 10 ** place * Math.max(1, multiplier) * Math.sign(direction || 1);
+	setVfoValue(Math.round(vfoHz) + step, true);
+}
+
+function frequencyDigitFromEvent(event) {
+	const target = event.target;
+	return target instanceof Element ? target.closest('.freq-digit') : null;
+}
+
+function onFrequencyClick(event) {
+	const digit = frequencyDigitFromEvent(event);
+	if (!digit) return;
+	event.preventDefault();
+	nudgeVfoDigit(Number(digit.dataset.place), 1, event.shiftKey ? 10 : 1);
+}
+
+function onFrequencyContextMenu(event) {
+	const digit = frequencyDigitFromEvent(event);
+	if (!digit) return;
+	event.preventDefault();
+	event.stopPropagation();
+	nudgeVfoDigit(Number(digit.dataset.place), -1, event.shiftKey ? 10 : 1);
+}
+
+function onFrequencyWheel(event) {
+	const digit = frequencyDigitFromEvent(event);
+	if (!digit) return;
+	event.preventDefault();
+	event.stopPropagation();
+	const delta = event.deltaY !== 0 ? event.deltaY : event.deltaX;
+	if (delta === 0) return;
+	nudgeVfoDigit(Number(digit.dataset.place), delta < 0 ? 1 : -1, event.shiftKey ? 10 : 1);
+}
+
+function onFrequencyKeydown(event) {
+	const digit = frequencyDigitFromEvent(event);
+	if (!digit) return;
+	if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+	event.preventDefault();
+	nudgeVfoDigit(
+		Number(digit.dataset.place),
+		event.key === 'ArrowUp' ? 1 : -1,
+		event.shiftKey ? 10 : 1
+	);
 }
 
 function updateSourceMeta() {
@@ -367,6 +462,7 @@ function updateReadouts() {
 	ui.volumeLabel.textContent = `${ui.volume.value}%`;
 	updateSourceMeta();
 	ui.radioMeta.textContent = `${MODES[mode]} · ${(bandwidth / 1000).toFixed(bandwidth % 1000 ? 1 : 0)} kHz`;
+	updateFrequencyEntry();
 }
 
 function setMode(next) {
@@ -1022,7 +1118,7 @@ function requestRecording() {
 	clearError();
 	const meta = {
 		app: 'spectrum-sdr',
-		appVersion: '0.6.2',
+		appVersion: '0.6.3',
 		source: sourceConfig().label,
 		kind: sdrKind,
 		format: sdrFormat,
@@ -1570,6 +1666,10 @@ function wireControls() {
 	wireVfoSurface(ui.spectrum);
 	wireCenterSurface(ui.waterfall);
 	ui.spectrum.addEventListener('wheel', zoomFft, { passive: false });
+	ui.frequencyEntry.addEventListener('click', onFrequencyClick);
+	ui.frequencyEntry.addEventListener('contextmenu', onFrequencyContextMenu);
+	ui.frequencyEntry.addEventListener('wheel', onFrequencyWheel, { passive: false });
+	ui.frequencyEntry.addEventListener('keydown', onFrequencyKeydown);
 	ui.splitter.addEventListener('pointerdown', beginSplitDrag);
 	ui.splitter.addEventListener('pointermove', moveSplitDrag);
 	ui.splitter.addEventListener('pointerup', endSplitDrag);

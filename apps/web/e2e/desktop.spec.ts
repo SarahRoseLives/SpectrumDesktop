@@ -181,6 +181,7 @@ test('account signup, logout, and login', async ({ page }) => {
 
 	await page.goto('/?boot=skip');
 	await page.getByRole('button', { name: /new here/i }).click();
+	await expect(page.locator('button.primary-button')).toContainText(/create free account/i);
 	await page.locator('input[name="name"]').fill('Playwright Pilot');
 	await page.locator('input[name="email"]').fill(email);
 	await page.locator('input[name="password"]').fill(password);

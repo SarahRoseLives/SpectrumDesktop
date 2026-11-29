@@ -1,7 +1,7 @@
 import type { AppCategory } from './app-catalog';
 
 export type AppId =
-	'welcome' | 'admin' | 'stripe' | 'email' | 'settings' | 'rtltest' | 'hackrftest';
+	'welcome' | 'admin' | 'stripe' | 'email' | 'settings' | 'rtltest' | 'hackrftest' | 'premium';
 
 export type IconName =
 	| 'hammer'
@@ -143,6 +143,22 @@ export const APPS: Record<AppId, AppDefinition> = {
 		preferredMode: 'tile',
 		category: 'diagnostics',
 		capabilities: ['sdr.hackrf']
+	},
+	premium: {
+		id: 'premium',
+		name: 'Spectrum Premium',
+		shortName: 'Premium',
+		icon: 'shield',
+		accent: 'var(--forge-violet)',
+		defaultWidth: 640,
+		defaultHeight: 620,
+		minWidth: 460,
+		minHeight: 420,
+		singleInstance: true,
+		preferredMode: 'float',
+		category: 'utilities',
+		capabilities: [],
+		adminOnly: true
 	}
 };
 

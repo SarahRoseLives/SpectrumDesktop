@@ -9,9 +9,18 @@
 	<body>
 		<div class="sdr">
 			<header class="head">
-				<div>
+				<div class="head-brand">
 					<p class="eyebrow mono">[ spectrum sdr ]</p>
 					<p class="sub mono">RTL-SDR · local WebUSB · DeviceBroker</p>
+				</div>
+				<div id="frequency-entry" class="frequency-entry">
+					<div
+						id="frequency-digits"
+						class="frequency-digits"
+						role="group"
+						aria-label="VFO frequency"
+					></div>
+					<p class="frequency-help mono">scroll · click + · right-click −</p>
 				</div>
 				<div class="head-status">
 					<span id="status" class="state mono">idle</span>

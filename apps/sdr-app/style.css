@@ -44,10 +44,77 @@ button { cursor: pointer; }
 }
 
 .head {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 18px;
+}
+
+.head-brand { min-width: 0; }
+
+.frequency-entry {
 	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 16px;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.frequency-digits {
+	display: flex;
+	align-items: baseline;
+	justify-content: center;
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--white);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: clamp(24px, 4.2vw, 52px);
+	font-variant-numeric: tabular-nums;
+	font-weight: 500;
+	letter-spacing: 0.01em;
+	line-height: 0.92;
+	white-space: nowrap;
+}
+
+.freq-digit {
+	min-width: 0.62em;
+	padding: 0;
+	border: 0;
+	border-radius: 2px;
+	background: transparent;
+	color: var(--white);
+	font: inherit;
+	line-height: inherit;
+	text-align: center;
+	cursor: ns-resize;
+	touch-action: none;
+}
+
+.freq-digit:hover,
+.freq-digit:focus-visible {
+	outline: none;
+	background: rgba(34, 211, 238, 0.12);
+	color: var(--cyan);
+}
+
+.freq-digit.dim { color: rgba(147, 166, 176, 0.3); }
+.freq-digit.dim:hover,
+.freq-digit.dim:focus-visible { color: rgba(147, 166, 176, 0.7); }
+
+.freq-dot {
+	padding: 0 0.04em;
+	color: var(--dim);
+	font-size: 0.72em;
+	transform: translateY(-0.04em);
+}
+
+.frequency-help {
+	margin: 0;
+	color: var(--dim);
+	font-size: 8px;
+	letter-spacing: 0.06em;
+	white-space: nowrap;
 }
 
 .eyebrow, .sub, .state, .device, .display-bar, .field span, .field small, .check,
@@ -381,6 +448,16 @@ input[type="checkbox"], input[type="radio"] { width: auto; height: auto; accent-
 .error { border-color: rgba(248, 113, 113, 0.4); color: var(--red); }
 
 @media (max-width: 700px) {
+	.head {
+		grid-template-columns: minmax(0, 1fr) auto;
+		row-gap: 6px;
+	}
+	.frequency-entry {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+	.frequency-digits { font-size: clamp(22px, 5vw, 38px); }
+	.frequency-help { font-size: 7px; }
 	.workspace {
 		grid-template-columns: 1fr;
 		grid-template-rows: minmax(240px, 1fr) auto;

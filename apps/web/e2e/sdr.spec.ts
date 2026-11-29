@@ -273,6 +273,14 @@ test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page })
 		.frameLocator('iframe');
 	await expect(frame.locator('#grant')).toBeVisible({ timeout: 15000 });
 	await expect(frame.locator('details.drawer', { hasText: 'Source' })).toHaveAttribute('open', '');
+	await expect(frame.locator('#frequency-digits')).toHaveText('000.100.000.000');
+	const hundredKilohertz = frame.locator('.freq-digit[data-place="5"]');
+	await hundredKilohertz.click();
+	await expect(frame.locator('#read-vfo')).toHaveText('100.100000 MHz');
+	await hundredKilohertz.dispatchEvent('wheel', { deltaY: -100 });
+	await expect(frame.locator('#read-vfo')).toHaveText('100.200000 MHz');
+	await hundredKilohertz.dispatchEvent('contextmenu', { bubbles: true, cancelable: true });
+	await expect(frame.locator('#read-vfo')).toHaveText('100.100000 MHz');
 	await expect(frame.locator('#sdr-kind option')).toHaveText([
 		'RTL-SDR',
 		'HackRF',

@@ -177,7 +177,7 @@ The login screen no longer shows a local `sarah@spectrum` host prompt. It report
 
 ## Welcome app
 
-The Welcome window is customer-facing. It explains the live radio workflow and provides quick launches for Spectrum SDR, DECT, OpenITC, and Settings. Catalog apps appear only when the account can see them; admins reach the Admin app through the SPECTRUM launcher, not from Welcome.
+The built-in `Spectrum Premium` window is an internal floating info window opened from premium app paywalls. It explains the $15/month subscription and benefits; its upgrade button hands off to Stripe Checkout. It is hidden from non-admin catalog lists. The Welcome window is customer-facing. It explains the live radio workflow and provides quick launches for Spectrum SDR, DECT, OpenITC, and Settings. Catalog apps appear only when the account can see them; admins reach the Admin app through the SPECTRUM launcher, not from Welcome.
 
 The right rail shows the active workspace, layout, and whether the layout is saved to the account. It also reports WebUSB readiness, maps RTL-SDR to Spectrum SDR and OpenITC and HackRF to DECT, and keeps the tiling/floating gesture tips. Welcome does not expose database, catalog-publishing, session-role, or internal subsystem details.
 

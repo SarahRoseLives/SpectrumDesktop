@@ -298,7 +298,7 @@
 							? 'send reset link'
 							: authMode === 'login'
 								? 'enter spectrum'
-								: 'continue to checkout'}
+								: 'create free account'}
 						<span class="button-bracket">]</span>
 					{/if}
 				</button>
