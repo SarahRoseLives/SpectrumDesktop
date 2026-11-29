@@ -26,6 +26,7 @@ import (
 	"forgedesktop/api/internal/config"
 	"forgedesktop/api/internal/connect"
 	"forgedesktop/api/internal/desktop"
+	"forgedesktop/api/internal/feedback"
 	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/patreon"
 	"forgedesktop/api/internal/ratelimit"
@@ -129,6 +130,14 @@ type PatreonService interface {
 	HandleWebhook(ctx context.Context, payload []byte, signature, event string) error
 }
 
+type FeedbackService interface {
+	Create(ctx context.Context, userID string, input feedback.CreateInput) (feedback.Report, error)
+	ListForUser(ctx context.Context, userID string, limit int) ([]feedback.Report, error)
+	ListAdmin(ctx context.Context, status, kind string, limit int) ([]feedback.AdminReport, error)
+	Summary(ctx context.Context) (feedback.Summary, error)
+	UpdateAdmin(ctx context.Context, actorID, reportID string, input feedback.UpdateInput) (feedback.AdminReport, error)
+}
+
 type Server struct {
 	cfg         config.Config
 	auth        AuthService
@@ -139,6 +148,7 @@ type Server struct {
 	patreon     PatreonService
 	connect     *connect.Service
 	changelog   *changelog.Service
+	feedback    FeedbackService
 	trials      *trials.Service
 	started     time.Time
 	now         func() time.Time
@@ -214,6 +224,10 @@ func (s *Server) SetChangelogService(service *changelog.Service) {
 	s.changelog = service
 }
 
+func (s *Server) SetFeedbackService(service FeedbackService) {
+	s.feedback = service
+}
+
 func (s *Server) SetPatreonService(service PatreonService) {
 	s.patreon = service
 }
@@ -255,6 +269,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/account/desktop", s.handlePutDesktopLayout)
 	mux.HandleFunc("GET /api/v1/account/preferences", s.handleAccountPreferences)
 	mux.HandleFunc("GET /api/v1/account/app-usage", s.handleGetAppUsage)
+	mux.HandleFunc("GET /api/v1/account/feedback", s.handleAccountFeedback)
+	mux.HandleFunc("POST /api/v1/account/feedback", s.handleCreateFeedback)
 	mux.HandleFunc("POST /api/v1/account/app-usage/{appId}", s.handleRecordAppUsage)
 	mux.HandleFunc("PUT /api/v1/account/preferences", s.handleSaveAccountPreferences)
 	mux.HandleFunc("GET /api/v1/account/billing", s.handleAccountBilling)
@@ -289,6 +305,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/admin/customers/{id}/billing/cancel", s.handleAdminCustomerBillingCancel)
 	mux.HandleFunc("POST /api/v1/admin/customers/{id}/billing/resume", s.handleAdminCustomerBillingResume)
 	mux.HandleFunc("GET /api/v1/admin/audit", s.handleAdminAudit)
+	mux.HandleFunc("GET /api/v1/admin/feedback", s.handleAdminFeedback)
+	mux.HandleFunc("GET /api/v1/admin/feedback/summary", s.handleAdminFeedbackSummary)
+	mux.HandleFunc("PATCH /api/v1/admin/feedback/{id}", s.handleAdminFeedbackUpdate)
 	mux.HandleFunc("GET /api/v1/admin/billing", s.handleAdminBilling)
 	mux.HandleFunc("PUT /api/v1/admin/billing", s.handleAdminBillingUpdate)
 	mux.HandleFunc("POST /api/v1/admin/billing/test", s.handleAdminBillingTest)

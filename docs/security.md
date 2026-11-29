@@ -87,6 +87,17 @@ App origin:
 - Admin hide/delete corrections are authorized to admins and audited.
 - Unread state is browser-local and contains no account or personal data.
 
+## Feedback
+
+- Feedback submission is available only to authenticated account sessions; signed-out users use the configured support email.
+- Account endpoints filter by `reporter_id`; admin endpoints require the live `admin` role.
+- Report text is trimmed, control characters are stripped, lengths are capped, and rendered as text nodes. No HTML, Markdown, screenshots, or attachments are accepted.
+- The client may attach the current app, app version, workspace, shell release, browser user agent, viewport, and browser capability flags (`WebUSB`, `WebSerial`, `WebGPU`, `WebAssembly`, `SharedArrayBuffer`, cross-origin isolation, secure context). Users can exclude this context. No IP address or screenshot is captured.
+- Creation uses the shared Postgres rate limiter at 5 reports per account per 24 hours.
+- Admins can see reporter name/email and internal notes. Reporters receive only their own status and public reply.
+- Admin status, priority, reply, and internal-note updates write `admin.feedback.update` audit events; report contents are not copied into the audit subject.
+- Deleting a user cascades their feedback reports so account removal also removes reporter-owned data.
+
 ## Free-account and premium-trial abuse controls
 
 - Guest creation is removed; every user must create an account.

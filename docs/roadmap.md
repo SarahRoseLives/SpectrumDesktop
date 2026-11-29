@@ -126,6 +126,7 @@ Goal: the desktop exists and feels like the SpectrumDesktop identity.
 - [x] Add the top bar: workspace numbers, layout mode, clock, notifications, account.
 - [x] Add 1-9 workspaces with independent state.
 - [x] Add window chrome, launcher/start menu, and notifications.
+- [x] Add shell feedback submission, admin triage, and new-report notifications.
 - [x] Remove mock apps and inert settings; ship only real console, admin, settings, and update notifications.
 - [x] Add settings shell, themes, wallpaper, and lock/logout.
 - [ ] Add PWA offline shell caching. Manifest, icons, installability, and a no-cache service worker are implemented.

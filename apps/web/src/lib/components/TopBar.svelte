@@ -2,15 +2,18 @@
 	import { onMount, tick } from 'svelte';
 	import {
 		getAccountPreferences,
+		getAdminFeedbackSummary,
 		getChangelog,
 		saveAccountPreferences,
 		type ChangelogEntry,
+		type FeedbackSummary,
 		type Session
 	} from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import type { AppDefinition } from '../desktop/apps';
 	import { openAppWindow } from '../desktop/app-window';
 	import AppContextMenu from './AppContextMenu.svelte';
+	import FeedbackDialog from './FeedbackDialog.svelte';
 	import Icon from './Icon.svelte';
 	import {
 		APP_CATEGORY_META,
@@ -56,6 +59,8 @@
 	let clockFormat = $state<'12h' | '24h'>('12h');
 	let clockBusy = $state(false);
 	let launcherOpen = $state(false);
+	let feedbackOpen = $state(false);
+	let feedbackSummary = $state<FeedbackSummary | null>(null);
 	let userOpen = $state(false);
 	let notificationsOpen = $state(false);
 	let changelogOpen = $state(false);
@@ -76,21 +81,42 @@
 			now = Date.now();
 		}, 1000);
 		const changelogTimer = setInterval(() => void loadChangelog(), 60_000);
+		const feedbackTimer =
+			session.user.role === 'admin'
+				? setInterval(() => void loadFeedbackSummary(), 30_000)
+				: undefined;
 		const onClockFormat = (event: Event) => {
 			const value = (event as CustomEvent<string>).detail;
 			if (value === '12h' || value === '24h') clockFormat = value;
 		};
 		window.addEventListener('forge:clock-format', onClockFormat);
+		if (session.user.role === 'admin') void loadFeedbackSummary();
 		return () => {
 			clearInterval(timer);
 			clearInterval(changelogTimer);
+			if (feedbackTimer) clearInterval(feedbackTimer);
 			window.removeEventListener('forge:clock-format', onClockFormat);
 		};
 	});
 
+	let feedbackNew = $derived(feedbackSummary?.newCount ?? 0);
+
+	let notificationCount = $derived(
+		(updateAvailable || catalogUpdate ? 1 : 0) + (session.user.role === 'admin' ? feedbackNew : 0)
+	);
+
 	let changelogUnread = $derived(
 		changelogEntries.length > 0 && changelogEntries[0].id !== lastSeenChangelogId
 	);
+
+	async function loadFeedbackSummary() {
+		if (session.user.role !== 'admin') return;
+		try {
+			feedbackSummary = await getAdminFeedbackSummary();
+		} catch {
+			feedbackSummary = null;
+		}
+	}
 
 	async function loadChangelog(markSeen = false) {
 		if (changelogLoading) return;
@@ -276,8 +302,20 @@
 		await loadChangelog(true);
 	}
 
+	function openFeedback() {
+		closeMenus();
+		feedbackOpen = true;
+	}
+
+	function openAdminFeedback() {
+		sessionStorage.setItem('forge.admin.section', 'feedback');
+		openApp('admin');
+		window.dispatchEvent(new CustomEvent('forge:admin-section', { detail: 'feedback' }));
+	}
+
 	function closeMenus() {
 		launcherOpen = false;
+		feedbackOpen = false;
 		userOpen = false;
 		notificationsOpen = false;
 		changelogOpen = false;
@@ -292,6 +330,13 @@
 	}
 
 	function onSearchKeydown(event: KeyboardEvent) {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			if (!catalogQuery.trim()) return;
+			const top = catalogSections[0]?.apps[0];
+			if (top) openApp(top.id);
+			return;
+		}
 		if (event.key !== 'Escape') return;
 		event.preventDefault();
 		if (catalogQuery) {
@@ -377,7 +422,7 @@
 			aria-expanded={notificationsOpen}
 		>
 			<Icon name="bell" size={14} />
-			{#if updateAvailable || catalogUpdate}<span class="notify-dot"></span>{/if}
+			{#if updateAvailable || catalogUpdate || feedbackNew > 0}<span class="notify-dot"></span>{/if}
 		</button>
 
 		<button
@@ -515,6 +560,9 @@
 			</span>
 		</div>
 		{#if session.mode === 'account'}
+			<button class="menu-item mono" onclick={openFeedback}>
+				<Icon name="mail" size={13} /> feedback / report a bug
+			</button>
 			<button
 				class="menu-item mono"
 				onclick={() => {
@@ -544,8 +592,20 @@
 	<button class="menu-backdrop" onclick={closeMenus} aria-label="Close notifications"></button>
 	<section class="notify-panel" aria-label="Notifications">
 		<div class="panel-head mono">
-			<span>[ notifications ]</span><span>{updateAvailable || catalogUpdate ? 1 : 0}</span>
+			<span>[ notifications ]</span><span>{notificationCount}</span>
 		</div>
+		{#if session.user.role === 'admin' && feedbackNew > 0}
+			<div class="notify-item">
+				<span class="notify-mark pink"></span>
+				<div>
+					<strong>{feedbackNew} new feedback report{feedbackNew === 1 ? '' : 's'}</strong>
+					<p>Bug reports and suggestions are waiting in the admin inbox.</p>
+				</div>
+			</div>
+			<button class="restart-button mono" onclick={openAdminFeedback}>
+				[ open feedback inbox ]
+			</button>
+		{/if}
 		{#if updateAvailable}
 			<div class="notify-item">
 				<span class="notify-mark pink"></span>
@@ -567,7 +627,7 @@
 				</div>
 			</div>
 			<button class="restart-button mono" onclick={onRestart}>[ restart now ]</button>
-		{:else}
+		{:else if !(session.user.role === 'admin' && feedbackNew > 0)}
 			<div class="notify-item">
 				<span class="notify-mark ok"></span>
 				<div>
@@ -623,6 +683,10 @@
 			<span>public updates only</span><span>release {releaseVersion}</span>
 		</div>
 	</section>
+{/if}
+
+{#if feedbackOpen}
+	<FeedbackDialog {store} {session} {releaseVersion} onClose={() => (feedbackOpen = false)} />
 {/if}
 
 {#if appMenu}

@@ -16,6 +16,7 @@ export default function globalTeardown() {
 				'forge',
 				'-c',
 				[
+					"DELETE FROM audit_log WHERE action LIKE 'admin.feedback.%' AND subject IN (SELECT r.id::text FROM feedback_reports r JOIN users u ON u.id = r.reporter_id WHERE u.email LIKE 'playwright-%@forge.local' OR u.email LIKE 'e2e-admin-%@forge.local' OR u.email LIKE 'auth-%@forge.local')",
 					"DELETE FROM users WHERE email LIKE 'playwright-%@forge.local' OR email LIKE 'e2e-admin-%@forge.local' OR email LIKE 'auth-%@forge.local'",
 					"DELETE FROM sessions WHERE mode = 'guest'",
 					"DELETE FROM audit_log WHERE subject LIKE 'playwright-%@forge.local' OR subject LIKE 'e2e-admin-%@forge.local' OR subject LIKE 'auth-%@forge.local' OR (action = 'admin.release' AND subject LIKE 'e2e-%')",

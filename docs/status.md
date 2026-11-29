@@ -38,6 +38,7 @@ Last updated: 2026-11-29
 - Predict 0.1.4 is LIVE/all/100% with the Sky View visibility fix (the SVG tracking dot was hidden by CSS even when a satellite was above the horizon). Config remains localStorage-only per browser/account.
 - Spectrum Connect 0.1.0 is live/all/100% as a group-first `social` catalog app. It includes profiles with optional unique callsigns/grids/avatars, public and invite-only private groups, discovery, roles, invitations, group chat, durable `connect_events` with SSE replay and polling fallback, private-by-default activity with previews/throttles, reporting, blocking, and an Admin moderation tab. Exact-origin credentialed CORS was added for the app origin.
 - The account-only public changelog is live: automatic shell/app entries, a top-bar history panel next to the bell, browser-local unread state, and Admin hide/delete corrections. Releases 36–38 generated shell entries; Predict 0.1.4, Spectrum SDR 0.5.0, MeshCore 0.1.2, and DECT 1.0.1 generated app entries. No historical backfill was created.
+- Shell feedback is implemented locally: signed-in accounts submit bug reports or suggestions from the account menu, with optional app/workspace/release/browser/capability context and a report history that shows status and admin replies. Admins get a bell badge/notification and a new Admin feedback tab with status/kind filters, priority, internal notes, and one public reply. Migration `0025_feedback` and the shared 5-per-day rate limit are local-only until a release is deployed.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 10px default gap around and between tiled windows are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -52,7 +53,7 @@ Last updated: 2026-11-29
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
 - Production release marker `spectrum-20261128-46` is published; the active color is blue, green (release 45) is stopped but retained for rollback, and release 44 remains the older rollback point. DECT (`dedective`) 1.0.1, Spectrum SDR 0.6.3, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, MeshCore 0.1.2, and Spectrum Trunking 0.2.0 are live/all/100%; KissConsole 0.1.1 and Spectrum TV 0.1.2 are admin-only production candidates. Free and premium accounts, admin-managed premium app flags, a desktop Premium info window before Stripe Checkout, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, and top-used app tracking are deployed. OpenITC, Connect, MeshCore, Spectrum Trunking 0.2.0, and Spectrum SDR 0.6.3 are live; KissConsole 0.1.1 and Spectrum TV 0.1.2 are admin-only candidates.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright passes 57 headless tests plus 13 hardware/environment-gated tests through DeviceBroker, including Spectrum TV control/camera coverage and the skipped-by-default HackRF NTSC TX test. The Go Patreon integration test covers OAuth, linking, selected-tier premium, webhook revocation, invalid signatures, and disconnect; the right-click browser-tab and standalone-SDR tests are included (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR recording, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates and the RTL IQ recording gate pass on the lab system; the conventional gate needs a known channel.
+- Playwright passes 64 headless tests plus 14 hardware/environment-gated tests through DeviceBroker, including feedback, Spectrum TV control/camera coverage, and the skipped-by-default HackRF NTSC TX test. The Go Patreon integration test covers OAuth, linking, selected-tier premium, webhook revocation, invalid signatures, and disconnect; the right-click browser-tab and standalone-SDR tests are included (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR recording, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates and the RTL IQ recording gate pass on the lab system; the conventional gate needs a known channel.
 - Immediate next step: validate Spectrum TV reception/audio on the bench television, tune levels/amplification, and review the 16 MS/s NTSC/linear-phase VSB output; confirm audible Spectrum Trunking voice playback, observe live encrypted-grant skipping, and hardware-validate conventional monitoring with the lab channel; then review the live `0.2.0` release and remaining hardware gaps. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. Complete the remaining Spectrum SDR hardware/recording checks after the live `0.6.3` promotion.
 
 ## What was completed
@@ -83,6 +84,7 @@ Last updated: 2026-11-29
 - Added the `forge-admin` CLI for list, passwd, promote, demote, and release notices.
 - Added DB-backed release notices: public version endpoint, Admin publish action, 30-second client polling, restart notification, and restart toast.
 - Added a real update notification bell and restart flow. Polling also refreshes on visibility and immediately after an admin publishes.
+- Added shell-level account feedback: `feedback_reports` plus migration `0025_feedback`, a Go feedback service, account/admin APIs, a user-menu dialog with report history, an admin notification badge and deep link, and the Admin feedback inbox.
 - Added zero-downtime blue/green deployment:
   - Compose profiles for `blue` and `green` API/web containers
   - immutable release-tagged images
@@ -216,6 +218,7 @@ Last updated: 2026-11-29
 33. Bench-validate Spectrum TV on the cable-58 television: verify sync, contrast, color bars, flicker/frame stability, 4.5 MHz audio, spectral cleanliness, RF filtering, long-run underruns, and the RF amp setting; then promote the `0.1.2` admin candidate if clean.
 34. Validate ISM `0.1.3` with the bias-teed RTL-SDR and a real 433.92 MHz OOK device; inspect pulse widths, confirm EV1527/AlectoV1 decode, then add clean-room FSK/Manchester/weather protocols before promotion.
 35. Validate ACARS `0.1.0` on real 131 MHz traffic with the bias-teed RTL-SDR, including custom channel groups, adjacent-channel rejection, and message CRC/parity behavior before promotion.
+36. Deploy the feedback release when ready and verify the production bell badge, Admin deep link, account report history, and triage save in a real admin session. Keep email notifications and attachments as separate follow-up decisions.
 
 ## Blockers and risks
 
@@ -259,7 +262,9 @@ Last updated: 2026-11-29
 ```text
 pnpm check
 pnpm lint
-pnpm build
+pnpm test:e2e apps/web/e2e/feedback.spec.ts
+TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/internal/feedback ./services/api/internal/httpapi
+go vet ./services/api/...
 pnpm test:e2e
 pnpm test:e2e apps/web/e2e/sdr.spec.ts --grep "local IQ WAV|WAV IQ containers"
 FORGE_RTL_HW=1 pnpm test:e2e apps/web/e2e/sdr.spec.ts --grep "records IQ to a local disk WAV" --headed
@@ -289,7 +294,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: all checks and tests pass locally; Playwright is 55 headless tests plus 11 hardware-gated tests. Spectrum SDR local WAV playback, WAV metadata round-trip, live RTL recording through the shell file sink, the Source-layout UI, USB/LSB mode switching, and standalone browser-tab launch pass. Production deployment `spectrum-20261128-45` is healthy on green; DECT 1.0.1, Spectrum SDR 0.6.2, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, and MeshCore 0.1.2 are live/all/100%; Spectrum Trunking 0.1.5 is live, and Spectrum Trunking 0.2.0, Spectrum SDR 0.6.3, and KissConsole 0.1.1 are production admin-only candidates.
+Results: `pnpm check`, `pnpm lint`, `pnpm build`, the full Playwright suite (64 passed, 14 hardware/environment-gated skipped), the Go feedback/HTTP tests, `go vet`, and the Go API build pass. Migration `0025_feedback` applied locally. Production remains release `spectrum-20261128-46` until the feedback shell release is deployed.
 
 Local processes used during this session:
 
@@ -300,6 +305,15 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-29 - Shell feedback and admin triage
+
+- Added migration `0025_feedback` and the Go `feedback` service with reporter-scoped reports, status/priority, optional app/release context, one admin public reply, internal notes, summary counts, validation, auditing, and a shared 5-per-day creation limit.
+- Added account/admin routes: create/list feedback, admin list/summary, and admin update. Extended the HTTP service interface and tests for authorization and response handling.
+- Added the account-menu feedback dialog and report history, including optional technical context with app/workspace/release/browser/capability detection (WebUSB, WebSerial, WebGPU, WebAssembly, SharedArrayBuffer, cross-origin isolation, secure context) and status/reply display.
+- Added admin notification polling, a bell badge/panel item, and a deep link to the new Admin feedback tab. Admins can filter by status/kind, set priority, write internal notes, and reply.
+- Validation: `pnpm check`, `pnpm lint`, `pnpm build`, the full Playwright suite (64 passed, 14 hardware/environment-gated skipped), Go feedback/HTTP tests, `go vet`, and Go API build pass. A deploy is next.
+- Committed/pushed: not yet.
 
 ### 2026-11-29 - ACARS multi-channel receiver
 

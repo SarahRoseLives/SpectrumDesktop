@@ -16,7 +16,7 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
 | `pnpm lint`                                                           | Pass                                                                                        |
 | `pnpm build`                                                          | Pass                                                                                        |
-| `pnpm test:e2e`                                                       | Pass, 57 headless tests; 13 hardware-gated/environment tests skipped by default. With fake camera enabled: 58 passed. |
+| `pnpm test:e2e`                                                       | Pass, 64 headless tests; 14 hardware-gated/environment tests skipped by default.                                    |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
 | `FORGE_RTL_HW=1 pnpm test:e2e apps/web/e2e/sdr.spec.ts --grep "records IQ to a local disk WAV" --headed` | Pass: records live RTL IQ through the shell file sink and verifies the RF64 WAV metadata |
 | `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
@@ -24,13 +24,14 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `FORGE_FAKE_CAMERA=1 pnpm test:e2e apps/web/e2e/tv.spec.ts` | Pass: Spectrum TV acquires a fake camera stream inside the app iframe and switches to camera source |
 | `pnpm test:e2e apps/web/e2e/ism.spec.ts` | Pass: synthetic EV1527 and AlectoV1 decode + ISM catalog/app load; RTL hardware test is opt-in |
 | `pnpm test:e2e apps/web/e2e/acars.spec.ts` | Pass: ARINC frame parser and ACARS multi-channel app load |
+| `pnpm test:e2e apps/web/e2e/feedback.spec.ts` | Pass: account submission, browser capability context, admin notification, deep link, reply/status, and reporter history |
 | ACARS sample | The supplied Sigidwiki IQ sample produced the expected `VQ-BKV`, `TC-JSN`, and `VQ-BRE` messages through the AM/MSK demodulator |
 | `node apps/tv-core/check_web.mjs`                                     | Pass: 16 MS/s NTSC/VSB WASM generation and modulation range               |
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed`       | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
 | `FORGE_TRUNKING_HW=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Pass with RTL-SDR + P25 control channel at 771.18125 MHz                                    |
 | `FORGE_TRUNKING_HW=1 FORGE_TRUNKING_VOICE=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Pass: decoded voice frames and returned to control on the lab system                       |
 | `FORGE_TRUNKING_CONV_HW=1 FORGE_TRUNKING_CONV_HZ='<MHz>' pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Requires RTL-SDR + a conventional P25 voice channel; pending a lab frequency               |
-| `TEST_DATABASE_URL=... go test ./services/api/...`                    | Pass, including auth, catalog, and desktop-layout integration                               |
+| `TEST_DATABASE_URL=... go test ./services/api/...`                    | Pass, including auth, catalog, desktop-layout, and feedback integration                     |
 | `go vet ./services/api/...`                                           | Pass                                                                                        |
 | Docker image builds                                                   | API and web images build                                                                    |
 | Compose config                                                        | Valid for blue/green profiles                                                               |
@@ -265,6 +266,13 @@ Planned:
 - Go tests cover callsign/grid normalization, activity throttle buckets, and exact-origin credentialed CORS preflight.
 - Playwright covers two-account group discovery, joining, live SSE chat, profile persistence, activity visibility, private-group non-discovery, and single-use invitation redemption.
 - Before promotion, load-test SSE connection/replay behavior and validate avatar media in backup/restore.
+
+## Feedback
+
+- Go tests cover create/list ownership, admin filtering, status/priority/public reply/internal note updates, audit events, summary counts, browser capability context, validation, and the 5-per-day rate limit.
+- HTTP tests cover account/admin authorization, create responses, and summary data.
+- Playwright covers account-menu submission, browser capability context, the admin notification badge, the Admin feedback deep link, saving a reply/status, and the reporter seeing the result.
+- The full suite was run at the feedback deploy gate: 64 passed, 14 hardware/environment-gated skipped.
 
 ## Public changelog
 

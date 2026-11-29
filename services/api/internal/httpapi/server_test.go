@@ -16,6 +16,7 @@ import (
 	"forgedesktop/api/internal/catalog"
 	"forgedesktop/api/internal/config"
 	"forgedesktop/api/internal/desktop"
+	"forgedesktop/api/internal/feedback"
 	"forgedesktop/api/internal/mailer"
 )
 
@@ -264,6 +265,112 @@ func testLayout(active int) string {
 		workspaces[index-1] = fmt.Sprintf(`{"id":%d,"mode":"tiling"}`, index)
 	}
 	return fmt.Sprintf(`{"version":1,"activeWorkspace":%d,"workspaces":[%s]}`, active, strings.Join(workspaces, ","))
+}
+
+type fakeFeedback struct {
+	report       feedback.Report
+	reports      []feedback.Report
+	adminReports []feedback.AdminReport
+	summary      feedback.Summary
+	err          error
+	lastUser     string
+	lastUpdate   feedback.UpdateInput
+}
+
+func (f *fakeFeedback) Create(_ context.Context, userID string, input feedback.CreateInput) (feedback.Report, error) {
+	f.lastUser = userID
+	f.report = feedback.Report{
+		ID:       "11111111-1111-1111-1111-111111111111",
+		Kind:     input.Kind,
+		Title:    input.Title,
+		Details:  input.Details,
+		Status:   "new",
+		Priority: "normal",
+		Context:  input.Context,
+	}
+	return f.report, f.err
+}
+
+func (f *fakeFeedback) ListForUser(context.Context, string, int) ([]feedback.Report, error) {
+	return f.reports, f.err
+}
+
+func (f *fakeFeedback) ListAdmin(context.Context, string, string, int) ([]feedback.AdminReport, error) {
+	return f.adminReports, f.err
+}
+
+func (f *fakeFeedback) Summary(context.Context) (feedback.Summary, error) {
+	return f.summary, f.err
+}
+
+func (f *fakeFeedback) UpdateAdmin(_ context.Context, _, _ string, input feedback.UpdateInput) (feedback.AdminReport, error) {
+	f.lastUpdate = input
+	return feedback.AdminReport{Report: f.report}, f.err
+}
+
+func TestFeedbackRequiresAccount(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/feedback", nil)
+	rec := httptest.NewRecorder()
+	testServer(newFakeAuth()).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", rec.Code)
+	}
+}
+
+func TestCreateFeedbackAsAccount(t *testing.T) {
+	fake := &fakeFeedback{}
+	server := testServer(newFakeAuth())
+	server.SetFeedbackService(fake)
+	body := bytes.NewBufferString(`{"kind":"bug","title":"Waterfall freezes","details":"The waterfall stops after a minute.","context":{"appName":"Spectrum SDR","workspace":2}}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/account/feedback", body)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if fake.lastUser != "user-1" {
+		t.Fatalf("unexpected feedback owner: %q", fake.lastUser)
+	}
+	var response struct {
+		Report feedback.Report `json:"report"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if response.Report.Title != "Waterfall freezes" || response.Report.Context.AppName != "Spectrum SDR" {
+		t.Fatalf("unexpected report: %+v", response.Report)
+	}
+}
+
+func TestAdminFeedbackRequiresAdmin(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Role = "member"
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/feedback", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	server := testServer(fake)
+	server.SetFeedbackService(&fakeFeedback{})
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d", rec.Code)
+	}
+}
+
+func TestAdminFeedbackSummaryAsAdmin(t *testing.T) {
+	fake := &fakeFeedback{summary: feedback.Summary{NewCount: 2, OpenCount: 3}}
+	server := testServer(newFakeAuth())
+	server.SetFeedbackService(fake)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/feedback/summary", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"newCount":2`) {
+		t.Fatalf("unexpected summary: %s", rec.Body.String())
+	}
 }
 
 func TestChangelogRequiresAccount(t *testing.T) {

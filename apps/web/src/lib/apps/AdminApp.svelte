@@ -7,6 +7,7 @@
 		getAdminApps,
 		getAdminChangelog,
 		getAdminConnectReports,
+		getAdminFeedback,
 		getAdminAudit,
 		getCatalog,
 		getAdminInvites,
@@ -24,6 +25,7 @@
 		setUserGrace,
 		setUserSuspension,
 		setReleaseVersion,
+		updateAdminFeedback,
 		updateAppRelease,
 		updateUserRole,
 		archiveAdminConnectGroup,
@@ -32,7 +34,9 @@
 		setAdminChangelogHidden,
 		type AdminCatalogApp,
 		type AdminConnectReport,
+		type AdminFeedbackReport,
 		type ChangelogEntry,
+		type FeedbackStatus,
 		type AdminInvite,
 		type AdminOverview,
 		type AdminUser,
@@ -50,6 +54,11 @@
 		type AppCategory
 	} from '../desktop/app-catalog';
 
+	type FeedbackEditorReport = AdminFeedbackReport & {
+		adminReply: string;
+		internalNote: string;
+	};
+
 	interface Props {
 		session: Session;
 		store: DesktopStore;
@@ -61,6 +70,9 @@
 	let users = $state<AdminUser[]>([]);
 	let catalogApps = $state<AdminCatalogApp[]>([]);
 	let connectReports = $state<AdminConnectReport[]>([]);
+	let feedbackReports = $state<FeedbackEditorReport[]>([]);
+	let feedbackFilter = $state<'all' | FeedbackStatus>('all');
+	let feedbackKindFilter = $state<'all' | 'bug' | 'suggestion'>('all');
 	let changelogEntries = $state<ChangelogEntry[]>([]);
 	let events = $state<AuditEvent[]>([]);
 	let invites = $state<AdminInvite[]>([]);
@@ -78,21 +90,33 @@
 	let supportLink = $state('');
 	let supportEmail = $state('');
 	let supportCopied = $state(false);
-	let section = $state<'overview' | 'customers' | 'apps' | 'connect' | 'changelog' | 'operations'>(
-		'overview'
-	);
+	let section = $state<
+		'overview' | 'customers' | 'apps' | 'connect' | 'feedback' | 'changelog' | 'operations'
+	>('overview');
 	let expandedAppReleases = $state<string | null>(null);
+	const feedbackStatusFilters = ['all', 'new', 'triaged', 'planned', 'resolved', 'closed'] as const;
 	const adminSections = [
 		{ id: 'overview' as const, label: 'overview' },
 		{ id: 'customers' as const, label: 'customers' },
 		{ id: 'apps' as const, label: 'apps' },
 		{ id: 'connect' as const, label: 'connect' },
+		{ id: 'feedback' as const, label: 'feedback' },
 		{ id: 'changelog' as const, label: 'changelog' },
 		{ id: 'operations' as const, label: 'operations' }
 	];
 
 	onMount(() => {
 		void load();
+		const requested = sessionStorage.getItem('forge.admin.section');
+		if (requested === 'feedback') {
+			section = 'feedback';
+			sessionStorage.removeItem('forge.admin.section');
+		}
+		const onSection = (event: Event) => {
+			if ((event as CustomEvent<string>).detail === 'feedback') section = 'feedback';
+		};
+		window.addEventListener('forge:admin-section', onSection);
+		return () => window.removeEventListener('forge:admin-section', onSection);
 	});
 
 	let admins = $derived(users.filter((user) => user.role === 'admin'));
@@ -109,6 +133,14 @@
 			return customerState(user) === customerFilter;
 		});
 	});
+
+	let filteredFeedback = $derived(
+		feedbackReports.filter((report) => {
+			if (feedbackFilter !== 'all' && report.status !== feedbackFilter) return false;
+			if (feedbackKindFilter !== 'all' && report.kind !== feedbackKindFilter) return false;
+			return true;
+		})
+	);
 
 	function customerState(user: AdminUser): 'premium' | 'free' | 'past_due' {
 		if (user.premium) return 'premium';
@@ -377,22 +409,58 @@
 		}
 	}
 
+	async function saveFeedback(report: FeedbackEditorReport) {
+		busy = report.id;
+		error = '';
+		message = '';
+		try {
+			await updateAdminFeedback(report.id, {
+				status: report.status,
+				priority: report.priority,
+				adminReply: report.adminReply,
+				internalNote: report.internalNote
+			});
+			message = 'feedback updated';
+			await load();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not update feedback';
+		} finally {
+			busy = '';
+		}
+	}
+
 	async function load() {
 		if (session.user.role !== 'admin') return;
 		loading = true;
 		error = '';
 		try {
-			[overview, users, invites, catalogApps, events, release, connectReports, changelogEntries] =
-				await Promise.all([
-					getAdminOverview(),
-					getAdminUsers(),
-					getAdminInvites(),
-					getAdminApps(),
-					getAdminAudit(50),
-					getSystemVersion(),
-					getAdminConnectReports(),
-					getAdminChangelog()
-				]);
+			[
+				overview,
+				users,
+				invites,
+				catalogApps,
+				events,
+				release,
+				connectReports,
+				changelogEntries,
+				feedbackReports
+			] = await Promise.all([
+				getAdminOverview(),
+				getAdminUsers(),
+				getAdminInvites(),
+				getAdminApps(),
+				getAdminAudit(50),
+				getSystemVersion(),
+				getAdminConnectReports(),
+				getAdminChangelog(),
+				getAdminFeedback().then((reports) =>
+					reports.map((report) => ({
+						...report,
+						adminReply: report.adminReply ?? '',
+						internalNote: report.internalNote ?? ''
+					}))
+				)
+			]);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'could not load admin data';
 		} finally {
@@ -591,6 +659,9 @@
 					{#if item.id === 'customers'}<span>{customers.length}</span>{/if}
 					{#if item.id === 'apps'}<span>{catalogApps.length}</span>{/if}
 					{#if item.id === 'connect'}<span>{connectReports.length}</span>{/if}
+					{#if item.id === 'feedback'}
+						<span>{feedbackReports.filter((report) => report.status === 'new').length}</span>
+					{/if}
 					{#if item.id === 'changelog'}<span>{changelogEntries.length}</span>{/if}
 					{#if item.id === 'operations'}<span>{invites.length}</span>{/if}
 				</button>
@@ -1100,6 +1171,125 @@
 						</article>
 					{:else}
 						<p class="empty">No open Connect reports.</p>
+					{/each}
+				</div>
+			</section>
+		{:else if section === 'feedback'}
+			<section class="panel">
+				<div class="panel-head mono">
+					<span>feedback inbox</span><span>
+						{filteredFeedback.length} of {feedbackReports.length}
+					</span>
+				</div>
+				<p class="catalog-note">
+					Bug reports and suggestions from accounts. Replies are visible to the reporter; internal
+					notes are not.
+				</p>
+				<div class="feedback-controls">
+					<div class="feedback-filter-row" role="group" aria-label="Filter feedback by status">
+						{#each feedbackStatusFilters as status (status)}
+							<button
+								class="feedback-filter mono"
+								class:active={feedbackFilter === status}
+								aria-pressed={feedbackFilter === status}
+								onclick={() => (feedbackFilter = status)}
+							>
+								{status}
+							</button>
+						{/each}
+					</div>
+					<label class="feedback-kind-filter mono">
+						kind
+						<select bind:value={feedbackKindFilter}>
+							<option value="all">all</option>
+							<option value="bug">bugs</option>
+							<option value="suggestion">suggestions</option>
+						</select>
+					</label>
+				</div>
+				<div class="app-list">
+					{#each filteredFeedback as report (report.id)}
+						<article class="app-row feedback-row">
+							<div class="app-info">
+								<div class="app-title">
+									<strong>{report.title}</strong>
+									<span class="status-pill">{report.kind}</span>
+									<span class={`status-pill feedback-status-${report.status}`}>
+										{report.status}
+									</span>
+									<span class="status-pill">{report.priority}</span>
+								</div>
+								<span class="app-id mono">
+									{new Date(report.createdAt).toLocaleString()} · {report.reporterName}
+									({report.reporterEmail})
+								</span>
+								<span class="app-id mono">
+									{report.context.appName || 'desktop shell'}
+									{#if report.context.appVersion}· {report.context.appVersion}{/if}
+									{#if report.context.workspace}· workspace {report.context.workspace}{/if}
+									{#if report.context.releaseVersion}
+										· release {report.context.releaseVersion}
+									{/if}
+								</span>
+								<span class="app-id mono feedback-browser" title={report.context.userAgent}>
+									{report.context.viewport || 'viewport unknown'} ·
+									{report.context.userAgent || 'browser not captured'}
+								</span>
+								{#if report.context.webusb !== undefined}
+									<span class="app-id mono">
+										webusb {report.context.webusb ? 'yes' : 'no'} · webserial
+										{report.context.webserial ? 'yes' : 'no'} · webgpu
+										{report.context.webgpu ? 'yes' : 'no'} · webassembly
+										{report.context.webassembly ? 'yes' : 'no'}
+									</span>
+									<span class="app-id mono">
+										sharedarraybuffer {report.context.sharedArrayBuffer ? 'yes' : 'no'} · cross-origin
+										isolated {report.context.crossOriginIsolated ? 'yes' : 'no'} · secure context
+										{report.context.secureContext ? 'yes' : 'no'}
+									</span>
+								{/if}
+								<p class="feedback-details">{report.details}</p>
+								<div class="feedback-editor">
+									<div class="feedback-inline">
+										<label class="feedback-field mono">
+											status
+											<select bind:value={report.status}>
+												{#each feedbackStatusFilters.slice(1) as status (status)}
+													<option value={status}>{status}</option>
+												{/each}
+											</select>
+										</label>
+										<label class="feedback-field mono">
+											priority
+											<select bind:value={report.priority}>
+												<option value="low">low</option>
+												<option value="normal">normal</option>
+												<option value="high">high</option>
+											</select>
+										</label>
+									</div>
+									<label class="feedback-field mono">
+										internal note
+										<textarea bind:value={report.internalNote} rows="2" maxlength="4000"></textarea>
+									</label>
+									<label class="feedback-field mono">
+										public reply
+										<textarea bind:value={report.adminReply} rows="3" maxlength="2000"></textarea>
+									</label>
+									<div class="feedback-save">
+										<button
+											class="action"
+											disabled={busy === report.id}
+											onclick={() => saveFeedback(report)}
+										>
+											{busy === report.id ? '[ saving ]' : '[ save ]'}
+										</button>
+									</div>
+								</div>
+							</div>
+						</article>
+					{:else}
+						<p class="empty">No feedback reports match this filter.</p>
 					{/each}
 				</div>
 			</section>
@@ -1685,6 +1875,141 @@
 		color: var(--forge-text-dim);
 		font-family: var(--forge-font-mono);
 		font-size: 10px;
+	}
+
+	.feedback-controls {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 9px 12px;
+		border-bottom: 1px solid var(--forge-border-soft);
+	}
+
+	.feedback-filter-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.feedback-filter {
+		padding: 4px 7px;
+		border: 1px solid var(--forge-border);
+		background: transparent;
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.feedback-filter:hover,
+	.feedback-filter.active {
+		border-color: rgba(34, 211, 238, 0.4);
+		color: var(--forge-cyan);
+	}
+
+	.feedback-kind-filter {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		color: var(--forge-text-dim);
+		font-size: 9px;
+		text-transform: uppercase;
+	}
+
+	.feedback-kind-filter select,
+	.feedback-field select,
+	.feedback-field textarea {
+		padding: 5px 6px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-bg);
+		color: var(--forge-white);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+	}
+
+	.feedback-kind-filter select:focus,
+	.feedback-field select:focus,
+	.feedback-field textarea:focus {
+		outline: none;
+		border-color: var(--forge-cyan);
+	}
+
+	.feedback-row .app-info {
+		gap: 7px;
+		width: 100%;
+	}
+
+	.feedback-browser {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		max-width: 100%;
+	}
+
+	.feedback-details {
+		color: var(--forge-text);
+		font-size: 11px;
+		line-height: 1.55;
+		white-space: pre-wrap;
+	}
+
+	.feedback-editor {
+		display: flex;
+		flex-direction: column;
+		gap: 7px;
+		margin-top: 4px;
+		padding: 9px;
+		border: 1px solid var(--forge-border-soft);
+		background: var(--forge-bg);
+	}
+
+	.feedback-inline {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.feedback-field {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 120px;
+		color: var(--forge-text-dim);
+		font-size: 8px;
+		text-transform: uppercase;
+	}
+
+	.feedback-field textarea {
+		resize: vertical;
+		line-height: 1.45;
+	}
+
+	.feedback-save {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.feedback-status-new {
+		border-color: rgba(251, 191, 36, 0.4);
+		color: var(--forge-amber);
+	}
+
+	.feedback-status-triaged,
+	.feedback-status-planned {
+		border-color: rgba(34, 211, 238, 0.35);
+		color: var(--forge-cyan);
+	}
+
+	.feedback-status-resolved {
+		border-color: rgba(52, 211, 153, 0.35);
+		color: var(--forge-green);
+	}
+
+	.feedback-status-closed {
+		border-color: var(--forge-border);
+		color: var(--forge-text-dim);
 	}
 
 	.catalog-note {

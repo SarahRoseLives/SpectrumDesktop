@@ -79,3 +79,21 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await expect(page.locator('.empty-workspace')).toBeVisible();
 	await expect(page.locator('.empty-grid .empty-app').first()).toBeVisible();
 });
+
+test('enter launches the top catalog search result', async ({ page }) => {
+	await enterAsFree(page);
+	await page.locator('.forge-button').click();
+
+	const panel = page.locator('.launcher-panel');
+	const search = panel.getByRole('searchbox', { name: 'Search application catalog' });
+	await search.fill('spectrum');
+	await expect(panel.locator('.app-tile').first()).toContainText('Spectrum SDR');
+
+	await search.press('Enter');
+	await expect(panel).toHaveCount(0);
+	await expect(
+		page
+			.locator('.window:visible')
+			.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+	).toBeVisible();
+});

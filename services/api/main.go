@@ -17,6 +17,7 @@ import (
 	"forgedesktop/api/internal/config"
 	"forgedesktop/api/internal/connect"
 	"forgedesktop/api/internal/desktop"
+	"forgedesktop/api/internal/feedback"
 	"forgedesktop/api/internal/httpapi"
 	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/patreon"
@@ -61,6 +62,7 @@ func main() {
 	mailerService := mailer.New(pool, cfg.SessionSecret)
 	patreonService := patreon.New(pool, cfg.SessionSecret, cfg.PublicOrigin)
 	connectService := connect.New(pool, cfg.MediaDir)
+	feedbackService := feedback.New(pool)
 	if cfg.BootstrapAdminEmail != "" {
 		found, err := authService.EnsureAdmin(startupCtx, cfg.BootstrapAdminEmail)
 		switch {
@@ -76,6 +78,7 @@ func main() {
 	apiServer.SetTrialService(trials.New(pool))
 	apiServer.SetConnectService(connectService)
 	apiServer.SetChangelogService(changelogService)
+	apiServer.SetFeedbackService(feedbackService)
 	apiServer.SetPatreonService(patreonService)
 	apiServer.SetRateLimiters(
 		ratelimit.NewDatabase(pool, "login", 30, time.Minute),

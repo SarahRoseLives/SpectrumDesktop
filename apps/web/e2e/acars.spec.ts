@@ -1,11 +1,13 @@
-// @ts-nocheck
 import { expect, test } from './test';
 import { enterAsFree } from './free-account';
 import { AcarsMessageDecoder } from '../../acars-app/acars.js';
 
 test('ACARS parses a decoded ARINC-style frame', () => {
 	const messages: Array<Record<string, unknown>> = [];
-	const decoder = new AcarsMessageDecoder({ onMessage: (message) => messages.push(message) });
+	const Decoder = AcarsMessageDecoder as unknown as new (options: {
+		onMessage: (message: Record<string, unknown>) => void;
+	}) => { byteReceived(byte: number): void };
+	const decoder = new Decoder({ onMessage: (message) => messages.push(message) });
 	const bytes = [
 		0x16,
 		0x16,

@@ -936,6 +936,110 @@ export async function archiveAdminConnectGroup(id: string): Promise<void> {
 	await readJSON<{ ok: boolean }>(response);
 }
 
+export type FeedbackKind = 'bug' | 'suggestion';
+export type FeedbackStatus = 'new' | 'triaged' | 'planned' | 'resolved' | 'closed';
+export type FeedbackPriority = 'low' | 'normal' | 'high';
+
+export interface FeedbackContext {
+	appId?: string;
+	appName?: string;
+	appVersion?: string;
+	workspace?: number;
+	releaseVersion?: string;
+	userAgent?: string;
+	viewport?: string;
+	webusb?: boolean;
+	webserial?: boolean;
+	webgpu?: boolean;
+	webassembly?: boolean;
+	sharedArrayBuffer?: boolean;
+	crossOriginIsolated?: boolean;
+	secureContext?: boolean;
+}
+
+export interface FeedbackReport {
+	id: string;
+	kind: FeedbackKind;
+	title: string;
+	details: string;
+	status: FeedbackStatus;
+	priority: FeedbackPriority;
+	context: FeedbackContext;
+	adminReply?: string;
+	adminReplyAt?: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface AdminFeedbackReport extends FeedbackReport {
+	reporterName: string;
+	reporterEmail: string;
+	internalNote?: string;
+}
+
+export interface FeedbackSummary {
+	newCount: number;
+	openCount: number;
+	latestAt?: string;
+}
+
+export interface CreateFeedbackInput {
+	kind: FeedbackKind;
+	title: string;
+	details: string;
+	context: FeedbackContext;
+}
+
+export interface UpdateFeedbackInput {
+	status?: FeedbackStatus;
+	priority?: FeedbackPriority;
+	adminReply?: string;
+	internalNote?: string;
+}
+
+export async function createFeedback(input: CreateFeedbackInput): Promise<FeedbackReport> {
+	const response = await fetch('/api/v1/account/feedback', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(input)
+	});
+	const body = await readJSON<{ report: FeedbackReport }>(response);
+	return body.report;
+}
+
+export async function getMyFeedback(): Promise<FeedbackReport[]> {
+	const response = await fetch('/api/v1/account/feedback?limit=20', { credentials: 'include' });
+	const body = await readJSON<{ reports: FeedbackReport[] }>(response);
+	return body.reports;
+}
+
+export async function getAdminFeedback(): Promise<AdminFeedbackReport[]> {
+	const response = await fetch('/api/v1/admin/feedback?limit=100', { credentials: 'include' });
+	const body = await readJSON<{ reports: AdminFeedbackReport[] }>(response);
+	return body.reports;
+}
+
+export async function getAdminFeedbackSummary(): Promise<FeedbackSummary> {
+	const response = await fetch('/api/v1/admin/feedback/summary', { credentials: 'include' });
+	const body = await readJSON<{ summary: FeedbackSummary }>(response);
+	return body.summary;
+}
+
+export async function updateAdminFeedback(
+	id: string,
+	input: UpdateFeedbackInput
+): Promise<AdminFeedbackReport> {
+	const response = await fetch(`/api/v1/admin/feedback/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(input)
+	});
+	const body = await readJSON<{ report: AdminFeedbackReport }>(response);
+	return body.report;
+}
+
 export type ChangelogKind = 'shell_release' | 'new_app' | 'app_update';
 
 export interface ChangelogEntry {
