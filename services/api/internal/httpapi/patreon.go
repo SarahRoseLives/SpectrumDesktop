@@ -175,6 +175,29 @@ func (s *Server) handleAdminPatreonUpdate(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, settings)
 }
 
+func (s *Server) handleAdminPatreonCampaigns(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if s.patreon == nil {
+		writeError(w, http.StatusServiceUnavailable, "patreon is not configured")
+		return
+	}
+	var input struct {
+		CreatorAccessToken string `json:"creatorAccessToken"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	campaigns, err := s.patreon.ListCampaigns(r.Context(), session.UserID, input.CreatorAccessToken)
+	if err != nil {
+		s.writePatreonError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, campaigns)
+}
+
 func (s *Server) handleAdminPatreonRefreshTiers(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.requireAdmin(w, r)
 	if !ok {
@@ -259,6 +282,8 @@ func (s *Server) writePatreonError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "patreon oauth state is invalid or expired")
 	case errors.Is(err, patreon.ErrNoTier):
 		writeError(w, http.StatusBadRequest, "select at least one Patreon tier")
+	case errors.Is(err, patreon.ErrNoCampaigns):
+		writeError(w, http.StatusBadRequest, "no Patreon campaigns found for this creator token")
 	case errors.Is(err, patreon.ErrIncomplete):
 		writeError(w, http.StatusBadRequest, "enter the Patreon client ID, client secret, and campaign ID")
 	case errors.Is(err, patreon.ErrWebhook), errors.Is(err, patreon.ErrAPI):

@@ -450,6 +450,13 @@ export interface PatreonTier {
 	published: boolean;
 }
 
+export interface PatreonCampaign {
+	id: string;
+	name: string;
+	vanity?: string;
+	patronCount: number;
+}
+
 export interface PatreonStatus {
 	configured: boolean;
 	linked: boolean;
@@ -533,6 +540,18 @@ export async function updateAdminPatreon(
 		body: JSON.stringify(input)
 	});
 	return readJSON<PatreonAdminSettings>(response);
+}
+
+export async function findAdminPatreonCampaigns(
+	creatorAccessToken: string
+): Promise<PatreonCampaign[]> {
+	const response = await fetch('/api/v1/admin/patreon/campaigns', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ creatorAccessToken })
+	});
+	return readJSON<PatreonCampaign[]>(response);
 }
 
 export async function refreshAdminPatreonTiers(): Promise<PatreonAdminSettings> {

@@ -3,6 +3,7 @@
 	import {
 		disconnectPatreon,
 		ensureAdminPatreonWebhook,
+		findAdminPatreonCampaigns,
 		getAdminPatreon,
 		getPatreonStatus,
 		patreonStartUrl,
@@ -12,6 +13,7 @@
 		syncPatreon,
 		updateAdminPatreon,
 		type PatreonAdminSettings,
+		type PatreonCampaign,
 		type PatreonStatus,
 		type Session
 	} from '../api';
@@ -34,6 +36,7 @@
 	let creatorAccessToken = $state('');
 	let creatorRefreshToken = $state('');
 	let selectedTiers = $state<string[]>([]);
+	let campaigns = $state<PatreonCampaign[]>([]);
 	let copying = $state('');
 
 	onMount(() => {
@@ -124,6 +127,24 @@
 			message = 'Patreon settings saved.';
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'could not save Patreon settings';
+		} finally {
+			busy = '';
+		}
+	}
+
+	async function findCampaign() {
+		busy = 'campaign';
+		error = '';
+		message = '';
+		try {
+			campaigns = await findAdminPatreonCampaigns(creatorAccessToken.trim());
+			campaignId = campaigns[0].id;
+			message =
+				campaigns.length === 1
+					? `Found campaign: ${campaigns[0].name}. Save the credentials to continue.`
+					: 'Multiple campaigns found; select the one to use.';
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not find Patreon campaign';
 		} finally {
 			busy = '';
 		}
@@ -325,14 +346,37 @@
 					</label>
 					<label class="field">
 						<span class="mono">campaign id</span>
-						<input
-							bind:value={campaignId}
-							placeholder="Patreon campaign id"
-							autocomplete="off"
-							required
-						/>
+						<div class="endpoint-row">
+							<input
+								bind:value={campaignId}
+								placeholder="Patreon campaign id"
+								autocomplete="off"
+								required
+							/>
+							<button
+								class="action mono"
+								type="button"
+								onclick={findCampaign}
+								disabled={busy !== '' || (!creatorAccessToken.trim() && !admin?.creatorTokenSet)}
+							>
+								{busy === 'campaign' ? '[ finding ]' : '[ find campaign ]'}
+							</button>
+						</div>
+						<small class="mono">
+							Patreon does not show campaign ids. Find it with the creator access token.
+						</small>
 					</label>
 				</div>
+				{#if campaigns.length > 1}
+					<label class="field">
+						<span class="mono">campaign</span>
+						<select bind:value={campaignId}>
+							{#each campaigns as campaign (campaign.id)}
+								<option value={campaign.id}>{campaign.name} — {campaign.id}</option>
+							{/each}
+						</select>
+					</label>
+				{/if}
 				<label class="field">
 					<span class="mono">client secret {admin?.clientSecretSet ? '(configured)' : ''}</span>
 					<input

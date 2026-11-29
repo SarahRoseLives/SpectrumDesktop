@@ -116,6 +116,7 @@ type BillingService interface {
 type PatreonService interface {
 	AdminSettings(ctx context.Context) (patreon.AdminSettings, error)
 	UpdateSettings(ctx context.Context, actorID string, input patreon.SettingsInput) (patreon.AdminSettings, error)
+	ListCampaigns(ctx context.Context, actorID, accessToken string) ([]patreon.Campaign, error)
 	RefreshTiers(ctx context.Context, actorID string) (patreon.AdminSettings, error)
 	SaveTiers(ctx context.Context, actorID string, tierIDs []string) (patreon.AdminSettings, error)
 	EnsureWebhook(ctx context.Context, actorID string) (patreon.AdminSettings, error)
@@ -269,6 +270,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/patreon/webhook", s.handlePatreonWebhook)
 	mux.HandleFunc("GET /api/v1/admin/patreon", s.handleAdminPatreon)
 	mux.HandleFunc("PUT /api/v1/admin/patreon", s.handleAdminPatreonUpdate)
+	mux.HandleFunc("POST /api/v1/admin/patreon/campaigns", s.handleAdminPatreonCampaigns)
 	mux.HandleFunc("POST /api/v1/admin/patreon/tiers/refresh", s.handleAdminPatreonRefreshTiers)
 	mux.HandleFunc("PUT /api/v1/admin/patreon/tiers", s.handleAdminPatreonSaveTiers)
 	mux.HandleFunc("POST /api/v1/admin/patreon/webhook", s.handleAdminPatreonWebhook)

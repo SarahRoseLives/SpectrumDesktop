@@ -44,6 +44,7 @@ var (
 	ErrAlreadyLinked = errors.New("this Patreon account is already linked to another SpectrumDesktop account")
 	ErrInvalidState  = errors.New("Patreon OAuth state is invalid or expired")
 	ErrNoCampaign    = errors.New("Patreon campaign is not configured")
+	ErrNoCampaigns   = errors.New("no Patreon campaigns found for this creator token")
 	ErrNoTier        = errors.New("select at least one Patreon tier")
 	ErrIncomplete    = errors.New("enter the Patreon client ID, client secret, and campaign ID")
 	ErrWebhook       = errors.New("Patreon webhook request failed")
@@ -55,6 +56,13 @@ type Tier struct {
 	Title       string `json:"title"`
 	AmountCents int    `json:"amountCents"`
 	Published   bool   `json:"published"`
+}
+
+type Campaign struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Vanity      string `json:"vanity,omitempty"`
+	PatronCount int    `json:"patronCount"`
 }
 
 type AdminSettings struct {
@@ -227,6 +235,57 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID string, input Sett
 	}
 	s.audit(ctx, actorID, "admin.patreon.update", "settings")
 	return s.AdminSettings(ctx)
+}
+
+func (s *Service) ListCampaigns(ctx context.Context, actorID, accessToken string) ([]Campaign, error) {
+	token := strings.TrimSpace(accessToken)
+	if token == "" {
+		current, err := s.loadSettings(ctx)
+		if err != nil {
+			return nil, err
+		}
+		token, err = s.creatorToken(ctx, &current)
+		if err != nil {
+			return nil, err
+		}
+	}
+	values := url.Values{}
+	values.Set("fields[campaign]", "creation_name,vanity,patron_count")
+	endpoint := s.baseURL + apiPrefix + "/campaigns?" + values.Encode()
+	var response struct {
+		Data []struct {
+			ID         string `json:"id"`
+			Attributes struct {
+				CreationName string `json:"creation_name"`
+				Vanity       string `json:"vanity"`
+				PatronCount  int    `json:"patron_count"`
+			} `json:"attributes"`
+		} `json:"data"`
+	}
+	if err := s.apiGet(ctx, endpoint, token, &response); err != nil {
+		return nil, err
+	}
+	campaigns := make([]Campaign, 0, len(response.Data))
+	for _, item := range response.Data {
+		name := strings.TrimSpace(item.Attributes.CreationName)
+		if name == "" {
+			name = strings.TrimSpace(item.Attributes.Vanity)
+		}
+		if name == "" {
+			name = "Campaign " + item.ID
+		}
+		campaigns = append(campaigns, Campaign{
+			ID:          item.ID,
+			Name:        name,
+			Vanity:      item.Attributes.Vanity,
+			PatronCount: item.Attributes.PatronCount,
+		})
+	}
+	if len(campaigns) == 0 {
+		return nil, ErrNoCampaigns
+	}
+	s.audit(ctx, actorID, "admin.patreon.campaigns", "")
+	return campaigns, nil
 }
 
 func (s *Service) RefreshTiers(ctx context.Context, actorID string) (AdminSettings, error) {

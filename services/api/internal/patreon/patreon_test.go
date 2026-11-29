@@ -61,6 +61,8 @@ func TestPatreonOAuthLinkAndWebhook(t *testing.T) {
 			_, _ = w.Write([]byte(`{"access_token":"user-access","refresh_token":"user-refresh","expires_in":3600,"scope":"identity identity[email]","token_type":"Bearer"}`))
 		case "/api/oauth2/v2/identity":
 			_, _ = w.Write([]byte(`{"data":{"id":"patreon-user-1","type":"user","attributes":{"full_name":"Patreon Pilot","email":"patron@example.test"}}}`))
+		case "/api/oauth2/v2/campaigns":
+			_, _ = w.Write([]byte(`{"data":[{"id":"campaign-1","type":"campaign","attributes":{"creation_name":"Pilot Campaign","vanity":"pilot","patron_count":12}}]}`))
 		case "/api/oauth2/v2/campaigns/campaign-1":
 			_, _ = w.Write([]byte(`{"data":{"id":"campaign-1","type":"campaign"},"included":[{"id":"tier-gold","type":"tier","attributes":{"title":"Gold","amount_cents":500,"published":true}}]}`))
 		case "/api/oauth2/v2/campaigns/campaign-1/members":
@@ -83,6 +85,13 @@ func TestPatreonOAuthLinkAndWebhook(t *testing.T) {
 	service.baseURL = server.URL
 	if _, err := service.UpdateSettings(ctx, session.UserID, SettingsInput{ClientID: "client-id"}); !errors.Is(err, ErrIncomplete) {
 		t.Fatalf("expected incomplete settings error, got %v", err)
+	}
+	campaigns, err := service.ListCampaigns(ctx, session.UserID, "creator-access")
+	if err != nil {
+		t.Fatalf("list campaigns: %v", err)
+	}
+	if len(campaigns) != 1 || campaigns[0].ID != "campaign-1" || campaigns[0].Name != "Pilot Campaign" {
+		t.Fatalf("unexpected campaigns: %+v", campaigns)
 	}
 	if _, err := service.UpdateSettings(ctx, session.UserID, SettingsInput{
 		ClientID: "client-id", ClientSecret: "client-secret", CampaignID: "campaign-1",
