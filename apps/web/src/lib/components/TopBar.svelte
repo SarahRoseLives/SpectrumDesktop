@@ -8,6 +8,9 @@
 		type Session
 	} from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
+	import type { AppDefinition } from '../desktop/apps';
+	import { openAppWindow } from '../desktop/app-window';
+	import AppContextMenu from './AppContextMenu.svelte';
 	import Icon from './Icon.svelte';
 	import {
 		APP_CATEGORY_META,
@@ -63,6 +66,7 @@
 	let catalogQuery = $state('');
 	let hardwareFilter = $state<HardwareFilter>('all');
 	let searchInput = $state<HTMLInputElement | null>(null);
+	let appMenu = $state<{ app: AppDefinition; x: number; y: number } | null>(null);
 
 	onMount(() => {
 		clockFormat = session.clockFormat === '24h' ? '24h' : '12h';
@@ -207,6 +211,7 @@
 		userOpen = false;
 		notificationsOpen = false;
 		changelogOpen = false;
+		appMenu = null;
 		await tick();
 		searchInput?.focus();
 	}
@@ -217,11 +222,34 @@
 		closeMenus();
 	}
 
+	function openAppMenu(event: MouseEvent, app: AppDefinition) {
+		event.preventDefault();
+		event.stopPropagation();
+		appMenu = { app, x: event.clientX, y: event.clientY };
+	}
+
+	function openFromMenu(app: AppDefinition, newWindow: boolean) {
+		appMenu = null;
+		if (newWindow) {
+			openAppWindow(app.id);
+			closeMenus();
+			return;
+		}
+		openApp(app.id);
+	}
+
+	function openCurrentMenu(newWindow: boolean) {
+		const menu = appMenu;
+		if (!menu) return;
+		openFromMenu(menu.app, newWindow);
+	}
+
 	function toggleUser() {
 		userOpen = !userOpen;
 		launcherOpen = false;
 		notificationsOpen = false;
 		changelogOpen = false;
+		appMenu = null;
 		resetCatalog();
 	}
 
@@ -230,6 +258,7 @@
 		launcherOpen = false;
 		userOpen = false;
 		changelogOpen = false;
+		appMenu = null;
 		resetCatalog();
 	}
 
@@ -242,6 +271,7 @@
 		launcherOpen = false;
 		userOpen = false;
 		notificationsOpen = false;
+		appMenu = null;
 		resetCatalog();
 		await loadChangelog(true);
 	}
@@ -251,6 +281,7 @@
 		userOpen = false;
 		notificationsOpen = false;
 		changelogOpen = false;
+		appMenu = null;
 		resetCatalog();
 	}
 
@@ -410,7 +441,11 @@
 						<strong>{section.apps.length}</strong>
 					</div>
 					{#each section.apps as app (app.id)}
-						<button class="app-tile" onclick={() => openApp(app.id)}>
+						<button
+							class="app-tile"
+							onclick={() => openApp(app.id)}
+							oncontextmenu={(event) => openAppMenu(event, app)}
+						>
 							<span class="app-icon" style={`--accent:${app.accent}`}>
 								<Icon name={app.icon} size={18} />
 								{#if app.premium || app.dev}
@@ -442,6 +477,7 @@
 			{/each}
 		</div>
 		<div class="panel-foot mono">
+			<span>right-click = new window</span>
 			<span>drag titlebar to a workspace</span>
 			<span>workspace {store.activeWorkspace}</span>
 		</div>
@@ -586,6 +622,17 @@
 			<span>public updates only</span><span>release {releaseVersion}</span>
 		</div>
 	</section>
+{/if}
+
+{#if appMenu}
+	<AppContextMenu
+		app={appMenu.app}
+		x={appMenu.x}
+		y={appMenu.y}
+		onOpen={() => openCurrentMenu(false)}
+		onOpenNew={() => openCurrentMenu(true)}
+		onClose={() => (appMenu = null)}
+	/>
 {/if}
 
 <style>

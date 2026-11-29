@@ -8,11 +8,12 @@ Proprietary SDR client for SpectrumDesktop's dynamic app catalog.
 - HackRF uses larger USB/worker blocks to sustain higher sample rates.
 - Live RTL and Airspy bias tee control through the DeviceBroker; off by default, with a 5 V antenna-port warning.
 - Signed HackRF i8, Airspy 12-bit u16, and PlutoSDR signed 12-bit int16 IQ are converted to the DSP core’s centered u8 format in the audio worker.
-- Dear ImGui-style Source and Radio drawers with radio-button mode selection for the implemented AM, NFM, and WFM demodulators.
+- Dear ImGui-style Source and Radio drawers with radio-button mode selection for AM, NFM, WFM, USB, and LSB.
+- SSB uses a 257-tap complex sideband filter with a 300 Hz lower edge, 2.4 kHz default bandwidth (3 kHz selectable), slow AGC, and one-sided spectrum passband shading.
 - Waterfall panning shifts the visible FFT immediately and coalesces hardware retunes so the display catches up instead of replaying a drag backlog.
 - RTL IQ is streamed over a MessagePort; the app never opens WebUSB directly.
 - DSP is compiled to WASM in `apps/sdr-core`.
-- AM/NFM/WFM receiver with a draggable software VFO on the spectrum and drag-to-pan center tuning on the waterfall, spectrum, waterfall, squelch, and AudioWorklet output.
+- AM/NFM/WFM/USB/LSB receiver with a draggable software VFO on the spectrum and drag-to-pan center tuning on the waterfall, spectrum, waterfall, squelch, and AudioWorklet output.
 - FFT height and dB zoom are mouse-adjustable; the waterfall uses incremental scrolling.
 - Records device-native IQ to a local RF64 WAV with Spectrum SDR metadata. The shell owns the save picker and writable file handle because a cross-origin app iframe cannot open the File System Access picker; IQ chunks cross the app MessagePort and are written by the shell. Nothing is uploaded to the server.
 - `IQ file` is a source in the Source drawer. Selecting it hides hardware source controls and shows the open/playback controls; recording controls remain visible for live hardware sources. Playback opens a local `.wav`, raw IQ file, or GNU Radio complex float file with the File API, streams it through the same DSP/audio/spectrum pipeline in real time, and supports pause, stop, seek, and sample-rate/format overrides for raw files. WAV playback reads the custom metadata chunk when present and falls back to standard 8/16-bit PCM or 32-bit float detection.

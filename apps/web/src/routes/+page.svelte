@@ -14,7 +14,11 @@
 	let session = $state<Session | null>(null);
 	let pendingSession = $state<Session | null>(null);
 	let apiOnline = $state(false);
-	let booted = $state(false);
+	const initialParams = new URLSearchParams(
+		typeof window === 'undefined' ? '' : window.location.search
+	);
+	const skipBoot = initialParams.get('standalone') === '1' && Boolean(initialParams.get('app'));
+	let booted = $state(skipBoot);
 	let restoring = $state(true);
 	let loginNotice = $state('');
 
@@ -106,7 +110,7 @@
 	}
 </script>
 
-{#if phase === 'boot'}
+{#if phase === 'boot' && !skipBoot}
 	<BootScreen onComplete={handleBootComplete} />
 {:else if phase === 'login' && !session}
 	<LoginScreen {apiOnline} {loginNotice} onAuthenticate={handleAuthenticate} />

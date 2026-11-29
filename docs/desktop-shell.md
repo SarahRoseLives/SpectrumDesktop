@@ -71,6 +71,16 @@ The SPECTRUM menu is a compact application catalog:
 - `Escape` clears the search first, then closes the catalog.
 - The empty desktop keeps a flat icon grid, shows the top 10 used apps, and does not introduce an inner scrollbar.
 - Opening an app from the launcher, Welcome, or desktop records account usage; automatic starting apps do not.
+- Right-clicking a launcher or empty-desktop app, or a window titlebar, opens an app menu under the pointer with `open` and `open in new window`. Menu positioning accounts for the account UI scale. The new-window action opens an authenticated standalone app tab at `/?app=<id>&standalone=1`; it does not create a second desktop tile.
+
+## Standalone app tab
+
+`/?app=<id>&standalone=1` loads the authenticated shell in single-app mode:
+
+- The requested app fills the tab below a slim bar with its name and `[ open desktop ]`; the boot screen is skipped.
+- Layout restore, layout autosave, onboarding, the desktop top bar, the boot screen, and window chrome are skipped.
+- The existing session, catalog visibility, premium guard, app-origin sandbox, and DeviceBroker still apply. Dynamic apps resolve their catalog entry before rendering and show an unavailable state if the app is no longer visible.
+- Opening another app from inside a standalone app replaces the current tab's app. Closing the tab leaves the desktop layout untouched.
 
 ## Top bar
 

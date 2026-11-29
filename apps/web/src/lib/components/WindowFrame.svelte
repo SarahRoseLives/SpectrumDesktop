@@ -14,6 +14,7 @@
 		hidden?: boolean;
 		mode: LayoutMode;
 		onFocus: (id: string) => void;
+		onContextMenu: (event: MouseEvent, window: WindowModel) => void;
 		onClose: (id: string) => void;
 		onMaximize: (id: string) => void;
 		onFloat: (id: string) => void;
@@ -30,6 +31,7 @@
 		hidden = false,
 		mode,
 		onFocus,
+		onContextMenu,
 		onClose,
 		onMaximize,
 		onFloat,
@@ -69,6 +71,11 @@
 			if (event.button !== 0) return;
 			event.stopPropagation();
 			onTitlePointerDown(event, window.id);
+		}}
+		oncontextmenu={(event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			onContextMenu(event, window);
 		}}
 	>
 		<div class="title-left">

@@ -4,6 +4,7 @@
 
 #include "ddc.h"
 #include "am_nfm_demod.h"
+#include "ssb_demod.h"
 #include "wfm_demod.h"
 
 #include <algorithm>
@@ -22,7 +23,9 @@ constexpr float FFT_EPSILON = 1e-12f;
 enum class Mode : int {
     AM = 0,
     NFM = 1,
-    WFM = 2
+    WFM = 2,
+    USB = 3,
+    LSB = 4
 };
 
 struct Core {
@@ -37,6 +40,7 @@ struct Core {
 
     std::unique_ptr<Ddc> ddc;
     std::unique_ptr<AmNfmDemod> amnfm;
+    std::unique_ptr<SsbDemod> ssb;
     std::unique_ptr<WfmDemod> wfm;
 
     std::vector<std::complex<float>> rawRing = std::vector<std::complex<float>>(FFT_SIZE);
@@ -54,6 +58,7 @@ struct Core {
     void configureDemod() {
         ddc.reset();
         amnfm.reset();
+        ssb.reset();
         wfm.reset();
         ddcInput.clear();
         ddcOutput.clear();
@@ -61,6 +66,13 @@ struct Core {
             ddc = std::make_unique<Ddc>(sampleRate, offsetHz, 240'000.0, 200'000.0);
             wfm = std::make_unique<WfmDemod>();
             wfm->configure(240'000.0, audioRate);
+        } else if (mode == Mode::USB || mode == Mode::LSB) {
+            // Keep enough channel bandwidth for the selected sideband; the SSB
+            // complex filter rejects the opposite sideband and the carrier.
+            const double channelBw = std::min(30'000.0, std::max(8'000.0, bandwidth * 2.0 + 2'000.0));
+            ddc = std::make_unique<Ddc>(sampleRate, offsetHz, audioRate, channelBw);
+            ssb = std::make_unique<SsbDemod>();
+            ssb->configure(mode == Mode::USB ? SsbDemod::USB : SsbDemod::LSB, audioRate, bandwidth);
         } else {
             const double cutoff = mode == Mode::AM ? 10'000.0 : 12'500.0;
             ddc = std::make_unique<Ddc>(sampleRate, offsetHz, audioRate, cutoff);
@@ -161,7 +173,13 @@ void sdr_init(double sampleRate, double audioRate) {
 }
 
 void sdr_set_mode(int mode, double bandwidthHz) {
-    core.mode = mode == 1 ? Mode::NFM : (mode == 2 ? Mode::WFM : Mode::AM);
+    switch (mode) {
+        case 1: core.mode = Mode::NFM; break;
+        case 2: core.mode = Mode::WFM; break;
+        case 3: core.mode = Mode::USB; break;
+        case 4: core.mode = Mode::LSB; break;
+        default: core.mode = Mode::AM; break;
+    }
     core.bandwidth = bandwidthHz > 0.0 ? bandwidthHz : core.bandwidth;
     core.configureDemod();
 }
@@ -202,6 +220,8 @@ void sdr_process_rtl(const uint8_t* data, int bytes) {
     std::vector<float> demodulated;
     if (core.mode == Mode::WFM && core.wfm) {
         core.wfm->process(core.ddcOutput.data(), outCount, demodulated);
+    } else if (core.ssb) {
+        core.ssb->process(core.ddcOutput.data(), outCount, demodulated);
     } else if (core.amnfm) {
         core.amnfm->process(core.ddcOutput.data(), outCount, demodulated);
     }

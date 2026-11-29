@@ -84,6 +84,40 @@ async function selectRtl(page: Page, context: BrowserContext) {
 	return cdp;
 }
 
+test('Spectrum SDR opens in a standalone browser tab', async ({ page, context }) => {
+	await enterAsFree(page, 'Standalone SDR Pilot');
+	await page.evaluate(() => {
+		document.documentElement.style.zoom = '1.5';
+	});
+	await page.locator('.forge-button').click();
+	const tile = page.locator('.app-tile', { hasText: 'Spectrum SDR' });
+	const tileBox = await tile.boundingBox();
+	expect(tileBox).not.toBeNull();
+	if (!tileBox) return;
+	const clickX = tileBox.x + 20;
+	const clickY = tileBox.y + 20;
+	await page.mouse.click(clickX, clickY, { button: 'right' });
+	await expect(page.locator('.app-context-menu')).toBeVisible();
+	const menuBox = await page.locator('.app-context-menu').boundingBox();
+	expect(menuBox).not.toBeNull();
+	if (!menuBox) return;
+	expect(Math.abs(menuBox.x - clickX)).toBeLessThanOrEqual(2);
+	expect(Math.abs(menuBox.y - clickY)).toBeLessThanOrEqual(2);
+	const popupPromise = context.waitForEvent('page');
+	await page.locator('.app-context-menu button', { hasText: 'open in new window' }).click();
+	const popup = await popupPromise;
+	await popup.waitForLoadState('domcontentloaded');
+	await expect(popup).toHaveURL(/app=spectrum-sdr/);
+	await expect(popup).toHaveURL(/standalone=1/);
+	await expect(popup.locator('main.boot')).toHaveCount(0);
+	await expect(popup.locator('.standalone-shell')).toBeVisible({ timeout: 20000 });
+	await expect(popup.locator('.standalone-bar')).toContainText('Spectrum SDR');
+	const frame = popup.frameLocator('iframe');
+	await expect(frame.locator('#grant')).toBeVisible({ timeout: 20000 });
+	await expect(popup.locator('.topbar')).toHaveCount(0);
+	await popup.close();
+});
+
 test('Spectrum SDR opens and streams a local IQ WAV file', async ({ page }) => {
 	await enterAsFree(page, 'IQ File Pilot');
 	await page.locator('.forge-button').click();
@@ -304,6 +338,14 @@ test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page })
 	await frame.getByRole('radio', { name: 'NFM' }).check();
 	await expect(frame.locator('#read-mode')).toHaveText('NFM');
 	await expect(frame.locator('#radio-meta')).toContainText('NFM');
+	await frame.getByRole('radio', { name: 'USB' }).check();
+	await expect(frame.locator('#read-mode')).toHaveText('USB');
+	await expect(frame.locator('#radio-meta')).toContainText('USB');
+	await expect(frame.locator('#bandwidth')).toHaveValue('2400');
+	await frame.getByRole('radio', { name: 'LSB' }).check();
+	await expect(frame.locator('#read-mode')).toHaveText('LSB');
+	await expect(frame.locator('#radio-meta')).toContainText('LSB');
+	await expect(frame.locator('#bandwidth')).toHaveValue('2400');
 	await expect(frame.locator('#bias-tee')).not.toBeChecked();
 	await expect(frame.locator('#read-bias')).toHaveText('off');
 	await frame.locator('#bias-tee').check();
@@ -350,6 +392,15 @@ test('Spectrum SDR VFO, waterfall pan, adjustable FFT, and rendering work on har
 	await expect(frame.locator('#status')).toHaveText('receiving', { timeout: 15000 });
 	await expect(frame.locator('#read-audio')).not.toHaveText('off');
 	await expect(frame.locator('#read-bias')).toHaveText('off');
+
+	await frame.getByRole('radio', { name: 'USB' }).check();
+	await expect(frame.locator('#read-mode')).toHaveText('USB');
+	await expect(frame.locator('#read-audio')).not.toHaveText('off');
+	await frame.getByRole('radio', { name: 'LSB' }).check();
+	await expect(frame.locator('#read-mode')).toHaveText('LSB');
+	await expect(frame.locator('#read-audio')).not.toHaveText('off');
+	await frame.getByRole('radio', { name: 'NFM' }).check();
+	await expect(frame.locator('#read-mode')).toHaveText('NFM');
 
 	// Switching workspaces must hide, not unmount, the running app.
 	await page.locator('nav.workspaces button').nth(1).click();

@@ -16,7 +16,7 @@ Run on 2026-11-28 with the RTL-SDR attached for the trunking checks:
 | `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
 | `pnpm lint`                                                           | Pass                                                                                        |
 | `pnpm build`                                                          | Pass                                                                                        |
-| `pnpm test:e2e`                                                       | Pass, 53 headless Chromium tests; 11 hardware-gated tests skipped by default                 |
+| `pnpm test:e2e`                                                       | Pass, 55 headless Chromium tests; 11 hardware-gated tests skipped by default                         |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
 | `FORGE_RTL_HW=1 pnpm test:e2e apps/web/e2e/sdr.spec.ts --grep "records IQ to a local disk WAV" --headed` | Pass: records live RTL IQ through the shell file sink and verifies the RF64 WAV metadata |
 | `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
@@ -48,6 +48,7 @@ Playwright covers:
 - DECT dynamic catalog app loads from the catalog and decodes single-channel packets through the DeviceBroker bridge (hardware-gated, headed)
 - Spectrum Trunking loads, opens the RTL-SDR directly through DeviceBroker, decodes live P25 control signaling, and can wait for live voice frames plus return-to-control (hardware-gated, headed)
 - Spectrum SDR selects `IQ file` as a Source, hides hardware controls, and opens a local WAV IQ file to stream it through the DSP/spectrum pipeline, pause/stop, and close it without hardware
+- Spectrum SDR exposes USB/LSB modes with the 2.4 kHz default and switches them while receiving on RTL-SDR
 - Spectrum SDR builds and parses RF64 WAV metadata and infers raw IQ formats without hardware
 - Spectrum SDR records live RTL IQ through a mocked shell-owned save sink and validates the RF64 header, ds64 sizes, and metadata (hardware-gated, headed)
 - Trunking scanner logic is covered without hardware: voice-loss timeout regression, grant hijack prevention, allow/block filters, hold/skip, unit calls, identifier resolution, SCCB/primary control search with previous-channel fallback, and conventional no-return behavior
@@ -55,6 +56,8 @@ Playwright covers:
 - The top bar clock defaults to 12-hour time, switches to 24-hour from the clock or Settings, always shows UTC, and persists across reload
 - OpenITC loads its Worker/WASM decoder, enables Start after the device bridge is ready, defaults the bias tee off, and surfaces a cancelled RTL permission prompt
 - Accessibility scale selection applies immediately, saves to the account, survives a reload without the local cache, and keeps the 125% root zoom
+- Right-clicking a launcher app, empty-desktop app, or titlebar opens a context menu under the pointer (including at 150% UI scale); `open in new window` opens an authenticated standalone app browser tab without the boot screen
+- Spectrum SDR renders correctly in the standalone app tab with its own iframe handshake and DeviceBroker context; the standalone boot screen is skipped
 - Catalog groups by category, caps and scrolls internally, focuses search, filters RTL/HackRF/Airspy/Pluto/no-radio, and checks multi-hardware badges on Spectrum SDR
 - The empty desktop shows the top used app first after repeated launches; usage API tests cover ordering and limits
 - KISS/AX.25 codecs round-trip; mocked Web Serial and Web Bluetooth transports send and receive AX.25 UI frames

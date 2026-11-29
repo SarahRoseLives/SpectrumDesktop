@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "spectrum-sdr",
 	"name": "Spectrum SDR",
-	"version": "0.6.1",
+	"version": "0.6.2",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-cyan)",

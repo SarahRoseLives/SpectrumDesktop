@@ -164,6 +164,7 @@ Goal: a mouse-driven tiling desktop with a global floating mode.
 - [x] Add Playwright pointer-drag tests for swap and divider resize.
 - [ ] Add visual regression and keyboard tests.
 - [x] Add Playwright coverage for floating windows, per-workspace windows, and active workspace across reload.
+- [x] Add a right-click app menu with `open in new window`, which opens an authenticated standalone app browser tab.
 
 Exit criteria:
 
@@ -245,6 +246,7 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [ ] Implement WebSerial device support for serial radios and rotators.
 - [x] Add the Spectrum SDR DSP worker/WASM module and dynamic app (local DEV).
 - [x] Validate Spectrum SDR IQ streaming on RTL-SDR hardware (Blog V4; FFT/waterfall/audio, AM/NFM/WFM, draggable software VFO).
+- [x] Add USB/LSB demodulation with 2.4/3 kHz bandwidth and sideband rejection; native core and RTL hardware mode-switch checks pass.
 - [x] Add a draggable VFO on the spectrum, drag-to-pan center tuning on the waterfall, user-resizable FFT height/dB zoom, and smooth incremental waterfall rendering.
 - [x] Publish Spectrum SDR LIVE after review.
 - [x] Add RTL bias tee control through the DeviceBroker lease.

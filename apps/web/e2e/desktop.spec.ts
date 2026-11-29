@@ -277,6 +277,39 @@ test('windows cannot be minimized', async ({ page }) => {
 	await expect(page.getByTitle('Minimize window')).toHaveCount(0);
 });
 
+test('right-click app opens it in a new browser tab', async ({ page, context }) => {
+	await enterAsFree(page);
+	const before = await page.locator('.window:visible').count();
+	const settings = windowByTitle(page, 'Settings');
+	await expect(settings).toHaveCount(1);
+
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Settings' }).click({ button: 'right' });
+	await expect(page.locator('.app-context-menu')).toBeVisible();
+	const popupPromise = context.waitForEvent('page');
+	await page.locator('.app-context-menu button', { hasText: 'open in new window' }).click();
+	const popup = await popupPromise;
+	await popup.waitForLoadState('domcontentloaded');
+	await expect(popup).toHaveURL(/app=settings/);
+	await expect(popup).toHaveURL(/standalone=1/);
+	await expect(popup.locator('.standalone-shell')).toBeVisible({ timeout: 20000 });
+	await expect(popup.locator('.standalone-bar')).toContainText('Settings');
+	await expect(popup.locator('.settings-shell')).toBeVisible({ timeout: 20000 });
+	await expect(popup.locator('.topbar')).toHaveCount(0);
+	await expect(page.locator('.window:visible')).toHaveCount(before);
+	await popup.close();
+
+	const titlebarPopupPromise = context.waitForEvent('page');
+	await settings.locator('.titlebar').click({ button: 'right' });
+	await expect(page.locator('.app-context-menu')).toBeVisible();
+	await page.locator('.app-context-menu button', { hasText: 'open in new window' }).click();
+	const titlebarPopup = await titlebarPopupPromise;
+	await titlebarPopup.waitForLoadState('domcontentloaded');
+	await expect(titlebarPopup).toHaveURL(/app=settings/);
+	await expect(titlebarPopup.locator('.standalone-shell')).toBeVisible({ timeout: 20000 });
+	await titlebarPopup.close();
+});
+
 test('dragging a titlebar swaps two tiled windows', async ({ page }) => {
 	await enterAsFree(page);
 	await page.locator('.forge-button').click();

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, setContext } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Session } from '../api';
 	import {
@@ -13,6 +14,8 @@
 		type CatalogApp
 	} from '../api';
 	import { DesktopStore } from '../desktop/desktop.svelte';
+	import type { AppDefinition } from '../desktop/apps';
+	import { openAppWindow } from '../desktop/app-window';
 	import { DeviceBroker, DEVICE_BROKER_CONTEXT } from '../devices/device-broker';
 	import type { DesktopLayoutPayload, ResizeDirection } from '../desktop/window-types';
 	import {
@@ -21,9 +24,11 @@
 		resizeRatioFromPointer,
 		type Divider,
 		type DropEdge,
-		type Rect
+		type Rect,
+		type WindowModel
 	} from '@forge/wm';
 	import TopBar from './TopBar.svelte';
+	import AppContextMenu from './AppContextMenu.svelte';
 	import WindowFrame from './WindowFrame.svelte';
 	import AppSurface from '../apps/AppSurface.svelte';
 	import OnboardingWizard from './OnboardingWizard.svelte';
@@ -59,10 +64,23 @@
 	let initialVersion = '';
 	let catalogUpdate = $state<{ name: string; version: string } | null>(null);
 	let previousCatalog = new Map<string, CatalogApp>();
-	let catalogLoaded = false;
+	let catalogLoaded = $state(false);
+	let catalogAttempted = $state(false);
 	let appUsage = $state<AppUsage[]>([]);
 	let onboarding = $state(false);
 	let locked = $state(false);
+	let standaloneUsageTracked = false;
+	const initialParams = new URLSearchParams(
+		typeof window === 'undefined' ? '' : window.location.search
+	);
+	const requestedStandaloneApp = initialParams.get('app');
+	let standaloneAppId = $state(
+		initialParams.get('standalone') === '1' && requestedStandaloneApp
+			? requestedStandaloneApp
+			: null
+	);
+	let standalone = $derived(standaloneAppId !== null);
+	let standaloneApp = $derived(standaloneAppId ? store.getApp(standaloneAppId) : null);
 
 	type DragState =
 		| {
@@ -103,6 +121,7 @@
 	let drag = $state<DragState | null>(null);
 	let ghost = $state<Ghost | null>(null);
 	let dragWorkspaceTarget = $state<number | null>(null);
+	let appMenu = $state<{ app: AppDefinition; x: number; y: number } | null>(null);
 
 	let emptyWorkspaceApps = $derived.by(() => {
 		const visible = store.allApps.filter(
@@ -169,7 +188,11 @@
 			store.setBounds(width, height);
 			if (!bootStarted) {
 				bootStarted = true;
-				void initializeLayout();
+				if (standalone) {
+					layoutReady = true;
+				} else {
+					void initializeLayout();
+				}
 			}
 		}
 	});
@@ -276,11 +299,11 @@
 	}
 
 	onMount(() => {
-		onboarding = session.mode === 'account' && !session.onboardingCompleted;
+		onboarding = !standalone && session.mode === 'account' && !session.onboardingCompleted;
 		deviceBroker.start();
 		applyAppearance();
-		void loadAppUsage();
-		const hintTimer = setTimeout(() => (showHint = false), 9000);
+		const hintTimer = standalone ? undefined : setTimeout(() => (showHint = false), 9000);
+		if (!standalone) void loadAppUsage();
 
 		const checkVersion = async () => {
 			try {
@@ -321,13 +344,15 @@
 				store.setCatalogApps(apps);
 			} catch {
 				return;
+			} finally {
+				catalogAttempted = true;
 			}
 		};
 
-		void checkVersion();
 		void loadCatalog();
-		const versionTimer = setInterval(() => void checkVersion(), 30000);
-		const catalogTimer = setInterval(() => void loadCatalog(), 15000);
+		const versionTimer = standalone ? undefined : setInterval(() => void checkVersion(), 30000);
+		const catalogTimer = standalone ? undefined : setInterval(() => void loadCatalog(), 15000);
+		if (!standalone) void checkVersion();
 		const onVisibility = () => {
 			if (document.visibilityState === 'visible') {
 				void checkVersion();
@@ -345,9 +370,9 @@
 		window.addEventListener('pagehide', onHide);
 
 		return () => {
-			clearTimeout(hintTimer);
-			clearInterval(versionTimer);
-			clearInterval(catalogTimer);
+			if (hintTimer) clearTimeout(hintTimer);
+			if (versionTimer) clearInterval(versionTimer);
+			if (catalogTimer) clearInterval(catalogTimer);
 			document.removeEventListener('visibilitychange', onVisibility);
 			window.removeEventListener('forge:release-published', onRelease);
 			window.removeEventListener('forge:catalog-updated', onCatalog);
@@ -597,9 +622,53 @@
 		void recordAppUsage(appId).catch(() => undefined);
 	}
 
+	function navigateStandalone(appId: string) {
+		const url = new URL('/', window.location.origin);
+		url.searchParams.set('app', appId);
+		url.searchParams.set('standalone', '1');
+		window.location.assign(url.toString());
+	}
+
+	$effect(() => {
+		if (!standalone) return;
+		document.title = standaloneApp ? `${standaloneApp.name} · SpectrumDesktop` : 'SpectrumDesktop';
+		if (standaloneApp && !standaloneUsageTracked && session.mode === 'account') {
+			standaloneUsageTracked = true;
+			void recordAppUsage(standaloneApp.id).catch(() => undefined);
+		}
+	});
+
 	function openApp(appId: string) {
 		const opened = store.openApp(appId);
 		if (opened) trackAppUsage(appId);
+		appMenu = null;
+	}
+
+	function openAppMenu(event: MouseEvent, app: AppDefinition) {
+		event.preventDefault();
+		event.stopPropagation();
+		appMenu = { app, x: event.clientX, y: event.clientY };
+	}
+
+	function openWindowMenu(event: MouseEvent, window: WindowModel) {
+		const app = store.getApp(window.appId);
+		if (!app) return;
+		openAppMenu(event, app);
+	}
+
+	function openFromMenu(app: AppDefinition, newWindow: boolean) {
+		appMenu = null;
+		if (newWindow) {
+			openAppWindow(app.id);
+			return;
+		}
+		openApp(app.id);
+	}
+
+	function openCurrentMenu(newWindow: boolean) {
+		const menu = appMenu;
+		if (!menu) return;
+		openFromMenu(menu.app, newWindow);
 	}
 </script>
 
@@ -610,162 +679,203 @@
 />
 
 <div class="desktop" class:dragging={drag !== null} data-layout-status={layoutStatus}>
-	<TopBar
-		{store}
-		{session}
-		{apiOnline}
-		{updateAvailable}
-		{releaseVersion}
-		{catalogUpdate}
-		{layoutStatus}
-		{dragWorkspaceTarget}
-		onAppUsed={trackAppUsage}
-		onLock={() => (locked = true)}
-		onRestart={restart}
-		{onLogout}
-	/>
-
-	<div
-		class="desktop-stage"
-		bind:this={contentEl}
-		bind:clientWidth={width}
-		bind:clientHeight={height}
-	>
-		<div class="wallpaper" aria-hidden="true">
-			<div class="wallpaper-grid"></div>
-			<div class="wallpaper-glow"></div>
-			<div class="wallpaper-word">SPECTRUM</div>
-		</div>
-
-		{#if store.windows.length === 0}
-			<div class="empty-workspace">
-				<div class="empty-mark"><Icon name="wave" size={28} /></div>
-				<p class="mono empty-eyebrow">[ workspace {store.activeWorkspace} ]</p>
-				<h2>Nothing mounted here yet.</h2>
-				<p>Open an application, or press the SPECTRUM menu in the top bar.</p>
-				<div class="empty-grid">
-					{#each emptyWorkspaceApps as app (app.id)}
-						<button
-							class="empty-app"
-							style={`--accent:${app.accent}`}
-							onclick={() => openApp(app.id)}
-						>
-							<span>
-								<Icon name={app.icon} size={17} />
-								{#if app.premium || app.dev}
-									<span class="app-badges">
-										{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
-										{#if app.dev}<span class="dev-badge mono">dev</span>{/if}
-									</span>
-								{/if}
-							</span>
-							<strong>{app.shortName}</strong>
-						</button>
-					{/each}
-				</div>
-			</div>
-		{/if}
-
-		<div class="windows-layer">
-			{#each allWindowItems as item (item.win.id)}
-				{@const rect = windowRects.get(item.win.id)}
-				{#if rect}
-					<WindowFrame
-						window={item.win}
-						{rect}
-						active={item.workspace.id === store.activeWorkspace &&
-							store.activeWindowId === item.win.id}
-						dragging={draggingId === item.win.id}
-						hidden={item.workspace.id !== store.activeWorkspace}
-						mode={item.workspace.mode}
-						onFocus={(id: string) => store.focusWindow(id)}
-						onClose={(id: string) => store.closeWindow(id)}
-						onMaximize={(id: string) => store.toggleMaximize(id)}
-						onFloat={(id: string) => store.toggleFloat(id)}
-						onTitlePointerDown={startTitleDrag}
-						onResizePointerDown={startResize}
-					>
-						<AppSurface appId={item.win.appId} {store} {session} onOpen={openApp} />
-					</WindowFrame>
-				{/if}
-			{/each}
-		</div>
-
-		{#if store.mode === 'tiling'}
-			{#each store.dividers as divider (divider.nodeId)}
-				<button
-					class={`divider ${divider.orientation}`}
-					style={dividerBox(divider)}
-					aria-label="Resize adjacent tiles"
-					onpointerdown={(event) => startDivider(event, divider)}
-				></button>
-			{/each}
-		{/if}
-
-		{#if ghost}
-			<div
-				class="drop-ghost"
-				class:swap={ghost.edge === 'center'}
-				style:left={`${ghost.rect.x}px`}
-				style:top={`${ghost.rect.y}px`}
-				style:width={`${ghost.rect.w}px`}
-				style:height={`${ghost.rect.h}px`}
-			>
-				<span class="mono">{ghost.edge === 'center' ? 'swap' : `split ${ghost.edge}`}</span>
-			</div>
-		{/if}
-
-		{#if drag}
-			<div class="drag-shield"></div>
-		{/if}
-
-		{#if showHint && store.windows.length > 0}
-			<div class="hint mono">
-				{#if store.mode === 'tiling'}
-					<span>drag titlebar</span>
-					<span class="sep">/</span>
-					<span>center = swap</span>
-					<span class="sep">/</span>
-					<span>edge = split</span>
-					<span class="sep">/</span>
-					<span>drag out = float</span>
-					<span class="sep">/</span>
-					<span>divider = resize</span>
+	{#if standalone}
+		<div class="standalone-shell">
+			<header class="standalone-bar mono">
+				<span class="standalone-brand">[ SpectrumDesktop ]</span>
+				<strong>
+					{standaloneApp?.shortName ?? (catalogLoaded ? 'app unavailable' : 'loading app')}
+				</strong>
+				<a href={resolve('/')}>[ open desktop ]</a>
+			</header>
+			<div class="standalone-content">
+				{#if standaloneApp}
+					<AppSurface appId={standaloneApp.id} {store} {session} onOpen={navigateStandalone} />
+				{:else if catalogAttempted}
+					<div class="standalone-missing">
+						<p class="mono">[ app unavailable ]</p>
+						<span>This app is no longer visible to this account.</span>
+						<a class="mono" href={resolve('/')}>[ open desktop ]</a>
+					</div>
 				{:else}
-					<span>drag titlebar = move</span>
-					<span class="sep">/</span>
-					<span>handles = resize</span>
-					<span class="sep">/</span>
-					<span>toggle tiling = restore tree</span>
+					<div class="standalone-loading mono">[ loading app ]</div>
 				{/if}
 			</div>
-		{/if}
+		</div>
+	{:else}
+		<TopBar
+			{store}
+			{session}
+			{apiOnline}
+			{updateAvailable}
+			{releaseVersion}
+			{catalogUpdate}
+			{layoutStatus}
+			{dragWorkspaceTarget}
+			onAppUsed={trackAppUsage}
+			onLock={() => (locked = true)}
+			onRestart={restart}
+			{onLogout}
+		/>
 
-		{#if onboarding}
-			<OnboardingWizard {store} {session} onComplete={completeOnboarding} />
-		{/if}
-		{#if locked}
-			<LockScreen {session} onUnlock={() => (locked = false)} {onLogout} />
-		{/if}
+		<div
+			class="desktop-stage"
+			bind:this={contentEl}
+			bind:clientWidth={width}
+			bind:clientHeight={height}
+		>
+			<div class="wallpaper" aria-hidden="true">
+				<div class="wallpaper-grid"></div>
+				<div class="wallpaper-glow"></div>
+				<div class="wallpaper-word">SPECTRUM</div>
+			</div>
 
-		{#if updateAvailable}
-			<div class="update-toast" role="status">
-				<div>
-					<span class="mono">[ update ready ]</span>
-					<strong>Release {releaseVersion} is available</strong>
+			{#if store.windows.length === 0}
+				<div class="empty-workspace">
+					<div class="empty-mark"><Icon name="wave" size={28} /></div>
+					<p class="mono empty-eyebrow">[ workspace {store.activeWorkspace} ]</p>
+					<h2>Nothing mounted here yet.</h2>
+					<p>
+						Open an application, or press the SPECTRUM menu in the top bar. Right-click an app to
+						open another window.
+					</p>
+					<div class="empty-grid">
+						{#each emptyWorkspaceApps as app (app.id)}
+							<button
+								class="empty-app"
+								style={`--accent:${app.accent}`}
+								onclick={() => openApp(app.id)}
+								oncontextmenu={(event) => openAppMenu(event, app)}
+							>
+								<span>
+									<Icon name={app.icon} size={17} />
+									{#if app.premium || app.dev}
+										<span class="app-badges">
+											{#if app.premium}<span class="premium-badge mono">premium</span>{/if}
+											{#if app.dev}<span class="dev-badge mono">dev</span>{/if}
+										</span>
+									{/if}
+								</span>
+								<strong>{app.shortName}</strong>
+							</button>
+						{/each}
+					</div>
 				</div>
-				<button class="mono" onclick={restart}>[ restart ]</button>
+			{/if}
+
+			<div class="windows-layer">
+				{#each allWindowItems as item (item.win.id)}
+					{@const rect = windowRects.get(item.win.id)}
+					{#if rect}
+						<WindowFrame
+							window={item.win}
+							{rect}
+							active={item.workspace.id === store.activeWorkspace &&
+								store.activeWindowId === item.win.id}
+							dragging={draggingId === item.win.id}
+							hidden={item.workspace.id !== store.activeWorkspace}
+							mode={item.workspace.mode}
+							onFocus={(id: string) => store.focusWindow(id)}
+							onContextMenu={openWindowMenu}
+							onClose={(id: string) => store.closeWindow(id)}
+							onMaximize={(id: string) => store.toggleMaximize(id)}
+							onFloat={(id: string) => store.toggleFloat(id)}
+							onTitlePointerDown={startTitleDrag}
+							onResizePointerDown={startResize}
+						>
+							<AppSurface appId={item.win.appId} {store} {session} onOpen={openApp} />
+						</WindowFrame>
+					{/if}
+				{/each}
 			</div>
-		{:else if catalogUpdate}
-			<div class="update-toast" role="status">
-				<div>
-					<span class="mono">[ app update ready ]</span>
-					<strong>{catalogUpdate.name} {catalogUpdate.version} is live</strong>
+
+			{#if store.mode === 'tiling'}
+				{#each store.dividers as divider (divider.nodeId)}
+					<button
+						class={`divider ${divider.orientation}`}
+						style={dividerBox(divider)}
+						aria-label="Resize adjacent tiles"
+						onpointerdown={(event) => startDivider(event, divider)}
+					></button>
+				{/each}
+			{/if}
+
+			{#if ghost}
+				<div
+					class="drop-ghost"
+					class:swap={ghost.edge === 'center'}
+					style:left={`${ghost.rect.x}px`}
+					style:top={`${ghost.rect.y}px`}
+					style:width={`${ghost.rect.w}px`}
+					style:height={`${ghost.rect.h}px`}
+				>
+					<span class="mono">{ghost.edge === 'center' ? 'swap' : `split ${ghost.edge}`}</span>
 				</div>
-				<button class="mono" onclick={restart}>[ restart ]</button>
-			</div>
-		{/if}
-	</div>
+			{/if}
+
+			{#if drag}
+				<div class="drag-shield"></div>
+			{/if}
+
+			{#if showHint && store.windows.length > 0}
+				<div class="hint mono">
+					{#if store.mode === 'tiling'}
+						<span>drag titlebar</span>
+						<span class="sep">/</span>
+						<span>center = swap</span>
+						<span class="sep">/</span>
+						<span>edge = split</span>
+						<span class="sep">/</span>
+						<span>drag out = float</span>
+						<span class="sep">/</span>
+						<span>divider = resize</span>
+					{:else}
+						<span>drag titlebar = move</span>
+						<span class="sep">/</span>
+						<span>handles = resize</span>
+						<span class="sep">/</span>
+						<span>toggle tiling = restore tree</span>
+					{/if}
+				</div>
+			{/if}
+
+			{#if onboarding}
+				<OnboardingWizard {store} {session} onComplete={completeOnboarding} />
+			{/if}
+			{#if locked}
+				<LockScreen {session} onUnlock={() => (locked = false)} {onLogout} />
+			{/if}
+
+			{#if updateAvailable}
+				<div class="update-toast" role="status">
+					<div>
+						<span class="mono">[ update ready ]</span>
+						<strong>Release {releaseVersion} is available</strong>
+					</div>
+					<button class="mono" onclick={restart}>[ restart ]</button>
+				</div>
+			{:else if catalogUpdate}
+				<div class="update-toast" role="status">
+					<div>
+						<span class="mono">[ app update ready ]</span>
+						<strong>{catalogUpdate.name} {catalogUpdate.version} is live</strong>
+					</div>
+					<button class="mono" onclick={restart}>[ restart ]</button>
+				</div>
+			{/if}
+		</div>
+	{/if}
+
+	{#if appMenu}
+		<AppContextMenu
+			app={appMenu.app}
+			x={appMenu.x}
+			y={appMenu.y}
+			onOpen={() => openCurrentMenu(false)}
+			onOpenNew={() => openCurrentMenu(true)}
+			onClose={() => (appMenu = null)}
+		/>
+	{/if}
 </div>
 
 <style>
@@ -779,6 +889,77 @@
 
 	.desktop.dragging {
 		cursor: grabbing;
+	}
+
+	.standalone-shell {
+		display: grid;
+		grid-template-rows: 26px minmax(0, 1fr);
+		height: 100%;
+		min-height: 0;
+		background: var(--forge-bg);
+	}
+
+	.standalone-bar {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+		padding: 0 10px;
+		border-bottom: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.standalone-brand {
+		color: var(--forge-cyan);
+	}
+
+	.standalone-bar strong {
+		overflow: hidden;
+		color: var(--forge-white);
+		font-size: 9px;
+		font-weight: 500;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.standalone-bar a {
+		margin-left: auto;
+		color: var(--forge-cyan);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.standalone-bar a:hover {
+		color: var(--forge-white);
+	}
+
+	.standalone-content {
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	.standalone-missing,
+	.standalone-loading {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		height: 100%;
+		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+	}
+
+	.standalone-missing p {
+		color: var(--forge-amber);
+	}
+
+	.standalone-missing a {
+		color: var(--forge-cyan);
+		text-decoration: none;
 	}
 
 	.desktop-stage {

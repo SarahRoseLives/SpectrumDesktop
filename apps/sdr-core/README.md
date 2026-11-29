@@ -11,6 +11,9 @@ Sarah Rose's SignalScope source:
 - `SignalScope/src/dsp/am_nfm_demod.h`
 - `SignalScope/src/dsp/wfm_demod.h`
 
+The USB/LSB demodulator in `ssb_demod.h` is new SpectrumDesktop code: a complex
+sideband filter with a 300 Hz lower audio edge, slow AGC, and DC block.
+
 The FFT, waterfall spectrum calculation, RTL sample conversion, squelch,
 volume control, and browser API are new SpectrumDesktop code. No GPL-derived
 source or `nrsc5`, `libacars`, `acarsdec`, BrowSDR, or other copyleft code is

@@ -118,7 +118,7 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 
 ## Spectrum SDR dynamic app
 
-Spectrum SDR `0.6.0` is LIVE at all/100%. The `0.6.1` candidate, published admin-only at 0%, moves the IQ controls into the Source drawer. It is a
+Spectrum SDR `0.6.0` is LIVE at all/100%. The `0.6.1` candidate, published admin-only at 0%, moves the IQ controls into the Source drawer; the local `0.6.2` source adds USB/LSB. It is a
 dynamic app with `sdr.rtl`, `sdr.hackrf`, `sdr.airspy`, `sdr.pluto`, and `files`
 capabilities. It uses the RTL-SDR, HackRF, Airspy R2/Mini, and PlutoSDR WebUSB
 drivers through the shell DeviceBroker. RTL IQ is `u8`; HackRF `i8`, Airspy
@@ -128,7 +128,7 @@ centered `u8` format in the audio worker before the Worker/WASM DSP pipeline.
 Initial scope:
 
 - RTL-SDR, HackRF, Airspy R2/Mini, and PlutoSDR sources selected from the Source drawer
-- AM, NFM, and WFM
+- AM, NFM, WFM, USB, and LSB
 - spectrum and waterfall
 - a draggable software VFO on the spectrum; horizontal waterfall drags pan the hardware center frequency, with VFO offset preserved; the RTL driver briefly pauses bulk reads while retuning to avoid control-transfer stalls
 - mouse-resizable FFT height and wheel-adjustable dB zoom
@@ -136,9 +136,10 @@ Initial scope:
 - temporally smoothed FFT/waterfall rendering with incremental waterfall scrolling
 - squelch, volume, PPM, and sample-rate controls; RTL AGC is used for the first release
 - RTL bias tee control through the DeviceBroker; off by default, live-toggleable while receiving, and disabled when the lease closes
-- Dear ImGui-style collapsible Source and Radio drawers; mode is selected with radio buttons and only implemented modes (AM, NFM, WFM) are exposed
+- Dear ImGui-style collapsible Source and Radio drawers; mode is selected with radio buttons for AM, NFM, WFM, USB, and LSB
 - AudioWorklet output
 - local IQ recording to RF64 WAV and real-time local IQ playback through the same DSP pipeline
+- USB/LSB with 2.4/3 kHz bandwidth, one-sided spectrum passband shading, a 257-tap complex sideband filter, slow AGC, and DC block; the opposite sideband is rejected before the real audio is emitted
 - `IQ file` as a Source option; selecting it shows playback controls and hides hardware source controls, while recording controls stay available for live hardware sources
 
 DSP source is `apps/sdr-core`: user-authored SignalScope DDC and demodulators,

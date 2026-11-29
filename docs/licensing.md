@@ -187,6 +187,9 @@ Rose's SignalScope project:
 - `SignalScope/src/dsp/am_nfm_demod.h`
 - `SignalScope/src/dsp/wfm_demod.h`
 
+The USB/LSB demodulator in `apps/sdr-core/ssb_demod.h` is new SpectrumDesktop
+code with no third-party source.
+
 The reuse is limited to Sarah Rose's original code. The new SDR app and
 WASM adapter are proprietary SpectrumDesktop code. No `nrsc5`, `libacars`,
 `acarsdec`, BrowSDR, GPL-derived SignalScope SDR source, or other copyleft

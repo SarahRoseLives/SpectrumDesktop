@@ -42,7 +42,7 @@ const ui = {
 
 const WATERFALL_ROWS = 180;
 const WATERFALL_BINS = 1024;
-const MODES = ['AM', 'NFM', 'WFM'];
+const MODES = ['AM', 'NFM', 'WFM', 'USB', 'LSB'];
 const SDR_SOURCES = {
 	rtl: {
 		kind: 'rtl',
@@ -373,6 +373,7 @@ function setMode(next) {
 	mode = Math.max(0, Math.min(MODES.length - 1, Number(next) || 0));
 	for (const input of ui.modes) input.checked = Number(input.value) === mode;
 	if (mode === 2) ui.bandwidth.value = '200000';
+	else if (mode === 3 || mode === 4) ui.bandwidth.value = '2400';
 	else if (mode === 0) ui.bandwidth.value = '10000';
 	else if (mode === 1) ui.bandwidth.value = '12500';
 	bandwidth = Number(ui.bandwidth.value);
@@ -582,9 +583,10 @@ function drawVfo(ctx, width, height) {
 	if (x < -20 || x > width + 20) return;
 	const passband = (mode === 2 ? 200000 : bandwidth) / sampleRate * width;
 	const dpr = window.devicePixelRatio || 1;
+	const sidebandStart = mode === 3 ? x : mode === 4 ? x - passband : x - passband / 2;
 	ctx.save();
 	ctx.fillStyle = 'rgba(34, 211, 238, 0.08)';
-	ctx.fillRect(x - passband / 2, 0, passband, height);
+	ctx.fillRect(sidebandStart, 0, passband, height);
 	ctx.strokeStyle = vfoDragging ? '#f8fafc' : 'rgba(34, 211, 238, 0.92)';
 	ctx.lineWidth = Math.max(1, dpr);
 	ctx.beginPath();
@@ -1020,7 +1022,7 @@ function requestRecording() {
 	clearError();
 	const meta = {
 		app: 'spectrum-sdr',
-		appVersion: '0.6.1',
+		appVersion: '0.6.2',
 		source: sourceConfig().label,
 		kind: sdrKind,
 		format: sdrFormat,
@@ -1704,6 +1706,7 @@ function init() {
 	);
 	populateSampleRates();
 	wireControls();
+	setMode(mode);
 	updateReadouts();
 	updateSourceControls();
 	updateIqUI();
