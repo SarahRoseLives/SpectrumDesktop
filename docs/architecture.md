@@ -43,6 +43,7 @@ Single modular monolith with internal packages:
 - `files`, `settings`, `admin`, `audit`
 - `sdr` browser drivers and DeviceBroker in the trusted shell; the cross-origin IQ, TNC, and local file-save bridges are implemented
 - `connect` for groups, profiles, activity, moderation, durable event replay, and SSE
+- `patreon` for OAuth account linking, selected-tier entitlement sync, creator-token refresh, and signed member webhooks
 - `changelog` for automatic public release/app entries
 - `realtime` for catalog/content SSE
 - `jobs` for cleanup, webhooks, and usage rollups

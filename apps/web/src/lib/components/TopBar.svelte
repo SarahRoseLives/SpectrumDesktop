@@ -459,9 +459,10 @@
 								<strong>{app.shortName}</strong>
 								<span class="app-subline">
 									<span class="app-desc">
-										{app.name === app.shortName
-											? APP_CATEGORY_META[app.category].description
-											: app.name}
+										{app.description ??
+											(app.name === app.shortName
+												? APP_CATEGORY_META[app.category].description
+												: app.name)}
 									</span>
 									{#each hardwareForCapabilities(app.capabilities) as hardware (hardware.id)}
 										<span class={`hardware-badge ${hardware.tone} mono`}>{hardware.short}</span>

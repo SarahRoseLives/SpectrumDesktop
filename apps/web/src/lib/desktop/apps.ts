@@ -1,7 +1,15 @@
 import type { AppCategory } from './app-catalog';
 
 export type AppId =
-	'welcome' | 'admin' | 'stripe' | 'email' | 'settings' | 'rtltest' | 'hackrftest' | 'premium';
+	| 'welcome'
+	| 'admin'
+	| 'stripe'
+	| 'email'
+	| 'settings'
+	| 'rtltest'
+	| 'hackrftest'
+	| 'premium'
+	| 'patreon';
 
 export type IconName =
 	| 'hammer'
@@ -31,6 +39,7 @@ export interface AppDefinition {
 	category: AppCategory;
 	capabilities: string[];
 	adminOnly?: boolean;
+	description?: string;
 	premium?: boolean;
 	dev?: boolean;
 }
@@ -143,6 +152,22 @@ export const APPS: Record<AppId, AppDefinition> = {
 		preferredMode: 'tile',
 		category: 'diagnostics',
 		capabilities: ['sdr.hackrf']
+	},
+	patreon: {
+		id: 'patreon',
+		name: 'Patreon',
+		shortName: 'Patreon',
+		icon: 'shield',
+		accent: 'var(--forge-violet)',
+		defaultWidth: 760,
+		defaultHeight: 680,
+		minWidth: 520,
+		minHeight: 420,
+		singleInstance: true,
+		preferredMode: 'tile',
+		category: 'utilities',
+		capabilities: [],
+		description: 'connect Patreon for supporter access'
 	},
 	premium: {
 		id: 'premium',

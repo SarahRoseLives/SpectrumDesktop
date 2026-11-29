@@ -11,6 +11,7 @@
 	import DynamicApp from './DynamicApp.svelte';
 	import PremiumGuard from './PremiumGuard.svelte';
 	import PremiumApp from './PremiumApp.svelte';
+	import PatreonApp from './PatreonApp.svelte';
 
 	interface Props {
 		appId: string;
@@ -47,6 +48,8 @@
 		<HackrfTestApp />
 	{:else if appId === 'premium'}
 		<PremiumApp {session} />
+	{:else if appId === 'patreon'}
+		<PatreonApp {session} />
 	{:else if dynamicApp}
 		<PremiumGuard app={dynamicApp} {session} {onOpen}>
 			<DynamicApp app={dynamicApp} {session} />

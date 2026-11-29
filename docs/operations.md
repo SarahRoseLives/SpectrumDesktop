@@ -89,6 +89,22 @@ https://spectrumdesktop.com/api/v1/billing/webhook
 
 Configure Stripe to send `checkout.session.completed` and `customer.subscription.*` events to that endpoint. Use test keys until launch. Free signup does not depend on Stripe configuration. A lapsed subscription falls back to free access; premium apps remain available through the daily trial.
 
+### Patreon supporter access
+
+The shared **Patreon** app lets account holders link their Patreon identity and lets admins configure supporter access. The admin section is rendered only for admins and all admin endpoints require the admin role.
+
+Admin setup:
+
+1. Create a Patreon API v2 client and register the exact OAuth redirect URI shown in the app: `https://<public-origin>/api/v1/patreon/callback`.
+2. Paste the client ID, client secret, campaign ID, creator access token, and creator refresh token into the admin section. Secrets are encrypted with a key derived from `FORGE_SESSION_SECRET` and are never returned by the API.
+3. Load the campaign tiers, select the tiers that grant premium, and save the selection. Do not select a free Patreon tier.
+4. Configure the webhook. The admin app creates/updates a Patreon webhook for member create/update/delete and pledge events at `/api/v1/patreon/webhook`; the returned secret is encrypted.
+5. Run **sync members** after changing tiers. The link-time check and member sync use the creator token; no user OAuth tokens are retained after linking.
+
+Patreon membership is active-only: there is no grace period for a lapsed Patreon membership. Losing the qualifying tier returns the account to free access and normal premium previews. Users can disconnect from the Patreon app; one Patreon account can link to only one SpectrumDesktop account.
+
+Local OAuth testing requires an HTTPS tunnel and that tunnel URL as both `FORGE_PUBLIC_ORIGIN` and the registered Patreon redirect URI. Patreon webhooks also require an HTTPS public origin.
+
 ### Resend email
 
 The admin-only Resend app stores the Resend API key encrypted in Postgres, plus the from email, from name, and reply-to. Secrets are never returned by the API. The app can send a real test email to the signed-in admin; the from address must be on a domain verified in Resend. Verification and password-reset emails use the same Resend configuration. Production currently uses `no-reply@spectrumdesktop.com` with reply-to `sarah@giddings.me`.

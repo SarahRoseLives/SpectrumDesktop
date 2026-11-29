@@ -58,6 +58,8 @@ Playwright covers:
 - OpenITC loads its Worker/WASM decoder, enables Start after the device bridge is ready, defaults the bias tee off, and surfaces a cancelled RTL permission prompt
 - Accessibility scale selection applies immediately, saves to the account, survives a reload without the local cache, and keeps the 125% root zoom
 - Right-clicking a launcher app, empty-desktop app, or titlebar opens a context menu under the pointer (including at 150% UI scale); `open in new window` opens an authenticated standalone app browser tab without the boot screen
+- The shared Patreon app shows account linking to members and hides the credential/tier configuration section from non-admins; the admin view exposes Patreon setup fields
+- Patreon OAuth linking, active selected-tier entitlement, session premium, webhook revocation, invalid signatures, and disconnect are covered by the Go integration test
 - Spectrum SDR renders correctly in the standalone app tab with its own iframe handshake and DeviceBroker context; the standalone boot screen is skipped
 - Catalog groups by category, caps and scrolls internally, focuses search, filters RTL/HackRF/Airspy/Pluto/no-radio, and checks multi-hardware badges on Spectrum SDR
 - The empty desktop shows the top used app first after repeated launches; usage API tests cover ordering and limits

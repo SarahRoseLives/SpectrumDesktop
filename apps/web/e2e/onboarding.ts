@@ -12,6 +12,7 @@ export async function completeOnboarding(page: Page, options?: { windowed?: bool
 	}
 	await wizard.getByRole('button', { name: /continue/i }).click();
 	await wizard.getByRole('button', { name: /continue/i }).click();
+	await wizard.getByRole('button', { name: /continue/i }).click();
 	await wizard.getByRole('button', { name: /enter spectrum/i }).click();
 	await expect(wizard).toHaveCount(0);
 }

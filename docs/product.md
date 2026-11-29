@@ -41,6 +41,7 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 - Admin accounts and billing-free invitation accounts are premium.
 - Cancelled or lapsed paid accounts fall back to free accounts; they keep regular apps and premium-app previews.
 - Free accounts get a **15-minute preview per premium app per UTC day**. Preview time is server-tracked and counts while the app window is open, including when it is on an inactive workspace.
+- Active Patreon supporters at an administrator-selected Patreon tier receive premium for free while the membership remains active. Patreon linking is available from the Patreon app and the welcome wizard; the admin selects qualifying tiers, excluding any free Patreon tier.
 - Premium apps are visible to everyone and marked with a premium badge. When the daily preview is exhausted, the app paywall opens a floating Spectrum Premium explanation window with the $15/month price and benefits; its upgrade button starts the Stripe Checkout flow. The same window opens from the active-preview `go premium` control.
 - Admins choose which catalog apps are premium from the Admin app.
 - New accounts get a first-login customization wizard for layout, a 10px gap around and between tiled windows, and accent color.

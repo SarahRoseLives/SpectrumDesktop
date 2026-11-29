@@ -124,6 +124,16 @@ App origin:
 - IQ bytes move over the app MessagePort and are never uploaded to the API. The shell caps the pending write queue at 64 MiB and the app caps its write-ahead buffer at 32 MiB; a stalled disk stops recording rather than growing memory without bound.
 - The save prompt shows the app name and suggested filename. Users can cancel, and cancelling aborts the writable stream.
 
+## Patreon OAuth and supporter access
+
+- Patreon OAuth uses a one-time, hashed state bound to the signed-in account and an exact registered HTTPS redirect URI.
+- The server exchanges the OAuth code and fetches identity; user Patreon access/refresh tokens are discarded after linking. The creator access/refresh tokens are encrypted at rest and never sent to the browser.
+- Patreon user IDs are unique across accounts; linking a Patreon identity already attached elsewhere is rejected.
+- Membership is checked server-side against the configured campaign and selected entitled tiers. Client-provided tier claims are never trusted.
+- Patreon webhooks are HMAC-MD5 signed with the stored webhook secret and compared in constant time. Webhook processing is idempotent by member identity.
+- Active Patreon membership grants premium only while the selected tier is active; there is no Patreon grace period.
+- OAuth starts, disconnects, syncs, and admin changes are audited. Patreon link, tier, and webhook changes are admin-only where appropriate.
+
 ## Device security
 
 - WebUSB/WebSerial permission requires a user gesture and secure context.

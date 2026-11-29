@@ -99,6 +99,7 @@ Goal: free and premium accounts, recovery, and premium-app trials.
 - [x] Add server-tracked 15-minute-per-app, per-UTC-day premium previews.
 - [x] Add admin-managed premium app flags and premium badges.
 - [x] Open premium paywalls through a desktop premium-info window before Stripe Checkout.
+- [x] Add Patreon OAuth account linking and admin-selected Patreon tiers that grant premium.
 - [ ] Add Turnstile and coarse device signals.
 - [ ] Add plans and entitlements data model.
 - [x] Add account settings and free/premium plan UI.

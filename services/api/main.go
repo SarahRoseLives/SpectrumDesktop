@@ -19,6 +19,7 @@ import (
 	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/httpapi"
 	"forgedesktop/api/internal/mailer"
+	"forgedesktop/api/internal/patreon"
 	"forgedesktop/api/internal/ratelimit"
 	"forgedesktop/api/internal/store"
 	"forgedesktop/api/internal/trials"
@@ -58,6 +59,7 @@ func main() {
 	desktopService := desktop.New(pool)
 	billingService := billing.New(pool, cfg.SessionSecret, cfg.PublicOrigin)
 	mailerService := mailer.New(pool, cfg.SessionSecret)
+	patreonService := patreon.New(pool, cfg.SessionSecret, cfg.PublicOrigin)
 	connectService := connect.New(pool, cfg.MediaDir)
 	if cfg.BootstrapAdminEmail != "" {
 		found, err := authService.EnsureAdmin(startupCtx, cfg.BootstrapAdminEmail)
@@ -74,6 +76,7 @@ func main() {
 	apiServer.SetTrialService(trials.New(pool))
 	apiServer.SetConnectService(connectService)
 	apiServer.SetChangelogService(changelogService)
+	apiServer.SetPatreonService(patreonService)
 	apiServer.SetRateLimiters(
 		ratelimit.NewDatabase(pool, "login", 30, time.Minute),
 		ratelimit.NewDatabase(pool, "signup", 20, time.Hour),

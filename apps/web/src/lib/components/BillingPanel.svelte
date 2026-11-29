@@ -134,6 +134,26 @@
 				<span>This account has billing-free access. No plan or payment is required.</span>
 			</div>
 		</div>
+	{:else if billing && billing.status === 'free' && billing.patreonActive}
+		<div class="plan-head">
+			<div>
+				<p class="eyebrow mono">[ plan ]</p>
+				<h3>Patreon supporter</h3>
+			</div>
+			<span class="status mono ok">premium</span>
+		</div>
+		<p class="free-copy">
+			Premium is included through your active Patreon membership. No Stripe subscription is required
+			on this account.
+		</p>
+		{#if billing.patreonTierNames.length}
+			<p class="notice ok mono">tiers: {billing.patreonTierNames.join(', ')}</p>
+		{/if}
+		<div class="actions">
+			<button class="action mono" onclick={load} disabled={loading || busy !== ''}>
+				[ refresh ]
+			</button>
+		</div>
 	{:else if billing && billing.status === 'free'}
 		<div class="plan-head">
 			<div>
@@ -146,6 +166,12 @@
 			Regular apps are included. Premium apps have a 15-minute daily preview; go premium for
 			unlimited access to every app.
 		</p>
+		{#if billing.patreonLinked}
+			<p class="notice warn mono">
+				Patreon is linked, but no selected tier is currently active. Premium will return when an
+				eligible membership is active.
+			</p>
+		{/if}
 		{#if message}<p class="notice ok mono">{message}</p>{/if}
 		<div class="actions">
 			<button class="action primary mono" onclick={reactivate} disabled={busy !== ''}>

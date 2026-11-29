@@ -213,6 +213,8 @@ export interface AdminUser {
 	cancelAtPeriodEnd: boolean;
 	stripeLinked: boolean;
 	billingExempt: boolean;
+	patreonActive: boolean;
+	patreonLinked: boolean;
 	premium: boolean;
 	emailVerified: boolean;
 	suspendedAt?: string;
@@ -394,6 +396,9 @@ export interface AccountBilling {
 	cancelAtPeriodEnd: boolean;
 	canManage: boolean;
 	billingExempt: boolean;
+	patreonLinked: boolean;
+	patreonActive: boolean;
+	patreonTierNames: string[];
 	premium: boolean;
 }
 
@@ -436,6 +441,132 @@ export async function reactivateAccount(): Promise<CheckoutStart> {
 		credentials: 'include'
 	});
 	return readJSON<CheckoutStart>(response);
+}
+
+export interface PatreonTier {
+	id: string;
+	title: string;
+	amountCents: number;
+	published: boolean;
+}
+
+export interface PatreonStatus {
+	configured: boolean;
+	linked: boolean;
+	active: boolean;
+	patreonName?: string;
+	patreonEmail?: string;
+	patronStatus?: string;
+	tierIds: string[];
+	tierNames: string[];
+	lastVerifiedAt?: string;
+}
+
+export interface PatreonAdminSettings {
+	configured: boolean;
+	clientId: string;
+	clientSecretSet: boolean;
+	campaignId: string;
+	creatorTokenSet: boolean;
+	creatorRefreshSet: boolean;
+	creatorTokenExpiresAt?: string;
+	tiers: PatreonTier[];
+	tierIds: string[];
+	redirectUri: string;
+	webhookUrl: string;
+	webhookConfigured: boolean;
+	webhookId?: string;
+	lastSyncAt?: string;
+	lastSyncError?: string;
+}
+
+export interface PatreonSettingsInput {
+	clientId: string;
+	clientSecret: string;
+	campaignId: string;
+	creatorAccessToken: string;
+	creatorRefreshToken: string;
+}
+
+export interface PatreonSyncResult {
+	linked: number;
+	active: number;
+}
+
+export function patreonStartUrl(returnTo = '/'): string {
+	return `/api/v1/account/patreon/start?return=${encodeURIComponent(returnTo)}`;
+}
+
+export async function getPatreonStatus(): Promise<PatreonStatus> {
+	const response = await fetch('/api/v1/account/patreon', { credentials: 'include' });
+	return readJSON<PatreonStatus>(response);
+}
+
+export async function disconnectPatreon(): Promise<void> {
+	const response = await fetch('/api/v1/account/patreon/disconnect', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function syncPatreon(): Promise<PatreonStatus> {
+	const response = await fetch('/api/v1/account/patreon/sync', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<PatreonStatus>(response);
+}
+
+export async function getAdminPatreon(): Promise<PatreonAdminSettings> {
+	const response = await fetch('/api/v1/admin/patreon', { credentials: 'include' });
+	return readJSON<PatreonAdminSettings>(response);
+}
+
+export async function updateAdminPatreon(
+	input: PatreonSettingsInput
+): Promise<PatreonAdminSettings> {
+	const response = await fetch('/api/v1/admin/patreon', {
+		method: 'PUT',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(input)
+	});
+	return readJSON<PatreonAdminSettings>(response);
+}
+
+export async function refreshAdminPatreonTiers(): Promise<PatreonAdminSettings> {
+	const response = await fetch('/api/v1/admin/patreon/tiers/refresh', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<PatreonAdminSettings>(response);
+}
+
+export async function saveAdminPatreonTiers(tierIds: string[]): Promise<PatreonAdminSettings> {
+	const response = await fetch('/api/v1/admin/patreon/tiers', {
+		method: 'PUT',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ tierIds })
+	});
+	return readJSON<PatreonAdminSettings>(response);
+}
+
+export async function ensureAdminPatreonWebhook(): Promise<PatreonAdminSettings> {
+	const response = await fetch('/api/v1/admin/patreon/webhook', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<PatreonAdminSettings>(response);
+}
+
+export async function syncAdminPatreonMembers(): Promise<PatreonSyncResult> {
+	const response = await fetch('/api/v1/admin/patreon/sync', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	return readJSON<PatreonSyncResult>(response);
 }
 
 export async function syncCustomerBilling(userId: string): Promise<AccountBilling> {

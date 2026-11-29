@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { DesktopPreferences, Session } from '../api';
-	import { saveAccountPreferences } from '../api';
+	import {
+		getPatreonStatus,
+		patreonStartUrl,
+		saveAccountPreferences,
+		type PatreonStatus
+	} from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import Icon from './Icon.svelte';
 
@@ -26,7 +31,12 @@
 		{ name: 'Pink', value: '#f472b6' },
 		{ name: 'Violet', value: '#818cf8' }
 	];
-	const steps = ['layout', 'spacing', 'accent'];
+	const steps = ['layout', 'spacing', 'accent', 'patreon'];
+	const DRAFT_KEY = 'forge.onboarding.draft';
+	const RESUME_KEY = 'forge.onboarding.resume';
+	let patreon = $state<PatreonStatus | null>(null);
+	let patreonLoading = $state(false);
+	let patreonNotice = $state('');
 
 	function applyPreview() {
 		store.setGap(gap);
@@ -41,8 +51,63 @@
 			typeof session.accent === 'string' && /^#[0-9a-f]{6}$/i.test(session.accent)
 				? session.accent
 				: '#22d3ee';
+		try {
+			const raw = sessionStorage.getItem(DRAFT_KEY);
+			if (raw) {
+				const draft = JSON.parse(raw) as {
+					mode?: 'tiling' | 'windowed';
+					gap?: number;
+					accent?: string;
+				};
+				if (draft.mode === 'tiling' || draft.mode === 'windowed') mode = draft.mode;
+				if (Number.isFinite(draft.gap)) gap = Math.max(0, Math.min(48, Number(draft.gap)));
+				if (typeof draft.accent === 'string' && /^#[0-9a-f]{6}$/i.test(draft.accent)) {
+					accent = draft.accent;
+				}
+			}
+			if (sessionStorage.getItem(RESUME_KEY) === 'patreon') {
+				step = steps.length - 1;
+				const result = new URLSearchParams(window.location.search).get('patreon');
+				if (result === 'linked') patreonNotice = 'Patreon connected.';
+				else if (result === 'already-linked')
+					patreonNotice = 'That Patreon account is already linked.';
+				else if (result === 'error') patreonNotice = 'Patreon connection did not complete.';
+			}
+		} catch {
+			// Ignore stale onboarding drafts.
+		}
 		applyPreview();
+		void loadPatreon();
 	});
+
+	async function loadPatreon() {
+		patreonLoading = true;
+		try {
+			patreon = await getPatreonStatus();
+		} catch {
+			patreon = null;
+		} finally {
+			patreonLoading = false;
+		}
+	}
+
+	function saveDraft() {
+		try {
+			sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, gap, accent }));
+		} catch {
+			// Onboarding still works without a draft.
+		}
+	}
+
+	function connectPatreon() {
+		saveDraft();
+		try {
+			sessionStorage.setItem(RESUME_KEY, 'patreon');
+		} catch {
+			// The OAuth return still works; only the wizard position is lost.
+		}
+		window.location.assign(patreonStartUrl('/'));
+	}
 
 	function next() {
 		applyPreview();
@@ -71,6 +136,12 @@
 		};
 		try {
 			await saveAccountPreferences(preferences);
+			try {
+				sessionStorage.removeItem(DRAFT_KEY);
+				sessionStorage.removeItem(RESUME_KEY);
+			} catch {
+				// Ignore storage cleanup failures.
+			}
 			applyPreview();
 			onComplete(preferences);
 		} catch (err) {
@@ -87,9 +158,9 @@
 			<div>
 				<p class="eyebrow mono">[ first boot / setup ]</p>
 				<h1 id="onboarding-title">Make the spectrum yours.</h1>
-				<p class="sub">Three quick choices. You can change them later in Settings → Customize.</p>
+				<p class="sub">Four quick choices. You can change them later in Settings → Customize.</p>
 			</div>
-			<div class="step-count mono">{String(step + 1).padStart(2, '0')} / 03</div>
+			<div class="step-count mono">{String(step + 1).padStart(2, '0')} / 04</div>
 		</div>
 
 		<div class="steps mono" aria-hidden="true">
@@ -147,7 +218,7 @@
 					<span class="preview-pane"></span>
 				</div>
 			</section>
-		{:else}
+		{:else if step === 2}
 			<section class="wizard-section">
 				<p class="section-label mono">[ accent ]</p>
 				<h2>Pick your control color.</h2>
@@ -174,6 +245,47 @@
 					<span class="mono">accent / {accent}</span>
 					<button class="preview-button mono">[ sample action ]</button>
 				</div>
+			</section>
+		{:else}
+			<section class="wizard-section patreon-step">
+				<p class="section-label mono">[ patreon / optional ]</p>
+				<h2>Support the spectrum.</h2>
+				<p class="section-copy">
+					Active Patreon supporters at a qualifying tier get SpectrumDesktop premium included. You
+					can skip this now and connect later from the Patreon app.
+				</p>
+				{#if patreonNotice}<p class="patreon-notice mono">{patreonNotice}</p>{/if}
+				{#if patreonLoading}
+					<p class="patreon-state mono">[ checking Patreon ]</p>
+				{:else if patreon?.active}
+					<div class="patreon-card">
+						<span><Icon name="shield" size={20} /></span>
+						<div>
+							<strong>Patreon premium is active.</strong>
+							<small>
+								{patreon.tierNames.length
+									? patreon.tierNames.join(', ')
+									: 'qualifying Patreon tier'}
+							</small>
+						</div>
+					</div>
+				{:else if patreon?.linked}
+					<div class="patreon-card">
+						<span><Icon name="shield" size={20} /></span>
+						<div>
+							<strong>Patreon is linked.</strong>
+							<small>
+								No selected tier is active right now. You can finish setup and refresh later.
+							</small>
+						</div>
+					</div>
+				{:else if patreon?.configured}
+					<button class="action mono patreon-connect" onclick={connectPatreon}>
+						[ connect Patreon ]
+					</button>
+				{:else}
+					<p class="patreon-state mono">[ Patreon linking is not configured yet ]</p>
+				{/if}
 			</section>
 		{/if}
 
@@ -456,6 +568,69 @@
 		opacity: 0.5;
 		cursor: wait;
 	}
+	.patreon-step {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.patreon-card {
+		display: flex;
+		align-items: center;
+		gap: 11px;
+		padding: 12px;
+		border: 1px solid rgba(129, 140, 248, 0.4);
+		background: rgba(129, 140, 248, 0.08);
+	}
+
+	.patreon-card > span {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border: 1px solid rgba(129, 140, 248, 0.5);
+		color: var(--forge-violet);
+	}
+
+	.patreon-card div {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+	}
+
+	.patreon-card strong {
+		color: var(--forge-white);
+		font-size: 12px;
+		font-weight: 500;
+	}
+
+	.patreon-card small {
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.patreon-connect {
+		align-self: flex-start;
+		padding: 9px 12px;
+		border-color: rgba(129, 140, 248, 0.65);
+		background: rgba(129, 140, 248, 0.13);
+		color: #e0e7ff;
+	}
+
+	.patreon-state {
+		padding: 9px;
+		border: 1px solid var(--forge-border);
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.patreon-notice {
+		padding: 7px 9px;
+		border: 1px solid rgba(52, 211, 153, 0.35);
+		color: var(--forge-green);
+		font-size: 9px;
+	}
+
 	@media (max-width: 560px) {
 		.choice-grid {
 			grid-template-columns: 1fr;

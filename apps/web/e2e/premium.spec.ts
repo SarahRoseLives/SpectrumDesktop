@@ -19,6 +19,33 @@ function windowByTitle(page: Page, title: string) {
 		.filter({ has: page.locator('.title', { hasText: title }) });
 }
 
+test('Patreon admin configuration is hidden from members and visible to admins', async ({
+	page
+}) => {
+	const email = await enterAsFree(page, 'Patreon UI Pilot');
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Patreon' }).click();
+	const patreon = windowByTitle(page, 'Patreon');
+	await expect(patreon.locator('.patreon-app')).toBeVisible();
+	await expect(patreon.locator('.admin-panel')).toHaveCount(0);
+	await expect(patreon).not.toContainText('client secret');
+
+	sql(`UPDATE users SET role = 'admin' WHERE lower(email) = lower('${email}')`);
+	await page.locator('.user-button').click();
+	await page.getByRole('button', { name: /sign out/i }).click();
+	await page.locator('input[name="email"]').fill(email);
+	await page.locator('input[name="password"]').fill('forge-demo-password');
+	await page.locator('button.primary-button').click();
+	await expect(page.locator('.topbar')).toBeVisible();
+
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Patreon' }).click();
+	await expect(patreon.locator('.admin-panel')).toBeVisible();
+	await expect(patreon.locator('input[placeholder="Patreon client id"]')).toBeVisible();
+	await expect(patreon.locator('input[placeholder="Patreon campaign id"]')).toBeVisible();
+	await expect(patreon.getByRole('button', { name: /load tiers/i })).toBeVisible();
+});
+
 test('free accounts see premium badges, trials, and the paywall', async ({ page }) => {
 	sql("UPDATE apps SET premium = true WHERE id = 'dedective'");
 	try {

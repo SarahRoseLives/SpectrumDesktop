@@ -125,6 +125,9 @@ type AccountBilling struct {
 	CancelAtPeriodEnd bool       `json:"cancelAtPeriodEnd"`
 	CanManage         bool       `json:"canManage"`
 	BillingExempt     bool       `json:"billingExempt"`
+	PatreonLinked     bool       `json:"patreonLinked"`
+	PatreonActive     bool       `json:"patreonActive"`
+	PatreonTierNames  []string   `json:"patreonTierNames"`
 	Premium           bool       `json:"premium"`
 }
 
@@ -142,6 +145,9 @@ type userBilling struct {
 	StripeCustomerID     string
 	StripeSubscriptionID string
 	BillingExempt        bool
+	PatreonLinked        bool
+	PatreonActive        bool
+	PatreonTierNames     []string
 	GraceUntil           *time.Time
 }
 
@@ -385,7 +391,7 @@ func (s *Service) StartReactivation(ctx context.Context, userID string) (Checkou
 }
 
 func accountBilling(user userBilling) AccountBilling {
-	premium := user.Role == "admin" || user.BillingExempt ||
+	premium := user.Role == "admin" || user.BillingExempt || user.PatreonActive ||
 		user.Status == "active" || user.Status == "trialing" ||
 		(user.GraceUntil != nil && user.GraceUntil.After(time.Now()))
 	return AccountBilling{
@@ -397,6 +403,9 @@ func accountBilling(user userBilling) AccountBilling {
 		CancelAtPeriodEnd: user.CancelAtPeriodEnd,
 		CanManage:         user.StripeCustomerID != "",
 		BillingExempt:     user.BillingExempt,
+		PatreonLinked:     user.PatreonLinked,
+		PatreonActive:     user.PatreonActive,
+		PatreonTierNames:  user.PatreonTierNames,
 		Premium:           premium,
 	}
 }
@@ -404,14 +413,20 @@ func accountBilling(user userBilling) AccountBilling {
 func (s *Service) loadUserBilling(ctx context.Context, userID string) (userBilling, error) {
 	var user userBilling
 	err := s.pool.QueryRow(ctx, `
-		SELECT id::text, email, role, subscription_status,
-		       subscription_current_period_end, subscription_cancel_at_period_end,
-		       COALESCE(stripe_customer_id, ''), COALESCE(stripe_subscription_id, ''), billing_exempt, grace_until
-		FROM users WHERE id = $1::uuid
+		SELECT u.id::text, u.email, u.role, u.subscription_status,
+		       u.subscription_current_period_end, u.subscription_cancel_at_period_end,
+		       COALESCE(u.stripe_customer_id, ''), COALESCE(u.stripe_subscription_id, ''), u.billing_exempt,
+		       (pa.user_id IS NOT NULL), u.patreon_active,
+		       COALESCE(pa.tier_names, '[]'::jsonb),
+		       u.grace_until
+		FROM users u
+		LEFT JOIN patreon_accounts pa ON pa.user_id = u.id
+		WHERE u.id = $1::uuid
 	`, userID).Scan(
 		&user.ID, &user.Email, &user.Role, &user.Status,
 		&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd,
-		&user.StripeCustomerID, &user.StripeSubscriptionID, &user.BillingExempt, &user.GraceUntil,
+		&user.StripeCustomerID, &user.StripeSubscriptionID, &user.BillingExempt,
+		&user.PatreonLinked, &user.PatreonActive, &user.PatreonTierNames, &user.GraceUntil,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

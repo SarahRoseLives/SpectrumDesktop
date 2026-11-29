@@ -58,6 +58,7 @@ type User struct {
 	ClockFormat         string
 	OnboardingCompleted bool
 	BillingExempt       bool
+	PatreonActive       bool
 	EmailVerified       bool
 	Premium             bool
 	GraceUntil          *time.Time
@@ -79,6 +80,7 @@ type Session struct {
 	ClockFormat         string
 	OnboardingCompleted bool
 	BillingExempt       bool
+	PatreonActive       bool
 	EmailVerified       bool
 	Premium             bool
 	GraceUntil          *time.Time
@@ -180,12 +182,12 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
 		       COALESCE(p.clock_format, '12h'),
 		       COALESCE(p.onboarding_completed, false),
-		       u.billing_exempt, u.email_verified_at IS NOT NULL, u.grace_until, u.suspended_at, u.created_at
+		       u.billing_exempt, u.patreon_active, u.email_verified_at IS NOT NULL, u.grace_until, u.suspended_at, u.created_at
 		FROM users u
 		LEFT JOIN account_preferences p ON p.user_id = u.id
 		WHERE lower(u.email) = $1
 	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &user.SubscriptionStatus,
-		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
+		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.PatreonActive, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrInvalidCredentials
@@ -218,12 +220,12 @@ func (s *Service) CreateSessionForUser(ctx context.Context, userID, ip, userAgen
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
 		       COALESCE(p.clock_format, '12h'),
 		       COALESCE(p.onboarding_completed, false),
-		       u.billing_exempt, u.email_verified_at IS NOT NULL, u.grace_until, u.suspended_at, u.created_at
+		       u.billing_exempt, u.patreon_active, u.email_verified_at IS NOT NULL, u.grace_until, u.suspended_at, u.created_at
 		FROM users u
 		LEFT JOIN account_preferences p ON p.user_id = u.id
 		WHERE u.id = $1::uuid
 	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
-		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
+		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.PatreonActive, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrUserNotFound
@@ -432,7 +434,7 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
 		       COALESCE(p.clock_format, '12h'),
 		       COALESCE(p.onboarding_completed, s.mode = 'guest'),
-		       COALESCE(u.billing_exempt, false),
+		       COALESCE(u.billing_exempt, false), COALESCE(u.patreon_active, false),
 		       COALESCE(u.email_verified_at IS NOT NULL, false), u.grace_until,
 		       s.renewed_count, s.created_at, s.expires_at
 		FROM sessions s
@@ -455,6 +457,7 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		&session.ClockFormat,
 		&session.OnboardingCompleted,
 		&session.BillingExempt,
+		&session.PatreonActive,
 		&session.EmailVerified,
 		&session.GraceUntil,
 		&session.RenewedCount,
@@ -467,7 +470,7 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		}
 		return Session{}, fmt.Errorf("lookup session: %w", err)
 	}
-	session.Premium = premiumFor(session.Role, session.BillingExempt, session.SubscriptionStatus, session.GraceUntil, s.now().UTC())
+	session.Premium = premiumFor(session.Role, session.BillingExempt, session.PatreonActive, session.SubscriptionStatus, session.GraceUntil, s.now().UTC())
 	_, _ = s.pool.Exec(ctx, `UPDATE sessions SET last_seen_at = now() WHERE id = $1::uuid`, session.ID)
 	return session, nil
 }
@@ -527,6 +530,7 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	clockFormat := "12h"
 	onboardingCompleted := mode == "guest"
 	billingExempt := false
+	patreonActive := false
 	emailVerified := false
 	var graceUntil *time.Time
 	if user != nil {
@@ -542,6 +546,7 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 		}
 		onboardingCompleted = user.OnboardingCompleted
 		billingExempt = user.BillingExempt
+		patreonActive = user.PatreonActive
 		emailVerified = user.EmailVerified
 		graceUntil = user.GraceUntil
 	}
@@ -572,14 +577,15 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	session.ClockFormat = clockFormat
 	session.OnboardingCompleted = onboardingCompleted
 	session.BillingExempt = billingExempt
+	session.PatreonActive = patreonActive
 	session.EmailVerified = emailVerified
 	session.GraceUntil = graceUntil
-	session.Premium = premiumFor(role, billingExempt, subscriptionStatus, graceUntil, s.now().UTC())
+	session.Premium = premiumFor(role, billingExempt, patreonActive, subscriptionStatus, graceUntil, s.now().UTC())
 	return session, token, nil
 }
 
-func premiumFor(role string, billingExempt bool, subscriptionStatus string, graceUntil *time.Time, now time.Time) bool {
-	if role == "admin" || billingExempt {
+func premiumFor(role string, billingExempt, patreonActive bool, subscriptionStatus string, graceUntil *time.Time, now time.Time) bool {
+	if role == "admin" || billingExempt || patreonActive {
 		return true
 	}
 	if subscriptionStatus == "active" || subscriptionStatus == "trialing" {
@@ -653,6 +659,8 @@ type AdminUser struct {
 	CancelAtPeriodEnd  bool       `json:"cancelAtPeriodEnd"`
 	StripeLinked       bool       `json:"stripeLinked"`
 	BillingExempt      bool       `json:"billingExempt"`
+	PatreonActive      bool       `json:"patreonActive"`
+	PatreonLinked      bool       `json:"patreonLinked"`
 	Premium            bool       `json:"premium"`
 	EmailVerified      bool       `json:"emailVerified"`
 	SuspendedAt        *time.Time `json:"suspendedAt,omitempty"`
@@ -723,7 +731,9 @@ func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 		SELECT u.id::text, u.email, u.name, u.role, u.subscription_status,
 		       u.subscription_current_period_end, u.subscription_cancel_at_period_end,
 		       (u.stripe_customer_id IS NOT NULL AND u.stripe_subscription_id IS NOT NULL),
-		       u.billing_exempt, u.email_verified_at IS NOT NULL,
+		       u.billing_exempt, u.patreon_active,
+		       EXISTS (SELECT 1 FROM patreon_accounts pa WHERE pa.user_id = u.id),
+		       u.email_verified_at IS NOT NULL,
 		       u.suspended_at, COALESCE(u.suspended_reason, ''), u.grace_until,
 		       u.created_at, max(s.last_seen_at), count(s.id)
 		FROM users u
@@ -742,13 +752,13 @@ func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 		if err := rows.Scan(
 			&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
 			&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd, &user.StripeLinked,
-			&user.BillingExempt, &user.EmailVerified,
+			&user.BillingExempt, &user.PatreonActive, &user.PatreonLinked, &user.EmailVerified,
 			&user.SuspendedAt, &user.SuspendedReason, &user.GraceUntil,
 			&user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
 		); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
-		user.Premium = premiumFor(user.Role, user.BillingExempt, user.SubscriptionStatus, user.GraceUntil, time.Now().UTC())
+		user.Premium = premiumFor(user.Role, user.BillingExempt, user.PatreonActive, user.SubscriptionStatus, user.GraceUntil, time.Now().UTC())
 		users = append(users, user)
 	}
 	return users, rows.Err()
@@ -848,7 +858,9 @@ func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, e
 		SELECT u.id::text, u.email, u.name, u.role, u.subscription_status,
 		       u.subscription_current_period_end, u.subscription_cancel_at_period_end,
 		       (u.stripe_customer_id IS NOT NULL AND u.stripe_subscription_id IS NOT NULL),
-		       u.billing_exempt, u.email_verified_at IS NOT NULL,
+		       u.billing_exempt, u.patreon_active,
+		       EXISTS (SELECT 1 FROM patreon_accounts pa WHERE pa.user_id = u.id),
+		       u.email_verified_at IS NOT NULL,
 		       u.suspended_at, COALESCE(u.suspended_reason, ''), u.grace_until,
 		       u.created_at, max(s.last_seen_at), count(s.id)
 		FROM users u
@@ -858,7 +870,7 @@ func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, e
 	`, userID).Scan(
 		&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
 		&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd, &user.StripeLinked,
-		&user.BillingExempt, &user.EmailVerified,
+		&user.BillingExempt, &user.PatreonActive, &user.PatreonLinked, &user.EmailVerified,
 		&user.SuspendedAt, &user.SuspendedReason, &user.GraceUntil,
 		&user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
 	)
@@ -868,7 +880,7 @@ func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, e
 		}
 		return AdminUser{}, fmt.Errorf("get user: %w", err)
 	}
-	user.Premium = premiumFor(user.Role, user.BillingExempt, user.SubscriptionStatus, user.GraceUntil, time.Now().UTC())
+	user.Premium = premiumFor(user.Role, user.BillingExempt, user.PatreonActive, user.SubscriptionStatus, user.GraceUntil, time.Now().UTC())
 	return user, nil
 }
 

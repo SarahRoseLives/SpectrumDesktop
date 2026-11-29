@@ -780,6 +780,9 @@
 									<div class="detail-state">
 										<span>{customerRenewal(user)}</span>
 										{#if user.billingExempt}<span>complimentary access</span>{/if}
+										{#if user.patreonActive}<span>
+												Patreon premium
+											</span>{:else if user.patreonLinked}<span>Patreon linked</span>{/if}
 										{#if user.stripeLinked}<span>stripe linked</span>{:else}<span>
 												no stripe account
 											</span>{/if}

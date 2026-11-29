@@ -27,6 +27,7 @@ import (
 	"forgedesktop/api/internal/connect"
 	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/mailer"
+	"forgedesktop/api/internal/patreon"
 	"forgedesktop/api/internal/ratelimit"
 	"forgedesktop/api/internal/trials"
 )
@@ -112,6 +113,21 @@ type BillingService interface {
 	StartReactivation(ctx context.Context, userID string) (billing.CheckoutResult, error)
 }
 
+type PatreonService interface {
+	AdminSettings(ctx context.Context) (patreon.AdminSettings, error)
+	UpdateSettings(ctx context.Context, actorID string, input patreon.SettingsInput) (patreon.AdminSettings, error)
+	RefreshTiers(ctx context.Context, actorID string) (patreon.AdminSettings, error)
+	SaveTiers(ctx context.Context, actorID string, tierIDs []string) (patreon.AdminSettings, error)
+	EnsureWebhook(ctx context.Context, actorID string) (patreon.AdminSettings, error)
+	SyncMembers(ctx context.Context, actorID string) (patreon.SyncResult, error)
+	Status(ctx context.Context, userID string) (patreon.Status, error)
+	Begin(ctx context.Context, userID, returnTo string) (string, error)
+	Complete(ctx context.Context, userID, state, code string) (string, error)
+	Disconnect(ctx context.Context, userID string) error
+	SyncUser(ctx context.Context, userID string) (patreon.Status, error)
+	HandleWebhook(ctx context.Context, payload []byte, signature, event string) error
+}
+
 type Server struct {
 	cfg         config.Config
 	auth        AuthService
@@ -119,6 +135,7 @@ type Server struct {
 	desktop     DesktopService
 	billing     BillingService
 	email       EmailService
+	patreon     PatreonService
 	connect     *connect.Service
 	changelog   *changelog.Service
 	trials      *trials.Service
@@ -196,6 +213,10 @@ func (s *Server) SetChangelogService(service *changelog.Service) {
 	s.changelog = service
 }
 
+func (s *Server) SetPatreonService(service PatreonService) {
+	s.patreon = service
+}
+
 func (s *Server) SetRateLimiters(login, signup, reset Limiter) {
 	if login != nil {
 		s.loginLimit = login
@@ -240,6 +261,18 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/account/billing/cancel", s.handleAccountBillingCancel)
 	mux.HandleFunc("POST /api/v1/account/billing/resume", s.handleAccountBillingResume)
 	mux.HandleFunc("POST /api/v1/account/billing/reactivate", s.handleAccountBillingReactivate)
+	mux.HandleFunc("GET /api/v1/account/patreon", s.handleAccountPatreon)
+	mux.HandleFunc("GET /api/v1/account/patreon/start", s.handleAccountPatreonStart)
+	mux.HandleFunc("GET /api/v1/patreon/callback", s.handlePatreonCallback)
+	mux.HandleFunc("POST /api/v1/account/patreon/disconnect", s.handleAccountPatreonDisconnect)
+	mux.HandleFunc("POST /api/v1/account/patreon/sync", s.handleAccountPatreonSync)
+	mux.HandleFunc("POST /api/v1/patreon/webhook", s.handlePatreonWebhook)
+	mux.HandleFunc("GET /api/v1/admin/patreon", s.handleAdminPatreon)
+	mux.HandleFunc("PUT /api/v1/admin/patreon", s.handleAdminPatreonUpdate)
+	mux.HandleFunc("POST /api/v1/admin/patreon/tiers/refresh", s.handleAdminPatreonRefreshTiers)
+	mux.HandleFunc("PUT /api/v1/admin/patreon/tiers", s.handleAdminPatreonSaveTiers)
+	mux.HandleFunc("POST /api/v1/admin/patreon/webhook", s.handleAdminPatreonWebhook)
+	mux.HandleFunc("POST /api/v1/admin/patreon/sync", s.handleAdminPatreonSync)
 	mux.HandleFunc("GET /api/v1/admin/overview", s.handleAdminOverview)
 	mux.HandleFunc("GET /api/v1/admin/invites", s.handleAdminInvites)
 	mux.HandleFunc("POST /api/v1/admin/invites", s.handleAdminCreateInvite)

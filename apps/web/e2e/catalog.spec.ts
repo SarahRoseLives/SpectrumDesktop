@@ -48,7 +48,9 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'no radio' }).click();
-	await expect(panel.locator('.app-tile', { hasText: 'Settings' })).toBeVisible();
+	await expect(
+		panel.locator('.app-tile', { hasText: 'Notes, settings, and general tools' })
+	).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'Airspy' }).click();
