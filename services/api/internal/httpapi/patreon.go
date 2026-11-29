@@ -259,6 +259,8 @@ func (s *Server) writePatreonError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "patreon oauth state is invalid or expired")
 	case errors.Is(err, patreon.ErrNoTier):
 		writeError(w, http.StatusBadRequest, "select at least one Patreon tier")
+	case errors.Is(err, patreon.ErrIncomplete):
+		writeError(w, http.StatusBadRequest, "enter the Patreon client ID, client secret, and campaign ID")
 	case errors.Is(err, patreon.ErrWebhook), errors.Is(err, patreon.ErrAPI):
 		slog.Warn("patreon request failed", "error", err)
 		writeError(w, http.StatusBadGateway, "patreon request failed")

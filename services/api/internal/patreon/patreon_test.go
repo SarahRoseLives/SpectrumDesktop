@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/md5"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -80,6 +81,9 @@ func TestPatreonOAuthLinkAndWebhook(t *testing.T) {
 
 	service := New(pool, []byte("01234567890123456789012345678901"), "https://example.test")
 	service.baseURL = server.URL
+	if _, err := service.UpdateSettings(ctx, session.UserID, SettingsInput{ClientID: "client-id"}); !errors.Is(err, ErrIncomplete) {
+		t.Fatalf("expected incomplete settings error, got %v", err)
+	}
 	if _, err := service.UpdateSettings(ctx, session.UserID, SettingsInput{
 		ClientID: "client-id", ClientSecret: "client-secret", CampaignID: "campaign-1",
 		CreatorAccessToken: "creator-access", CreatorRefreshToken: "creator-refresh",

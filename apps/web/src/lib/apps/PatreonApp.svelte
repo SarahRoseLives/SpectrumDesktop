@@ -100,6 +100,15 @@
 		busy = 'save';
 		error = '';
 		message = '';
+		if (
+			!clientId.trim() ||
+			!campaignId.trim() ||
+			(!admin?.clientSecretSet && !clientSecret.trim())
+		) {
+			error = 'enter the Patreon client ID, client secret, and campaign ID';
+			busy = '';
+			return;
+		}
 		try {
 			admin = await updateAdminPatreon({
 				clientId: clientId.trim(),
@@ -307,11 +316,21 @@
 				<div class="two">
 					<label class="field">
 						<span class="mono">client id</span>
-						<input bind:value={clientId} placeholder="Patreon client id" autocomplete="off" />
+						<input
+							bind:value={clientId}
+							placeholder="Patreon client id"
+							autocomplete="off"
+							required
+						/>
 					</label>
 					<label class="field">
 						<span class="mono">campaign id</span>
-						<input bind:value={campaignId} placeholder="Patreon campaign id" autocomplete="off" />
+						<input
+							bind:value={campaignId}
+							placeholder="Patreon campaign id"
+							autocomplete="off"
+							required
+						/>
 					</label>
 				</div>
 				<label class="field">
@@ -354,7 +373,7 @@
 						class="action mono"
 						type="button"
 						onclick={refreshTiers}
-						disabled={busy !== '' || !admin?.creatorTokenSet}
+						disabled={busy !== '' || !admin?.configured || !admin?.creatorTokenSet}
 					>
 						{busy === 'tiers' ? '[ loading ]' : '[ load tiers ]'}
 					</button>
@@ -416,10 +435,20 @@
 					{#if admin?.lastSyncError}<span class="sync-error mono">{admin.lastSyncError}</span>{/if}
 				</div>
 				<div class="actions">
-					<button class="action mono" type="button" onclick={ensureWebhook} disabled={busy !== ''}>
+					<button
+						class="action mono"
+						type="button"
+						onclick={ensureWebhook}
+						disabled={busy !== '' || !admin?.configured || !admin?.creatorTokenSet}
+					>
 						{busy === 'webhook' ? '[ configuring ]' : '[ configure webhook ]'}
 					</button>
-					<button class="action mono" type="button" onclick={syncMembers} disabled={busy !== ''}>
+					<button
+						class="action mono"
+						type="button"
+						onclick={syncMembers}
+						disabled={busy !== '' || !admin?.configured || !admin?.creatorTokenSet}
+					>
 						{busy === 'sync-members' ? '[ syncing ]' : '[ sync members ]'}
 					</button>
 				</div>

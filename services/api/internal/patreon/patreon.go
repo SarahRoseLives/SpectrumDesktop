@@ -45,6 +45,7 @@ var (
 	ErrInvalidState  = errors.New("Patreon OAuth state is invalid or expired")
 	ErrNoCampaign    = errors.New("Patreon campaign is not configured")
 	ErrNoTier        = errors.New("select at least one Patreon tier")
+	ErrIncomplete    = errors.New("enter the Patreon client ID, client secret, and campaign ID")
 	ErrWebhook       = errors.New("Patreon webhook request failed")
 	ErrAPI           = errors.New("Patreon API request failed")
 )
@@ -176,6 +177,18 @@ func (s *Service) AdminSettings(ctx context.Context) (AdminSettings, error) {
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, actorID string, input SettingsInput) (AdminSettings, error) {
+	clientID := strings.TrimSpace(input.ClientID)
+	campaignID := strings.TrimSpace(input.CampaignID)
+	if clientID == "" || campaignID == "" {
+		return AdminSettings{}, ErrIncomplete
+	}
+	current, err := s.loadSettings(ctx)
+	if err != nil && !errors.Is(err, ErrNotConfigured) {
+		return AdminSettings{}, err
+	}
+	if strings.TrimSpace(input.ClientSecret) == "" && len(current.clientSecret) == 0 {
+		return AdminSettings{}, ErrIncomplete
+	}
 	clientSecret, err := s.sealOptional(input.ClientSecret)
 	if err != nil {
 		return AdminSettings{}, err
@@ -206,7 +219,7 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID string, input Sett
 		    updated_by = NULLIF($6, '')::uuid,
 		    updated_at = now()
 		WHERE id = true
-	`, strings.TrimSpace(input.ClientID), clientSecret, strings.TrimSpace(input.CampaignID), accessToken, refreshToken, actorID); err != nil {
+	`, clientID, clientSecret, campaignID, accessToken, refreshToken, actorID); err != nil {
 		return AdminSettings{}, fmt.Errorf("save patreon settings: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
