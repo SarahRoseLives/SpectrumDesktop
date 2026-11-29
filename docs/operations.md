@@ -96,8 +96,8 @@ The shared **Patreon** app lets account holders link their Patreon identity and 
 Admin setup:
 
 1. Create a Patreon API v2 client and register the exact OAuth redirect URI shown in the app: `https://<public-origin>/api/v1/patreon/callback`.
-2. Paste the client ID, client secret, campaign ID, creator access token, and creator refresh token into the admin section. Secrets are encrypted with a key derived from `FORGE_SESSION_SECRET` and are never returned by the API.
-3. Load the campaign tiers, select the tiers that grant premium, and save the selection. Do not select a free Patreon tier.
+2. Paste the client ID, client secret, creator access token, and creator refresh token into the admin section. Patreon does not display the campaign ID in its UI; use **find campaign** to load it from the creator access token. Secrets are encrypted with a key derived from `FORGE_SESSION_SECRET` and are never returned by the API.
+3. Save the credentials, load the campaign tiers, select the tiers that grant premium, and save the selection. Do not select a free Patreon tier.
 4. Configure the webhook. The admin app creates/updates a Patreon webhook for member create/update/delete and pledge events at `/api/v1/patreon/webhook`; the returned secret is encrypted.
 5. Run **sync members** after changing tiers. The link-time check and member sync use the creator token; no user OAuth tokens are retained after linking.
 
