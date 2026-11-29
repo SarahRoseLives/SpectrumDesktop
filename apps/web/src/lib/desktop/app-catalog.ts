@@ -1,5 +1,6 @@
 export const APP_CATEGORY_ORDER = [
 	'receive',
+	'transmit',
 	'decode',
 	'control',
 	'track',
@@ -13,6 +14,7 @@ export type AppCategory = (typeof APP_CATEGORY_ORDER)[number];
 
 export const APP_CATEGORY_META: Record<AppCategory, { label: string; description: string }> = {
 	receive: { label: 'receive', description: 'Live receivers, spectrum, and audio' },
+	transmit: { label: 'transmit', description: 'RF transmitters, modulators, and exciter tools' },
 	decode: { label: 'decode', description: 'Protocol and signal decoders' },
 	control: { label: 'control', description: 'Radio programming and control' },
 	track: { label: 'track', description: 'Satellite and orbital tools' },
@@ -36,6 +38,7 @@ const KNOWN_HARDWARE: Record<string, HardwareSupport> = {
 	'sdr.hackrf': { id: 'sdr.hackrf', short: 'HACKRF', label: 'HackRF', tone: 'violet' },
 	'sdr.airspy': { id: 'sdr.airspy', short: 'AIRSPY', label: 'Airspy', tone: 'green' },
 	'sdr.pluto': { id: 'sdr.pluto', short: 'PLUTO', label: 'PlutoSDR', tone: 'amber' },
+	'sdr.hackrf.tx': { id: 'sdr.hackrf.tx', short: 'HACKRF TX', label: 'HackRF TX', tone: 'violet' },
 	serial: { id: 'serial', short: 'SERIAL', label: 'Serial', tone: 'amber' },
 	bluetooth: { id: 'bluetooth', short: 'BLE', label: 'Bluetooth LE', tone: 'green' }
 };

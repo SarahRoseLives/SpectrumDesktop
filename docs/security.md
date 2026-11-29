@@ -113,7 +113,7 @@ App origin:
 - App catalog visibility and rollout are enforced server-side; admin-only releases are not returned to member sessions.
 - App bundles are public at the app origin. Visibility is a catalog gate, not file secrecy.
 - App assets are served with COOP, COEP, CORP, immutable caching, and safe path handling.
-- Dynamic apps run in a sandboxed iframe on a separate origin. Session identity is passed via `postMessage`. The shell mediates DeviceBroker IQ/TNC streams and local file recording; other capability RPC remains pending.
+- Dynamic apps run in a sandboxed iframe on a separate origin. Session identity is passed via `postMessage`. The shell mediates DeviceBroker IQ/TNC streams, HackRF TX, and local file recording; other capability RPC remains pending.
 - MeshCore runs its decoder in a Web Worker/WASM and stores radio settings plus private channel keys in account-keyed localStorage on the shared app origin. This is acceptable only while catalog apps remain trusted and admin-gated; move keys to shell-managed per-app storage before untrusted publishing.
 
 ## Local app file recording
@@ -133,6 +133,16 @@ App origin:
 - Patreon webhooks are HMAC-MD5 signed with the stored webhook secret and compared in constant time. Webhook processing is idempotent by member identity.
 - Active Patreon membership grants premium only while the selected tier is active; there is no Patreon grace period.
 - OAuth starts, disconnects, syncs, and admin changes are audited. Patreon link, tier, and webhook changes are admin-only where appropriate.
+
+## RF transmit security
+
+- Spectrum TV is the first transmit-capable catalog app. It requires the explicit `sdr.hackrf.tx` capability; a receive-capable app cannot transmit.
+- The shell DeviceBroker owns the HackRF TX lease and writes the bulk endpoint. Apps receive only block acknowledgement/error messages, not raw USB access.
+- TX does not start automatically. The app requires an explicit arm confirmation and a separate start action, with an always-available stop control.
+- The RF amplifier is off by default. The app starts at cable channel 58 only because the operator selected that preset; there is no background or scheduled transmission.
+- Spectrum TV requests camera access only after an explicit **enable camera** click. The dynamic-app iframe receives the camera permission-policy delegation only when its manifest declares the `camera` capability; the stream stays local and is never uploaded.
+- The app is admin-only until real television reception, audio quality, spectral cleanliness, filtering, and long-run behavior are validated. Do not expose it to untrusted publishers without per-app capability consent.
+- Operators are responsible for licensing, legal frequency use, filtering, antenna/dummy-load safety, and power. HackRF is not a certified broadcast transmitter.
 
 ## Device security
 

@@ -24,11 +24,12 @@ The first real app-catalog slice is live:
 - Predict is a proprietary dynamic `track` app using satellite.js (MIT) and Leaflet (BSD-2-Clause), with server-proxied 24-hour amateur TLEs. Version 0.1.4 is LIVE at all/100% with a Sky View visibility fix. It adds a per-account minimum pass elevation (default 35°) and a 24-hour pass table for all tracked satellites. It defaults to ISS and SO-50; each account can add/remove tracked satellites, and tracking/minimum-elevation settings are stored in app localStorage keyed by account id.
 - Connect `0.1.0` is a proprietary dynamic `social` catalog app for groups, conversations, profiles, activity, and moderation, live at all/100%. It uses the Go `connect` service, durable `connect_events`, SSE delivery, exact-origin credentialed CORS from the app origin, and `FORGE_MEDIA_DIR` for avatars.
 - KissConsole `0.1.1` is a dynamic `control` catalog app for Web Serial and Bluetooth LE KISS TNCs, published admin-only at 0%. It reads/writes AX.25 UI frames through KISS over the shell's TNC MessagePort bridge and never receives raw browser serial/Bluetooth objects.
-- Spectrum Trunking `0.2.0` is a dynamic `decode` catalog app for P25 Phase 1 trunked systems and conventional voice channels. It uses `sdr.rtl` through the DeviceBroker, decodes the control channel, follows clear voice grants using learned identifier updates, plays IMBE PCM through an AudioWorklet, filters and holds talkgroups, and supervises/reacquires the control channel from learned primary and SCCB channels. Per-account scanner settings and talkgroup labels persist in app-origin localStorage. It is published to production as an admin-only candidate at 0%; `0.1.5` remains live at all/100% until promotion.
-- Spectrum SDR `0.6.2` is LIVE at all/100% with IQ recording/playback, the Source-drawer controls, and USB/LSB. The `0.6.3` admin-only candidate adds the large frequency readout. It uses the `files` capability for shell-mediated local recording and the browser File API for local playback.
+- Spectrum Trunking `0.2.0` is a dynamic `decode` catalog app for P25 Phase 1 trunked systems and conventional voice channels. It uses `sdr.rtl` through the DeviceBroker, decodes the control channel, follows clear voice grants using learned identifier updates, plays IMBE PCM through an AudioWorklet, filters and holds talkgroups, and supervises/reacquires the control channel from learned primary and SCCB channels. Per-account scanner settings and talkgroup labels persist in app-origin localStorage. It is live in production at all/100%; `0.1.5` remains available as an admin-only rollback release.
+- Spectrum SDR `0.6.3` is LIVE at all/100% with IQ recording/playback, the Source-drawer controls, USB/LSB, and the large frequency readout. It uses the `files` capability for shell-mediated local recording and the browser File API for local playback.
+- Spectrum TV `0.1.2` is a dynamic `transmit` app published admin-only at 0%. It uses `sdr.hackrf.tx` through the DeviceBroker and streams a locally generated 16 MS/s NTSC-M baseband signal to a HackRF One. It is not promoted; real television reception and RF quality validation remain pending.
 - App bundles are immutable and served with long-lived cache headers from the app origin.
 
-Not yet implemented: signed manifests, install records, channels, full entitlement enforcement, compatibility filtering, and catalog SSE. Capability bridges currently cover device IQ/TNC streams and shell-mediated local file recording; general-purpose settings, notifications, clipboard, and network RPC remain pending.
+Not yet implemented: signed manifests, install records, channels, full entitlement enforcement, compatibility filtering, and catalog SSE. Capability bridges currently cover device IQ/TNC streams, shell-mediated HackRF TX, and local file recording; general-purpose settings, notifications, clipboard, and network RPC remain pending.
 
 ## App bundle format
 
@@ -150,6 +151,8 @@ Capabilities:
 - `usb`
 - `serial`
 - `files` (implemented for shell-mediated local IQ recording)
+- `sdr.hackrf.tx` (implemented for shell-mediated HackRF transmit)
+- `camera` (implemented for Spectrum TV's local camera input)
 - `settings`
 - `notifications`
 - `clipboard`

@@ -245,6 +245,8 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [ ] Validate the RTL driver across more dongles, tuner variants, long runs, and hotplug.
 - [x] Replace direct trusted-shell WebUSB with DeviceBroker ownership.
 - [x] Add the cross-origin DeviceBroker IQ stream and capability bridge for dynamic apps; validate it on hardware.
+- [x] Add the HackRF TX path, exclusive DeviceBroker TX lease, and `sdr.hackrf.tx` capability.
+- [x] Build the Spectrum TV NTSC-M transmitter app as an admin-only candidate.
 - [ ] Implement WebSerial device support for serial radios and rotators.
 - [x] Add the Spectrum SDR DSP worker/WASM module and dynamic app (local DEV).
 - [x] Validate Spectrum SDR IQ streaming on RTL-SDR hardware (Blog V4; FFT/waterfall/audio, AM/NFM/WFM, draggable software VFO).
@@ -301,7 +303,8 @@ Goal: prove the ecosystem with real apps.
 - [ ] Implement clean-room CHIRP-like radio programming.
 - [ ] Implement clean-room gpredict-like satellite tracking.
 - [x] Add a HackRF WebUSB diagnostic from the MIT `hackrf.js` baseline and verify RX on a HackRF One.
-- [ ] Validate HackRF across firmware/board variants, TX, and long-run stability.
+- [x] Start/stop Spectrum TV NTSC transmission on a HackRF One at cable channel 58.
+- [ ] Validate HackRF across firmware/board variants, NTSC television reception, RF cleanliness, long-run stability, and DVB-S.
 - [ ] Publish each app through the catalog with rollback and licensing review.
 
 Exit criteria:

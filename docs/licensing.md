@@ -73,6 +73,7 @@ The Phase 0/1 scaffold uses permissive tooling:
 | Argon2 (golang.org/x/crypto) | BSD-3-Clause |
 | PostgreSQL | PostgreSQL License |
 | Emscripten runtime | MIT / University of Illinois |
+| Spectrum TV NTSC core | SpectrumDesktop original; no third-party transmitter source |
 | Go standard library | BSD-3-Clause |
 
 The DECT WASM core is MIT clean-room work from upstream DeDECTive. Its source

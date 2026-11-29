@@ -49,6 +49,7 @@ var reservedIDs = map[string]bool{
 
 var AppCategories = map[string]bool{
 	"receive":     true,
+	"transmit":    true,
 	"decode":      true,
 	"control":     true,
 	"track":       true,

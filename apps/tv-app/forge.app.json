@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "spectrum-tv",
+	"name": "Spectrum TV",
+	"version": "0.1.2",
+	"entry": "index.html",
+	"icon": "monitor",
+	"accent": "var(--forge-amber)",
+	"summary": "HackRF NTSC analog television transmitter with test patterns and camera input.",
+	"capabilities": ["sdr.hackrf.tx", "camera"],
+	"window": {
+		"defaultWidth": 980,
+		"defaultHeight": 720,
+		"minWidth": 720,
+		"minHeight": 520,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	},
+	"category": "transmit"
+}

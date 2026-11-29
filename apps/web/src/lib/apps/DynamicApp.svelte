@@ -49,6 +49,15 @@
 		blockBytes?: number;
 	}
 
+	interface TxOptions {
+		frequencyHz: number;
+		sampleRateHz: number;
+		vgaGain?: number;
+		amp?: boolean;
+		antenna?: boolean;
+		basebandFilterHz?: number;
+	}
+
 	interface SaveRequest {
 		id: string;
 		suggestedName: string;
@@ -105,8 +114,11 @@
 	let appPort: MessagePort | null = null;
 	let lease: RtlLease | HackrfLease | AirspyLease | PlutoLease | null = null;
 	let streaming = false;
+	let transmitting = false;
+	let txWriteChain = Promise.resolve();
 	let deviceRequest = $state<SdrKind | null>(null);
 	let pendingStream: StreamOptions | null = null;
+	let pendingTx: TxOptions | null = null;
 	let tncRequest = $state<TncOptions | null>(null);
 	let tncLease: TncLease | null = null;
 	let fileRequest = $state<SaveRequest | null>(null);
@@ -134,6 +146,7 @@
 	async function reloadForCandidate() {
 		if (readyDeadline) clearTimeout(readyDeadline);
 		await stopStream();
+		await stopTx();
 		await stopTnc();
 		void abortFileSink();
 		ready = false;
@@ -265,6 +278,11 @@
 			if (data?.type === 'forge:sdr:start' && data.options)
 				void startStream(data.options as StreamOptions);
 			else if (data?.type === 'forge:sdr:stop') void stopStream();
+			else if (data?.type === 'forge:sdr:tx:start' && data.options)
+				void startTx(data.options as TxOptions);
+			else if (data?.type === 'forge:sdr:tx:write' && data.data instanceof ArrayBuffer)
+				void writeTx(data.data);
+			else if (data?.type === 'forge:sdr:tx:stop') void stopTx();
 			else if (data?.type === 'forge:sdr:request-device') {
 				const kind =
 					data.kind === 'hackrf'
@@ -584,7 +602,7 @@
 	}
 
 	async function startStream(options: StreamOptions) {
-		if (streaming) return;
+		if (streaming || transmitting) return;
 		const kind: SdrKind = options.kind ?? (app.capabilities.includes('sdr.rtl') ? 'rtl' : 'hackrf');
 		if (!app.capabilities.includes(`sdr.${kind}`)) {
 			sendError(`app is not granted the sdr.${kind} capability`);
@@ -593,6 +611,7 @@
 		const device = broker.list(kind)[0];
 		if (!device) {
 			pendingStream = options;
+			pendingTx = null;
 			deviceRequest = kind;
 			return;
 		}
@@ -742,7 +761,80 @@
 		}
 	}
 
+	async function startTx(options: TxOptions) {
+		if (streaming || transmitting) return;
+		if (!app.capabilities.includes('sdr.hackrf.tx')) {
+			sendError('app is not granted the sdr.hackrf.tx capability');
+			return;
+		}
+		const device = broker.list('hackrf')[0];
+		if (!device) {
+			pendingTx = options;
+			pendingStream = null;
+			deviceRequest = 'hackrf';
+			return;
+		}
+		transmitting = true;
+		try {
+			lease = await broker.openHackrf(device.key);
+			const actualRate = await lease.driver.startTransmit({
+				frequencyHz: options.frequencyHz,
+				sampleRateHz: options.sampleRateHz,
+				vgaGain: options.vgaGain ?? 20,
+				amp: options.amp === true,
+				antenna: options.antenna === true,
+				basebandFilterHz: options.basebandFilterHz ?? options.sampleRateHz
+			});
+			appPort?.postMessage({
+				type: 'forge:sdr:tx:started',
+				kind: 'hackrf',
+				info: lease.info,
+				sampleFormat: 'i8',
+				sampleRateHz: actualRate,
+				frequencyHz: options.frequencyHz
+			});
+		} catch (error) {
+			transmitting = false;
+			await closeLease();
+			sendError(error instanceof Error ? error.message : String(error));
+			appPort?.postMessage({ type: 'forge:sdr:tx:stopped' });
+		}
+	}
+
+	async function writeTx(data: ArrayBuffer) {
+		if (!transmitting || lease?.kind !== 'hackrf') {
+			sendError('HackRF transmitter is not running');
+			return;
+		}
+		txWriteChain = txWriteChain
+			.then(async () => {
+				if (!transmitting || lease?.kind !== 'hackrf') return;
+				await lease.driver.writeTransmit(data);
+				appPort?.postMessage({ type: 'forge:sdr:tx:written', bytes: data.byteLength });
+			})
+			.catch(async (error) => {
+				if (!transmitting) return;
+				transmitting = false;
+				await closeLease();
+				sendError(error instanceof Error ? error.message : String(error));
+				appPort?.postMessage({ type: 'forge:sdr:tx:stopped' });
+			});
+		await txWriteChain;
+	}
+
+	async function stopTx() {
+		if (!transmitting && lease?.kind !== 'hackrf') return;
+		transmitting = false;
+		if (lease?.kind === 'hackrf') await lease.driver.stopTransmit().catch(() => undefined);
+		await closeLease();
+		appPort?.postMessage({ type: 'forge:sdr:tx:stopped' });
+	}
+
 	async function stopStream() {
+		if (transmitting) {
+			await stopTx();
+			return;
+		}
 		streaming = false;
 		pendingStream = null;
 		deviceRequest = null;
@@ -755,15 +847,19 @@
 		if (!deviceRequest) return;
 		const kind = deviceRequest;
 		const retry = pendingStream;
+		const retryTx = pendingTx;
 		try {
 			const info = await broker.requestDevice(kind);
 			deviceRequest = null;
 			pendingStream = null;
+			pendingTx = null;
 			appPort?.postMessage({ type: 'forge:sdr:device-granted', kind, info });
-			if (retry) await startStream(retry);
+			if (retryTx) await startTx(retryTx);
+			else if (retry) await startStream(retry);
 		} catch (error) {
 			deviceRequest = null;
 			pendingStream = null;
+			pendingTx = null;
 			sendError(error instanceof Error ? error.message : String(error));
 		}
 	}
@@ -771,6 +867,7 @@
 	function cancelDevice() {
 		deviceRequest = null;
 		pendingStream = null;
+		pendingTx = null;
 		sendError('device permission request was cancelled');
 	}
 
@@ -871,6 +968,7 @@
 			bind:this={frame}
 			src={`${resolvedBase}${app.entry}`}
 			title={app.name}
+			allow={app.capabilities.includes('camera') ? 'camera' : undefined}
 			sandbox={sameOriginFallback
 				? 'allow-scripts allow-forms'
 				: 'allow-scripts allow-same-origin allow-forms'}

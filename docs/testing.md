@@ -9,17 +9,20 @@
 
 ## Current test state
 
-Run on 2026-11-28 with the RTL-SDR attached for the trunking checks:
+Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 
 | Check                                                                 | Result                                                                                      |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
 | `pnpm lint`                                                           | Pass                                                                                        |
 | `pnpm build`                                                          | Pass                                                                                        |
-| `pnpm test:e2e`                                                       | Last full run: 55 headless passed, 11 hardware-gated skipped. The premium info-window, signup-label, and VFO-readout changes are covered by targeted tests. |
+| `pnpm test:e2e`                                                       | Pass, 57 headless tests; 13 hardware-gated/environment tests skipped by default. With fake camera enabled: 58 passed. |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
 | `FORGE_RTL_HW=1 pnpm test:e2e apps/web/e2e/sdr.spec.ts --grep "records IQ to a local disk WAV" --headed` | Pass: records live RTL IQ through the shell file sink and verifies the RF64 WAV metadata |
 | `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
+| `FORGE_TV_HW=1 pnpm test:e2e apps/web/e2e/tv.spec.ts --headed`        | Pass: starts/stops a real HackRF NTSC transmission at cable 58 and receives TX block acknowledgements |
+| `FORGE_FAKE_CAMERA=1 pnpm test:e2e apps/web/e2e/tv.spec.ts` | Pass: Spectrum TV acquires a fake camera stream inside the app iframe and switches to camera source |
+| `node apps/tv-core/check_web.mjs`                                     | Pass: 16 MS/s NTSC/VSB WASM generation and modulation range               |
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed`       | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
 | `FORGE_TRUNKING_HW=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Pass with RTL-SDR + P25 control channel at 771.18125 MHz                                    |
 | `FORGE_TRUNKING_HW=1 FORGE_TRUNKING_VOICE=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Pass: decoded voice frames and returned to control on the lab system                       |
@@ -61,6 +64,7 @@ Playwright covers:
 - The shared Patreon app shows account linking to members and hides the credential/tier configuration section from non-admins; the admin view exposes Patreon setup fields
 - Patreon OAuth linking, active selected-tier entitlement, session premium, webhook revocation, invalid signatures, and disconnect are covered by the Go integration test
 - Spectrum SDR renders correctly in the standalone app tab with its own iframe handshake and DeviceBroker context; the standalone boot screen is skipped
+- Spectrum TV loads the cable-58 NTSC controls, requires the arm checklist, starts/stops real HackRF TX through the `sdr.hackrf.tx` DeviceBroker lease, and acquires a fake camera stream through the iframe camera permission policy
 - Catalog groups by category, caps and scrolls internally, focuses search, filters RTL/HackRF/Airspy/Pluto/no-radio, and checks multi-hardware badges on Spectrum SDR
 - The empty desktop shows the top used app first after repeated launches; usage API tests cover ordering and limits
 - KISS/AX.25 codecs round-trip; mocked Web Serial and Web Bluetooth transports send and receive AX.25 UI frames
@@ -91,7 +95,7 @@ pnpm test:e2e:ui
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 ```
 
-Free signup is the normal account path; Stripe is only used for premium upgrades. Playwright `globalSetup` starts the local Postgres helper, publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only, and publishes OpenITC, Predict, KissConsole, Spectrum SDR, MeshCore, and Spectrum Trunking live for app-load coverage unless `FORGE_SKIP_DB=1` is set. A page fixture clears `rate_limits` before each test so the suite's signup/login coverage does not trip production rate limits. There is no test App in the user-visible catalog. `globalTeardown` removes Playwright/e2e test accounts, test audit entries, dynamic test apps, and resets the release version, app premium flags, Spectrum Notes/OpenITC/Predict/Spectrum SDR/Spectrum Trunking visibility. The admin test promotes a disposable account through the local Docker Postgres fixture and toggles an app premium flag.
+Free signup is the normal account path; Stripe is only used for premium upgrades. Playwright `globalSetup` starts the local Postgres helper, publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only, and publishes OpenITC, Predict, KissConsole, Spectrum SDR, Spectrum TV, MeshCore, and Spectrum Trunking live for app-load coverage unless `FORGE_SKIP_DB=1` is set. A page fixture clears `rate_limits` before each test so the suite's signup/login coverage does not trip production rate limits. There is no test App in the user-visible catalog. `globalTeardown` removes Playwright/e2e test accounts, test audit entries, dynamic test apps, and resets the release version, app premium flags, Spectrum Notes/OpenITC/Predict/Spectrum SDR/Spectrum TV/Spectrum Trunking visibility. The admin test promotes a disposable account through the local Docker Postgres fixture and toggles an app premium flag.
 
 Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 

@@ -176,9 +176,12 @@ The local boot demo is scaffolded. Use the real commands below.
 - Local app publish: `go run ./services/api/cmd/forge-app publish <dir> --visibility admin --rollout 0`
 - OpenITC core build: `bash apps/openitc-core/build_web.sh`
 - Spectrum Trunking core build: `bash apps/trunking-core/build_web.sh`
+- Spectrum TV core build: `bash apps/tv-core/build_web.sh`
+- Spectrum TV core check: `node apps/tv-core/check_web.mjs`
 - MeshCore core build: `bash apps/meshcore-core/build_web.sh`
 - MeshCore core check: `node apps/meshcore-core/check_web.mjs`
 - Spectrum Trunking hardware test: `FORGE_TRUNKING_HW=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed`
+- Spectrum TV hardware test: `FORGE_TV_HW=1 pnpm test:e2e apps/web/e2e/tv.spec.ts --headed`
 - Deployed app publish: `pnpm app:publish <dir> [--visibility admin|all] [--rollout N]` (builds/transfers locally; source stays local)
 - Password reset: `FORGE_NEW_PASSWORD='...' go run ./services/api/cmd/forge-admin passwd <email>`
 - Production deploy: `pnpm run deploy [release]`, `pnpm deploy:status`, `pnpm deploy:rollback` (local build + image transfer via `sshm`; server has no source checkout). Use `pnpm run deploy` because `pnpm deploy` is a built-in command.

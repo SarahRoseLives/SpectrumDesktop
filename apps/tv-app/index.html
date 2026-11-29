@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Spectrum TV</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="tv">
+			<header class="head">
+				<div>
+					<p class="eyebrow mono">[ spectrum tv / ntsc tx ]</p>
+					<h1>Spectrum TV</h1>
+					<p class="sub mono">HackRF One · analog television exciter · DeviceBroker</p>
+				</div>
+				<div class="head-status">
+					<span id="status" class="state mono">idle</span>
+					<span id="device" class="device mono">no HackRF</span>
+				</div>
+			</header>
+
+			<div class="safety mono">
+				<strong>[ RF TRANSMITTER ]</strong>
+				<span>
+					Licensed amateur/dummy-load use only. Verify frequency, filtering, power, and call sign
+					before transmitting. HackRF is not a certified broadcast transmitter.
+				</span>
+			</div>
+
+			<div class="layout">
+				<aside class="controls mono">
+					<section class="panel">
+						<div class="panel-head">
+							<span>[ signal ]</span>
+							<span id="signal-meta">NTSC-M</span>
+						</div>
+						<div class="field">
+							<span>mode</span>
+							<select id="mode">
+								<option value="ntsc">NTSC-M analog TV</option>
+								<option value="dvbs" disabled>DVB-S (planned)</option>
+							</select>
+						</div>
+						<div class="two">
+							<label class="field">
+								<span>channel preset</span>
+								<select id="channel">
+									<option value="catv58">cable 58 · 427.250 MHz</option>
+									<option value="catv57">cable 57 · 421.250 MHz</option>
+									<option value="catv59">cable 59 · 433.250 MHz</option>
+									<option value="catv60">cable 60 · 439.250 MHz</option>
+									<option value="vhf3">VHF 3 · 61.250 MHz</option>
+									<option value="custom">custom</option>
+								</select>
+							</label>
+							<label class="field">
+								<span>video carrier (MHz)</span>
+								<input id="frequency" type="number" min="1" max="6000" step="0.001" value="427.250" />
+							</label>
+						</div>
+						<div class="readout">
+							<span>video</span><strong id="video-freq">427.250 MHz</strong>
+							<span>audio</span><strong id="audio-freq">431.750 MHz</strong>
+							<span>sample rate</span><strong>16.000 MS/s</strong>
+						</div>
+						<div class="two">
+							<label class="field">
+								<span>video source</span>
+								<select id="source">
+									<option value="pattern">color bars / test pattern</option>
+									<option value="camera">camera</option>
+								</select>
+							</label>
+							<label class="field">
+								<span>call sign / overlay</span>
+								<input id="callsign" type="text" maxlength="20" value="N0CALL" />
+							</label>
+						</div>
+						<label class="check">
+							<input id="audio" type="checkbox" checked />
+							1 kHz audio subcarrier
+						</label>
+						<button id="camera" class="action" type="button">[ enable camera ]</button>
+						<small id="source-help" class="help">
+							Default is a generated 75% color-bar pattern. The camera stays local.
+						</small>
+					</section>
+
+					<section class="panel">
+						<div class="panel-head">
+							<span>[ HackRF TX ]</span>
+							<span id="tx-meta">16 MS/s</span>
+						</div>
+						<label class="field">
+							<span>VGA gain <b id="gain-label">10 dB</b></span>
+							<input id="gain" type="range" min="0" max="47" step="1" value="10" />
+						</label>
+						<label class="check">
+							<input id="amp" type="checkbox" />
+							RF amplifier (+11 dB, increases out-of-band risk)
+						</label>
+						<label class="check arm-check">
+							<input id="arm" type="checkbox" />
+							I confirm authorization, filtering, antenna/dummy load, and the selected frequency
+						</label>
+						<div class="actions">
+							<button id="start" class="action primary" type="button" disabled>start transmitter</button>
+							<button id="stop" class="action danger" type="button" disabled>stop</button>
+						</div>
+						<small class="help">
+							Start requires confirmation. Stop immediately if the signal is not what you intend to
+							radiate. Enable the RF amp only for a weak receiver and only with adequate filtering.
+						</small>
+					</section>
+
+					<section class="stats">
+						<div><span>on air</span><strong id="stat-duration">0.0 s</strong></div>
+						<div><span>sent</span><strong id="stat-mb">0 MB</strong></div>
+						<div><span>blocks</span><strong id="stat-blocks">0</strong></div>
+						<div><span>frame rate</span><strong id="stat-fps">0 fps</strong></div>
+					</section>
+				</aside>
+
+				<main class="monitor">
+					<div class="monitor-head mono">
+						<span>[ composite source ]</span>
+						<span id="monitor-source">75% color bars / 525i</span>
+					</div>
+					<div class="screen-wrap">
+						<canvas id="preview" width="640" height="480"></canvas>
+						<div id="screen-state" class="screen-state mono">[ OFF AIR ]</div>
+					</div>
+					<video id="video" autoplay muted playsinline hidden></video>
+					<div id="error" class="notice error mono" role="alert" hidden></div>
+					<div id="notice" class="notice mono">
+						Select cable 58, confirm the frequency, then start. The shell will request the HackRF.
+					</div>
+					<div class="monitor-foot mono">
+						<span>NTSC-M · 525 lines · 29.97 fps</span>
+						<span>baseband 16 MS/s · 4.5 MHz audio</span>
+					</div>
+				</main>
+			</div>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

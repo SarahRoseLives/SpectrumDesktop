@@ -35,7 +35,7 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await expect(meshcore).toBeVisible();
 	await expect(meshcore.locator('.hardware-badge')).toHaveText(['RTL']);
 
-	await panel.locator('.filter-chip', { hasText: 'HackRF' }).click();
+	await panel.getByRole('button', { name: 'HackRF', exact: true }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'MeshCore' })).toHaveCount(0);

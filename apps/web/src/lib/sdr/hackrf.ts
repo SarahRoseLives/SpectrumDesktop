@@ -73,7 +73,7 @@ const VENDOR = {
 	ANTENNA_ENABLE: 23
 } as const;
 
-const TRANSCEIVER = { OFF: 0, RECEIVE: 1 } as const;
+const TRANSCEIVER = { OFF: 0, RECEIVE: 1, TRANSMIT: 2 } as const;
 const FILTER_BW = [
 	1750000, 2500000, 3500000, 5000000, 5500000, 6000000, 7000000, 8000000, 9000000, 10000000,
 	12000000, 14000000, 15000000, 20000000, 24000000, 28000000
@@ -191,6 +191,13 @@ class HackrfConnection {
 		return result.data;
 	}
 
+	async bulkOut(data: ArrayBuffer): Promise<void> {
+		const result = await this.device.transferOut(2, data);
+		if (result.status !== 'ok') {
+			throw new Error(`HackRF bulk write failed (status ${result.status})`);
+		}
+	}
+
 	async open() {
 		await this.device.open();
 		await this.device.selectConfiguration(1);
@@ -292,6 +299,7 @@ export class HackrfDevice {
 	private connection: HackrfConnection;
 	private opened = false;
 	private receiving = false;
+	private transmitting = false;
 	private pendingTune: number | null = null;
 	private tuneRunning = false;
 	private tuneIdle: Promise<void> | null = null;
@@ -490,9 +498,43 @@ export class HackrfDevice {
 		await this.connection.setTransceiverMode(TRANSCEIVER.OFF).catch(() => undefined);
 	}
 
+	async startTransmit(options: {
+		frequencyHz: number;
+		sampleRateHz: number;
+		vgaGain?: number;
+		amp?: boolean;
+		antenna?: boolean;
+		basebandFilterHz?: number;
+	}): Promise<number> {
+		if (!this.opened) throw new Error('HackRF is not open');
+		if (this.receiving) throw new Error('HackRF is already receiving');
+		if (this.transmitting) throw new Error('HackRF is already transmitting');
+		const actualRate = await this.connection.setSampleRate(options.sampleRateHz);
+		await this.connection.setBasebandFilter(options.basebandFilterHz ?? options.sampleRateHz);
+		await this.connection.setFrequency(options.frequencyHz);
+		await this.connection.setVgaGain(Math.max(0, Math.min(47, Math.round(options.vgaGain ?? 20))));
+		await this.connection.setAmpEnabled(options.amp === true);
+		await this.connection.setAntennaEnabled(options.antenna === true);
+		await this.connection.setTransceiverMode(TRANSCEIVER.TRANSMIT);
+		this.transmitting = true;
+		return actualRate;
+	}
+
+	async writeTransmit(data: ArrayBuffer): Promise<void> {
+		if (!this.transmitting) throw new Error('HackRF is not transmitting');
+		await this.connection.bulkOut(data);
+	}
+
+	async stopTransmit() {
+		if (!this.transmitting) return;
+		this.transmitting = false;
+		await this.connection.setTransceiverMode(TRANSCEIVER.OFF).catch(() => undefined);
+	}
+
 	async close() {
 		if (!this.opened) return;
 		this.receiving = false;
+		this.transmitting = false;
 		await this.connection.setTransceiverMode(TRANSCEIVER.OFF).catch(() => undefined);
 		await this.connection.close();
 		this.opened = false;

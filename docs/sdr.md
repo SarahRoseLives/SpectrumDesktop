@@ -11,8 +11,9 @@ The first SDR experience includes:
 - tuning and demodulation
 - audio output
 - IQ recording and playback
+- local HackRF NTSC analog television transmit
 - demo IQ content for guests
-- a catalog-published SDR app
+- catalog-published SDR receive and transmit apps
 
 IridiumScope and InmarScope integration is planned after the Phase 5/6 gates.
 
@@ -90,7 +91,7 @@ Dynamic apps must never receive raw USB control transfers by default.
 
 ## Browser drivers
 
-The selected path avoids shipping GPL driver code in the proprietary platform.
+The selected path avoids shipping GPL driver code in the proprietary platform. Spectrum TV is the first transmit-capable app; its RF path is local-only and shell-mediated.
 
 ### RTL-SDR first (implemented diagnostic)
 
@@ -106,7 +107,8 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 - The current browser driver is adapted from the MIT `hackrf.js` USB protocol layer, converted to TypeScript/WebUSB.
 - The built-in HackRF Test app reads board ID, firmware, serial, part ID, configures sample rate/frequency/LNA/VGA, and captures RX IQ.
 - First hardware pass: HackRF One (`1d50:6089`), firmware/API reported by the device.
-- TX, sweep, long-run stability, firmware variants, and the cross-origin DeviceBroker bridge remain open.
+- The TX path uses transceiver mode `TRANSMIT` and bulk endpoint 2; Spectrum TV hardware-tests start/stop on a HackRF One. Sweep, long-run stability, firmware variants, and TX on other boards remain open.
+- The browser driver is RX/TX only for Spectrum SDR and Spectrum TV; it does not expose raw USB control transfers to dynamic apps.
 
 ### Licensing rules
 
@@ -116,9 +118,30 @@ The selected path avoids shipping GPL driver code in the proprietary platform.
 - A GPL source-download section is a possible future model, but it requires a separate explicit decision and legal review. It is not part of the current RTL path.
 - Obtain legal review before launch and before adding any new driver license.
 
+## Spectrum TV transmit app
+
+Spectrum TV (`spectrum-tv`) is the first transmit-capable catalog app. It is a
+dynamic app with the `sdr.hackrf.tx` capability. The shell DeviceBroker owns the
+HackRF and exposes an exclusive TX lease; the app never opens WebUSB directly.
+
+- NTSC-M 525-line, 29.97 fps baseband generator compiled to WASM (`apps/tv-core`).
+- 16 MS/s signed 8-bit interleaved I/Q, with a 0.75/4.2 MHz vestigial-sideband filter, VGA gain 0-47 dB, RF amp off by default.
+- 75% color-bar test pattern with clock, call sign, and cable-channel readout.
+- Optional camera input; frames stay in the browser.
+- 4.5 MHz FM audio subcarrier with a 1 kHz test tone.
+- Cable channel 58 preset: video 427.250 MHz, audio 431.750 MHz.
+- Explicit arm checkbox and hard stop control; no automatic transmission.
+- DVB-S is not implemented.
+
+The first hardware pass starts and stops a real HackRF One at cable channel 58 and
+acknowledges transmitted blocks. Actual television reception, color decoding,
+audio quality, long-run underrun behavior, and RF spectrum cleanliness still
+need bench validation. Do not promote this app beyond admin-only until that RF
+safety and quality review is complete.
+
 ## Spectrum SDR dynamic app
 
-Spectrum SDR `0.6.2` is LIVE at all/100% and includes IQ recording/playback, the Source-drawer controls, and USB/LSB. The `0.6.3` candidate, published admin-only at 0%, adds the large frequency readout. It is a
+Spectrum SDR `0.6.3` is LIVE at all/100% and includes IQ recording/playback, the Source-drawer controls, USB/LSB, and the large frequency readout. It is a
 dynamic app with `sdr.rtl`, `sdr.hackrf`, `sdr.airspy`, `sdr.pluto`, and `files`
 capabilities. It uses the RTL-SDR, HackRF, Airspy R2/Mini, and PlutoSDR WebUSB
 drivers through the shell DeviceBroker. RTL IQ is `u8`; HackRF `i8`, Airspy
