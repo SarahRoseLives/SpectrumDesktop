@@ -34,13 +34,13 @@ Last updated: 2026-11-29
 - Settings -> Accessibility provides account-scoped 90-150% display scaling. It applies immediately, persists in `account_preferences.ui_scale`, survives reload/session restore, and normalizes drag/drop/divider coordinates.
 - The top bar clock defaults to 12-hour local time with AM/PM. Clicking it, or Settings → Desktop, switches the account to 24-hour time; a 24-hour UTC clock sits beside it in cyan. The preference is stored in `account_preferences.clock_format` (migration 0022).
 - The SPECTRUM catalog groups apps by function, derives RTL/HackRF badges from capabilities, supports multi-hardware apps, and uses a compact searchable scroll area. The empty desktop is a flat, non-scrolling grid showing the account's top 10 used apps. Deployed in release 28.
-- KissConsole 0.1.1 is the production admin-only `control` candidate using the shell TNC MessagePort bridge. Local `0.2.1` adds generic AX.25 connected sessions (SABM/UA/DISC, I/RR/RNR/REJ, window one, retries) alongside UI frames and removes APRS-specific defaults. Serial/BLE transport and session flow are mocked in tests; real TNC hardware is not yet validated, and `0.2.0` is not published. APRS is deferred to the separate Spectrum APRS app.
+- KissConsole `0.2.1` is a production admin-only `control` candidate using the shell TNC MessagePort bridge. It adds generic AX.25 connected sessions (SABM/UA/DISC, I/RR/RNR/REJ, window one, retries) alongside UI frames and removes APRS-specific defaults. Serial/BLE transport and session flow are mocked in tests; real TNC hardware is not yet validated. APRS is deferred to the separate Spectrum APRS app.
 - Predict 0.1.4 is LIVE/all/100% with the Sky View visibility fix (the SVG tracking dot was hidden by CSS even when a satellite was above the horizon). Config remains localStorage-only per browser/account.
 - Spectrum Connect 0.1.0 is live/all/100% as a group-first `social` catalog app. It includes profiles with optional unique callsigns/grids/avatars, public and invite-only private groups, discovery, roles, invitations, group chat, durable `connect_events` with SSE replay and polling fallback, private-by-default activity with previews/throttles, reporting, blocking, and an Admin moderation tab. Exact-origin credentialed CORS was added for the app origin.
 - The account-only public changelog is live: automatic shell/app entries, a top-bar history panel next to the bell, browser-local unread state, and Admin hide/delete corrections. Releases 36–38 generated shell entries; Predict 0.1.4, Spectrum SDR 0.5.0, MeshCore 0.1.2, and DECT 1.0.1 generated app entries. No historical backfill was created.
-- Shell feedback is live in release 47: signed-in accounts submit bug reports or suggestions from the account menu, with optional app/workspace/release/browser/capability context and a report history that shows status and admin replies. Admins get a bell badge/notification and a new Admin feedback tab with status/kind filters, priority, internal notes, and one public reply. Migration `0025_feedback` and the shared 5-per-day rate limit are applied in production.
-- Premium app settings sync is implemented locally: Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3 (settings only, no private keys), and TV 0.1.3 sync through a shell-brokered `app_settings` API. Free accounts keep local settings and see the local-only Premium prompt. The shell/API release and app candidates still need deploy/publish; production remains release 47.
-- Premium advanced customization is implemented locally: one private re-encoded background image, a 70-100% global window opacity, and up to 20 saved named full-desktop workspaces. Free accounts keep the existing customization and see the advanced section locked. Migration `0027_advanced_customization` is local-only; the shell/API release still needs deploy.
+- Shell feedback is live in release 48: signed-in accounts submit bug reports or suggestions from the account menu, with optional app/workspace/release/browser/capability context and a report history that shows status and admin replies. Admins get a bell badge/notification and a new Admin feedback tab with status/kind filters, priority, internal notes, and one public reply. Migration `0025_feedback` and the shared 5-per-day rate limit are applied in production.
+- Premium app settings sync is live in release 48: Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3 (settings only, no private keys), and TV 0.1.3 are published admin-only candidates. Free accounts keep local settings and see the local-only Premium prompt.
+- Premium advanced customization is live in release 48: one private re-encoded background image, a 70-100% global window opacity, and up to 20 saved named full-desktop workspaces. Free accounts keep the existing customization and see the advanced section locked. Migration `0027_advanced_customization` is applied.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 10px default gap around and between tiled windows are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -53,7 +53,7 @@ Last updated: 2026-11-29
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Free account registration needs no payment. Premium is an optional `$15/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
-- Production release marker `spectrum-20261129-47` is published; the active color is green, blue (release 46) is stopped but retained for rollback. DECT (`dedective`) 1.0.1, Spectrum SDR 0.6.3, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, MeshCore 0.1.2, and Spectrum Trunking 0.2.0 are live/all/100%; KissConsole 0.1.1, Spectrum TV 0.1.2, ACARS 0.1.0, and ISM 0.1.3 are admin-only production candidates. Free and premium accounts, admin-managed premium app flags, a desktop Premium info window before Stripe Checkout, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and shell feedback are deployed. OpenITC, Connect, MeshCore, Spectrum Trunking 0.2.0, and Spectrum SDR 0.6.3 are live; KissConsole 0.1.1 and Spectrum TV 0.1.2 are admin-only candidates.
+- Production release marker `spectrum-20261129-48` is published; the active color is blue, green (release 47) is stopped but retained for rollback. DECT (`dedective`) 1.0.1, Spectrum SDR 0.6.3, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, MeshCore 0.1.2, and Spectrum Trunking 0.2.0 are live/all/100%; KissConsole 0.2.1, Predict 0.1.5, Spectrum Trunking 0.2.1, MeshCore 0.1.3, Spectrum TV 0.1.3, ACARS 0.1.0, and ISM 0.1.3 are admin-only production candidates. Free and premium accounts, admin-managed premium app flags, a desktop Premium info window before Stripe Checkout, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and shell feedback are deployed. OpenITC, Connect, MeshCore 0.1.2, Spectrum Trunking 0.2.0, and Spectrum SDR 0.6.3 are live; the newer KissConsole, Predict, Trunking, MeshCore, and TV releases are admin-only candidates.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - Playwright passes 70 headless tests plus 14 hardware/environment-gated tests through DeviceBroker, including feedback, app settings sync, advanced customization, Spectrum TV control/camera coverage, and the skipped-by-default HackRF NTSC TX test. The Go Patreon integration test covers OAuth, linking, selected-tier premium, webhook revocation, invalid signatures, and disconnect; the right-click browser-tab and standalone-SDR tests are included (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR recording, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates and the RTL IQ recording gate pass on the lab system; the conventional gate needs a known channel.
 - Immediate next step: validate Spectrum TV reception/audio on the bench television, tune levels/amplification, and review the 16 MS/s NTSC/linear-phase VSB output; confirm audible Spectrum Trunking voice playback, observe live encrypted-grant skipping, and hardware-validate conventional monitoring with the lab channel; then review the live `0.2.0` release and remaining hardware gaps. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. Complete the remaining Spectrum SDR hardware/recording checks after the live `0.6.3` promotion.
@@ -217,13 +217,13 @@ Last updated: 2026-11-29
 30. Add admin session detail, audit filtering/export, and automated dunning/grace messaging.
 31. Add a dedicated `apps.spectrumdesktop.com` DNS record and move the app origin off `www` as a longer-term isolation improvement.
 32. Add production metrics, alert delivery, frontend error tracking, and cert-renewal checks.
-33. Bench-validate Spectrum TV on the cable-58 television: verify sync, contrast, color bars, flicker/frame stability, 4.5 MHz audio, spectral cleanliness, RF filtering, long-run underruns, and the RF amp setting; then promote the `0.1.2` admin candidate if clean.
+33. Bench-validate Spectrum TV on the cable-58 television: verify sync, contrast, color bars, flicker/frame stability, 4.5 MHz audio, spectral cleanliness, RF filtering, long-run underruns, and the RF amp setting; then promote the `0.1.3` admin candidate if clean.
 34. Validate ISM `0.1.3` with the bias-teed RTL-SDR and a real 433.92 MHz OOK device; inspect pulse widths, confirm EV1527/AlectoV1 decode, then add clean-room FSK/Manchester/weather protocols before promotion.
 35. Validate ACARS `0.1.0` on real 131 MHz traffic with the bias-teed RTL-SDR, including custom channel groups, adjacent-channel rejection, and message CRC/parity behavior before promotion.
 36. Verify the production feedback flow in an admin session: bell badge, Admin deep link, account report history, and triage save. Keep email notifications and attachments as separate follow-up decisions.
 37. Build Spectrum APRS as a separate APRS app; do not add APRS conventions to KissConsole.
-38. Deploy the app-settings shell/API release, publish Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3, and TV 0.1.3 as admin candidates, verify cross-device Premium sync, then promote them.
-39. Deploy migration `0027_advanced_customization` with the shell/API release, then verify free locked customization, Premium background upload, opacity persistence, and saved workspace apply in production.
+38. Verify cross-device Premium app settings sync against the release-48 shell and the Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3, and TV 0.1.3 candidates; promote after hardware validation.
+39. Verify free locked customization, Premium background upload, opacity persistence, and saved workspace apply against production release 48.
 
 ## Blockers and risks
 
@@ -274,6 +274,7 @@ pnpm test:e2e
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/internal/customization ./services/api/internal/desktop
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/internal/appsettings ./services/api/internal/httpapi
 pnpm run deploy spectrum-20261129-47
+pnpm run deploy spectrum-20261129-48
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/internal/feedback ./services/api/internal/httpapi
 go vet ./services/api/...
 pnpm test:e2e
@@ -305,7 +306,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: `pnpm check`, `pnpm lint`, `pnpm build`, the full Playwright suite (70 passed, 14 hardware/environment-gated skipped), and the Go app-settings/customization/feedback/HTTP tests, `go vet`, and Go API build pass. Release `spectrum-20261129-47` remains live on green until the next shell deploy.
+Results: `pnpm check`, `pnpm lint`, `pnpm build`, the full Playwright suite (70 passed, 14 hardware/environment-gated skipped), and the Go app-settings/customization/feedback/HTTP tests, `go vet`, and Go API build pass. Release `spectrum-20261129-48` is live on blue; green (release 47) is stopped but retained. Migrations `0026_app_settings` and `0027_advanced_customization` are applied. The latest five app updates are published as admin-only candidates and their HTML assets return 200.
 
 Local processes used during this session:
 
@@ -324,7 +325,8 @@ Web       http://127.0.0.1:5173
 - Background uploads accept JPEG/PNG, cap at 10 MB, reject oversized dimensions, strip metadata, re-encode to bounded JPEG, and serve privately with ETag/cache headers.
 - Added shell wallpaper loading, global window opacity, free advanced-section lock, Premium background/opacity controls, and saved named workspace save/apply/delete.
 - Added Premium benefits: custom desktop backgrounds, window transparency controls, and saved named workspaces.
-- Validation: full Playwright suite (70 passed, 14 hardware/environment-gated skipped), customization/app-settings Go and HTTP tests, `pnpm check`, `pnpm lint`, and `pnpm build` pass. Not committed, deployed, or published.
+- Validation: full Playwright suite (70 passed, 14 hardware/environment-gated skipped), customization/app-settings Go and HTTP tests, `pnpm check`, `pnpm lint`, and `pnpm build` pass.
+- Committed `a50483c` (`Add premium sync and advanced customization`) and pushed `main`; deployed `spectrum-20261129-48`.
 
 ### 2026-11-29 - Premium app settings sync
 
@@ -333,7 +335,8 @@ Web       http://127.0.0.1:5173
 - Added cross-device adapters for Predict (`0.1.5`), Trunking (`0.2.1`), MeshCore (`0.1.3`, settings only with private keys excluded), and TV (`0.1.3`).
 - Added local fallback and free-account notices: “Your app settings are stored on this device.” with a Premium upgrade action.
 - Added the Premium benefit “Sync app settings across devices” and Settings → Account sync status.
-- Validation: app-settings Go/HTTP tests pass; targeted app-settings/Predict/Trunking/MeshCore/TV E2E pass; `pnpm check`, `pnpm lint`, and `pnpm build` pass. Not deployed or published.
+- Validation: app-settings Go/HTTP tests pass; targeted app-settings/Predict/Trunking/MeshCore/TV E2E pass; `pnpm check`, `pnpm lint`, and `pnpm build` pass.
+- Deployed with shell release 48; published Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3, and TV 0.1.3 as admin-only candidates.
 
 ### 2026-11-29 - KissConsole AX.25 sessions and UI scope
 
@@ -341,7 +344,7 @@ Web       http://127.0.0.1:5173
 - Fixed the mode panels being overridden by flex CSS so only the selected form is visible; this removes the doubled compose height and the outer app scrollbar at normal window sizes. Bumped the local app to `0.2.1`.
 - Added AX.25 control frame support (SABM/SABME/UA/DISC/DM/FRMR/UI), I/RR/RNR/REJ sequencing, window-one flow control, retransmit timers, and inbound session handling.
 - Bumped the local app to `0.2.1`; production remains `0.1.1` until publish/promotion. APRS is deferred to a separate Spectrum APRS app.
-- Validation: targeted KissConsole codec/session/UI tests pass. No publish or deploy was performed.
+- Validation: targeted KissConsole codec/session/UI tests pass. Published `kissconsole@0.2.1` as an admin-only candidate with release 48.
 
 ### 2026-11-29 - Shell feedback and admin triage
 
