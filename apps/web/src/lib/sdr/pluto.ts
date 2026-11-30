@@ -646,7 +646,7 @@ export class PlutoDevice {
 			await this.connection.readLine('data');
 			// Keep the cyclic TX buffer open long enough for the DMA engine to
 			// actually put the samples on the wire before CLOSE stops it.
-			const durationMs = (samples / this.txSampleRate) * 1000 + 300;
+			const durationMs = (samples / this.txSampleRate) * 1000 + 75;
 			await new Promise((resolve) => setTimeout(resolve, durationMs));
 		} finally {
 			await this.connection.closeDevice(parsed.tx).catch(() => undefined);

@@ -41,7 +41,7 @@ Last updated: 2026-11-29
 - Shell feedback is live in release 49: signed-in accounts submit bug reports or suggestions from the account menu, with optional app/workspace/release/browser/capability context and a report history that shows status and admin replies. Admins get a bell badge/notification and a new Admin feedback tab with status/kind filters, priority, internal notes, and one public reply. Migration `0025_feedback` and the shared 5-per-day rate limit are applied in production.
 - Premium app settings sync is live in release 49: Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3 (settings only, no private keys), and TV 0.1.3 are published admin-only candidates. Free accounts keep local settings and see the local-only Premium prompt.
 - Premium advanced customization is live in release 49: one private re-encoded background image, a 70-100% global window opacity, and up to 20 saved named full-desktop workspaces. Free accounts keep the existing customization and see the advanced section locked. Migration `0027_advanced_customization` is applied.
-- MeshCoreTRX `0.1.0` is implemented locally as a PlutoSDR/PlutoSDR+ MeshCore transceiver: MIT MeshCoreTRX WASM core, 3.84 MS/s Pluto RX with 250 kS/s decimation, group text/adverts, contacts, packets, SF7-SF12, CR 4/5-4/8, explicit TX arming, and half-duplex Pluto TX. Pluto RX hardware validation and the supplied 250 kS/s IQ capture pass; TX peer/RF validation remains pending. It is not published.
+- MeshCoreTRX `0.1.2` is implemented locally as a PlutoSDR/PlutoSDR+ MeshCore transceiver: MIT MeshCoreTRX WASM core, 3.84 MS/s Pluto RX with 250 kS/s decimation, group text/adverts, contacts, packets, SF7-SF12, CR 4/5-4/8, explicit TX arming, and half-duplex Pluto TX. Pluto RX/TX and real MeshCore peer exchange now pass; the supplied 250 kS/s IQ capture passes. RX decode is burst-gated and TX/RX state colors are TX red/RX green. It is not published.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 10px default gap around and between tiled windows are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -225,7 +225,7 @@ Last updated: 2026-11-29
 37. Build Spectrum APRS as a separate APRS app; do not add APRS conventions to KissConsole.
 38. Verify cross-device Premium app settings sync against the release-48 shell and the Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3, and TV 0.1.3 candidates; promote after hardware validation.
 39. Verify free locked customization, Premium background upload, opacity persistence, and saved workspace apply against production release 49.
-40. Hardware-validate MeshCoreTRX PlutoSDR+ TX and group/advert exchange against a real MeshCore peer, then publish it as an admin-only candidate. Pluto RX hardware validation passes.
+40. MeshCoreTRX PlutoSDR+ TX/RX and group/advert exchange are validated against a real MeshCore peer. Finish RX latency validation, then publish it as an admin-only candidate.
 
 ## Blockers and risks
 
@@ -322,6 +322,16 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-30 - MeshCoreTRX latency and burst decoding
+
+- Reduced TX IQ generation from ~539 ms to ~126 ms with a rotating-phasor chirp generator and one output reservation.
+- Replaced decode-on-every-40-ms with burst-complete decoding plus a one-second fallback scan; this prevents the WASM worker from backing up on noise and removes the 30-second RX delay.
+- RX capture windows now scale with SF; synthetic SF7 decode latency is ~70-120 ms after burst completion.
+- Raised state publishing to 10 Hz, shortened the post-TX cyclic guard to 75 ms, and made transmitting state red while receiving stays green.
+- Local app bumped to `0.1.2`.
+- Validation: core check, `pnpm check`, `pnpm lint`, `pnpm build`, and targeted `meshcore-trx.spec.ts` pass. Hardware RX E2E could not run because the Pluto was held by the active app session.
+- Real MeshCore peer RX/TX works; remaining RX latency needs live validation after reload.
 
 ### 2026-11-30 - MeshCoreTRX Pluto transceiver app
 

@@ -28,6 +28,8 @@ h1 { margin: 0; color: var(--forge-white); font-size: 23px; letter-spacing: -.03
 .state, .notice, .error, .facts, .panel-head, .controls, .compose, .key-control { font-family: var(--forge-font-mono); }
 .state { padding: 4px 7px; border: 1px solid var(--forge-border); color: var(--forge-text-dim); font-size: 9px; white-space: nowrap; }
 .state.live { border-color: rgba(110,231,168,.45); color: var(--forge-green); }
+.state.tx { border-color: rgba(251,113,133,.55); color: var(--forge-red); }
+#radio-state.tx { color: var(--forge-red); }
 .state.bad, .error { border-color: rgba(251,113,133,.4); color: var(--forge-red); }
 .controls { display: flex; align-items: end; flex-wrap: wrap; gap: 7px; padding: 8px; border: 1px solid var(--forge-border); background: var(--forge-header); }
 .controls label { display: flex; flex-direction: column; gap: 3px; color: var(--forge-text-dim); font-size: 8px; text-transform: uppercase; }

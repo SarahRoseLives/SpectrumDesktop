@@ -129,7 +129,7 @@ bool decodeCapture() {
     std::string why;
     ++state.captures;
     if (!mc::decodeLora(state.capture, state.demod,
-                        packet, why, false, 8)) {
+                        packet, why, false, state.demod.sf >= 8 ? 4 : 2)) {
         errorText = "capture " + std::to_string(state.capture.size()) + " samples: " + why;
         return false;
     }
@@ -158,14 +158,28 @@ void processDecimatedBlock(const std::complex<double>* data, size_t count) {
 	// Keep a rolling capture large enough for a full MeshCore packet.  The
 	// detector only decides when to decode; it does not trim the preamble.
 	state.capture.insert(state.capture.end(), data, data + count);
-	constexpr size_t kCaptureMax = 300000;
-	if (state.capture.size() > kCaptureMax) {
+	const size_t captureMax = state.demod.sf >= 11 ? 1000000 : state.demod.sf >= 10 ? 600000 : state.demod.sf >= 9 ? 400000 : state.demod.sf >= 8 ? 300000 : 150000;
+	if (state.capture.size() > captureMax) {
 		state.capture.erase(state.capture.begin(),
-		                    state.capture.begin() + static_cast<std::ptrdiff_t>(state.capture.size() - kCaptureMax));
+		                    state.capture.begin() + static_cast<std::ptrdiff_t>(state.capture.size() - captureMax));
 	}
 
 	state.sinceDecode += count;
-	if (state.capture.size() >= 50000 && state.sinceDecode >= 10000) {
+	if (state.active) {
+		if (level < state.noiseFloor * 1.35) ++state.quietBlocks;
+		else state.quietBlocks = 0;
+	}
+
+	// Decode one completed burst at a time. Decoding the rolling window every
+	// 40 ms keeps the WASM worker permanently busy on noise and makes real
+	// messages appear seconds late. Fall back to a one-second scan only when
+	// no trigger was seen, so weak or unusual packets are still recoverable.
+	const bool burstComplete = state.active && state.quietBlocks >= 4;
+	const bool stalled = state.active && state.sinceDecode >= 250000;
+	const bool fallback = !state.active && state.sinceDecode >= 250000;
+	const bool shouldDecode = (burstComplete || stalled || fallback) &&
+		state.capture.size() >= 50000;
+	if (shouldDecode) {
 		state.sinceDecode = 0;
 		if (decodeCapture()) {
 			state.capture.clear();
@@ -173,12 +187,18 @@ void processDecimatedBlock(const std::complex<double>* data, size_t count) {
 			state.quietBlocks = 0;
 			return;
 		}
+		if (state.active) {
+			state.capture.clear();
+			state.active = false;
+			state.quietBlocks = 0;
+		}
 	}
 
 	if (!state.active) {
 		if (state.noiseHistory.size() > 30 && level > state.noiseFloor * std::max(1.35, trigger)) {
 			state.active = true;
 			state.quietBlocks = 0;
+			state.sinceDecode = 0;
 			state.triggerAt = state.decimatedSeen;
 			if (state.capture.size() > kPreRollMax) {
 				state.capture.erase(
@@ -188,11 +208,7 @@ void processDecimatedBlock(const std::complex<double>* data, size_t count) {
 			}
 			++state.triggers;
 		}
-		return;
 	}
-
-	if (level < state.noiseFloor * 1.35) ++state.quietBlocks;
-	else state.quietBlocks = 0;
 }
 
 void processDecimated(const std::vector<std::complex<double>>& block) {

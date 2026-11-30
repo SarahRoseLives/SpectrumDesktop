@@ -120,7 +120,9 @@ function setError(message = '') {
 
 function setStatus(value, live = false) {
 	ui.status.textContent = `[ ${value} ]`;
-	ui.status.className = `state mono${live ? ' live' : ''}`;
+	const tone = value === 'transmitting' ? ' tx' : live ? ' live' : '';
+	ui.status.className = `state mono${tone}`;
+	ui.radioState.className = value === 'transmitting' ? 'tx' : '';
 	ui.start.disabled = running || rxRequested;
 	ui.stop.disabled = !running && !rxRequested;
 	ui.radioState.textContent = value;

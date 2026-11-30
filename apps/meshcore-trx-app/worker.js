@@ -86,7 +86,7 @@ function start(config) {
 function postState(force = false) {
 	if (!core || !started) return;
 	const now = performance.now();
-	if (!force && now - lastStateAt < 200) return;
+	if (!force && now - lastStateAt < 100) return;
 	lastStateAt = now;
 	try {
 		const state = JSON.parse(core.UTF8ToString(core._mcx_state()));

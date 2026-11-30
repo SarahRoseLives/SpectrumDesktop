@@ -130,18 +130,42 @@ void appendChirp(std::vector<std::complex<double>>& out, uint32_t id,
                  int nSamples, double tStart, double Ts, double bw, double fs,
                  int N, bool down)
 {
+    if (nSamples <= 0) return;
     const double Nf = static_cast<double>(N);
     const double tWrap = (1.0 - static_cast<double>(id) / Nf) * Ts;
-    out.reserve(out.size() + static_cast<size_t>(std::max(0, nSamples)));
-    for (int i = 0; i < nSamples; ++i) {
-        const double t = tStart + static_cast<double>(i) / fs;
-        double phase = 2.0 * kPi *
-            (0.5 * (bw / Ts) * t * t + (static_cast<double>(id) / Nf - 0.5) * bw * t);
-        if (t >= tWrap)
-            phase -= 2.0 * kPi * bw * t;
-        if (down) phase = -phase;
-        out.emplace_back(std::cos(phase), std::sin(phase));
+    const double sign = down ? -1.0 : 1.0;
+    const double a = bw / Ts;
+    const double b = (static_cast<double>(id) / Nf - 0.5) * bw;
+
+    // Generate the chirp with a rotating phasor whose angular velocity changes
+    // linearly. This avoids a sin/cos pair per sample, which dominates the
+    // WASM TX path for a 3.84 MSPS buffer.
+    auto appendSegment = [&](int first, int count, double bseg) {
+        if (count <= 0) return;
+        const double t = tStart + static_cast<double>(first) / fs;
+        const double phase = sign * 2.0 * kPi * (0.5 * a * t * t + bseg * t);
+        const double omega = sign * 2.0 * kPi * (a * (t + 0.5 / fs) / fs + bseg / fs);
+        const double dOmega = sign * 2.0 * kPi * a / (fs * fs);
+        std::complex<double> phasor(std::cos(phase), std::sin(phase));
+        std::complex<double> step(std::cos(omega), std::sin(omega));
+        const std::complex<double> stepDelta(std::cos(dOmega), std::sin(dOmega));
+        for (int i = 0; i < count; ++i) {
+            out.push_back(phasor);
+            phasor *= step;
+            step *= stepDelta;
+        }
+    };
+
+    int wrap = nSamples;
+    const double wrapOffset = (tWrap - tStart) * fs;
+    if (wrapOffset > 0.0 && wrapOffset < static_cast<double>(nSamples)) {
+        wrap = static_cast<int>(std::ceil(wrapOffset));
+        if (wrap < 0) wrap = 0;
+        if (wrap > nSamples) wrap = nSamples;
     }
+
+    appendSegment(0, wrap, b);
+    appendSegment(wrap, nSamples - wrap, b - bw);
 }
 
 } // namespace

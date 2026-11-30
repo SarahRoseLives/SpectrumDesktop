@@ -46,11 +46,15 @@ The browser Pluto driver now exposes TX configuration and a `WRITEBUF` path:
 - TX LO / RF bandwidth / attenuation / RF port / FDD mode
 - `cf-ad9361-dds-core-lpc` TX device and channels
 - Interleaved int16 IQ blocks
-- Cyclic TX buffers kept open for the waveform duration before CLOSE
+- Cyclic TX buffers kept open for the waveform duration plus a short guard before CLOSE
 - RX uses `A_BALANCED`, a 200 kHz RF bandwidth, and FDD mode like the native app
+- Rotating-phasor TX chirp generation avoids a sin/cos pair per 3.84 MSPS sample
+- SF-dependent RX capture windows keep live decode latency bounded
+- Burst-complete RX decode plus a one-second fallback avoids worker backlog on noise
+- Transmitting state is red; receiving state stays green
 - `sdr.pluto.tx` capability
 
-Pluto RX has been hardware-validated at 3.84 MS/s. The TX `WRITEBUF` path is not yet hardware-validated. The app uses half-duplex TX because the browser IIOD data pipe is shared with RX; simultaneous full-duplex requires a separate transport decision and hardware testing.
+Pluto RX and TX have been confirmed end-to-end with real MeshCore peers. The app uses half-duplex TX because the browser IIOD data pipe is shared with RX; simultaneous full-duplex requires a separate transport decision and hardware testing.
 
 ## Build
 
@@ -72,4 +76,4 @@ Outputs `meshcore_trx_core.mjs` and `.wasm` into `apps/meshcore-trx-app/`.
 
 - Core check: `node apps/meshcore-trx-core/check_web.mjs`.
 - Browser load and device-permission flow: `apps/web/e2e/meshcore-trx.spec.ts`.
-- Next: validate PlutoSDR+ TX and MeshCore peer text/advert exchange, then decide whether full-duplex is required. RX and offline IQ decode already pass.
+- Next: keep RF-latency measurements with real peers and decide whether full-duplex is required.
