@@ -41,7 +41,7 @@ Last updated: 2026-11-29
 - Shell feedback is live in release 49: signed-in accounts submit bug reports or suggestions from the account menu, with optional app/workspace/release/browser/capability context and a report history that shows status and admin replies. Admins get a bell badge/notification and a new Admin feedback tab with status/kind filters, priority, internal notes, and one public reply. Migration `0025_feedback` and the shared 5-per-day rate limit are applied in production.
 - Premium app settings sync is live in release 49: Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3 (settings only, no private keys), and TV 0.1.3 are published admin-only candidates. Free accounts keep local settings and see the local-only Premium prompt.
 - Premium advanced customization is live in release 49: one private re-encoded background image, a 70-100% global window opacity, and up to 20 saved named full-desktop workspaces. Free accounts keep the existing customization and see the advanced section locked. Migration `0027_advanced_customization` is applied.
-- MeshCoreTRX `0.1.3` is implemented locally as a PlutoSDR/PlutoSDR+ MeshCore transceiver: MIT MeshCoreTRX WASM core, 3.84 MS/s Pluto RX with 250 kS/s decimation, group text/adverts, contacts, packets, SF7-SF12, CR 4/5-4/8, explicit TX arming, and half-duplex Pluto TX. Pluto RX/TX and real MeshCore peer exchange now pass; the supplied 250 kS/s IQ capture passes. RX uses an in-channel band detector and burst-complete decode; TX/RX state colors are TX red/RX green. Live retest after the detector fix is pending. It is not published.
+- MeshCoreTRX `0.1.4` is implemented locally as a PlutoSDR/PlutoSDR+ MeshCore transceiver: MIT MeshCoreTRX WASM core, 3.84 MS/s Pluto RX with 250 kS/s decimation, group text/adverts, contacts, packets, SF7-SF12, CR 4/5-4/8, explicit TX arming, and half-duplex Pluto TX. Pluto RX/TX and real MeshCore peer exchange now pass; the supplied 250 kS/s IQ capture passes. RX uses an in-channel band detector and burst-complete decode; TX/RX state colors are TX red/RX green. Companion/repeater role changes now apply live. It is not published.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 10px default gap around and between tiled windows are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -322,6 +322,14 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-30 - MeshCoreTRX live role switching
+
+- Added `mcx_set_role` to the WASM core and exported it.
+- The app now sends role changes to the running worker; repeater/companion no longer requires closing and reopening the app.
+- Bumped the local app to `0.1.4`.
+- Validation: core check including role switching, `pnpm check`, `pnpm lint`, `pnpm build`, and targeted `meshcore-trx.spec.ts` pass.
+- Hardware role revalidation is pending; the active app currently holds the Pluto.
 
 ### 2026-11-30 - MeshCoreTRX in-channel RX trigger
 

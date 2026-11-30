@@ -393,5 +393,8 @@ ui.advert.addEventListener('click', sendAdvert);
 for (const element of [ui.frequency, ui.sf, ui.bw, ui.cr, ui.gain, ui.atten, ui.name, ui.role, ui.channelKey]) {
 	element.addEventListener('change', saveSettings);
 }
+ui.role.addEventListener('change', () => {
+	if (workerStarted) worker.postMessage({ type: 'role', role: Number(ui.role.value) || 0 });
+});
 setStatus('idle');
 window.parent.postMessage({ type: 'forge:ready' }, '*');

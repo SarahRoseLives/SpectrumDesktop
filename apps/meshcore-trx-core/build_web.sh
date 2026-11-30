@@ -15,7 +15,7 @@ em++ -O3 -std=c++20 -I. -Ithird_party/ed25519 \
   -sMODULARIZE=1 -sEXPORT_NAME=createMeshCoreTrxModule -sEXPORT_ES6=1 \
   -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=536870912 \
   -sNO_EXIT_RUNTIME=1 \
-  -sEXPORTED_FUNCTIONS="[\"_malloc\",\"_free\",\"_mcx_init\",\"_mcx_reset\",\"_mcx_configure\",\"_mcx_pub\",\"_mcx_error\",\"_mcx_add_channel\",\"_mcx_send_group\",\"_mcx_send_advert\",\"_mcx_feed_iq16\",\"_mcx_poll_tx\",\"_mcx_tx_len\",\"_mcx_tx_ptr\",\"_mcx_clear_tx\",\"_mcx_state\"]" \
+  -sEXPORTED_FUNCTIONS="[\"_malloc\",\"_free\",\"_mcx_init\",\"_mcx_reset\",\"_mcx_configure\",\"_mcx_set_role\",\"_mcx_pub\",\"_mcx_error\",\"_mcx_add_channel\",\"_mcx_send_group\",\"_mcx_send_advert\",\"_mcx_feed_iq16\",\"_mcx_poll_tx\",\"_mcx_tx_len\",\"_mcx_tx_ptr\",\"_mcx_clear_tx\",\"_mcx_state\"]" \
   -sEXPORTED_RUNTIME_METHODS="[\"UTF8ToString\",\"HEAP8\",\"HEAPU8\",\"HEAPU16\",\"HEAP16\"]" \
   -o meshcore_trx_core.mjs
 '

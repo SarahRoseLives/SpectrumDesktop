@@ -11,6 +11,7 @@ MeshCoreTRX is a PlutoSDR/PlutoSDR+ MeshCore transceiver app, distinct from the 
 - MeshCore group text receive/send, adverts, contacts, packet list, and stats.
 - SF7-SF12 and coding rates 4/5, 4/6, 4/7, and 4/8 (default 4/8).
 - Optional private 16/32-byte channel key; public channel is always present.
+- Companion/repeater role can be changed live without restarting RX.
 - Identity seed and radio settings persist per account in app-origin localStorage.
 - Explicit `arm TX` confirmation before any RF transmission.
 - TX is a short half-duplex packet; Pluto RX is stopped during the packet and resumes afterwards.

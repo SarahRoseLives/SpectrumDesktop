@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "meshcore-trx",
 	"name": "MeshCoreTRX",
-	"version": "0.1.3",
+	"version": "0.1.4",
 	"entry": "index.html",
 	"icon": "wave",
 	"accent": "var(--forge-violet)",

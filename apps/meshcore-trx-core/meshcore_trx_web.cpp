@@ -385,6 +385,12 @@ int mcx_configure(int sf, double bw, int cr, double thresholdDb) {
     return 1;
 }
 
+int mcx_set_role(int role) {
+    if (!state.engine) return 0;
+    state.engine->setRole(role == 1 ? mctrx::Role::Repeater : mctrx::Role::Companion);
+    return 1;
+}
+
 const char* mcx_pub() {
     static std::string value;
     value = state.identity ? state.identity->pubHex() : "";

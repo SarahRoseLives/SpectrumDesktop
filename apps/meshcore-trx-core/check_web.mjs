@@ -29,6 +29,7 @@ if (!Array.isArray(state.messages) || state.messages.length === 0) throw new Err
 core._mcx_clear_tx();
 if (core._mcx_tx_len() !== 0) throw new Error('TX buffer was not cleared');
 if (!core._mcx_configure(7, 62500, 8, 3)) throw new Error('configure failed');
+if (!core._mcx_set_role(1) || !core._mcx_set_role(0)) throw new Error('role switch failed');
 console.log(`MeshCoreTRX core ok: ${pub.slice(0, 12)}…, tx=${core._mcx_tx_len()} bytes`);
 core._free(textPtr);
 core._free(namePtr);

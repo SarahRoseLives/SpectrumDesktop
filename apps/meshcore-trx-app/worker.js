@@ -131,6 +131,11 @@ self.onmessage = (event) => {
 		)) {
 			postError(core.UTF8ToString(core._mcx_error()) || 'decoder configuration failed');
 		}
+	} else if (data.type === 'role') {
+		if (!core._mcx_set_role(Number(data.role) === 1 ? 1 : 0)) {
+			postError(core.UTF8ToString(core._mcx_error()) || 'role change failed');
+		}
+		postState(true);
 	} else if (data.type === 'send-group' && typeof data.text === 'string') {
 		const text = allocText(data.text.slice(0, 240));
 		core._mcx_send_group(0, text.pointer);
