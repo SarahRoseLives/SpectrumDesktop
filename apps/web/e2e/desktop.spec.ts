@@ -303,9 +303,10 @@ test('right-click app opens it in a new browser tab', async ({ page, context }) 
 	await expect(settings).toHaveCount(1);
 
 	await page.locator('.forge-button').click();
-	await page.locator('.app-tile', { hasText: 'Notes, settings, and general tools' }).click({
-		button: 'right'
-	});
+	await page
+		.locator('.app-tile')
+		.filter({ has: page.locator('.app-meta strong', { hasText: /^Settings$/ }) })
+		.click({ button: 'right' });
 	await expect(page.locator('.app-context-menu')).toBeVisible();
 	const popupPromise = context.waitForEvent('page');
 	await page.locator('.app-context-menu button', { hasText: 'open in new window' }).click();

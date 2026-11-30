@@ -85,6 +85,7 @@ The live desktop contains only real apps:
 - RTL Test, a trusted built-in WebUSB diagnostic for R820T/R828D RTL-SDR dongles
 - SpectrumITC, a dynamic RTL-SDR app that decodes 220 MHz PTC/ITC frames and receives IQ through DeviceBroker
 - KissConsole, a dynamic catalog app for AX.25 over KISS through the shell TNC bridge
+- Signal Library, a dynamic utilities app backed by a shell-brokered, account-scoped discovery service
 - Spectrum VNA, a dynamic NanoVNA-H/H4 analyzer using a generic shell serial lease and local OSL calibration
 - Predict, a dynamic satellite tracker using satellite.js and a cached server TLE proxy
 - Connect, a dynamic group community app with profiles, invitations, activity, and durable SSE delivery

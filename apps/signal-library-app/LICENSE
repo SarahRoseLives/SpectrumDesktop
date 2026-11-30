@@ -1,0 +1,10 @@
+Signal Library for SpectrumDesktop is proprietary software.
+
+Copyright (c) 2026 SarahRose. All rights reserved.
+
+This bundle is licensed for use only as part of an authorized SpectrumDesktop
+account. Redistribution, reverse engineering for commercial use, or independent
+hosting is prohibited except where required by applicable law.
+
+The app never receives another account's library records. The shell binds the
+signed-in account and catalog app identity to every request.

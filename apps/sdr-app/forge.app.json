@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "spectrum-sdr",
 	"name": "Spectrum SDR",
-	"version": "0.6.15",
+	"version": "0.6.16",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-cyan)",
@@ -12,7 +12,8 @@
 		"sdr.hackrf",
 		"sdr.airspy",
 		"sdr.pluto",
-		"files"
+		"files",
+		"library"
 	],
 	"window": {
 		"defaultWidth": 1120,

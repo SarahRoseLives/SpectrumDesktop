@@ -52,7 +52,14 @@ test('application catalog groups by category, searches, and filters hardware', a
 
 	await panel.locator('.filter-chip', { hasText: 'no radio' }).click();
 	await expect(
-		panel.locator('.app-tile', { hasText: 'Notes, settings, and general tools' })
+		panel
+			.locator('.app-tile')
+			.filter({ has: page.locator('.app-meta strong', { hasText: /^Settings$/ }) })
+	).toBeVisible();
+	await expect(
+		panel
+			.locator('.app-tile')
+			.filter({ has: page.locator('.app-meta strong', { hasText: /^Signal Library$/ }) })
 	).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toHaveCount(0);
 

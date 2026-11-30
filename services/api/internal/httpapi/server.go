@@ -32,6 +32,7 @@ import (
 	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/patreon"
 	"forgedesktop/api/internal/ratelimit"
+	"forgedesktop/api/internal/signallibrary"
 	"forgedesktop/api/internal/trials"
 )
 
@@ -149,6 +150,14 @@ type AppSettingsService interface {
 	List(ctx context.Context, userID string) ([]appsettings.Settings, error)
 }
 
+type SignalLibraryService interface {
+	Create(ctx context.Context, userID string, premium bool, input signallibrary.CreateInput) (signallibrary.Entry, error)
+	Get(ctx context.Context, userID, entryID string) (signallibrary.Entry, error)
+	List(ctx context.Context, userID string, premium bool, query signallibrary.Query) (signallibrary.ListResult, error)
+	Update(ctx context.Context, userID, entryID string, input signallibrary.UpdateInput) (signallibrary.Entry, error)
+	Delete(ctx context.Context, userID, entryID string) (bool, error)
+}
+
 type FeedbackService interface {
 	Create(ctx context.Context, userID string, input feedback.CreateInput) (feedback.Report, error)
 	ListForUser(ctx context.Context, userID string, limit int) ([]feedback.Report, error)
@@ -170,6 +179,7 @@ type Server struct {
 	feedback      FeedbackService
 	appSettings   AppSettingsService
 	customization CustomizationService
+	signalLibrary SignalLibraryService
 	trials        *trials.Service
 	started       time.Time
 	now           func() time.Time
@@ -257,6 +267,10 @@ func (s *Server) SetCustomizationService(service CustomizationService) {
 	s.customization = service
 }
 
+func (s *Server) SetSignalLibraryService(service SignalLibraryService) {
+	s.signalLibrary = service
+}
+
 func (s *Server) SetPatreonService(service PatreonService) {
 	s.patreon = service
 }
@@ -304,6 +318,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/account/app-settings/{appId}", s.handleAppSettingsGet)
 	mux.HandleFunc("PUT /api/v1/account/app-settings/{appId}", s.handleAppSettingsPut)
 	mux.HandleFunc("DELETE /api/v1/account/app-settings/{appId}", s.handleAppSettingsDelete)
+	mux.HandleFunc("GET /api/v1/account/signal-library", s.handleSignalLibraryList)
+	mux.HandleFunc("POST /api/v1/account/signal-library", s.handleSignalLibraryCreate)
+	mux.HandleFunc("GET /api/v1/account/signal-library/{id}", s.handleSignalLibraryGet)
+	mux.HandleFunc("PATCH /api/v1/account/signal-library/{id}", s.handleSignalLibraryUpdate)
+	mux.HandleFunc("DELETE /api/v1/account/signal-library/{id}", s.handleSignalLibraryDelete)
 	mux.HandleFunc("GET /api/v1/account/background", s.handleBackgroundGet)
 	mux.HandleFunc("POST /api/v1/account/background", s.handleBackgroundUpload)
 	mux.HandleFunc("DELETE /api/v1/account/background", s.handleBackgroundDelete)

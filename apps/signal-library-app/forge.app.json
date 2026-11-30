@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "signal-library",
+	"name": "Signal Library",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "history",
+	"accent": "var(--forge-cyan)",
+	"summary": "Saved signal discoveries with notes, tags, frequency search, and source-app links.",
+	"category": "utilities",
+	"capabilities": ["library"],
+	"window": {
+		"defaultWidth": 1080,
+		"defaultHeight": 720,
+		"minWidth": 720,
+		"minHeight": 520,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

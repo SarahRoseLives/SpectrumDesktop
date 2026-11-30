@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Signal Library</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="library-app">
+      <header class="library-head">
+        <div>
+          <p class="eyebrow mono">[ signal library ]</p>
+          <h2>Saved discoveries</h2>
+          <p class="sub">
+            Signals you chose to keep, with notes, tags, and source-app links.
+          </p>
+        </div>
+        <span id="library-status" class="state mono">[loading]</span>
+      </header>
+
+      <form id="search-form" class="search-bar mono">
+        <label class="wide">
+          <span>search</span>
+          <input
+            id="search-text"
+            placeholder="ACARS, callsign, notes…"
+            autocomplete="off"
+          />
+        </label>
+        <label>
+          <span>app</span>
+          <input
+            id="search-app"
+            placeholder="spectrum-sdr"
+            autocomplete="off"
+          />
+        </label>
+        <label>
+          <span>tag</span>
+          <input id="search-tag" placeholder="airband" autocomplete="off" />
+        </label>
+        <label>
+          <span>min MHz</span>
+          <input id="search-min" type="number" min="0" step="0.000001" />
+        </label>
+        <label>
+          <span>max MHz</span>
+          <input id="search-max" type="number" min="0" step="0.000001" />
+        </label>
+        <button class="action primary" type="submit">[ search ]</button>
+        <button id="clear-search" class="action" type="button">
+          [ clear ]
+        </button>
+      </form>
+
+      <div id="library-error" class="error mono" role="alert" hidden></div>
+      <div id="library-message" class="message mono" hidden></div>
+
+      <main class="library-main">
+        <section class="panel list-panel">
+          <div class="panel-head mono">
+            <span>[ records ]</span>
+            <span id="library-count">0 / 250</span>
+          </div>
+          <div id="library-list" class="record-list">
+            <p class="empty mono">[ no saved discoveries yet ]</p>
+          </div>
+        </section>
+
+        <section id="detail-panel" class="panel detail-panel">
+          <p class="empty mono">Select a saved discovery.</p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

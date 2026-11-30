@@ -34,6 +34,8 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm test:e2e apps/web/e2e/nanovna.spec.ts` | Pass: mocked NanoVNA connect, sweep, guided OSL calibration, .s1p save, and shell serial/file prompts |
 | `FORGE_NANOVNA_HW=1 pnpm test:e2e apps/web/e2e/nanovna-hw.spec.ts --headed` | Pass on NanoVNA-H firmware 1.2.50: real serial connect, detection, and live S11 sweep |
 | `pnpm loadtest:dev -users 24 -concurrency 16 -polls 1000` | Pass locally: 24/24 logins and 1,000/1,000 catalog polls; login p95 1.75 s, poll p95 26 ms |
+| `pnpm test:e2e apps/web/e2e/signal-library.spec.ts` | Pass: SDR saves a discovery, library search/edit/open/delete; free account quota |
+| `TEST_DATABASE_URL=... go test ./services/api/internal/signallibrary` | Pass: ownership isolation, search, update/delete, validation, source-app checks |
 | ACARS sample | The supplied Sigidwiki IQ sample produced the expected `VQ-BKV`, `TC-JSN`, and `VQ-BRE` messages through the AM/MSK demodulator |
 | `node apps/tv-core/check_web.mjs`                                     | Pass: 16 MS/s NTSC/VSB WASM generation and modulation range               |
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed`       | Requires HackRF + DECT signal; dynamic bridge validation pending                            |

@@ -99,6 +99,8 @@ const ui = {
   recordMeta: $("record-meta"),
   recordName: $("record-name"),
   recordDetail: $("record-detail"),
+  librarySave: $("library-save"),
+  libraryState: $("library-state"),
 };
 
 const WATERFALL_ROWS = 180;
@@ -157,7 +159,7 @@ let mode = 0;
 let bandwidth = 10000;
 let ppm = 0;
 let sdrSource = "rtl";
-let appVersion = "0.6.15";
+let appVersion = "0.6.16";
 let userId = "anonymous";
 let cloudEnabled = false;
 let iqSource = false;
@@ -539,6 +541,18 @@ function settingsSnapshot() {
     airspyVga: Number(ui.airspyVga.value),
     plutoGain: Number(ui.plutoGain.value),
   };
+}
+
+function applyLibraryRecord(record) {
+  const frequency = Number(record?.frequencyHz);
+  if (Number.isFinite(frequency) && frequency > 0) {
+    setVfoValue(frequency, true);
+  }
+  const modulation = String(record?.modulation ?? "").toUpperCase();
+  const nextMode = MODES.indexOf(modulation);
+  if (nextMode >= 0) setMode(nextMode);
+  ui.libraryState.textContent = "opened";
+  ui.notice.textContent = `Opened ${record?.title || "saved discovery"} from Signal Library.`;
 }
 
 function applySettings(saved = {}) {
@@ -1573,6 +1587,34 @@ function resetRecordingState() {
   updateRecordUI();
 }
 
+function saveDiscovery() {
+  const requestId =
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `library-${Date.now()}`;
+  send("forge:library:save", {
+    requestId,
+    candidate: {
+      observedAt: new Date().toISOString(),
+      frequencyHz: Math.round(vfoHz),
+      centerHz: Math.round(centerHz),
+      signalType: "Unknown",
+      modulation: MODES[mode],
+      bandwidthHz: mode === 2 ? 200000 : bandwidth,
+      title: "",
+      notes: "",
+      tags: [],
+      metadata: {
+        source: sourceConfig().label,
+        sampleRate,
+        mode: MODES[mode],
+      },
+    },
+  });
+  ui.libraryState.textContent = "waiting for shell";
+  ui.notice.textContent = "Complete the save in the Signal Library dialog.";
+}
+
 async function start() {
   if (starting || running) return;
   if (playback || iqSource) {
@@ -1655,6 +1697,25 @@ function fmtDevice(info) {
 function handleBridge(event) {
   const data = event.data ?? {};
   cloudSettings.handle(data);
+  if (data.type === "forge:library:record") {
+    applyLibraryRecord(data.entry);
+    return;
+  }
+  if (data.type === "forge:library:saved") {
+    ui.libraryState.textContent = "saved";
+    ui.notice.textContent = "Discovery saved to Signal Library.";
+    return;
+  }
+  if (data.type === "forge:library:error") {
+    ui.libraryState.textContent = "error";
+    showError(data.message || "Signal Library save failed.");
+    return;
+  }
+  if (data.type === "forge:library:cancelled") {
+    ui.libraryState.textContent = "cancelled";
+    ui.notice.textContent = "Signal Library save cancelled.";
+    return;
+  }
   if (data.type === "forge:sdr:started") {
     granted = true;
     if (data.kind === "rtl" || data.kind === "hackrf") {
@@ -1808,6 +1869,7 @@ window.addEventListener("message", (event) => {
     if (typeof data.session?.id === "string") userId = data.session.id;
     cloudEnabled = Boolean(data.features?.appSettingsSync);
     loadLocalSettings();
+    if (data.libraryRecord) applyLibraryRecord(data.libraryRecord);
     ui.notice.textContent = `Signed in as ${data.session?.name ?? "operator"}. Select and connect an SDR.`;
     return;
   }
@@ -2182,6 +2244,7 @@ function wireControls() {
       saveSettings();
     });
   }
+  ui.librarySave.addEventListener("click", saveDiscovery);
   ui.bandwidth.addEventListener("change", () => {
     bandwidth = Number(ui.bandwidth.value);
     applyDspConfig();

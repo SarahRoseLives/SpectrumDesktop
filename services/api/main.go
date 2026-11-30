@@ -24,6 +24,7 @@ import (
 	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/patreon"
 	"forgedesktop/api/internal/ratelimit"
+	"forgedesktop/api/internal/signallibrary"
 	"forgedesktop/api/internal/store"
 	"forgedesktop/api/internal/trials"
 
@@ -68,6 +69,7 @@ func main() {
 	feedbackService := feedback.New(pool)
 	appSettingsService := appsettings.New(pool)
 	customizationService := customization.New(pool, cfg.MediaDir)
+	signalLibraryService := signallibrary.New(pool)
 	if cfg.BootstrapAdminEmail != "" {
 		found, err := authService.EnsureAdmin(startupCtx, cfg.BootstrapAdminEmail)
 		switch {
@@ -86,6 +88,7 @@ func main() {
 	apiServer.SetFeedbackService(feedbackService)
 	apiServer.SetAppSettingsService(appSettingsService)
 	apiServer.SetCustomizationService(customizationService)
+	apiServer.SetSignalLibraryService(signalLibraryService)
 	apiServer.SetPatreonService(patreonService)
 	apiServer.SetRateLimiters(
 		ratelimit.NewDatabase(pool, "login", 30, time.Minute),

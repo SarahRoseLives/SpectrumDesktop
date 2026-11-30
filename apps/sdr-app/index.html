@@ -1,264 +1,493 @@
 <!doctype html>
 <html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width,initial-scale=1" />
-		<title>Spectrum SDR</title>
-		<link rel="stylesheet" href="./style.css" />
-	</head>
-	<body>
-		<div class="sdr">
-			<header class="head">
-				<div class="head-brand">
-					<p class="eyebrow mono">[ spectrum sdr ]</p>
-					<p class="sub mono">RTL-SDR · local WebUSB · DeviceBroker</p>
-				</div>
-				<div id="frequency-entry" class="frequency-entry">
-					<div
-						id="frequency-digits"
-						class="frequency-digits"
-						role="group"
-						aria-label="VFO frequency"
-					></div>
-					<p class="frequency-help mono">scroll · click + · right-click −</p>
-				</div>
-				<div class="head-status">
-					<span id="status" class="state mono">idle</span>
-					<span id="device" class="device mono">no device</span>
-				</div>
-			</header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Spectrum SDR</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="sdr">
+      <header class="head">
+        <div class="head-brand">
+          <p class="eyebrow mono">[ spectrum sdr ]</p>
+          <p class="sub mono">RTL-SDR · local WebUSB · DeviceBroker</p>
+        </div>
+        <div id="frequency-entry" class="frequency-entry">
+          <div
+            id="frequency-digits"
+            class="frequency-digits"
+            role="group"
+            aria-label="VFO frequency"
+          ></div>
+          <p class="frequency-help mono">scroll · click + · right-click −</p>
+        </div>
+        <div class="head-status">
+          <span id="status" class="state mono">idle</span>
+          <span id="device" class="device mono">no device</span>
+        </div>
+      </header>
 
-			<div class="workspace">
-				<aside class="sidebar mono">
-					<details class="drawer" open>
-						<summary><span>Source</span><span id="source-meta" class="drawer-meta">RTL-SDR</span></summary>
-						<div class="drawer-body">
-							<label class="field">
-								<span>sdr source</span>
-								<select id="sdr-kind">
-									<option value="rtl">RTL-SDR</option>
-									<option value="hackrf">HackRF</option>
-									<option value="airspy-r2">Airspy R2</option>
-									<option value="airspy-mini">Airspy Mini</option>
-									<option value="pluto">PlutoSDR+</option>
-									<option value="iq">IQ file</option>
-								</select>
-							</label>
+      <div class="workspace">
+        <aside class="sidebar mono">
+          <details class="drawer" open>
+            <summary>
+              <span>Source</span
+              ><span id="source-meta" class="drawer-meta">RTL-SDR</span>
+            </summary>
+            <div class="drawer-body">
+              <label class="field">
+                <span>sdr source</span>
+                <select id="sdr-kind">
+                  <option value="rtl">RTL-SDR</option>
+                  <option value="hackrf">HackRF</option>
+                  <option value="airspy-r2">Airspy R2</option>
+                  <option value="airspy-mini">Airspy Mini</option>
+                  <option value="pluto">PlutoSDR+</option>
+                  <option value="iq">IQ file</option>
+                </select>
+              </label>
 
-							<div id="hardware-source-controls">
-								<div class="control-row">
-									<button id="grant" class="action" type="button">connect sdr</button>
-									<button id="start" class="action primary" type="button" disabled>start</button>
-									<button id="stop" class="action" type="button" disabled>stop</button>
-								</div>
+              <div id="hardware-source-controls">
+                <div class="control-row">
+                  <button id="grant" class="action" type="button">
+                    connect sdr
+                  </button>
+                  <button
+                    id="start"
+                    class="action primary"
+                    type="button"
+                    disabled
+                  >
+                    start
+                  </button>
+                  <button id="stop" class="action" type="button" disabled>
+                    stop
+                  </button>
+                </div>
 
-								<div id="source-rate-row" class="two">
-									<label class="field">
-										<span>sample rate</span>
-										<select id="sample-rate">
-											<option value="2400000">2.4 MS/s</option>
-											<option value="2048000">2.048 MS/s</option>
-											<option value="1024000">1.024 MS/s</option>
-										</select>
-									</label>
-									<label id="rtl-ppm-field" class="field">
-										<span>ppm</span>
-										<input id="ppm" type="number" min="-100" max="100" step="1" value="0" />
-									</label>
-								</div>
+                <div id="source-rate-row" class="two">
+                  <label class="field">
+                    <span>sample rate</span>
+                    <select id="sample-rate">
+                      <option value="2400000">2.4 MS/s</option>
+                      <option value="2048000">2.048 MS/s</option>
+                      <option value="1024000">1.024 MS/s</option>
+                    </select>
+                  </label>
+                  <label id="rtl-ppm-field" class="field">
+                    <span>ppm</span>
+                    <input
+                      id="ppm"
+                      type="number"
+                      min="-100"
+                      max="100"
+                      step="1"
+                      value="0"
+                    />
+                  </label>
+                </div>
 
-								<div id="rtl-bias-field" class="field bias-field">
-									<label class="check"><input id="bias-tee" type="checkbox" /> bias tee <b id="bias-label">off</b></label>
-									<small>Injects 5 V DC on the antenna port. Use only with a compatible powered LNA or antenna.</small>
-								</div>
+                <div id="rtl-bias-field" class="field bias-field">
+                  <label class="check"
+                    ><input id="bias-tee" type="checkbox" /> bias tee
+                    <b id="bias-label">off</b></label
+                  >
+                  <small
+                    >Injects 5 V DC on the antenna port. Use only with a
+                    compatible powered LNA or antenna.</small
+                  >
+                </div>
 
-								<div id="pluto-controls" class="source-extra" hidden>
-									<label class="field">
-										<span>gain <b id="pluto-gain-label">40 dB</b></span>
-										<input id="pluto-gain" type="range" min="0" max="71" step="1" value="40" />
-									</label>
-									<small>AD9361 manual RX gain. PlutoSDR+ tuning range is 325-3800 MHz.</small>
-								</div>
+                <div id="pluto-controls" class="source-extra" hidden>
+                  <label class="field">
+                    <span>gain <b id="pluto-gain-label">40 dB</b></span>
+                    <input
+                      id="pluto-gain"
+                      type="range"
+                      min="0"
+                      max="71"
+                      step="1"
+                      value="40"
+                    />
+                  </label>
+                  <small
+                    >AD9361 manual RX gain. PlutoSDR+ tuning range is 325-3800
+                    MHz.</small
+                  >
+                </div>
 
-								<div id="airspy-controls" class="source-extra" hidden>
-									<div class="field">
-										<span>gain mode</span>
-										<div class="radio-row">
-											<label class="check"><input type="radio" name="airspy-gain-mode" value="sensitive" checked /> sensitive</label>
-											<label class="check"><input type="radio" name="airspy-gain-mode" value="linear" /> linear</label>
-											<label class="check"><input type="radio" name="airspy-gain-mode" value="free" /> free</label>
-										</div>
-									</div>
-									<label class="field" id="airspy-gain-field">
-										<span>gain <b id="airspy-gain-label">17</b></span>
-										<input id="airspy-gain" type="range" min="0" max="21" step="1" value="17" />
-									</label>
-									<div id="airspy-free-controls" class="two" hidden>
-										<label class="field">
-											<span>lna <b id="airspy-lna-label">14</b></span>
-											<input id="airspy-lna" type="range" min="0" max="14" step="1" value="14" />
-										</label>
-										<label class="field">
-											<span>mixer <b id="airspy-mixer-label">12</b></span>
-											<input id="airspy-mixer" type="range" min="0" max="15" step="1" value="12" />
-										</label>
-										<label class="field">
-											<span>vga <b id="airspy-vga-label">13</b></span>
-											<input id="airspy-vga" type="range" min="0" max="15" step="1" value="13" />
-										</label>
-									</div>
-									<small>Sensitive and Linear use fixed gain tables. Free exposes LNA, mixer, and VGA separately.</small>
-								</div>
+                <div id="airspy-controls" class="source-extra" hidden>
+                  <div class="field">
+                    <span>gain mode</span>
+                    <div class="radio-row">
+                      <label class="check"
+                        ><input
+                          type="radio"
+                          name="airspy-gain-mode"
+                          value="sensitive"
+                          checked
+                        />
+                        sensitive</label
+                      >
+                      <label class="check"
+                        ><input
+                          type="radio"
+                          name="airspy-gain-mode"
+                          value="linear"
+                        />
+                        linear</label
+                      >
+                      <label class="check"
+                        ><input
+                          type="radio"
+                          name="airspy-gain-mode"
+                          value="free"
+                        />
+                        free</label
+                      >
+                    </div>
+                  </div>
+                  <label class="field" id="airspy-gain-field">
+                    <span>gain <b id="airspy-gain-label">17</b></span>
+                    <input
+                      id="airspy-gain"
+                      type="range"
+                      min="0"
+                      max="21"
+                      step="1"
+                      value="17"
+                    />
+                  </label>
+                  <div id="airspy-free-controls" class="two" hidden>
+                    <label class="field">
+                      <span>lna <b id="airspy-lna-label">14</b></span>
+                      <input
+                        id="airspy-lna"
+                        type="range"
+                        min="0"
+                        max="14"
+                        step="1"
+                        value="14"
+                      />
+                    </label>
+                    <label class="field">
+                      <span>mixer <b id="airspy-mixer-label">12</b></span>
+                      <input
+                        id="airspy-mixer"
+                        type="range"
+                        min="0"
+                        max="15"
+                        step="1"
+                        value="12"
+                      />
+                    </label>
+                    <label class="field">
+                      <span>vga <b id="airspy-vga-label">13</b></span>
+                      <input
+                        id="airspy-vga"
+                        type="range"
+                        min="0"
+                        max="15"
+                        step="1"
+                        value="13"
+                      />
+                    </label>
+                  </div>
+                  <small
+                    >Sensitive and Linear use fixed gain tables. Free exposes
+                    LNA, mixer, and VGA separately.</small
+                  >
+                </div>
 
-								<div id="hackrf-controls" class="source-extra" hidden>
-									<div class="two">
-										<label class="field">
-											<span>lna gain <b id="lna-label">32 dB</b></span>
-											<input id="hackrf-lna" type="range" min="0" max="40" step="8" value="32" />
-										</label>
-										<label class="field">
-											<span>vga gain <b id="vga-label">20 dB</b></span>
-											<input id="hackrf-vga" type="range" min="0" max="62" step="2" value="20" />
-										</label>
-									</div>
-									<label class="check"><input id="hackrf-amp" type="checkbox" /> RF amp</label>
-									<label class="check"><input id="hackrf-antenna" type="checkbox" /> antenna power</label>
-									<small>HackRF uses signed 8-bit IQ. Antenna power injects DC on the RF port.</small>
-								</div>
-							</div>
+                <div id="hackrf-controls" class="source-extra" hidden>
+                  <div class="two">
+                    <label class="field">
+                      <span>lna gain <b id="lna-label">32 dB</b></span>
+                      <input
+                        id="hackrf-lna"
+                        type="range"
+                        min="0"
+                        max="40"
+                        step="8"
+                        value="32"
+                      />
+                    </label>
+                    <label class="field">
+                      <span>vga gain <b id="vga-label">20 dB</b></span>
+                      <input
+                        id="hackrf-vga"
+                        type="range"
+                        min="0"
+                        max="62"
+                        step="2"
+                        value="20"
+                      />
+                    </label>
+                  </div>
+                  <label class="check"
+                    ><input id="hackrf-amp" type="checkbox" /> RF amp</label
+                  >
+                  <label class="check"
+                    ><input id="hackrf-antenna" type="checkbox" /> antenna
+                    power</label
+                  >
+                  <small
+                    >HackRF uses signed 8-bit IQ. Antenna power injects DC on
+                    the RF port.</small
+                  >
+                </div>
+              </div>
 
-							<div id="iq-playback-source" hidden>
-								<section class="iq-section">
-									<div class="iq-head">
-										<span>playback</span>
-										<span id="iq-state" class="iq-state">no file</span>
-									</div>
-									<div class="control-row iq-actions">
-										<button id="iq-open" class="action" type="button">open IQ file</button>
-										<button id="iq-play" class="action primary" type="button" disabled>play</button>
-										<button id="iq-stop" class="action" type="button" disabled>stop</button>
-										<button id="iq-close" class="action" type="button" disabled>close</button>
-									</div>
-									<input
-										id="iq-file"
-										type="file"
-										accept=".wav,.raw,.iq,.bin,.cu8,.cs8,.cf32,.fc32,.u8,.i8,.s16,.complex,audio/wav,application/octet-stream"
-										hidden
-									/>
-									<div id="iq-file-meta" class="iq-file-meta" hidden>
-										<strong id="iq-file-name">—</strong>
-										<span id="iq-file-detail">—</span>
-									</div>
-									<div id="iq-settings" class="iq-grid" hidden>
-										<label class="field">
-											<span>sample format</span>
-											<select id="iq-format"></select>
-										</label>
-										<label class="field">
-											<span>sample rate (MS/s)</span>
-											<input id="iq-rate" type="number" min="0.001" step="0.001" value="2.400" />
-										</label>
-										<label class="field iq-wide">
-											<span>center frequency (MHz)</span>
-											<input id="iq-center" type="number" min="0.001" step="0.000001" value="100.000000" />
-										</label>
-									</div>
-									<div id="iq-progress-wrap" class="iq-progress-wrap" hidden>
-										<input id="iq-progress" type="range" min="0" max="1000" step="1" value="0" />
-										<div class="iq-time">
-											<span id="iq-time">0:00</span>
-											<span id="iq-duration">0:00</span>
-										</div>
-									</div>
-								</section>
-							</div>
-							<section class="iq-section">
-								<div class="iq-head">
-									<span>record to disk</span>
-									<span id="record-state" class="iq-state">idle</span>
-								</div>
-								<div class="control-row iq-actions">
-									<button id="record" class="action" type="button" disabled>record IQ</button>
-								</div>
-								<small id="record-help" class="iq-help">
-									Start the receiver, then record a WAV IQ file to your local disk. Nothing is uploaded.
-								</small>
-								<div id="record-meta" class="iq-file-meta" hidden>
-									<strong id="record-name">—</strong>
-									<span id="record-detail">—</span>
-								</div>
-							</section>
+              <div id="iq-playback-source" hidden>
+                <section class="iq-section">
+                  <div class="iq-head">
+                    <span>playback</span>
+                    <span id="iq-state" class="iq-state">no file</span>
+                  </div>
+                  <div class="control-row iq-actions">
+                    <button id="iq-open" class="action" type="button">
+                      open IQ file
+                    </button>
+                    <button
+                      id="iq-play"
+                      class="action primary"
+                      type="button"
+                      disabled
+                    >
+                      play
+                    </button>
+                    <button id="iq-stop" class="action" type="button" disabled>
+                      stop
+                    </button>
+                    <button id="iq-close" class="action" type="button" disabled>
+                      close
+                    </button>
+                  </div>
+                  <input
+                    id="iq-file"
+                    type="file"
+                    accept=".wav,.raw,.iq,.bin,.cu8,.cs8,.cf32,.fc32,.u8,.i8,.s16,.complex,audio/wav,application/octet-stream"
+                    hidden
+                  />
+                  <div id="iq-file-meta" class="iq-file-meta" hidden>
+                    <strong id="iq-file-name">—</strong>
+                    <span id="iq-file-detail">—</span>
+                  </div>
+                  <div id="iq-settings" class="iq-grid" hidden>
+                    <label class="field">
+                      <span>sample format</span>
+                      <select id="iq-format"></select>
+                    </label>
+                    <label class="field">
+                      <span>sample rate (MS/s)</span>
+                      <input
+                        id="iq-rate"
+                        type="number"
+                        min="0.001"
+                        step="0.001"
+                        value="2.400"
+                      />
+                    </label>
+                    <label class="field iq-wide">
+                      <span>center frequency (MHz)</span>
+                      <input
+                        id="iq-center"
+                        type="number"
+                        min="0.001"
+                        step="0.000001"
+                        value="100.000000"
+                      />
+                    </label>
+                  </div>
+                  <div id="iq-progress-wrap" class="iq-progress-wrap" hidden>
+                    <input
+                      id="iq-progress"
+                      type="range"
+                      min="0"
+                      max="1000"
+                      step="1"
+                      value="0"
+                    />
+                    <div class="iq-time">
+                      <span id="iq-time">0:00</span>
+                      <span id="iq-duration">0:00</span>
+                    </div>
+                  </div>
+                </section>
+              </div>
+              <section class="iq-section">
+                <div class="iq-head">
+                  <span>record to disk</span>
+                  <span id="record-state" class="iq-state">idle</span>
+                </div>
+                <div class="control-row iq-actions">
+                  <button id="record" class="action" type="button" disabled>
+                    record IQ
+                  </button>
+                </div>
+                <small id="record-help" class="iq-help">
+                  Start the receiver, then record a WAV IQ file to your local
+                  disk. Nothing is uploaded.
+                </small>
+                <div id="record-meta" class="iq-file-meta" hidden>
+                  <strong id="record-name">—</strong>
+                  <span id="record-detail">—</span>
+                </div>
+              </section>
+              <section class="iq-section">
+                <div class="iq-head">
+                  <span>signal library</span>
+                  <span id="library-state" class="iq-state">local save</span>
+                </div>
+                <div class="control-row iq-actions">
+                  <button id="library-save" class="action" type="button">
+                    save discovery
+                  </button>
+                </div>
+                <small class="iq-help"
+                  >Save the current VFO and mode as a discovery. You can add
+                  notes and tags in the shell dialog.</small
+                >
+              </section>
+            </div>
+          </details>
 
-						</div>
-					</details>
+          <details class="drawer" open>
+            <summary>
+              <span>Radio</span
+              ><span id="radio-meta" class="drawer-meta">AM · 10 kHz</span>
+            </summary>
+            <div class="drawer-body">
+              <label class="field">
+                <span>vfo frequency (MHz)</span>
+                <input
+                  id="frequency"
+                  type="number"
+                  min="0.1"
+                  max="1766"
+                  step="0.000001"
+                  value="100.000000"
+                />
+              </label>
 
-					<details class="drawer" open>
-						<summary><span>Radio</span><span id="radio-meta" class="drawer-meta">AM · 10 kHz</span></summary>
-						<div class="drawer-body">
-							<label class="field">
-								<span>vfo frequency (MHz)</span>
-								<input id="frequency" type="number" min="0.1" max="1766" step="0.000001" value="100.000000" />
-							</label>
+              <fieldset class="mode-grid">
+                <legend>mode</legend>
+                <label class="mode-option"
+                  ><input type="radio" name="sdr-mode" value="0" checked /><span
+                    >AM</span
+                  ></label
+                >
+                <label class="mode-option"
+                  ><input type="radio" name="sdr-mode" value="1" /><span
+                    >NFM</span
+                  ></label
+                >
+                <label class="mode-option"
+                  ><input type="radio" name="sdr-mode" value="2" /><span
+                    >WFM</span
+                  ></label
+                >
+                <label class="mode-option"
+                  ><input type="radio" name="sdr-mode" value="3" /><span
+                    >USB</span
+                  ></label
+                >
+                <label class="mode-option"
+                  ><input type="radio" name="sdr-mode" value="4" /><span
+                    >LSB</span
+                  ></label
+                >
+              </fieldset>
 
-							<fieldset class="mode-grid">
-								<legend>mode</legend>
-								<label class="mode-option"><input type="radio" name="sdr-mode" value="0" checked /><span>AM</span></label>
-								<label class="mode-option"><input type="radio" name="sdr-mode" value="1" /><span>NFM</span></label>
-								<label class="mode-option"><input type="radio" name="sdr-mode" value="2" /><span>WFM</span></label>
-								<label class="mode-option"><input type="radio" name="sdr-mode" value="3" /><span>USB</span></label>
-								<label class="mode-option"><input type="radio" name="sdr-mode" value="4" /><span>LSB</span></label>
-							</fieldset>
+              <label class="field">
+                <span>bandwidth</span>
+                <select id="bandwidth">
+                  <option value="2400">2.4 kHz</option>
+                  <option value="3000">3 kHz</option>
+                  <option value="10000">10 kHz</option>
+                  <option value="12500">12.5 kHz</option>
+                  <option value="25000">25 kHz</option>
+                  <option value="200000">200 kHz</option>
+                </select>
+              </label>
 
-							<label class="field">
-								<span>bandwidth</span>
-								<select id="bandwidth">
-									<option value="2400">2.4 kHz</option>
-									<option value="3000">3 kHz</option>
-									<option value="10000">10 kHz</option>
-									<option value="12500">12.5 kHz</option>
-									<option value="25000">25 kHz</option>
-									<option value="200000">200 kHz</option>
-								</select>
-							</label>
+              <label class="field">
+                <span>squelch <b id="squelch-label">off</b></span>
+                <input
+                  id="squelch"
+                  type="range"
+                  min="-120"
+                  max="-20"
+                  step="1"
+                  value="-120"
+                />
+              </label>
 
-							<label class="field">
-								<span>squelch <b id="squelch-label">off</b></span>
-								<input id="squelch" type="range" min="-120" max="-20" step="1" value="-120" />
-							</label>
+              <label class="field">
+                <span>volume <b id="volume-label">80%</b></span>
+                <input
+                  id="volume"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="80"
+                />
+              </label>
+            </div>
+          </details>
 
-							<label class="field">
-								<span>volume <b id="volume-label">80%</b></span>
-								<input id="volume" type="range" min="0" max="100" step="1" value="80" />
-							</label>
-						</div>
-					</details>
+          <div class="readout">
+            <div class="read-row">
+              <span>center</span
+              ><strong id="read-center">100.000000 MHz</strong>
+            </div>
+            <div class="read-row">
+              <span>vfo</span><strong id="read-vfo">100.000000 MHz</strong>
+            </div>
+            <div class="read-row">
+              <span>mode</span><strong id="read-mode">AM</strong>
+            </div>
+            <div class="read-row">
+              <span>sample rate</span><strong id="read-rate">2.4 MS/s</strong>
+            </div>
+            <div class="read-row">
+              <span>audio</span><strong id="read-audio">off</strong>
+            </div>
+            <div class="read-row">
+              <span>bias tee</span><strong id="read-bias">off</strong>
+            </div>
+            <div class="read-row">
+              <span>fft</span><strong id="read-fft">—</strong>
+            </div>
+            <div id="notice" class="notice">
+              Connect an RTL-SDR, then start the receiver.
+            </div>
+            <div id="error" class="error" role="alert" hidden></div>
+          </div>
+        </aside>
 
-					<div class="readout">
-						<div class="read-row"><span>center</span><strong id="read-center">100.000000 MHz</strong></div>
-						<div class="read-row"><span>vfo</span><strong id="read-vfo">100.000000 MHz</strong></div>
-						<div class="read-row"><span>mode</span><strong id="read-mode">AM</strong></div>
-						<div class="read-row"><span>sample rate</span><strong id="read-rate">2.4 MS/s</strong></div>
-						<div class="read-row"><span>audio</span><strong id="read-audio">off</strong></div>
-						<div class="read-row"><span>bias tee</span><strong id="read-bias">off</strong></div>
-						<div class="read-row"><span>fft</span><strong id="read-fft">—</strong></div>
-						<div id="notice" class="notice">Connect an RTL-SDR, then start the receiver.</div>
-						<div id="error" class="error" role="alert" hidden></div>
-					</div>
-				</aside>
-
-				<section class="display">
-					<div class="display-bar mono">
-						<span id="freq-label">100.000000 MHz</span>
-						<span id="span-label">2.400 MHz span</span>
-						<span id="fft-label">4096 FFT</span>
-					</div>
-					<canvas id="spectrum"></canvas>
-					<div id="display-split" class="display-split" role="separator" aria-label="Resize FFT height"></div>
-					<canvas id="waterfall"></canvas>
-					<div id="drop-overlay" class="drop-overlay mono">drag spectrum for VFO · waterfall to pan</div>
-				</section>
-			</div>
-		</div>
-		<script type="module" src="./app.js"></script>
-	</body>
+        <section class="display">
+          <div class="display-bar mono">
+            <span id="freq-label">100.000000 MHz</span>
+            <span id="span-label">2.400 MHz span</span>
+            <span id="fft-label">4096 FFT</span>
+          </div>
+          <canvas id="spectrum"></canvas>
+          <div
+            id="display-split"
+            class="display-split"
+            role="separator"
+            aria-label="Resize FFT height"
+          ></div>
+          <canvas id="waterfall"></canvas>
+          <div id="drop-overlay" class="drop-overlay mono">
+            drag spectrum for VFO · waterfall to pan
+          </div>
+        </section>
+      </div>
+    </div>
+    <script type="module" src="./app.js"></script>
+  </body>
 </html>

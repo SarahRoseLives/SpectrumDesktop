@@ -1165,6 +1165,106 @@ export async function getAppSettingsList(): Promise<AppSettings[]> {
 	return body.settings;
 }
 
+export interface SignalLibraryEntry {
+	id: string;
+	schemaVersion: number;
+	sourceAppId: string;
+	sourceAppVersion: string;
+	observedAt: string;
+	savedAt: string;
+	updatedAt: string;
+	frequencyHz: number;
+	centerHz?: number;
+	signalType: string;
+	modulation: string;
+	bandwidthHz?: number;
+	title: string;
+	notes: string;
+	tags: string[];
+	metadata: Record<string, unknown>;
+}
+
+export interface SignalLibraryList {
+	entries: SignalLibraryEntry[];
+	quota: number;
+	total: number;
+}
+
+export interface SignalLibraryQuery {
+	text?: string;
+	appId?: string;
+	tag?: string;
+	minHz?: number;
+	maxHz?: number;
+	limit?: number;
+}
+
+export interface SignalLibraryCreateInput {
+	sourceAppId: string;
+	sourceAppVersion: string;
+	observedAt?: string;
+	frequencyHz: number;
+	centerHz?: number;
+	signalType?: string;
+	modulation?: string;
+	bandwidthHz?: number;
+	title?: string;
+	notes?: string;
+	tags?: string[];
+	metadata?: Record<string, unknown>;
+}
+
+export async function listSignalLibrary(
+	query: SignalLibraryQuery = {}
+): Promise<SignalLibraryList> {
+	const params = new URLSearchParams();
+	if (query.text) params.set('q', query.text);
+	if (query.appId) params.set('appId', query.appId);
+	if (query.tag) params.set('tag', query.tag);
+	if (query.minHz !== undefined) params.set('minHz', String(query.minHz));
+	if (query.maxHz !== undefined) params.set('maxHz', String(query.maxHz));
+	if (query.limit !== undefined) params.set('limit', String(query.limit));
+	const response = await fetch(`/api/v1/account/signal-library?${params.toString()}`, {
+		credentials: 'include'
+	});
+	return readJSON<SignalLibraryList>(response);
+}
+
+export async function createSignalLibraryEntry(
+	input: SignalLibraryCreateInput
+): Promise<SignalLibraryEntry> {
+	const response = await fetch('/api/v1/account/signal-library', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(input)
+	});
+	const body = await readJSON<{ entry: SignalLibraryEntry }>(response);
+	return body.entry;
+}
+
+export async function updateSignalLibraryEntry(
+	id: string,
+	input: { title: string; notes: string; tags: string[] }
+): Promise<SignalLibraryEntry> {
+	const response = await fetch(`/api/v1/account/signal-library/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(input)
+	});
+	const body = await readJSON<{ entry: SignalLibraryEntry }>(response);
+	return body.entry;
+}
+
+export async function deleteSignalLibraryEntry(id: string): Promise<void> {
+	const response = await fetch(`/api/v1/account/signal-library/${encodeURIComponent(id)}`, {
+		method: 'DELETE',
+		credentials: 'include'
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
 export type ChangelogKind = 'shell_release' | 'new_app' | 'app_update';
 
 export interface ChangelogEntry {

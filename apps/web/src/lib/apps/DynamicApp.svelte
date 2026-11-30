@@ -1,12 +1,20 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { AirspyIqConverter } from '../sdr/airspy-iq';
+	import { rememberLibraryRecord, takeLibraryRecord } from './library-record';
 	import {
+		createSignalLibraryEntry,
 		deleteAppSettings,
+		deleteSignalLibraryEntry,
 		getAppSettings,
+		listSignalLibrary,
 		saveAppSettings,
+		updateSignalLibraryEntry,
 		type CatalogApp,
-		type Session
+		type Session,
+		type SignalLibraryCreateInput,
+		type SignalLibraryEntry,
+		type SignalLibraryQuery
 	} from '../api';
 	import {
 		DeviceBroker,
@@ -72,6 +80,13 @@
 		basebandFilterHz?: number;
 		attenuationDb?: number;
 		bandwidthHz?: number;
+	}
+
+	interface LibraryCandidate extends Omit<
+		SignalLibraryCreateInput,
+		'sourceAppId' | 'sourceAppVersion'
+	> {
+		requestId?: string;
 	}
 
 	interface SaveRequest {
@@ -145,6 +160,13 @@
 	let serialLease: SerialLease | null = null;
 	let fileRequest = $state<SaveRequest | null>(null);
 	let fileSink: FileSink | null = null;
+	let libraryCandidate = $state<LibraryCandidate | null>(null);
+	let libraryTitle = $state('');
+	let libraryNotes = $state('');
+	let libraryTags = $state('');
+	let librarySaving = $state(false);
+	let librarySaveError = $state('');
+	let pendingLibraryRecord: SignalLibraryEntry | null = null;
 	let resolvedBase = $state<string | null>(null);
 	let usingFallback = $state(false);
 	let readyDeadline: ReturnType<typeof setTimeout> | undefined;
@@ -326,12 +348,19 @@
 	}
 
 	function sendInit() {
+		const libraryRecord = pendingLibraryRecord;
+		pendingLibraryRecord = null;
+		if (libraryRecord) takeLibraryRecord(app.id);
 		frame?.contentWindow?.postMessage(
 			{
 				type: 'forge:init',
 				app: { id: app.id, version: app.version, capabilities: [...app.capabilities] },
 				apiBase: window.location.origin,
-				features: { appSettingsSync: session.premium },
+				features: {
+					appSettingsSync: session.premium,
+					signalLibrary: app.capabilities.includes('library')
+				},
+				libraryRecord,
 				session: {
 					id: session.user.id,
 					name: session.user.name,
@@ -368,6 +397,12 @@
 				schemaVersion?: number;
 				settings?: Record<string, unknown>;
 				settingsData?: unknown;
+				candidate?: LibraryCandidate;
+				query?: SignalLibraryQuery;
+				entry?: SignalLibraryEntry;
+				title?: string;
+				notes?: string;
+				tags?: string[];
 			};
 			if (data?.type === 'forge:settings:get' && typeof data.requestId === 'string') {
 				void loadAppSettings(data.requestId);
@@ -418,6 +453,30 @@
 				void stopSerial();
 			} else if (data?.type === 'forge:serial:write' && data.data instanceof ArrayBuffer) {
 				void writeSerial(data.data);
+			} else if (data?.type === 'forge:library:save' && data.candidate) {
+				openLibrarySave(data.candidate, data.requestId);
+			} else if (data?.type === 'forge:library:list' && typeof data.requestId === 'string') {
+				void libraryList(data.requestId, data.query ?? {});
+			} else if (
+				data?.type === 'forge:library:update' &&
+				typeof data.requestId === 'string' &&
+				typeof data.id === 'string'
+			) {
+				void libraryUpdate(
+					data.requestId,
+					data.id,
+					String(data.title ?? ''),
+					String(data.notes ?? ''),
+					Array.isArray(data.tags) ? data.tags.map(String) : []
+				);
+			} else if (
+				data?.type === 'forge:library:delete' &&
+				typeof data.requestId === 'string' &&
+				typeof data.id === 'string'
+			) {
+				void libraryDelete(data.requestId, data.id);
+			} else if (data?.type === 'forge:library:open' && data.entry) {
+				openLibraryEntry(data.entry);
 			} else if (
 				data?.type === 'forge:file:save' &&
 				typeof data.id === 'string' &&
@@ -556,6 +615,129 @@
 		tncRequest = null;
 		if (current) await current.close().catch(() => undefined);
 		appPort?.postMessage({ type: 'forge:tnc:stopped' });
+	}
+
+	function libraryError(requestId: string | undefined, message: string) {
+		appPort?.postMessage({ type: 'forge:library:error', requestId, message });
+	}
+
+	function requireLibrary(requestId: string | undefined) {
+		if (!app.capabilities.includes('library')) {
+			libraryError(requestId, 'app is not granted the library capability');
+			return false;
+		}
+		return true;
+	}
+
+	function openLibrarySave(candidate: LibraryCandidate, requestId: string | undefined) {
+		if (!requireLibrary(requestId)) return;
+		libraryCandidate = { ...candidate, requestId };
+		libraryTitle = candidate.title ?? '';
+		libraryNotes = candidate.notes ?? '';
+		libraryTags = (candidate.tags ?? []).join(', ');
+		librarySaveError = '';
+		librarySaving = false;
+	}
+
+	async function saveLibraryEntry() {
+		const candidate = libraryCandidate;
+		if (!candidate) return;
+		librarySaving = true;
+		librarySaveError = '';
+		try {
+			const entry = await createSignalLibraryEntry({
+				...candidate,
+				sourceAppId: app.id,
+				sourceAppVersion: app.version,
+				observedAt: candidate.observedAt ?? new Date().toISOString(),
+				title: libraryTitle,
+				notes: libraryNotes,
+				tags: libraryTags
+					.split(',')
+					.map((tag) => tag.trim())
+					.filter(Boolean)
+			});
+			appPort?.postMessage({
+				type: 'forge:library:saved',
+				requestId: candidate.requestId,
+				entry
+			});
+			libraryCandidate = null;
+		} catch (error) {
+			librarySaveError = error instanceof Error ? error.message : 'could not save discovery';
+		} finally {
+			librarySaving = false;
+		}
+	}
+
+	function cancelLibrarySave() {
+		const candidate = libraryCandidate;
+		libraryCandidate = null;
+		librarySaveError = '';
+		appPort?.postMessage({ type: 'forge:library:cancelled', requestId: candidate?.requestId });
+	}
+
+	async function libraryList(requestId: string, query: SignalLibraryQuery) {
+		if (!requireLibrary(requestId)) return;
+		try {
+			const result = await listSignalLibrary(query);
+			appPort?.postMessage({ type: 'forge:library:state', requestId, ...result });
+		} catch (error) {
+			libraryError(
+				requestId,
+				error instanceof Error ? error.message : 'could not load signal library'
+			);
+		}
+	}
+
+	async function libraryUpdate(
+		requestId: string,
+		id: string,
+		title: string,
+		notes: string,
+		tags: string[]
+	) {
+		if (!requireLibrary(requestId)) return;
+		try {
+			const entry = await updateSignalLibraryEntry(id, { title, notes, tags });
+			appPort?.postMessage({ type: 'forge:library:updated', requestId, entry });
+		} catch (error) {
+			libraryError(
+				requestId,
+				error instanceof Error ? error.message : 'could not update discovery'
+			);
+		}
+	}
+
+	async function libraryDelete(requestId: string, id: string) {
+		if (!requireLibrary(requestId)) return;
+		try {
+			await deleteSignalLibraryEntry(id);
+			appPort?.postMessage({ type: 'forge:library:deleted', requestId, id });
+		} catch (error) {
+			libraryError(
+				requestId,
+				error instanceof Error ? error.message : 'could not delete discovery'
+			);
+		}
+	}
+
+	function openLibraryEntry(entry: SignalLibraryEntry) {
+		if (!entry.sourceAppId) return;
+		rememberLibraryRecord(entry);
+		onOpen(entry.sourceAppId);
+		window.dispatchEvent(
+			new CustomEvent('forge:library-record', {
+				detail: { appId: entry.sourceAppId, entry }
+			})
+		);
+	}
+
+	function formatLibraryFrequency(hz: number | undefined) {
+		if (!hz) return 'unknown frequency';
+		if (hz >= 1e9) return `${(hz / 1e9).toFixed(4)} GHz`;
+		if (hz >= 1e6) return `${(hz / 1e6).toFixed(4)} MHz`;
+		return `${(hz / 1e3).toFixed(1)} kHz`;
 	}
 
 	function serialError(message: string) {
@@ -1133,6 +1315,18 @@
 	}
 
 	onMount(() => {
+		pendingLibraryRecord = takeLibraryRecord(app.id);
+		const onLibraryRecord = (event: Event) => {
+			const detail = (event as CustomEvent<{ appId?: string; entry?: SignalLibraryEntry }>).detail;
+			if (detail?.appId !== app.id || !detail.entry) return;
+			takeLibraryRecord(app.id);
+			if (appPort) {
+				appPort.postMessage({ type: 'forge:library:record', entry: detail.entry });
+			} else {
+				pendingLibraryRecord = detail.entry;
+			}
+		};
+		window.addEventListener('forge:library-record', onLibraryRecord);
 		const onMessage = (event: MessageEvent) => {
 			if (!acceptsEvent(event)) return;
 			const data = event.data as { type?: unknown } | null;
@@ -1153,6 +1347,7 @@
 		}, 1200);
 		return () => {
 			window.removeEventListener('message', onMessage);
+			window.removeEventListener('forge:library-record', onLibraryRecord);
 			clearInterval(initTimer);
 			clearTimeout(portTimer);
 			if (readyDeadline) clearTimeout(readyDeadline);
@@ -1212,6 +1407,39 @@
 			<div class="device-actions">
 				<button onclick={allowSerial}>[ allow ]</button>
 				<button onclick={cancelSerial}>[ cancel ]</button>
+			</div>
+		</div>
+	{/if}
+	{#if libraryCandidate}
+		<div class="device-prompt library-prompt">
+			<div class="library-form">
+				<p>[ save discovery ]</p>
+				<strong>{formatLibraryFrequency(libraryCandidate.frequencyHz)} · {app.name}</strong>
+				<label>
+					<span>Title</span>
+					<input
+						id="library-title"
+						bind:value={libraryTitle}
+						maxlength="160"
+						placeholder="Signal discovery"
+					/>
+				</label>
+				<label>
+					<span>Notes</span>
+					<textarea id="library-notes" bind:value={libraryNotes} maxlength="4000" rows="3"
+					></textarea>
+				</label>
+				<label>
+					<span>Tags (comma separated)</span>
+					<input id="library-tags" bind:value={libraryTags} placeholder="airband, acars" />
+				</label>
+				{#if librarySaveError}<span class="library-error">{librarySaveError}</span>{/if}
+			</div>
+			<div class="device-actions">
+				<button onclick={saveLibraryEntry} disabled={librarySaving}>
+					{librarySaving ? '[ saving ]' : '[ save ]'}
+				</button>
+				<button onclick={cancelLibrarySave} disabled={librarySaving}>[ cancel ]</button>
 			</div>
 		</div>
 	{/if}
@@ -1335,5 +1563,47 @@
 		color: var(--forge-text-dim);
 		font-size: 9px;
 		pointer-events: none;
+	}
+
+	.library-prompt {
+		align-items: center;
+	}
+
+	.library-prompt .device-actions {
+		align-self: center;
+		align-items: center;
+	}
+
+	.library-form {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 280px;
+	}
+
+	.library-form label {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+	}
+
+	.library-form input,
+	.library-form textarea {
+		width: 100%;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-pane);
+		color: var(--forge-white);
+		padding: 7px 8px;
+		font: inherit;
+		resize: vertical;
+	}
+
+	.library-error {
+		color: var(--forge-red);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
 	}
 </style>
