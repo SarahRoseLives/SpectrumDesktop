@@ -338,9 +338,9 @@ Web       http://127.0.0.1:5173
 ### 2026-11-30 - Spectrum Sweep V1
 
 - Added the `spectrum-sweep@0.1.9` dynamic receive app, `sweep-worker.js`, local settings, range presets, per-pass waterfall updates, and 2,048-bin stitched spectrum.
-- Airspy is the default and first validated source at 6 MS/s. The app requests smart Airspy gain, hops segment centers using `forge:sdr:tune`, settles, collects IQ, FFTs in a worker, maps the central 80% of each segment into the wideband view, and updates the waterfall once per completed pass.
+- Airspy is the default and first validated source. The app requests 10 MS/s (R2) and falls back to 6 MS/s on Mini, exposes per-source gain and bias/DC controls, waits for the device stream, uses tune acknowledgements, hops segment centers, FFTs in a worker, maps the central 80% of each segment into the wideband view, and updates the waterfall once per completed pass.
 - RTL-SDR and HackRF use the same shell DeviceBroker path; their hardware sweeps pass.
-- Validation: targeted app-load/narrow-window, real Airspy, and real RTL-SDR tests pass; HackRF support is confirmed manually. The full suite is a pre-deploy gate and was not rerun after final tuning. Not committed or deployed.
+- Validation: targeted app-load/narrow-window, real Airspy, and real RTL-SDR tests pass; HackRF support is confirmed manually. The full suite is a pre-deploy gate and was not rerun after final tuning. Pushed as `5ca8596`; not deployed.
 
 ### 2026-11-30 - Signal Library V1
 
@@ -349,7 +349,6 @@ Web       http://127.0.0.1:5173
 - Added the shell-owned save dialog and MessagePort contract (`forge:library:*`), plus SDR `0.6.16` Save discovery integration and record-open handling.
 - Free accounts are server-backed with 250 entries; Premium has 10,000. No screenshots, IQ, collections, sharing, or automatic capture in V1.
 - Validation: full Playwright suite passes 77/20; `pnpm check`, `pnpm lint`, `pnpm build`, `go test ./services/api/...`, and `go vet ./services/api/...` pass. Pushed as `4894b9b`; not deployed.
-- Not committed or deployed yet.
 
 ### 2026-11-30 - Release 52: capacity guardrails and Spectrum VNA
 
