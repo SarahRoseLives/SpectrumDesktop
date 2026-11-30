@@ -305,13 +305,22 @@ class PlutoConnection {
 		await this.write(new TextEncoder().encode(`${commandText}\r\n`));
 		await this.write(bytes);
 		const response = Number(await this.readLine());
-		if (response !== bytes.length) throw new Error(`PlutoSDR failed to write ${attr}`);
+		if (response !== bytes.length) {
+			throw new Error(
+				`PlutoSDR failed to write ${attr} on ${device.name} ${
+					channel ? `${output ? 'OUTPUT' : 'INPUT'} ${channel.id} ` : ''
+				}(${response})`
+			);
+		}
 	}
 
-	async openDevice(device: IioDevice, samples: number, mask: string) {
+	async openDevice(device: IioDevice, samples: number, mask: string, cyclic = false) {
 		try {
 			await this.controlOut(1, 1);
-			const response = await this.command(`OPEN ${device.id} ${samples} ${mask}`, 'data');
+			const response = await this.command(
+				`OPEN ${device.id} ${samples} ${mask}${cyclic ? ' CYCLIC' : ''}`,
+				'data'
+			);
 			if (response < 0) throw new Error(`PlutoSDR could not open ${device.id} (${response})`);
 			await this.command('TIMEOUT 10000', 'data');
 		} catch (error) {
@@ -350,8 +359,11 @@ class PlutoConnection {
 interface ParsedIio {
 	phy: IioDevice;
 	rx: IioDevice;
+	tx: IioDevice;
 	channels: IioChannel[];
 	mask: string;
+	txChannels: IioChannel[];
+	txMask: string;
 }
 
 function findRxLo(phy: IioDevice): IioChannel | null {
@@ -363,6 +375,26 @@ function findRxLo(phy: IioDevice): IioChannel | null {
 		outputs.find((channel) => channel.id === 'altvoltage0') ??
 		(outputs.length === 1 ? outputs[0] : null)
 	);
+}
+
+function findTxLo(phy: IioDevice): IioChannel | null {
+	const outputs = phy.channels.filter(
+		(channel) => channel.type === 'output' && channel.attrs.has('frequency')
+	);
+	return (
+		outputs.find((channel) => channel.name === 'TX_LO') ??
+		outputs.find((channel) => channel.id === 'altvoltage1') ??
+		(outputs.length === 2 ? outputs[1] : null)
+	);
+}
+
+function scanMask(channels: IioChannel[], words: number): string {
+	const values = new Array<number>(words).fill(0);
+	for (const channel of channels) {
+		const index = channel.scanIndex ?? 0;
+		values[words - 1 - Math.floor(index / 32)] |= 1 << (index % 32);
+	}
+	return values.map((value) => value.toString(16).padStart(8, '0')).join('');
 }
 
 function parseIio(xml: string): ParsedIio {
@@ -395,18 +427,19 @@ function parseIio(xml: string): ParsedIio {
 	}
 	const phy = devices.find((device) => device.name === 'ad9361-phy');
 	const rx = devices.find((device) => device.name === 'cf-ad9361-lpc');
-	if (!phy || !rx) throw new Error('PlutoSDR IIO device layout was not recognized');
+	const tx = devices.find((device) => device.name === 'cf-ad9361-dds-core-lpc');
+	if (!phy || !rx || !tx) throw new Error('PlutoSDR IIO device layout was not recognized');
 	const channels = rx.channels.filter(
 		(channel) => channel.type === 'input' && channel.scanIndex !== null
 	);
 	const words = Math.max(1, Math.ceil(rx.channels.length / 32));
-	const values = new Array<number>(words).fill(0);
-	for (const channel of channels) {
-		const index = channel.scanIndex ?? 0;
-		values[words - 1 - Math.floor(index / 32)] |= 1 << (index % 32);
-	}
-	const mask = values.map((value) => value.toString(16).padStart(8, '0')).join('');
-	return { phy, rx, channels, mask };
+	const mask = scanMask(channels, words);
+	const txChannels = tx.channels.filter(
+		(channel) => channel.type === 'output' && channel.scanIndex !== null
+	);
+	const txWords = Math.max(1, Math.ceil(tx.channels.length / 32));
+	const txMask = scanMask(txChannels, txWords);
+	return { phy, rx, tx, channels, mask, txChannels, txMask };
 }
 
 export class PlutoDevice {
@@ -415,6 +448,7 @@ export class PlutoDevice {
 	private parsed: ParsedIio | null = null;
 	private receiving = false;
 	private tunePending: number | null = null;
+	private txSampleRate = 3_840_000;
 	private tuneRunning = false;
 	private tuneIdle: Promise<void> | null = null;
 
@@ -441,24 +475,37 @@ export class PlutoDevice {
 		}
 	}
 
-	async configure(device: ParsedIio, frequencyHz: number, sampleRateHz: number, gain: number) {
+	async configure(
+		device: ParsedIio,
+		frequencyHz: number,
+		sampleRateHz: number,
+		gain: number,
+		bandwidthHz = Math.min(sampleRateHz, 20_000_000)
+	) {
 		const phyInput = device.phy.channels.find(
 			(channel) => channel.type === 'input' && channel.attrs.has('sampling_frequency')
 		);
 		const rxLo = findRxLo(device.phy);
 		if (!phyInput || !rxLo) throw new Error('PlutoSDR does not expose the expected phy controls');
-		await this.connection.writeAttr(
-			device.phy,
-			phyInput,
-			'sampling_frequency',
-			String(sampleRateHz)
-		);
+		// The AD9361 phy runs at its 30.72 MS/s baseband rate; the IIO DMA
+		// channels carry the requested browser sample rate.
+		await this.connection.writeAttr(device.phy, phyInput, 'sampling_frequency', '30720000');
+		for (const channel of device.channels) {
+			await this.connection.writeAttr(
+				device.rx,
+				channel,
+				'sampling_frequency',
+				String(sampleRateHz)
+			);
+		}
 		await this.connection.writeAttr(
 			device.phy,
 			phyInput,
 			'rf_bandwidth',
-			String(Math.min(sampleRateHz, 20_000_000))
+			String(Math.max(200_000, Math.min(20_000_000, bandwidthHz)))
 		);
+		await this.connection.writeAttr(device.phy, phyInput, 'rf_port_select', 'A_BALANCED');
+		await this.connection.writeAttr(device.phy, null, 'ensm_mode', 'fdd');
 		await this.connection.writeAttr(
 			device.phy,
 			rxLo,
@@ -481,13 +528,20 @@ export class PlutoDevice {
 			frequencyHz: number;
 			sampleRateHz: number;
 			gain: number;
+			bandwidthHz?: number;
 			blockBytes?: number;
 		}
 	) {
 		const xml = await this.connection.printContext();
 		const parsed = parseIio(xml);
 		this.parsed = parsed;
-		await this.configure(parsed, options.frequencyHz, options.sampleRateHz, options.gain);
+		await this.configure(
+			parsed,
+			options.frequencyHz,
+			options.sampleRateHz,
+			options.gain,
+			options.bandwidthHz
+		);
 		const bytesPerComplex = parsed.channels.length * 2;
 		const samples = Math.max(1024, Math.floor((options.blockBytes ?? 262144) / bytesPerComplex));
 		await this.connection.openDevice(parsed.rx, samples, parsed.mask);
@@ -506,6 +560,96 @@ export class PlutoDevice {
 		} finally {
 			this.receiving = false;
 			await this.connection.closeDevice(parsed.rx).catch(() => undefined);
+		}
+	}
+
+	async startTransmit(options: {
+		frequencyHz: number;
+		sampleRateHz: number;
+		attenuationDb?: number;
+		bandwidthHz?: number;
+	}) {
+		const xml = await this.connection.printContext();
+		const parsed = parseIio(xml);
+		this.parsed = parsed;
+		this.txSampleRate = options.sampleRateHz;
+		const phyTx =
+			parsed.phy.channels.find(
+				(channel) =>
+					channel.type === 'output' &&
+					channel.id === 'voltage0' &&
+					channel.attrs.has('sampling_frequency')
+			) ??
+			parsed.phy.channels.find(
+				(channel) => channel.type === 'output' && channel.attrs.has('sampling_frequency')
+			);
+		const txLo = findTxLo(parsed.phy);
+		const txI =
+			parsed.txChannels.find((channel) => channel.name === 'voltage0') ?? parsed.txChannels[0];
+		const txQ =
+			parsed.txChannels.find((channel) => channel.name === 'voltage1') ?? parsed.txChannels[1];
+		if (!phyTx || !txLo || !txI || !txQ) throw new Error('PlutoSDR TX controls were not found');
+		await this.connection.writeAttr(
+			parsed.phy,
+			txLo,
+			'frequency',
+			String(Math.round(options.frequencyHz)),
+			true
+		);
+		await this.connection.writeAttr(parsed.phy, phyTx, 'sampling_frequency', '30720000', true);
+		await this.connection.writeAttr(
+			parsed.phy,
+			phyTx,
+			'rf_bandwidth',
+			String(Math.max(200_000, Math.min(2_000_000, options.bandwidthHz ?? 200_000))),
+			true
+		);
+		await this.connection.writeAttr(
+			parsed.phy,
+			phyTx,
+			'hardwaregain',
+			String(-Math.abs(options.attenuationDb ?? 10)),
+			true
+		);
+		await this.connection.writeAttr(parsed.phy, phyTx, 'rf_port_select', 'A', true);
+		await this.connection.writeAttr(
+			parsed.tx,
+			txI,
+			'sampling_frequency',
+			String(options.sampleRateHz),
+			true
+		);
+		await this.connection.writeAttr(
+			parsed.tx,
+			txQ,
+			'sampling_frequency',
+			String(options.sampleRateHz),
+			true
+		);
+		await this.connection.writeAttr(parsed.phy, null, 'ensm_mode', 'fdd');
+	}
+
+	async writeTransmit(data: ArrayBuffer) {
+		const parsed = this.parsed;
+		if (!parsed) throw new Error('PlutoSDR transmitter is not configured');
+		if (data.byteLength % 4 !== 0) throw new Error('PlutoSDR TX data must be interleaved int16 IQ');
+		const samples = data.byteLength / 4;
+		if (samples < 1) throw new Error('PlutoSDR TX buffer is empty');
+		await this.connection.openDevice(parsed.tx, samples, parsed.txMask, true);
+		try {
+			await this.connection.write(
+				new TextEncoder().encode(`WRITEBUF ${parsed.tx.id} ${data.byteLength}\r\n`),
+				'data'
+			);
+			await this.connection.readLine('data');
+			await this.connection.write(new Uint8Array(data), 'data');
+			await this.connection.readLine('data');
+			// Keep the cyclic TX buffer open long enough for the DMA engine to
+			// actually put the samples on the wire before CLOSE stops it.
+			const durationMs = (samples / this.txSampleRate) * 1000 + 300;
+			await new Promise((resolve) => setTimeout(resolve, durationMs));
+		} finally {
+			await this.connection.closeDevice(parsed.tx).catch(() => undefined);
 		}
 	}
 

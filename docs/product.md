@@ -60,6 +60,7 @@ Planned and candidate software:
 - A clean-room CHIRP-like radio programmer using WebSerial.
 - A clean-room gpredict-like satellite tracker with TLE updates, passes, Doppler correction, and rotator support.
 - Internal desktop utilities: terminal, file manager, text editor, system monitor, settings.
+- MeshCoreTRX, a PlutoSDR+ MeshCore transceiver built from Sarah's MIT MeshCoreTRX work.
 
 Phase 7 ordering is deferred until Phase 5 and Phase 6 are complete and measured.
 

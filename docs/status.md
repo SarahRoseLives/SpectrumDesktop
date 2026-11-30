@@ -22,7 +22,7 @@ Last updated: 2026-11-29
 
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
 - Production is live at https://spectrumdesktop.com on `155.138.217.28` (Debian 13, Docker Compose, Caddy automatic HTTPS). App bundles use `https://www.spectrumdesktop.com` as the separate app origin. The server keeps deploy assets and app data only; development source stays local.
-- RTL-SDR Blog V4 and PlutoSDR are attached; Spectrum SDR RTL hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session. PlutoSDR hardware validation is blocked by an IIOD pipe-reset control timeout that requires a clean replug and further diagnosis. MeshCore advert reception reached the new app over RTL-SDR; the advert-event JSON serializer extra-quote bug is fixed in 0.1.2 and live retest is pending.
+- RTL-SDR Blog V4 and PlutoSDR are attached; Spectrum SDR RTL hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session. PlutoSDR RX hardware validation passes at 3.84 MS/s after correcting the AD9361 phy/DMA sample-rate split; TX remains unvalidated. MeshCore advert reception reached the new app over RTL-SDR; the advert-event JSON serializer extra-quote bug is fixed in 0.1.2 and live retest is pending.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
 - The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, Patreon, RTL Test, and HackRF Test. OpenITC is live at `openitc@0.1.0` (all users, 100%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It still needs real ITC hardware/signal validation. **Spectrum SDR** is live on production at `spectrum-sdr@0.6.3` (all users, 100%) with RTL-SDR/HackRF/Airspy/PlutoSDR source selection, AD9361 gain and IIOD streaming, signed-12-bit IQ conversion, source-specific controls, IQ recording/playback, USB/LSB, the 12-digit scroll/click VFO readout, and the left-sidebar/right-spectrum layout. `0.6.2`, `0.6.1`, and `0.6.0` are admin-only rollback releases. Pluto, HackRF, and Airspy recording/playback paths remain hardware-validation items. MeshCore `0.1.2` is live/all/100% as a `decode` app with an MIT MeshCoreSniffer WASM core, RTL-SDR DeviceBroker input, public/private channel keys, chat, nodes, map, and packet inspector. Hardware validation is still pending. DECT (`dedective@1.0.1`) is live to all users and now displays as `DECT` in production. Spectrum Trunking `0.2.0` is live on production at all/100% with P25 Phase 1 control decode, scanner filters/hold/skip, conventional monitoring, PPM/NAC, per-account persistence, AudioWorklet, and control-channel reacquisition. `0.1.5` is an admin-only rollback release. On the lab system, control decode and live voice-frame decode with return-to-control pass; audible voice playback, live encrypted-grant skipping, and conventional hardware validation remain. The Multi-SDR Test fixture has been removed from the catalog and repository; catalog coverage uses Spectrum SDR's real multi-hardware badges. **Spectrum TV** `0.1.2` is a production admin-only NTSC-M transmitter candidate with a WASM baseband core with linear-phase VSB filtering, 16 MS/s HackRF TX through the DeviceBroker, cable-58 default, test pattern/camera input, and 4.5 MHz audio. The iframe delegates camera permission only for manifests with the `camera` capability. The attached HackRF One starts/stops TX at cable 58 and the fake-camera E2E test passes; television reception/audio and RF quality remain to be bench-validated before promotion. **ACARS** `0.1.0` is a production admin-only multi-channel VHF AM-MSK receiver for RTL-SDR at 2.4 MS/s, with defaults 131.525/131.725/131.825 MHz, custom 1-8 channel groups, and bias tee on for the inline LNA. The supplied Sigidwiki IQ sample decodes `VQ-BKV`, `TC-JSN`, and `VQ-BRE`; real-RF multi-channel validation is pending. **ISM** `0.1.3` is a production admin-only 433.92 MHz OOK receiver with an adaptive pulse slicer, EV1527/AlectoV1 decoding, a generic pulse inspector, and RTL bias tee enabled by default for the inline LNA. It is deployed as an admin-only candidate and has no real 433 MHz device validation yet.
@@ -41,6 +41,7 @@ Last updated: 2026-11-29
 - Shell feedback is live in release 49: signed-in accounts submit bug reports or suggestions from the account menu, with optional app/workspace/release/browser/capability context and a report history that shows status and admin replies. Admins get a bell badge/notification and a new Admin feedback tab with status/kind filters, priority, internal notes, and one public reply. Migration `0025_feedback` and the shared 5-per-day rate limit are applied in production.
 - Premium app settings sync is live in release 49: Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3 (settings only, no private keys), and TV 0.1.3 are published admin-only candidates. Free accounts keep local settings and see the local-only Premium prompt.
 - Premium advanced customization is live in release 49: one private re-encoded background image, a 70-100% global window opacity, and up to 20 saved named full-desktop workspaces. Free accounts keep the existing customization and see the advanced section locked. Migration `0027_advanced_customization` is applied.
+- MeshCoreTRX `0.1.0` is implemented locally as a PlutoSDR/PlutoSDR+ MeshCore transceiver: MIT MeshCoreTRX WASM core, 3.84 MS/s Pluto RX with 250 kS/s decimation, group text/adverts, contacts, packets, SF7-SF12, CR 4/5-4/8, explicit TX arming, and half-duplex Pluto TX. Pluto RX hardware validation and the supplied 250 kS/s IQ capture pass; TX peer/RF validation remains pending. It is not published.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
 - First-login customization, one-time billing-free invitations, SEO/AEO metadata and sitemap, and the 10px default gap around and between tiled windows are deployed. Existing accounts were backfilled as onboarding-complete. Settings → Customize is deployed.
 - The login screen has no local host prompt and reports WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer; production reports all four ready.
@@ -224,6 +225,7 @@ Last updated: 2026-11-29
 37. Build Spectrum APRS as a separate APRS app; do not add APRS conventions to KissConsole.
 38. Verify cross-device Premium app settings sync against the release-48 shell and the Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3, and TV 0.1.3 candidates; promote after hardware validation.
 39. Verify free locked customization, Premium background upload, opacity persistence, and saved workspace apply against production release 49.
+40. Hardware-validate MeshCoreTRX PlutoSDR+ TX and group/advert exchange against a real MeshCore peer, then publish it as an admin-only candidate. Pluto RX hardware validation passes.
 
 ## Blockers and risks
 
@@ -270,6 +272,8 @@ pnpm lint
 pnpm test:e2e apps/web/e2e/feedback.spec.ts
 pnpm test:e2e apps/web/e2e/app-settings.spec.ts
 pnpm test:e2e apps/web/e2e/customization.spec.ts
+node apps/meshcore-trx-core/check_web.mjs
+pnpm test:e2e apps/web/e2e/meshcore-trx.spec.ts
 pnpm test:e2e
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/internal/customization ./services/api/internal/desktop
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/internal/appsettings ./services/api/internal/httpapi
@@ -307,7 +311,7 @@ docker run --rm --network host -v "$PWD/deploy/runtime:/etc/caddy" caddy:2-alpin
 bash -n deploy/deploy.sh deploy/rollback.sh deploy/status.sh deploy/backup.sh deploy/restore.sh
 ```
 
-Results: `pnpm check`, `pnpm lint`, `pnpm build`, the full Playwright suite (70 passed, 14 hardware/environment-gated skipped), and the Go app-settings/customization/feedback/HTTP tests, `go vet`, and Go API build pass. Release `spectrum-20261130-49` is live on green; blue (release 48) is stopped but retained. Migrations `0026_app_settings` and `0027_advanced_customization` are applied. The latest five app updates are published as admin-only candidates and their HTML assets return 200.
+Results: `pnpm check`, `pnpm lint`, `pnpm build`, the full Playwright suite (70 passed, 14 hardware/environment-gated skipped), and the Go app-settings/customization/feedback/HTTP tests, `go vet`, and Go API build pass; the MeshCoreTRX core check and app E2E pass. Release `spectrum-20261130-49` is live on green; blue (release 48) is stopped but retained. Migrations `0026_app_settings` and `0027_advanced_customization` are applied. The latest five app updates are published as admin-only candidates and their HTML assets return 200.
 
 Local processes used during this session:
 
@@ -318,6 +322,14 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-30 - MeshCoreTRX Pluto transceiver app
+
+- Added `apps/meshcore-trx-app` and `apps/meshcore-trx-core` from SarahRoseLives/MeshCoreTRX MIT source.
+- Added a WASM core for MeshCoreTRX LoRa modulation/demodulation, MeshCore engine/build, identity, Ed25519, 3.84 MS/s decimation, group text, adverts, contacts, packets, and TX buffer generation.
+- Added `sdr.pluto.tx`, Pluto IIO TX configuration and `WRITEBUF`, explicit TX arming, SF7-SF12, CR 4/5-4/8, and half-duplex RX/TX cycling through the shell DeviceBroker.
+- Added app catalog/E2E registration and source/NOTICE/licensing documentation.
+- Validation: `node apps/meshcore-trx-core/check_web.mjs` and targeted `meshcore-trx.spec.ts` pass; `FORGE_MESHCORETRX_HW=1 ... --headed` receives PlutoSDR IQ on hardware. The supplied 250 kS/s IQ capture decodes `Testing` and `got it` through the browser DSP path. TX and MeshCore peer validation remain pending. Not published or deployed. The Pluto RX configure path now sets the AD9361 phy to 30.72 MS/s and DMA channels to the requested rate. TX attribute writes now target the TX device with OUTPUT direction; CR is passed into init/configure; outgoing state is posted before WASM TX IQ modulation so the chat updates immediately. RX now writes A_BALANCED, 200 kHz RF bandwidth, and FDD mode; TX holds the cyclic buffer for the waveform duration before closing it.
 
 ### 2026-11-30 - Admin premium source badges
 

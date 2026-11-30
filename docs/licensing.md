@@ -76,6 +76,7 @@ The Phase 0/1 scaffold uses permissive tooling:
 | Spectrum TV NTSC core | SpectrumDesktop original; no third-party transmitter source |
 | ISM decoder | SpectrumDesktop original clean-room OOK/EV1527 implementation; no rtl_433 source |
 | ACARS decoder | SpectrumDesktop original clean-room VHF AM-MSK/channelizer implementation; no acarsdec source |
+| MeshCoreTRX | MIT | Pluto+ MeshCore transceiver PHY, engine, identity, and group/advert building adapted from SarahRoseLives/MeshCoreTRX at `bd424ff`; MeshCoreSniffer and orlp/ed25519 notices retained. |
 | Go standard library | BSD-3-Clause |
 | golang.org/x/image | BSD-3-Clause | Used for high-quality background-image scaling in the Go API; notice recorded in `THIRD_PARTY_NOTICES.md`. |
 

@@ -181,6 +181,14 @@ App origin:
 - ACARS messages are not authenticated; tail/address/label/text are self-reported over the air.
 - The first release supports VHF AM-MSK only; other ACARS transports remain out of scope.
 
+## MeshCoreTRX transmit
+
+- MeshCoreTRX requires the `sdr.pluto.tx` capability and an explicit in-app `arm TX` confirmation before sending.
+- The initial implementation is half-duplex: Pluto RX is stopped while a short WASM-generated LoRa packet is sent, then RX resumes.
+- TX attenuation, RF port, bandwidth, and FDD mode are configured through the shell Pluto driver. Native Pluto TX power is low; no range or regulatory claim is made.
+- The browser Pluto RX path passes hardware validation; the TX IIO `WRITEBUF` path is not yet hardware-validated. Do not promote the app to all users until TX and a MeshCore peer are tested.
+- MeshCore packets are unauthenticated over the air; group keys provide channel privacy, not identity trust.
+
 ## RF transmit security
 
 - Spectrum TV is the first transmit-capable catalog app. It requires the explicit `sdr.hackrf.tx` capability; a receive-capable app cannot transmit.

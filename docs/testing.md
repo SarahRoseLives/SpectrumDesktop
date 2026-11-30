@@ -27,6 +27,8 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm test:e2e apps/web/e2e/feedback.spec.ts` | Pass: account submission, browser capability context, admin notification, deep link, reply/status, and reporter history |
 | `pnpm test:e2e apps/web/e2e/app-settings.spec.ts` | Pass: Premium Predict settings sync across browser contexts; free local-only notice and Premium open |
 | `pnpm test:e2e apps/web/e2e/customization.spec.ts` | Pass: free advanced lock; Premium background upload, opacity persistence, and workspace save/apply |
+| `node apps/meshcore-trx-core/check_web.mjs` | Pass: MeshCoreTRX WASM init, identity, group TX, and TX buffer clear |
+| `pnpm test:e2e apps/web/e2e/meshcore-trx.spec.ts` | Pass: catalog load, Pluto permission prompt, TX arming controls; RX hardware gate passes with `FORGE_MESHCORETRX_HW=1` |
 | `pnpm test:e2e apps/web/e2e/kiss-codec.spec.ts` | Pass: AX.25 UI, connected-mode control frames, and KISS codec round-trips |
 | `pnpm test:e2e apps/web/e2e/kiss.spec.ts` | Pass: serial/BLE UI frames and a connected AX.25 session with I/RR exchange and disconnect |
 | ACARS sample | The supplied Sigidwiki IQ sample produced the expected `VQ-BKV`, `TC-JSN`, and `VQ-BRE` messages through the AM/MSK demodulator |
@@ -283,6 +285,13 @@ Planned:
 - HTTP tests cover Premium gates for backgrounds and workspace presets.
 - Playwright covers the free locked state, Premium background upload and wallpaper application, window opacity persistence, and saved workspace create/apply.
 - The full suite was run at the deploy gate: 70 passed, 14 hardware/environment-gated skipped.
+
+## MeshCoreTRX
+
+- `node apps/meshcore-trx-core/check_web.mjs` verifies the MIT MeshCoreTRX WASM core initializes identity, builds group TX, and clears its TX buffer.
+- `meshcore-trx.spec.ts` verifies catalog loading, Pluto permission prompting, and explicit TX arming in the browser.
+- PlutoSDR+ RX hardware validation passes at 3.84 MS/s. The supplied 250 kS/s capture decodes `Testing` and `got it`. TX and MeshCore peer validation remain pending.
+- The full suite was not rerun for this app-only addition; targeted checks are recorded above.
 
 ## App settings sync
 

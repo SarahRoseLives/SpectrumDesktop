@@ -54,15 +54,19 @@
 		amp?: boolean;
 		antenna?: boolean;
 		blockBytes?: number;
+		bandwidthHz?: number;
 	}
 
 	interface TxOptions {
+		kind?: SdrKind;
 		frequencyHz: number;
 		sampleRateHz: number;
 		vgaGain?: number;
 		amp?: boolean;
 		antenna?: boolean;
 		basebandFilterHz?: number;
+		attenuationDb?: number;
+		bandwidthHz?: number;
 	}
 
 	interface SaveRequest {
@@ -858,37 +862,61 @@
 	}
 
 	async function startTx(options: TxOptions) {
-		if (streaming || transmitting) return;
-		if (!app.capabilities.includes('sdr.hackrf.tx')) {
-			sendError('app is not granted the sdr.hackrf.tx capability');
+		if (transmitting) return;
+		const kind = options.kind ?? 'hackrf';
+		if (streaming) {
+			if (kind !== 'pluto') return;
+			await stopStream();
+		}
+		const capability = kind === 'pluto' ? 'sdr.pluto.tx' : 'sdr.hackrf.tx';
+		if (!app.capabilities.includes(capability)) {
+			sendError(`app is not granted the ${capability} capability`);
 			return;
 		}
-		const device = broker.list('hackrf')[0];
+		const device = broker.list(kind)[0];
 		if (!device) {
 			pendingTx = options;
 			pendingStream = null;
-			deviceRequest = 'hackrf';
+			deviceRequest = kind;
 			return;
 		}
 		transmitting = true;
 		try {
-			lease = await broker.openHackrf(device.key);
-			const actualRate = await lease.driver.startTransmit({
-				frequencyHz: options.frequencyHz,
-				sampleRateHz: options.sampleRateHz,
-				vgaGain: options.vgaGain ?? 20,
-				amp: options.amp === true,
-				antenna: options.antenna === true,
-				basebandFilterHz: options.basebandFilterHz ?? options.sampleRateHz
-			});
-			appPort?.postMessage({
-				type: 'forge:sdr:tx:started',
-				kind: 'hackrf',
-				info: lease.info,
-				sampleFormat: 'i8',
-				sampleRateHz: actualRate,
-				frequencyHz: options.frequencyHz
-			});
+			if (kind === 'pluto') {
+				lease = await broker.openPluto(device.key);
+				await lease.driver.startTransmit({
+					frequencyHz: options.frequencyHz,
+					sampleRateHz: options.sampleRateHz,
+					attenuationDb: options.attenuationDb ?? 10,
+					bandwidthHz: options.bandwidthHz ?? 200_000
+				});
+				appPort?.postMessage({
+					type: 'forge:sdr:tx:started',
+					kind: 'pluto',
+					info: lease.info,
+					sampleFormat: 'i16le12',
+					sampleRateHz: options.sampleRateHz,
+					frequencyHz: options.frequencyHz
+				});
+			} else {
+				lease = await broker.openHackrf(device.key);
+				const actualRate = await lease.driver.startTransmit({
+					frequencyHz: options.frequencyHz,
+					sampleRateHz: options.sampleRateHz,
+					vgaGain: options.vgaGain ?? 20,
+					amp: options.amp === true,
+					antenna: options.antenna === true,
+					basebandFilterHz: options.basebandFilterHz ?? options.sampleRateHz
+				});
+				appPort?.postMessage({
+					type: 'forge:sdr:tx:started',
+					kind: 'hackrf',
+					info: lease.info,
+					sampleFormat: 'i8',
+					sampleRateHz: actualRate,
+					frequencyHz: options.frequencyHz
+				});
+			}
 		} catch (error) {
 			transmitting = false;
 			await closeLease();
@@ -898,13 +926,13 @@
 	}
 
 	async function writeTx(data: ArrayBuffer) {
-		if (!transmitting || lease?.kind !== 'hackrf') {
-			sendError('HackRF transmitter is not running');
+		if (!transmitting || (lease?.kind !== 'hackrf' && lease?.kind !== 'pluto')) {
+			sendError('transmitter is not running');
 			return;
 		}
 		txWriteChain = txWriteChain
 			.then(async () => {
-				if (!transmitting || lease?.kind !== 'hackrf') return;
+				if (!transmitting || (lease?.kind !== 'hackrf' && lease?.kind !== 'pluto')) return;
 				await lease.driver.writeTransmit(data);
 				appPort?.postMessage({ type: 'forge:sdr:tx:written', bytes: data.byteLength });
 			})
@@ -919,7 +947,7 @@
 	}
 
 	async function stopTx() {
-		if (!transmitting && lease?.kind !== 'hackrf') return;
+		if (!transmitting && lease?.kind !== 'hackrf' && lease?.kind !== 'pluto') return;
 		transmitting = false;
 		if (lease?.kind === 'hackrf') await lease.driver.stopTransmit().catch(() => undefined);
 		await closeLease();

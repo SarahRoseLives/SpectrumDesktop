@@ -136,6 +136,8 @@ Goal: the desktop exists and feels like the SpectrumDesktop identity.
 - [x] Track app launches and show the account's top 10 used apps on the empty desktop.
 - [x] Add KissConsole as a dynamic catalog app with a serial/BLE TNC bridge, KISS codec, connected AX.25 sessions, and AX.25 UI send/receive.
 - [x] Add Predict with satellite.js, Leaflet map, TLE proxy, pass planning, Doppler, and footprints.
+- [x] Add MeshCoreTRX as a PlutoSDR/PlutoSDR+ MeshCore transceiver app using MIT MeshCoreTRX PHY/engine work and a WASM core.
+- [ ] Hardware-validate MeshCoreTRX Pluto+ TX and group/advert exchange against a real MeshCore peer. RX hardware validation passes.
 - [ ] Hardware-validate KissConsole with real serial and BLE TNCs, including Bluetooth Classic SPP exposed as a serial port.
 - [ ] Build Spectrum APRS as a separate APRS app for position, status, messaging, and map behavior; keep KissConsole free of APRS-specific logic.
 - [ ] Add keyboard focus management, ARIA roles, and reduced-motion support.

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>MeshCoreTRX</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="trx">
+			<header>
+				<div>
+					<p class="eyebrow mono">[ spectrum / meshcore trx ]</p>
+					<h1>MeshCoreTRX</h1>
+					<p class="sub">PlutoSDR+ MeshCore transceiver · RX / group text / adverts</p>
+				</div>
+				<div class="head-state">
+					<span id="status" class="state mono">[ idle ]</span>
+					<span id="pubkey" class="state mono">identity --</span>
+				</div>
+			</header>
+
+			<div class="controls mono">
+				<button id="start" class="action primary">start RX</button>
+				<button id="stop" class="action" disabled>stop RX</button>
+				<label>frequency MHz<input id="frequency" type="number" min="100" max="1000" step="0.000001" value="910.525" /></label>
+				<label>SF<select id="sf"><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
+				<label>bandwidth<select id="bw"><option value="62500">62.5 kHz</option><option value="125000">125 kHz</option><option value="250000">250 kHz</option></select></label>
+				<label>coding rate<select id="cr"><option value="5">4/5</option><option value="6">4/6</option><option value="7">4/7</option><option value="8">4/8</option></select></label>
+				<label>RX gain dB<input id="gain" type="number" min="0" max="71" step="0.5" value="35" /></label>
+				<label>TX atten dB<input id="atten" type="number" min="0" max="89" step="0.5" value="10" /></label>
+				<label>name<input id="name" maxlength="40" value="MeshCoreTRX" spellcheck="false" /></label>
+				<label>role<select id="role"><option value="0">companion</option><option value="1">repeater</option></select></label>
+				<label class="check"><input id="arm" type="checkbox" /> arm TX</label>
+			</div>
+
+			<div class="notice mono">
+				The shell owns PlutoSDR USB access. RX uses 3.84 MS/s; TX is a short half-duplex packet
+				and the receiver resumes afterwards. Arm TX explicitly before sending an advert or group
+				message. Low native Pluto TX power: use an antenna and appropriate amplification.
+			</div>
+			<div id="error" class="error mono" role="alert" hidden></div>
+
+			<div class="trx-main">
+				<main class="chat-panel">
+					<div class="panel-head mono"><span>[ group chat ]</span><span id="message-count">0 messages</span></div>
+					<div id="messages" class="messages"><p class="empty">Start RX to receive MeshCore group traffic.</p></div>
+					<div class="compose">
+						<input id="message" maxlength="240" placeholder="group message" spellcheck="false" />
+						<button id="send" class="action primary">send</button>
+						<button id="advert" class="action">advert</button>
+					</div>
+				</main>
+
+				<aside class="side">
+					<section class="panel">
+						<div class="panel-head mono"><span>[ radio ]</span><span id="radio-state">idle</span></div>
+						<div class="facts mono">
+							<div><span>noise</span><strong id="noise">--</strong></div>
+							<div><span>captures</span><strong id="captures">0</strong></div>
+							<div><span>decoded</span><strong id="decoded">0</strong></div>
+							<div><span>tx</span><strong id="tx-count">0</strong></div>
+						</div>
+					</section>
+					<section class="panel">
+						<div class="panel-head mono"><span>[ channel key ]</span><span>optional</span></div>
+						<div class="key-control">
+							<input id="channel-key" maxlength="64" placeholder="16 or 32-byte key in hex" spellcheck="false" />
+							<span class="mono key-note">public channel is always available</span>
+						</div>
+					</section>
+					<section class="panel packet-panel">
+						<div class="panel-head mono"><span>[ packets ]</span><span id="packet-count">0</span></div>
+						<div id="packets" class="packets"><p class="empty">No packets yet.</p></div>
+					</section>
+					<section class="panel contacts-panel">
+						<div class="panel-head mono"><span>[ contacts ]</span><span id="contact-count">0</span></div>
+						<div id="contacts" class="packets"><p class="empty">No contacts yet.</p></div>
+					</section>
+				</aside>
+			</div>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

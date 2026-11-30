@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "meshcore-trx",
+	"name": "MeshCoreTRX",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "wave",
+	"accent": "var(--forge-violet)",
+	"summary": "MeshCore LoRa transceiver for PlutoSDR+ with RX, group text, and adverts.",
+	"category": "transmit",
+	"capabilities": ["sdr.pluto", "sdr.pluto.tx"],
+	"window": {
+		"defaultWidth": 1180,
+		"defaultHeight": 780,
+		"minWidth": 860,
+		"minHeight": 560,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

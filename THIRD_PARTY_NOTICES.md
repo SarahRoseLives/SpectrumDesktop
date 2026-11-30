@@ -113,3 +113,12 @@ the driver.
 - License: BSD-3-Clause
 - Shipped: Go API server
 - Usage: Premium background images are decoded and scaled to a bounded JPEG before storage.
+
+## MeshCoreTRX
+
+- Component: MeshCoreTRX PHY, MeshCore engine/build, identity, and LoRa modulation
+- Source: https://github.com/SarahRoseLives/MeshCoreTRX (commit `bd424ff`)
+- License: MIT
+- Shipped: compiled WebAssembly in the MeshCoreTRX dynamic app
+- Location: `apps/meshcore-trx-core/`, `apps/meshcore-trx-app/`
+- Notes: Native libiio, Dear ImGui, GLFW, WAV writer, and desktop persistence are excluded. MeshCoreSniffer and orlp/ed25519 notices are retained in the app bundle.

@@ -38,6 +38,7 @@ const KNOWN_HARDWARE: Record<string, HardwareSupport> = {
 	'sdr.hackrf': { id: 'sdr.hackrf', short: 'HACKRF', label: 'HackRF', tone: 'violet' },
 	'sdr.airspy': { id: 'sdr.airspy', short: 'AIRSPY', label: 'Airspy', tone: 'green' },
 	'sdr.pluto': { id: 'sdr.pluto', short: 'PLUTO', label: 'PlutoSDR', tone: 'amber' },
+	'sdr.pluto.tx': { id: 'sdr.pluto.tx', short: 'PLUTO TX', label: 'PlutoSDR TX', tone: 'amber' },
 	'sdr.hackrf.tx': { id: 'sdr.hackrf.tx', short: 'HACKRF TX', label: 'HackRF TX', tone: 'violet' },
 	serial: { id: 'serial', short: 'SERIAL', label: 'Serial', tone: 'amber' },
 	bluetooth: { id: 'bluetooth', short: 'BLE', label: 'Bluetooth LE', tone: 'green' }
