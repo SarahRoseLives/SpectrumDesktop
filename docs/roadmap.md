@@ -253,6 +253,8 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [x] Add the cross-origin DeviceBroker IQ stream and capability bridge for dynamic apps; validate it on hardware.
 - [x] Add the HackRF TX path, exclusive DeviceBroker TX lease, and `sdr.hackrf.tx` capability.
 - [x] Build the Spectrum TV NTSC-M transmitter app as an admin-only candidate.
+- [x] Add a default DVB-S mode at 1250 MHz with HackDVBS-compatible QPSK/FEC 1/2 encoding, live H.264 preview-canvas transport, and a bundled MPEG-2 test transport.
+- [ ] Validate DVB-S receiver lock and picture/audio with the lab setup and external-clocked HackRF; verify long-run pacing and transport loop behavior.
 - [x] Add a generic shell WebSerial serial-device lease for TNC and Spectrum VNA use.
 - [x] Implement Spectrum VNA for NanoVNA-H/H4 with S11 sweeps, guided in-app OSL calibration, SWR/Smith views, and local Touchstone export.
 - [ ] Validate Spectrum VNA OSL with real Open/Short/Load standards and a known antenna; validate NanoVNA-H4 and add a V2 protocol adapter.
@@ -321,7 +323,7 @@ Goal: prove the ecosystem with real apps.
 - [ ] Implement clean-room gpredict-like satellite tracking.
 - [x] Add a HackRF WebUSB diagnostic from the MIT `hackrf.js` baseline and verify RX on a HackRF One.
 - [x] Start/stop Spectrum TV NTSC transmission on a HackRF One at cable channel 58.
-- [ ] Validate HackRF across firmware/board variants, NTSC television reception, RF cleanliness, long-run stability, and DVB-S.
+- [ ] Validate HackRF across firmware/board variants, NTSC television reception, DVB-S reception, RF cleanliness, and long-run stability.
 - [ ] Publish each app through the catalog with rollback and licensing review.
 
 Exit criteria:

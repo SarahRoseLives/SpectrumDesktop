@@ -340,3 +340,5 @@ canvas {
 	.safety strong { display: block; margin-bottom: 3px; }
 	.stats { grid-template-columns: 1fr 1fr; }
 }
+
+[hidden] { display: none !important; }

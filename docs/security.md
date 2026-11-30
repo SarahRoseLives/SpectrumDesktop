@@ -199,8 +199,9 @@ App origin:
 - Spectrum TV is the first transmit-capable catalog app. It requires the explicit `sdr.hackrf.tx` capability; a receive-capable app cannot transmit.
 - The shell DeviceBroker owns the HackRF TX lease and writes the bulk endpoint. Apps receive only block acknowledgement/error messages, not raw USB access.
 - TX does not start automatically. The app requires an explicit arm confirmation and a separate start action, with an always-available stop control.
-- The RF amplifier is off by default. The app starts at cable channel 58 only because the operator selected that preset; there is no background or scheduled transmission.
-- Spectrum TV requests camera access only after an explicit **enable camera** click. The dynamic-app iframe receives the camera permission-policy delegation only when its manifest declares the `camera` capability; the stream stays local and is never uploaded.
+- NTSC-M defaults to RF amp off. DVB-S defaults to 1250.000 MHz, VGA gain 30 dB, and RF amp enabled to match the validated HackDVBS reference setup; the operator must still arm explicitly. There is no background or scheduled transmission.
+- Spectrum TV requests camera access only after an explicit **enable camera** click. The camera can be transmitted in NTSC-M or DVB-S live mode; the DVB-S MPEG-2 test transport does not use the camera. The dynamic-app iframe receives the camera permission-policy delegation only when its manifest declares the `camera` capability; the stream stays local and is never uploaded.
+- DVB-S requires a HackRF with an external clock oscillator for stable receiver lock. The DVB-S baseband/encoder path has been compared against HackDVBS and exercised in a browser worker, but RF reception remains unvalidated.
 - The app is admin-only until real television reception, audio quality, spectral cleanliness, filtering, and long-run behavior are validated. Do not expose it to untrusted publishers without per-app capability consent.
 - Operators are responsible for licensing, legal frequency use, filtering, antenna/dummy-load safety, and power. HackRF is not a certified broadcast transmitter.
 

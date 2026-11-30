@@ -9,13 +9,21 @@ const $ = (id) => document.getElementById(id);
 const ui = {
 	status: $('status'),
 	device: $('device'),
+	subtitle: $('subtitle'),
+	modeNote: $('mode-note'),
 	signalMeta: $('signal-meta'),
 	txMeta: $('tx-meta'),
 	mode: $('mode'),
+	transport: $('transport'),
+	transportField: $('transport-field'),
 	channel: $('channel'),
 	frequency: $('frequency'),
+	videoLabel: $('video-label'),
+	audioLabel: $('audio-label'),
+	sampleLabel: $('sample-label'),
 	videoFreq: $('video-freq'),
 	audioFreq: $('audio-freq'),
+	sampleRate: $('sample-rate'),
 	source: $('source'),
 	callsign: $('callsign'),
 	audio: $('audio'),
@@ -31,9 +39,12 @@ const ui = {
 	statsMb: $('stat-mb'),
 	statsBlocks: $('stat-blocks'),
 	statsFps: $('stat-fps'),
+	statsFpsLabel: $('stat-fps-label'),
 	preview: $('preview'),
 	screenState: $('screen-state'),
 	monitorSource: $('monitor-source'),
+	monitorFootLeft: $('monitor-foot-left'),
+	monitorFootRight: $('monitor-foot-right'),
 	video: $('video'),
 	error: $('error'),
 	notice: $('notice'),
@@ -41,7 +52,12 @@ const ui = {
 	syncUpgrade: $('settings-sync-upgrade')
 };
 
-const SAMPLE_RATE = 16_000_000;
+const NTSC_SAMPLE_RATE = 16_000_000;
+const DVB_S_SAMPLE_RATE = 2_000_000;
+const DVB_S_BASEBAND = 1_750_000;
+const DVB_S_FREQUENCY = 1250;
+const DVB_S_GAIN = 30;
+const NTSC_GAIN = 10;
 const VIDEO_WIDTH = 640;
 const VIDEO_HEIGHT = 480;
 const AUDIO_OFFSET = 4_500_000;
@@ -100,23 +116,52 @@ function setScreenState(onAir) {
 	ui.screenState.classList.toggle('live', onAir);
 }
 
-function videoHz() {
-	return Math.round(Number(ui.frequency.value) * 1_000_000);
+function isDvbs() {
+	return ui.mode.value === 'dvbs';
 }
 
-function audioHz() {
-	return videoHz() + AUDIO_OFFSET;
+function isLiveDvbs() {
+	return isDvbs() && ui.transport.value === 'live';
+}
+
+function modeConfig() {
+	return isDvbs()
+		? {
+				mode: 'dvbs',
+				sampleRate: DVB_S_SAMPLE_RATE,
+				baseband: DVB_S_BASEBAND,
+				frequency: DVB_S_FREQUENCY,
+				gain: DVB_S_GAIN,
+				amp: true
+			}
+		: {
+				mode: 'ntsc',
+				sampleRate: NTSC_SAMPLE_RATE,
+				baseband: NTSC_SAMPLE_RATE,
+				frequency: 427.25,
+				gain: NTSC_GAIN,
+				amp: false
+			};
 }
 
 function updateFrequencyReadout() {
-	const video = Number(ui.frequency.value);
-	const valid = Number.isFinite(video) && video >= 1 && video <= 6000;
-	ui.videoFreq.textContent = valid ? `${video.toFixed(3)} MHz` : 'invalid';
-	ui.audioFreq.textContent = valid ? `${(video + 4.5).toFixed(3)} MHz` : 'invalid';
+	const carrier = Number(ui.frequency.value);
+	const dvbs = isDvbs();
+	const valid = Number.isFinite(carrier) && carrier >= 1 && carrier <= 6000;
+	ui.videoLabel.textContent = dvbs ? 'carrier' : 'video';
+	ui.audioLabel.textContent = dvbs ? 'symbol rate' : 'audio';
+	ui.videoFreq.textContent = valid ? `${carrier.toFixed(3)} MHz` : 'invalid';
+	ui.audioFreq.textContent = valid
+		? dvbs
+			? '1.000 Msps'
+			: `${(carrier + 4.5).toFixed(3)} MHz`
+		: 'invalid';
+	ui.sampleRate.textContent = dvbs ? '2.000 MS/s' : '16.000 MS/s';
 	ui.start.disabled = !bridgePort || !valid || !ui.arm.checked || running || starting;
 }
 
 function applyChannelPreset() {
+	if (isDvbs()) return;
 	const value = CHANNELS[ui.channel.value];
 	if (value === undefined) return;
 	ui.frequency.value = value.toFixed(3);
@@ -124,6 +169,7 @@ function applyChannelPreset() {
 }
 
 function markCustomFrequency() {
+	if (isDvbs()) return;
 	const video = Number(ui.frequency.value);
 	const preset = Object.entries(CHANNELS).find(([, hz]) => Math.abs(hz - video) < 0.0005);
 	ui.channel.value = preset?.[0] ?? 'custom';
@@ -133,13 +179,85 @@ function updateGainReadout() {
 	ui.gainLabel.textContent = `${ui.gain.value} dB`;
 }
 
-function updateStartEnabled() {
+function updateModeUi() {
+	if (!ui.mode) return;
+	const dvbs = isDvbs();
+	const live = isLiveDvbs();
+	ui.subtitle.textContent = dvbs
+		? 'HackRF One · DVB-S / NTSC-M television exciter · DeviceBroker'
+		: 'HackRF One · analog television exciter · DeviceBroker';
+	ui.signalMeta.textContent = dvbs
+		? live
+			? 'DVB-S · H.264 live · QPSK 1/2'
+			: 'DVB-S · MPEG-2 test · QPSK 1/2'
+		: 'NTSC-M';
+	ui.txMeta.textContent = dvbs ? '2 MS/s · 1.75 MHz BB' : '16 MS/s';
+	ui.transportField.hidden = !dvbs;
+	ui.transport.disabled = !dvbs || running || starting;
+	ui.channel.disabled = dvbs || running || starting;
+	ui.mode.disabled = running || starting;
+	ui.source.disabled = (dvbs && !live) || running || starting;
+	ui.camera.disabled = (dvbs && !live) || running || starting || cameraSource;
+	ui.audio.disabled = dvbs || running || starting;
+	ui.callsign.disabled = (dvbs && !live) || running || starting;
+	ui.gain.disabled = running || starting;
+	ui.amp.disabled = running || starting;
+	ui.modeNote.hidden = !dvbs;
+	if (ui.source.options[0]) ui.source.options[0].textContent = 'color bars / test pattern';
+	ui.sourceHelp.textContent = dvbs
+		? live
+			? 'The preview canvas — test pattern or camera — is encoded live to H.264 and sent as the DVB-S video program. Live mode is video-only; choose the MPEG-2 test transport for audio.'
+			: 'The MPEG-2 test transport is a bundled 30-second loop with SMPTE bars and 1 kHz audio. The preview canvas is not transmitted in this mode.'
+		: 'Default is a generated 75% color-bar pattern. The camera stays local.';
+	ui.monitorSource.textContent = dvbs
+		? live
+			? `${ui.source.value === 'camera' ? 'camera input' : '75% color bars'} / H.264 live`
+			: 'bundled MPEG-TS / MPEG-2 test'
+		: ui.source.value === 'camera'
+			? 'camera input / 525i'
+			: '75% color bars / 525i';
+	ui.monitorFootLeft.textContent = dvbs
+		? live
+			? 'DVB-S · H.264 · QPSK · 1000 ksps · FEC 1/2'
+			: 'DVB-S · MPEG-2 · QPSK · 1000 ksps · FEC 1/2'
+		: 'NTSC-M · 525 lines · 29.97 fps';
+	ui.monitorFootRight.textContent = dvbs
+		? live
+			? 'baseband 2 MS/s · RRC 0.35 · live H.264'
+			: 'baseband 2 MS/s · RRC 0.35 · test transport'
+		: 'baseband 16 MS/s · 4.5 MHz audio';
+	ui.statsFpsLabel.textContent = dvbs ? (live ? 'video rate' : 'modulation') : 'frame rate';
+	if (!live) ui.statsFps.textContent = dvbs ? 'QPSK 1/2' : '0 fps';
 	updateFrequencyReadout();
+	updateGainReadout();
+}
+
+function applyModeDefaults() {
+	const config = modeConfig();
+	ui.frequency.value = config.frequency.toFixed(3);
+	ui.gain.value = String(config.gain);
+	ui.amp.checked = config.amp;
+	if (isDvbs()) {
+		ui.channel.value = 'custom';
+		ui.source.value = 'pattern';
+		ui.transport.value = 'live';
+		stopCamera();
+	} else {
+		ui.channel.value = 'catv58';
+		applyChannelPreset();
+	}
+	updateModeUi();
+}
+
+function updateStartEnabled() {
+	updateModeUi();
 }
 
 function ensureWorker() {
 	if (worker) return;
-	worker = new Worker('./ntsc-worker.js', { type: 'module' });
+	const dvbs = isDvbs();
+	const live = isLiveDvbs();
+	worker = new Worker(dvbs ? './dvb-s-worker.js' : './ntsc-worker.js', { type: 'module' });
 	worker.onmessage = (event) => {
 		const message = event.data || {};
 		if (message.type === 'block' && message.data instanceof ArrayBuffer) {
@@ -147,18 +265,25 @@ function ensureWorker() {
 			if (!bridgePort || (!buffering && !running)) return;
 			readyBlocks.push(message.data);
 			pumpTx();
+			return;
+		}
+		if (message.type === 'error') {
+			showError(message.message || 'DVB-S worker failed');
+			stopLocal('fault');
 		}
 	};
 	worker.onerror = (event) => {
-		showError(event.message || 'NTSC worker failed');
+		showError(event.message || `${dvbs ? 'DVB-S' : 'NTSC'} worker failed`);
 		stopLocal('fault');
 	};
 	worker.postMessage({
 		type: 'init',
-		sampleRate: SAMPLE_RATE,
+		sampleRate: dvbs ? DVB_S_SAMPLE_RATE : NTSC_SAMPLE_RATE,
 		width: VIDEO_WIDTH,
 		height: VIDEO_HEIGHT,
-		audio: ui.audio.checked
+		audio: ui.audio.checked,
+		live,
+		streamUrl: './dvbs-test.ts'
 	});
 }
 
@@ -181,6 +306,7 @@ function pumpTx() {
 
 function drawPattern() {
 	const now = new Date();
+	const dvbs = isDvbs();
 	const callSign = ui.callsign.value.trim().toUpperCase() || 'N0CALL';
 	const colors = COLORS.map((hex) => hex);
 	const barWidth = VIDEO_WIDTH / 7;
@@ -195,20 +321,32 @@ function drawPattern() {
 	ctx.fillStyle = '#edf7f9';
 	ctx.font = '700 23px ui-monospace, monospace';
 	ctx.textAlign = 'left';
-	ctx.fillText(callSign, 20, 30);
+	ctx.fillText(dvbs ? 'DVB-S TEST TRANSPORT' : callSign, 20, 30);
 	ctx.textAlign = 'right';
 	ctx.fillStyle = '#22d3ee';
-	ctx.fillText('SPECTRUM TV · NTSC-M', VIDEO_WIDTH - 20, 30);
+	ctx.fillText(`SPECTRUM TV · ${dvbs ? 'DVB-S' : 'NTSC-M'}`, VIDEO_WIDTH - 20, 30);
 	ctx.textAlign = 'left';
 	ctx.fillStyle = '#edf7f9';
 	ctx.font = '16px ui-monospace, monospace';
-	ctx.fillText(`VIDEO ${Number(ui.frequency.value).toFixed(3)} MHz`, 20, VIDEO_HEIGHT - 31);
-	ctx.fillText(`AUDIO ${(Number(ui.frequency.value) + 4.5).toFixed(3)} MHz`, 20, VIDEO_HEIGHT - 10);
+	ctx.fillText(
+		`${dvbs ? 'CARRIER' : 'VIDEO'} ${Number(ui.frequency.value).toFixed(3)} MHz`,
+		20,
+		VIDEO_HEIGHT - 31
+	);
+	ctx.fillText(
+		dvbs ? 'QPSK · 1000 ksps' : `AUDIO ${(Number(ui.frequency.value) + 4.5).toFixed(3)} MHz`,
+		20,
+		VIDEO_HEIGHT - 10
+	);
 	ctx.textAlign = 'right';
 	ctx.fillStyle = '#22d3ee';
 	ctx.fillText(now.toLocaleTimeString(), VIDEO_WIDTH - 20, VIDEO_HEIGHT - 31);
 	ctx.fillStyle = '#93a6b0';
-	ctx.fillText(running ? 'ON AIR · CABLE 58' : 'STANDBY · CABLE 58', VIDEO_WIDTH - 20, VIDEO_HEIGHT - 10);
+	ctx.fillText(
+		running ? `ON AIR · ${dvbs ? 'DVB-S' : 'CABLE 58'}` : `STANDBY · ${dvbs ? 'DVB-S' : 'CABLE 58'}`,
+		VIDEO_WIDTH - 20,
+		VIDEO_HEIGHT - 10
+	);
 }
 
 function drawCamera() {
@@ -240,7 +378,7 @@ function drawFrame() {
 function startFrameLoop() {
 	drawFrame();
 	if (frameTimer) clearInterval(frameTimer);
-	frameTimer = setInterval(drawFrame, 66);
+	frameTimer = setInterval(drawFrame, isLiveDvbs() ? 40 : 66);
 }
 
 function stopFrameLoop() {
@@ -253,7 +391,7 @@ function updateStats() {
 	ui.statsDuration.textContent = `${elapsed.toFixed(1)} s`;
 	ui.statsMb.textContent = `${(sentBytes / 1_000_000).toFixed(1)} MB`;
 	ui.statsBlocks.textContent = String(blocks);
-	ui.statsFps.textContent = `${elapsed > 0 ? Math.round(frames / elapsed) : 0} fps`;
+	if (!isDvbs() || isLiveDvbs()) ui.statsFps.textContent = `${elapsed > 0 ? Math.round(frames / elapsed) : 0} fps`;
 }
 
 function startStats() {
@@ -269,6 +407,9 @@ function stopStats() {
 }
 
 async function startCamera() {
+	if (isDvbs() && !isLiveDvbs()) {
+		throw new Error('the MPEG-2 test transport does not transmit the camera');
+	}
 	if (!navigator.mediaDevices?.getUserMedia) {
 		throw new Error('camera capture is not available in this browser');
 	}
@@ -281,7 +422,7 @@ async function startCamera() {
 	await ui.video.play();
 	cameraSource = true;
 	ui.source.value = 'camera';
-	ui.monitorSource.textContent = 'camera input / 525i';
+	ui.monitorSource.textContent = isDvbs() ? 'camera input / H.264 live' : 'camera input / 525i';
 	ui.camera.textContent = '[ camera ready ]';
 	ui.camera.disabled = true;
 	ui.sourceHelp.textContent = 'Camera is local to this browser. Nothing is uploaded.';
@@ -292,6 +433,7 @@ function stopCamera() {
 	cameraStream = null;
 	cameraSource = false;
 	ui.video.srcObject = null;
+	ui.source.value = 'pattern';
 	ui.camera.textContent = '[ enable camera ]';
 	ui.camera.disabled = false;
 	ui.sourceHelp.textContent =
@@ -300,9 +442,12 @@ function stopCamera() {
 
 async function startTransmitter() {
 	if (!bridgePort || running || starting) return;
-	const video = Number(ui.frequency.value);
-	if (!Number.isFinite(video) || video < 1 || video > 6000) {
-		showError('enter a valid video carrier between 1 and 6000 MHz');
+	const config = modeConfig();
+	const live = isLiveDvbs();
+	const useFrames = !isDvbs() || live;
+	const carrier = Number(ui.frequency.value);
+	if (!Number.isFinite(carrier) || carrier < 1 || carrier > 6000) {
+		showError('enter a valid carrier between 1 and 6000 MHz');
 		return;
 	}
 	if (!ui.arm.checked) {
@@ -310,7 +455,7 @@ async function startTransmitter() {
 		return;
 	}
 	clearError();
-	if (ui.source.value === 'camera' && !cameraStream) {
+	if (useFrames && ui.source.value === 'camera' && !cameraStream) {
 		try {
 			await startCamera();
 		} catch (error) {
@@ -330,19 +475,20 @@ async function startTransmitter() {
 	ui.stop.disabled = false;
 	setStatus('arming', 'arming');
 	setScreenState(false);
-	ui.notice.textContent = 'Starting the shell transmitter; approve the HackRF request if prompted.';
+	ui.notice.textContent = `Starting ${isDvbs() ? (live ? 'DVB-S live H.264' : 'DVB-S MPEG-2 test') : 'NTSC-M'} transmit; approve the HackRF request if prompted.`;
+	updateModeUi();
 	ensureWorker();
-	startFrameLoop();
+	if (useFrames) startFrameLoop();
 	buffering = true;
 	for (let index = 0; index < TX_BUFFER_BLOCKS; index += 1) requestBlock();
 	send('forge:sdr:tx:start', {
 		options: {
-			frequencyHz: Math.round(video * 1_000_000),
-			sampleRateHz: SAMPLE_RATE,
+			frequencyHz: Math.round(carrier * 1_000_000),
+			sampleRateHz: config.sampleRate,
 			vgaGain: Number(ui.gain.value),
 			amp: ui.amp.checked,
 			antenna: false,
-			basebandFilterHz: SAMPLE_RATE
+			basebandFilterHz: config.baseband
 		}
 	});
 }
@@ -365,8 +511,9 @@ function stopLocal(reason = 'idle') {
 		ui.notice.textContent = 'Transmitter stopped after an error.';
 	} else if (reason === 'idle') {
 		setStatus('idle');
-		ui.notice.textContent =
-			'Select cable 58, confirm the frequency, then start. The shell will request the HackRF.';
+		ui.notice.textContent = isDvbs()
+			? 'DVB-S is selected at 1250.000 MHz. Confirm the frequency, then start.'
+			: 'Select cable 58, confirm the frequency, then start. The shell will request the HackRF.';
 	} else {
 		setStatus(reason);
 	}
@@ -423,10 +570,11 @@ function handleBridge(data) {
 			ui.device.textContent = `${data.info.name ?? 'HackRF'} · ${data.info.serialNumber ?? 'ready'}`;
 		}
 		blockInFlight = 0;
+		frames = 0;
 		startedAt = performance.now();
 		setStatus('transmitting', 'live');
 		setScreenState(true);
-		ui.notice.textContent = `On air: ${Number(ui.frequency.value).toFixed(3)} MHz. Stop immediately if the signal is not intended.`;
+		ui.notice.textContent = `On air: ${Number(ui.frequency.value).toFixed(3)} MHz ${isDvbs() ? 'DVB-S' : 'NTSC-M'}. Stop immediately if the signal is not intended.`;
 		startStats();
 		pumpTx();
 		return;
@@ -452,11 +600,22 @@ function handleBridge(data) {
 		return;
 	}
 	if (data.type === 'forge:init') {
-		ui.notice.textContent = `Signed in as ${data.session?.name ?? 'operator'}. Cable 58 is selected.`;
+		ui.notice.textContent = isDvbs()
+			? `Signed in as ${data.session?.name ?? 'operator'}. DVB-S defaults to 1250.000 MHz.`
+			: `Signed in as ${data.session?.name ?? 'operator'}. Cable 58 is selected.`;
 	}
 }
 
 function wireUi() {
+	ui.mode.addEventListener('change', () => {
+		if (running || starting) return;
+		applyModeDefaults();
+	});
+	ui.transport.addEventListener('change', () => {
+		if (running || starting) return;
+		if (ui.transport.value !== 'live') stopCamera();
+		updateModeUi();
+	});
 	ui.channel.addEventListener('change', applyChannelPreset);
 	ui.frequency.addEventListener('input', () => {
 		markCustomFrequency();
@@ -520,9 +679,7 @@ function init() {
 	wireUi();
 	const saved = localStorage.getItem('spectrum-tv:callsign');
 	if (saved) ui.callsign.value = saved;
-	applyChannelPreset();
-	updateGainReadout();
-	updateFrequencyReadout();
+	applyModeDefaults();
 	drawFrame();
 	window.parent.postMessage({ type: 'forge:ready' }, '*');
 }

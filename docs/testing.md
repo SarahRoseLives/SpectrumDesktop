@@ -16,12 +16,12 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm check`                                                          | Pass, 0 errors and 0 warnings                                                               |
 | `pnpm lint`                                                           | Pass                                                                                        |
 | `pnpm build`                                                          | Pass                                                                                        |
-| `pnpm test:e2e`                                                       | Pass, 70 headless tests; 14 hardware-gated/environment tests skipped by default.                                    |
+| `pnpm test:e2e`                                                       | Pass, 79 headless tests; 23 hardware-gated/environment tests skipped by default.                                    |
 | `FORGE_RTL_HW=1 pnpm test:e2e --grep "RTL Test reads" --headed`       | Pass, 1 hardware test on RTL-SDR Blog V4 / R828D                                            |
 | `FORGE_RTL_HW=1 pnpm test:e2e apps/web/e2e/sdr.spec.ts --grep "records IQ to a local disk WAV" --headed` | Pass: records live RTL IQ through the shell file sink and verifies the RF64 WAV metadata |
 | `FORGE_HACKRF_HW=1 pnpm test:e2e --grep "HackRF Test reads" --headed` | Pass, 1 hardware test on HackRF One                                                         |
-| `FORGE_TV_HW=1 pnpm test:e2e apps/web/e2e/tv.spec.ts --headed`        | Pass: starts/stops a real HackRF NTSC transmission at cable 58 and receives TX block acknowledgements |
-| `FORGE_FAKE_CAMERA=1 pnpm test:e2e apps/web/e2e/tv.spec.ts` | Pass: Spectrum TV acquires a fake camera stream inside the app iframe and switches to camera source |
+| `FORGE_TV_HW=1 pnpm test:e2e apps/web/e2e/tv.spec.ts --headed`        | Starts/stops a real HackRF DVB-S transmission at 1250 MHz; requires external clocking for receiver validation |
+| `FORGE_FAKE_CAMERA=1 pnpm test:e2e apps/web/e2e/tv.spec.ts` | Pass: Spectrum TV switches to NTSC-M, acquires a fake camera stream in the app iframe, and selects the camera source |
 | `pnpm test:e2e apps/web/e2e/ism.spec.ts` | Pass: synthetic EV1527 and AlectoV1 decode + ISM catalog/app load; RTL hardware test is opt-in |
 | `pnpm test:e2e apps/web/e2e/acars.spec.ts` | Pass: ARINC frame parser and ACARS multi-channel app load |
 | `pnpm test:e2e apps/web/e2e/feedback.spec.ts` | Pass: account submission, browser capability context, admin notification, deep link, reply/status, and reporter history |
@@ -42,6 +42,8 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `TEST_DATABASE_URL=... go test ./services/api/internal/signallibrary` | Pass: ownership isolation, search, update/delete, validation, source-app checks |
 | ACARS sample | The supplied Sigidwiki IQ sample produced the expected `VQ-BKV`, `TC-JSN`, and `VQ-BRE` messages through the AM/MSK demodulator |
 | `node apps/tv-core/check_web.mjs`                                     | Pass: 16 MS/s NTSC/VSB WASM generation and modulation range               |
+| Live H.264 MPEG-TS | Pass: generated PAT/PMT/PES/PCR transport decodes in ffprobe/ffmpeg; browser WebCodecs worker encodes preview frames |
+
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed`       | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
 | `FORGE_TRUNKING_HW=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Pass with RTL-SDR + P25 control channel at 771.18125 MHz                                    |
 | `FORGE_TRUNKING_HW=1 FORGE_TRUNKING_VOICE=1 pnpm test:e2e apps/web/e2e/trunking.spec.ts --headed` | Pass: decoded voice frames and returned to control on the lab system                       |
@@ -85,7 +87,7 @@ Playwright covers:
 - Spectrum SDR renders correctly in the standalone app tab with its own iframe handshake and DeviceBroker context; the standalone boot screen is skipped
 - ACARS loads with the three default channels, 2 MHz bandpass summary, and bias tee enabled by default; Airspy input is resampled to 2.4 MS/s
 - ISM loads at 433.920 MHz with the RTL bias tee enabled by default for an inline LNA; its synthetic EV1527 frame decoder and catalog UI tests pass
-- Spectrum TV loads the cable-58 NTSC controls, requires the arm checklist, starts/stops real HackRF TX through the `sdr.hackrf.tx` DeviceBroker lease, and acquires a fake camera stream through the iframe camera permission policy
+- Spectrum TV defaults to DVB-S at 1250.000 MHz with QPSK/FEC 1/2, a 2 MS/s sample rate, gain 30, and live H.264 preview-canvas transport; the MPEG-2 test transport and NTSC-M remain selectable. The hardware test starts/stops DVB-S through the `sdr.hackrf.tx` DeviceBroker lease; the fake-camera test covers the live camera and NTSC iframe permission paths.
 - Catalog groups by category, caps and scrolls internally, focuses search, filters RTL/HackRF/Airspy/Pluto/no-radio, and checks multi-hardware badges on Spectrum SDR
 - The empty desktop shows the top used app first after repeated launches; usage API tests cover ordering and limits
 - KISS/AX.25 codecs round-trip; mocked Web Serial and Web Bluetooth transports send and receive AX.25 UI frames

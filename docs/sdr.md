@@ -124,20 +124,30 @@ Spectrum TV (`spectrum-tv`) is the first transmit-capable catalog app. It is a
 dynamic app with the `sdr.hackrf.tx` capability. The shell DeviceBroker owns the
 HackRF and exposes an exclusive TX lease; the app never opens WebUSB directly.
 
-- NTSC-M 525-line, 29.97 fps baseband generator compiled to WASM (`apps/tv-core`).
-- 16 MS/s signed 8-bit interleaved I/Q, with a 0.75/4.2 MHz vestigial-sideband filter, VGA gain 0-47 dB, RF amp off by default.
-- 75% color-bar test pattern with clock, call sign, and cable-channel readout.
-- Optional camera input; frames stay in the browser.
-- 4.5 MHz FM audio subcarrier with a 1 kHz test tone.
-- Cable channel 58 preset: video 427.250 MHz, audio 431.750 MHz.
+- DVB-S is the default mode: 1250.000 MHz, 2 MS/s IQ, QPSK, 1 Msps, FEC 1/2,
+  roll-off 0.35, 1.75 MHz baseband filter, VGA gain 30 dB, and RF amp enabled.
+- The DVB-S encoder implements HackDVBS-compatible PRBS scrambling,
+  RS(204,188), convolutional interleaving, rate-1/2 convolutional encoding,
+  QPSK mapping, and RRC filtering in a Web Worker (`apps/tv-app/dvb-s-*`).
+- Live DVB-S is the default transport. The preview canvas — test pattern or
+  camera — is encoded with WebCodecs H.264 at up to 640x480/25 fps and muxed
+  into MPEG-TS with PAT/PMT, PES timestamps, and PCR. Live mode carries video
+  only and requires receiver support for H.264 in MPEG-TS.
+- A bundled 30-second MPEG-2 test transport remains selectable (640x480/30 fps
+  SMPTE bars, 700 kbps video, 128 kbps MP2 1 kHz audio, 920 kbps CBR mux) for
+  older MPEG-2-only receivers and for audio.
+- NTSC-M remains available: 525-line, 29.97 fps WASM baseband generator
+  (`apps/tv-core`), 16 MS/s IQ, 0.75/4.2 MHz VSB filter, 4.5 MHz FM audio, 75%
+  color bars, optional local camera, and cable-58 preset at 427.250 MHz.
 - Explicit arm checkbox and hard stop control; no automatic transmission.
-- DVB-S is not implemented.
+- A HackRF with an external clock oscillator is required for stable DVB-S
+  reception.
 
-The first hardware pass starts and stops a real HackRF One at cable channel 58 and
-acknowledges transmitted blocks. Actual television reception, color decoding,
-audio quality, long-run underrun behavior, and RF spectrum cleanliness still
-need bench validation. Do not promote this app beyond admin-only until that RF
-safety and quality review is complete.
+The first hardware pass starts and stops a real HackRF One and acknowledges
+transmitted blocks. NTSC reception/audio quality and DVB-S reception with the
+lab receiver still need bench validation; DVB-S has not yet been tested over RF.
+Do not promote this app beyond admin-only until that RF safety and quality review
+is complete.
 
 ## Spectrum SDR dynamic app
 

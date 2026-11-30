@@ -16,9 +16,9 @@
 			</div>
 			<header class="head">
 				<div>
-					<p class="eyebrow mono">[ spectrum tv / ntsc tx ]</p>
+					<p class="eyebrow mono">[ spectrum tv / dvb-s + ntsc tx ]</p>
 					<h1>Spectrum TV</h1>
-					<p class="sub mono">HackRF One · analog television exciter · DeviceBroker</p>
+					<p id="subtitle" class="sub mono">HackRF One · DVB-S / NTSC-M television exciter · DeviceBroker</p>
 				</div>
 				<div class="head-status">
 					<span id="status" class="state mono">idle</span>
@@ -39,15 +39,22 @@
 					<section class="panel">
 						<div class="panel-head">
 							<span>[ signal ]</span>
-							<span id="signal-meta">NTSC-M</span>
+							<span id="signal-meta">DVB-S · QPSK · FEC 1/2</span>
 						</div>
 						<div class="field">
 							<span>mode</span>
 							<select id="mode">
+								<option value="dvbs" selected>DVB-S · QPSK · 1 Msps</option>
 								<option value="ntsc">NTSC-M analog TV</option>
-								<option value="dvbs" disabled>DVB-S (planned)</option>
 							</select>
 						</div>
+						<label id="transport-field" class="field">
+							<span>DVB-S transport</span>
+							<select id="transport">
+								<option value="live" selected>live preview canvas · H.264</option>
+								<option value="test">bundled MPEG-2 test transport</option>
+							</select>
+						</label>
 						<div class="two">
 							<label class="field">
 								<span>channel preset</span>
@@ -57,18 +64,18 @@
 									<option value="catv59">cable 59 · 433.250 MHz</option>
 									<option value="catv60">cable 60 · 439.250 MHz</option>
 									<option value="vhf3">VHF 3 · 61.250 MHz</option>
-									<option value="custom">custom</option>
+									<option value="custom" selected>custom</option>
 								</select>
 							</label>
 							<label class="field">
-								<span>video carrier (MHz)</span>
-								<input id="frequency" type="number" min="1" max="6000" step="0.001" value="427.250" />
+								<span>carrier (MHz)</span>
+								<input id="frequency" type="number" min="1" max="6000" step="0.001" value="1250.000" />
 							</label>
 						</div>
 						<div class="readout">
-							<span>video</span><strong id="video-freq">427.250 MHz</strong>
-							<span>audio</span><strong id="audio-freq">431.750 MHz</strong>
-							<span>sample rate</span><strong>16.000 MS/s</strong>
+							<span id="video-label">carrier</span><strong id="video-freq">1250.000 MHz</strong>
+							<span id="audio-label">symbol rate</span><strong id="audio-freq">1.000 Msps</strong>
+							<span id="sample-label">sample rate</span><strong id="sample-rate">2.000 MS/s</strong>
 						</div>
 						<div class="two">
 							<label class="field">
@@ -84,26 +91,30 @@
 							</label>
 						</div>
 						<label class="check">
-							<input id="audio" type="checkbox" checked />
-							1 kHz audio subcarrier
+							<input id="audio" type="checkbox" checked disabled />
+							1 kHz audio (MPEG-2 test transport / NTSC subcarrier)
 						</label>
 						<button id="camera" class="action" type="button">[ enable camera ]</button>
+						<small id="mode-note" class="help">
+							Live mode encodes the preview canvas to H.264. It is video-only; the receiver must
+							support H.264 in MPEG-TS. Choose the MPEG-2 test transport for the bundled audio loop.
+						</small>
 						<small id="source-help" class="help">
-							Default is a generated 75% color-bar pattern. The camera stays local.
+							The preview canvas is encoded live to H.264 and sent as the DVB-S video program.
 						</small>
 					</section>
 
 					<section class="panel">
 						<div class="panel-head">
 							<span>[ HackRF TX ]</span>
-							<span id="tx-meta">16 MS/s</span>
+							<span id="tx-meta">2 MS/s · 1.75 MHz BB</span>
 						</div>
 						<label class="field">
 							<span>VGA gain <b id="gain-label">10 dB</b></span>
 							<input id="gain" type="range" min="0" max="47" step="1" value="10" />
 						</label>
 						<label class="check">
-							<input id="amp" type="checkbox" />
+							<input id="amp" type="checkbox" checked />
 							RF amplifier (+11 dB, increases out-of-band risk)
 						</label>
 						<label class="check arm-check">
@@ -124,14 +135,14 @@
 						<div><span>on air</span><strong id="stat-duration">0.0 s</strong></div>
 						<div><span>sent</span><strong id="stat-mb">0 MB</strong></div>
 						<div><span>blocks</span><strong id="stat-blocks">0</strong></div>
-						<div><span>frame rate</span><strong id="stat-fps">0 fps</strong></div>
+						<div><span id="stat-fps-label">video rate</span><strong id="stat-fps">0 fps</strong></div>
 					</section>
 				</aside>
 
 				<main class="monitor">
 					<div class="monitor-head mono">
 						<span>[ composite source ]</span>
-						<span id="monitor-source">75% color bars / 525i</span>
+						<span id="monitor-source">75% color bars / H.264 live</span>
 					</div>
 					<div class="screen-wrap">
 						<canvas id="preview" width="640" height="480"></canvas>
@@ -140,11 +151,12 @@
 					<video id="video" autoplay muted playsinline hidden></video>
 					<div id="error" class="notice error mono" role="alert" hidden></div>
 					<div id="notice" class="notice mono">
-						Select cable 58, confirm the frequency, then start. The shell will request the HackRF.
+						DVB-S is selected at 1250.000 MHz and encodes the preview canvas live to H.264.
+						Confirm the frequency, then start. The shell will request the HackRF.
 					</div>
 					<div class="monitor-foot mono">
-						<span>NTSC-M · 525 lines · 29.97 fps</span>
-						<span>baseband 16 MS/s · 4.5 MHz audio</span>
+						<span id="monitor-foot-left">DVB-S · H.264 · QPSK · 1000 ksps · FEC 1/2</span>
+						<span id="monitor-foot-right">baseband 2 MS/s · RRC 0.35 · live H.264</span>
 					</div>
 				</main>
 			</div>

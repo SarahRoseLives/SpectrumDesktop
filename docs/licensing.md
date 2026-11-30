@@ -74,6 +74,9 @@ The Phase 0/1 scaffold uses permissive tooling:
 | PostgreSQL | PostgreSQL License |
 | Emscripten runtime | MIT / University of Illinois |
 | Spectrum TV NTSC core | SpectrumDesktop original; no third-party transmitter source |
+| Spectrum TV DVB-S encoder/tables | Adapted with permission from Sarah Rose's HackDVBS; provenance review required before public promotion |
+| Spectrum TV live H.264/MPEG-TS muxer | SpectrumDesktop original; uses the browser's WebCodecs H.264 encoder, no third-party muxer source |
+| Spectrum TV DVB-S test transport | Generated locally with FFmpeg from synthetic SMPTE bars and a sine tone |
 | ISM decoder | SpectrumDesktop original clean-room OOK/EV1527 implementation; no rtl_433 source |
 | ACARS decoder | SpectrumDesktop original clean-room VHF AM-MSK/channelizer implementation; no acarsdec source |
 | MeshCoreTRX | MIT | Pluto+ MeshCore transceiver PHY, engine, identity, and group/advert building adapted from SarahRoseLives/MeshCoreTRX at `bd424ff`; MeshCoreSniffer and orlp/ed25519 notices retained. |

@@ -61,6 +61,15 @@ the driver.
   bundle. Native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, and ImPlot
   code are not shipped.
 
+## Spectrum TV: HackDVBS DVB-S encoder
+
+- Component: DVB-S scrambling, RS(204,188), interleave, convolutional coding, QPSK mapping, RRC filter, and lookup tables
+- Source: https://github.com/SarahRoseLives/HackDVBS
+- License: no license file in the source repository; adapted with the copyright owner's permission
+- Shipped: browser JavaScript in the Spectrum TV dynamic app
+- Location: `apps/tv-app/dvb-s-encoder.js`, `apps/tv-app/dvbs-tables.js`
+- Notes: Ported to a Web Worker/ES modules. The 30-second DVB-S test transport was generated locally with FFmpeg from synthetic SMPTE bars and a sine tone; it is not copied from another project. Provenance review is required before public promotion.
+
 ## Esri World Imagery tiles
 
 - Service: Esri World Imagery basemap tiles
