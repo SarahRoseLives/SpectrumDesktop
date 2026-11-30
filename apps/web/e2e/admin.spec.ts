@@ -34,6 +34,7 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 	const email = `e2e-admin-${Date.now()}-${Math.random().toString(36).slice(2)}@forge.local`;
 	const password = 'forge-demo-password';
 	const version = `e2e-${Date.now()}`;
+	const patreonEmail = `e2e-patreon-${Date.now()}@forge.local`;
 
 	try {
 		await signup(page, email, password, 'E2E Admin');
@@ -66,6 +67,14 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 
 		await admin.getByRole('button', { name: /customers/i }).click();
 		await expect(admin.locator('.admin-list').getByText(email, { exact: true })).toBeVisible();
+
+		sql(
+			`INSERT INTO users (email, name, password_hash, role, patreon_active) VALUES ('${patreonEmail}', 'Patreon Member', 'x', 'member', true)`
+		);
+		await admin.getByRole('button', { name: /refresh/i }).click();
+		await admin.getByRole('button', { name: /customers/i }).click();
+		const patreonRow = admin.locator('.customer-row').filter({ hasText: patreonEmail });
+		await expect(patreonRow.locator('.plan-status')).toHaveText('premium · patreon');
 
 		await admin.getByRole('button', { name: /operations/i }).click();
 		await admin.locator('.release-panel input').fill(version);
@@ -116,6 +125,7 @@ test('admin can manage users and publish a release notice', async ({ page }) => 
 	} finally {
 		try {
 			sql(`DELETE FROM users WHERE lower(email) = lower('${email}')`);
+			sql(`DELETE FROM users WHERE lower(email) = lower('${patreonEmail}')`);
 			sql(
 				`UPDATE system_settings SET value = 'dev', updated_at = now() WHERE key = 'release_version'`
 			);

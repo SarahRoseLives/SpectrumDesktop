@@ -149,7 +149,13 @@
 	}
 
 	function customerLabel(user: AdminUser) {
-		return user.billingExempt ? 'premium · comp' : customerState(user);
+		if (user.billingExempt) return 'premium · comp';
+		if (user.patreonActive) return 'premium · patreon';
+		if (user.graceUntil && new Date(user.graceUntil).getTime() > Date.now()) {
+			return 'premium · grace';
+		}
+		if (user.premium && user.stripeLinked) return 'premium · stripe';
+		return customerState(user);
 	}
 
 	function customerDate(value?: string) {

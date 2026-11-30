@@ -747,7 +747,7 @@
 			bind:clientWidth={width}
 			bind:clientHeight={height}
 		>
-			<div class="wallpaper" aria-hidden="true">
+			<div class="wallpaper" class:custom={Boolean(wallpaperUrl)} aria-hidden="true">
 				<div
 					class="wallpaper-image"
 					style:background-image={wallpaperUrl ? `url("${wallpaperUrl}")` : 'none'}
@@ -1014,6 +1014,13 @@
 			radial-gradient(circle at 18% 12%, rgba(34, 211, 238, 0.08), transparent 29%),
 			radial-gradient(circle at 82% 80%, rgba(52, 211, 153, 0.055), transparent 33%),
 			linear-gradient(145deg, #060c11, var(--forge-bg) 48%, #071018);
+	}
+
+	.wallpaper.custom .wallpaper-grid,
+	.wallpaper.custom::after,
+	.wallpaper.custom .wallpaper-glow,
+	.wallpaper.custom .wallpaper-word {
+		display: none;
 	}
 
 	.wallpaper-grid {

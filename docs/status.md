@@ -275,6 +275,7 @@ TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' 
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/internal/appsettings ./services/api/internal/httpapi
 pnpm run deploy spectrum-20261129-47
 pnpm run deploy spectrum-20261129-48
+pnpm run deploy spectrum-20261130-49
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/internal/feedback ./services/api/internal/httpapi
 go vet ./services/api/...
 pnpm test:e2e
@@ -317,6 +318,13 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-30 - Admin premium source badges
+
+- Customer labels now distinguish `premium · comp`, `premium · patreon`, `premium · grace`, and `premium · stripe` so admins can identify monthly versus Patreon access at a glance.
+- Custom wallpapers now hide the default grid, scanline, glow, and wordmark decoration.
+- Added admin E2E coverage for a Patreon-premium member badge.
+- Validation: full Playwright suite (70 passed, 14 hardware/environment-gated skipped), `pnpm check`, `pnpm lint`, and `pnpm build` pass. Deploying with the next shell release.
 
 ### 2026-11-29 - Premium advanced customization
 

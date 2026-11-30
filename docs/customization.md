@@ -37,7 +37,7 @@ Free accounts default to no custom background, 100% window opacity, and no named
 - Upload rate limit: 5 per account per day.
 - The background is private account data. It is included in the media backup set.
 
-Settings shows a preview and upload/remove actions. The shell applies the background through the existing wallpaper layer with a readability overlay.
+Settings shows a preview and upload/remove actions. The shell applies the background through the existing wallpaper layer and hides the default grid, scanline, glow, and wordmark decoration so the custom image is unobstructed.
 
 ## Window transparency
 

@@ -82,6 +82,8 @@ test('premium accounts can upload a background, set opacity, and save workspaces
 		'background-image',
 		/\/api\/v1\/account\/background/
 	);
+	await expect(page.locator('.wallpaper')).toHaveClass(/custom/);
+	await expect(page.locator('.wallpaper-grid')).toBeHidden();
 
 	const opacity = settings.locator('.advanced-customization input[type="range"]');
 	await opacity.evaluate((element) => {
