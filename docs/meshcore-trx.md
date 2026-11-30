@@ -50,6 +50,7 @@ The browser Pluto driver now exposes TX configuration and a `WRITEBUF` path:
 - RX uses `A_BALANCED`, a 200 kHz RF bandwidth, and FDD mode like the native app
 - Rotating-phasor TX chirp generation avoids a sin/cos pair per 3.84 MSPS sample
 - SF-dependent RX capture windows keep live decode latency bounded
+- In-channel band detector triggers on the actual 62.5 kHz LoRa channel, not broadband RMS
 - Burst-complete RX decode plus a one-second fallback avoids worker backlog on noise
 - Transmitting state is red; receiving state stays green
 - `sdr.pluto.tx` capability

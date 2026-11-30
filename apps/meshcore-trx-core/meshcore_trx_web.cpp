@@ -74,12 +74,43 @@ std::string number(double value) {
     return buf;
 }
 
+// In-channel energy detector from the MeshCoreSniffer live receiver. A plain
+// broadband RMS detector misses a 62.5 kHz LoRa signal inside the 250 kHz
+// decimated stream; this DC blocker plus one-pole low-pass has an equivalent
+// noise bandwidth close to the LoRa channel.
+struct BandDetector {
+    std::complex<double> prev{};
+    std::complex<double> hp{};
+    std::complex<double> lp{};
+    double hpCoeff = 0.99;
+    double lpCoeff = 0.1;
+
+    void init(double fs, double bw) {
+        if (fs <= 0.0 || bw <= 0.0) return;
+        const double hpHz = std::max(500.0, bw / 64.0);
+        hpCoeff = std::exp(-2.0 * M_PI * hpHz / fs);
+        const double r = std::min(0.5, bw / fs);
+        lpCoeff = 2.0 * r / (1.0 + r);
+    }
+
+    void reset() { prev = hp = lp = 0.0; }
+
+    double process(std::complex<double> x) {
+        const std::complex<double> blocked = x - prev + hpCoeff * hp;
+        prev = x;
+        hp = blocked;
+        lp += lpCoeff * (blocked - lp);
+        return std::norm(lp);
+    }
+};
+
 struct State {
     std::unique_ptr<mctrx::Identity> identity;
     std::unique_ptr<mctrx::Engine> engine;
     mctrx::LoraModParams mod;
     mc::LoraParams demod;
     mctrx::RationalDecimator decimator{kDemodRate * 384.0 / 25.0, kDemodRate};
+    BandDetector detector;
     bool initialized = false;
     bool receiving = false;
 
@@ -148,7 +179,7 @@ void processDecimatedBlock(const std::complex<double>* data, size_t count) {
 	if (!count) return;
 	state.decimatedSeen += count;
 	double energy = 0.0;
-	for (size_t i = 0; i < count; ++i) energy += std::norm(data[i]);
+	for (size_t i = 0; i < count; ++i) energy += state.detector.process(data[i]);
 	const double level = std::sqrt(energy / static_cast<double>(count));
 	state.noiseHistory.push_back(level);
 	while (state.noiseHistory.size() > 200) state.noiseHistory.pop_front();
@@ -324,6 +355,7 @@ int mcx_init(const uint8_t* seed, int seedLen, const char* name, int role,
         errorText = err;
         return 0;
     }
+    state.detector.init(kDemodRate, bw);
     resetReceiver();
     state.initialized = true;
     return 1;
@@ -348,6 +380,7 @@ int mcx_configure(int sf, double bw, int cr, double thresholdDb) {
         errorText = err;
         return 0;
     }
+    state.detector.init(kDemodRate, bw);
     resetReceiver();
     return 1;
 }
