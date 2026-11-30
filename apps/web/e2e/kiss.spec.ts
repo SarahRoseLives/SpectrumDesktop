@@ -254,6 +254,11 @@ test('KissConsole establishes a connected AX.25 session and exchanges I frames',
 
 	await app.locator('#kiss-session-input').fill('session hello');
 	await app.locator('#kiss-session-send').click();
+	await expect
+		.poll(() =>
+			page.evaluate(() => (window as unknown as { __kissWrites: number[][] }).__kissWrites.length)
+		)
+		.toBe(2);
 	writes = await page.evaluate(
 		() => (window as unknown as { __kissWrites: number[][] }).__kissWrites
 	);
