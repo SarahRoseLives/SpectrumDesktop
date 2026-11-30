@@ -55,6 +55,7 @@ func main() {
 		os.Exit(1)
 	}
 
+	auth.ConfigureArgonConcurrency(cfg.ArgonConcurrency)
 	authService := auth.New(pool, cfg.SessionSecret)
 	changelogService := changelog.New(pool)
 	catalogService := catalog.New(pool, cfg.AppsDir, cfg.AppOrigin)

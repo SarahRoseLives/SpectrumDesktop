@@ -15,6 +15,7 @@
 	import AppContextMenu from './AppContextMenu.svelte';
 	import FeedbackDialog from './FeedbackDialog.svelte';
 	import Icon from './Icon.svelte';
+	import { startJitteredPolling } from '../polling';
 	import {
 		APP_CATEGORY_META,
 		categoryLabel,
@@ -80,10 +81,12 @@
 		const timer = setInterval(() => {
 			now = Date.now();
 		}, 1000);
-		const changelogTimer = setInterval(() => void loadChangelog(), 60_000);
-		const feedbackTimer =
+		const stopChangelogPolling = startJitteredPolling(loadChangelog, 60_000, {
+			hiddenPause: true
+		});
+		const stopFeedbackPolling =
 			session.user.role === 'admin'
-				? setInterval(() => void loadFeedbackSummary(), 30_000)
+				? startJitteredPolling(loadFeedbackSummary, 30_000, { hiddenPause: true })
 				: undefined;
 		const onClockFormat = (event: Event) => {
 			const value = (event as CustomEvent<string>).detail;
@@ -93,8 +96,8 @@
 		if (session.user.role === 'admin') void loadFeedbackSummary();
 		return () => {
 			clearInterval(timer);
-			clearInterval(changelogTimer);
-			if (feedbackTimer) clearInterval(feedbackTimer);
+			stopChangelogPolling();
+			stopFeedbackPolling?.();
 			window.removeEventListener('forge:clock-format', onClockFormat);
 		};
 	});

@@ -26,6 +26,7 @@ The first real app-catalog slice is live:
 - ACARS `0.2.0` is a production admin-only dynamic `decode` app for VHF AM-MSK reception. It uses `sdr.rtl`/`sdr.airspy`, a 2.4 MS/s multi-channel channelizer, 12.5 kS/s AM/MSK demodulation, and an ARINC-style frame parser. Airspy IQ is resampled to 2.4 MS/s. Defaults are 131.525/131.725/131.825 MHz with custom 1-8 channel groups. It is receive-only and deployed as an admin-only candidate.
 - ISM `0.1.3` is a production admin-only dynamic `decode` app for 433.92 MHz RTL-SDR OOK reception. It uses `sdr.rtl`, an adaptive pulse slicer, EV1527 remote and AlectoV1 weather decoding, and a generic pulse inspector. No rtl_433 source is included. FSK/Manchester/weather protocols remain future work. It is deployed as an admin-only candidate.
 - KissConsole is a dynamic `control` catalog app for Web Serial and Bluetooth LE KISS TNCs. `0.2.1` is an admin-only candidate with connected AX.25 sessions (SABM/UA/DISC, I/RR sequencing, retry timers) alongside UI frames; production `0.1.1` remains the admin-only candidate until the update is published. It never receives raw browser serial/Bluetooth objects. APRS remains out of scope; Spectrum APRS will be a separate app.
+- Spectrum VNA (`nanovna@0.1.0`) is a dynamic `diagnostics` app for NanoVNA-H/H4. It uses a generic shell serial lease and the shell file-save bridge for `.s1p` export. It detects the board/firmware, disables device-stored calibration while connected, captures Open/Short/Load standards, applies one-port OSL correction, and renders SWR/Smith views. It is receive-only and does not flash firmware. V2 protocol support, S21, and TDR are deferred.
 - Spectrum Trunking `0.2.2` is a local candidate with `sdr.rtl`/`sdr.airspy`; `0.2.0` remains the production live baseline. The app is a dynamic `decode` catalog app for P25 Phase 1 trunked systems and conventional voice channels. It uses the DeviceBroker, resamples Airspy input to the core's 2.4 MS/s rate, decodes the control channel, follows clear voice grants using learned identifier updates, plays IMBE PCM through an AudioWorklet, filters and holds talkgroups, and supervises/reacquires the control channel from learned primary and SCCB channels. Per-account scanner settings and talkgroup labels persist in app-origin localStorage and mirror to Premium app settings sync. It is live in production at all/100%; `0.1.5` remains available as an admin-only rollback release.
 - Spectrum SDR `0.6.3` is LIVE at all/100% with IQ recording/playback, the Source-drawer controls, USB/LSB, and the large frequency readout. It uses the `files` capability for shell-mediated local recording and the browser File API for local playback.
 - MeshCoreTRX `0.1.0` is a local dynamic `transmit` app for PlutoSDR/PlutoSDR+ RX and half-duplex MeshCore group/advert TX with SF7-SF12 and CR 4/5-4/8. It uses the shell Pluto DeviceBroker and a WASM core built from MIT MeshCoreTRX source; RX hardware validation passes, TX/peer validation is pending.
@@ -33,7 +34,7 @@ The first real app-catalog slice is live:
 - App bundles are immutable and served with long-lived cache headers from the app origin.
 - Premium app settings sync is implemented for Predict, Trunking, MeshCore settings, and TV through the shell bridge and `app_settings`; free accounts stay local and see an upgrade notice. See `docs/settings-sync.md`.
 
-Not yet implemented: signed manifests, install records, channels, full entitlement enforcement, compatibility filtering, and catalog SSE. Capability bridges currently cover device IQ/TNC streams, shell-mediated HackRF TX, local file recording, and Premium per-app settings sync; notifications, clipboard, and general network RPC remain pending.
+Not yet implemented: signed manifests, install records, channels, full entitlement enforcement, compatibility filtering, and catalog SSE. Capability bridges currently cover device IQ/TNC and generic serial streams, shell-mediated HackRF TX, local file recording, and Premium per-app settings sync; notifications, clipboard, and general network RPC remain pending.
 
 ## App bundle format
 
@@ -142,7 +143,7 @@ Current runtime:
 - The shell sends `forge:init` with the app id/version and session identity after `forge:ready`.
 - App assets are served with COOP, COEP, CORP, and immutable cache headers.
 - The shell owns window chrome and iframe sizing; a transparent overlay protects drag/resize gestures.
-- The shell mediates DeviceBroker IQ/TNC streams and local file recording over the app MessagePort. File System Access pickers cannot be called from a cross-origin iframe, so the shell opens them from its top-level page.
+- The shell mediates DeviceBroker IQ/TNC and generic serial streams, plus local file recording, over the app MessagePort. File System Access pickers cannot be called from a cross-origin iframe, so the shell opens them from its top-level page.
 
 Future runtime:
 
@@ -154,8 +155,8 @@ Future runtime:
 Capabilities:
 
 - `usb`
-- `serial`
-- `files` (implemented for shell-mediated local IQ recording)
+- `serial` (implemented for generic shell-mediated serial devices, including TNCs and Spectrum VNA)
+- `files` (implemented for shell-mediated local IQ recording and Touchstone export)
 - `sdr.hackrf.tx` (implemented for shell-mediated HackRF transmit)
 - `camera` (implemented for Spectrum TV's local camera input)
 - `settings`

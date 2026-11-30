@@ -63,7 +63,10 @@ App origin:
 - RTL Test is trusted shell code and requests WebUSB through the browser chooser. Dynamic app iframes never receive direct USB access; DeviceBroker capability grants are required before that changes.
 - The Predict TLE proxy fetches only a fixed Celestrak URL, caps the response size, times out, and serves a cached copy; it exposes no user-controlled outbound URL.
 - KissConsole is trusted shell code. Web Serial ports and Web Bluetooth GATT devices are opened by the DeviceBroker; the app receives only a data/write lease, never raw browser device objects. Bluetooth Classic SPP is supported only when the OS exposes it as a serial port.
+- Spectrum VNA uses the generic shell serial lease for a NanoVNA-H/H4. The app receives raw command/response bytes but no browser serial object, is receive-only, and has no firmware-flashing or RF-transmit path. Touchstone export uses the shell file-save bridge; no measurement data is uploaded.
 - Release notifications never reload the desktop automatically. The user clicks restart, which is required to load new shell assets.
+- Argon2id operations are globally capped by `FORGE_ARGON2_CONCURRENCY` (default 2). Requests that cannot acquire a slot within two seconds receive `503` with `Retry-After` instead of piling up memory allocations.
+- `sessions.last_seen_at` is updated at most once per five minutes per process/session; expiry and suspension checks still run on every session lookup. Desktop polling is jittered, visibility-aware, and paused while hidden.
 
 ## Spectrum Connect
 

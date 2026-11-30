@@ -658,6 +658,9 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusForbidden, "current password is incorrect")
 		case errors.Is(err, auth.ErrWeakPassword):
 			writeError(w, http.StatusBadRequest, "new password must be at least 8 characters")
+		case errors.Is(err, auth.ErrPasswordBusy):
+			w.Header().Set("Retry-After", "1")
+			writeError(w, http.StatusServiceUnavailable, "password service is busy; retry shortly")
 		default:
 			slog.Error("change password failed", "error", err)
 			writeError(w, http.StatusInternalServerError, "could not change password")
@@ -897,6 +900,9 @@ func (s *Server) handleUnlock(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusForbidden, "password is incorrect")
 		case errors.Is(err, auth.ErrUserNotFound):
 			writeError(w, http.StatusUnauthorized, "session is not valid")
+		case errors.Is(err, auth.ErrPasswordBusy):
+			w.Header().Set("Retry-After", "1")
+			writeError(w, http.StatusServiceUnavailable, "password service is busy; retry shortly")
 		default:
 			slog.Error("unlock failed", "error", err)
 			writeError(w, http.StatusInternalServerError, "could not verify password")
@@ -1333,6 +1339,9 @@ func (s *Server) writeBillingError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "an active subscription already exists")
 	case errors.Is(err, auth.ErrUserNotFound):
 		writeError(w, http.StatusNotFound, "customer not found")
+	case errors.Is(err, auth.ErrPasswordBusy):
+		w.Header().Set("Retry-After", "1")
+		writeError(w, http.StatusServiceUnavailable, "password service is busy; retry shortly")
 	case errors.Is(err, billing.ErrStripe):
 		slog.Warn("stripe request failed", "error", err)
 		writeError(w, http.StatusBadGateway, "stripe request failed")
@@ -1753,6 +1762,9 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "this link is invalid, expired, or already used")
 	case errors.Is(err, auth.ErrSessionNotFound):
 		writeError(w, http.StatusUnauthorized, "session is not valid")
+	case errors.Is(err, auth.ErrPasswordBusy):
+		w.Header().Set("Retry-After", "1")
+		writeError(w, http.StatusServiceUnavailable, "password service is busy; retry shortly")
 	default:
 		slog.Error("auth request failed", "error", err)
 		writeError(w, http.StatusInternalServerError, "authentication service error")

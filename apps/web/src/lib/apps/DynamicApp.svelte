@@ -15,8 +15,10 @@
 		type PlutoLease,
 		type HackrfLease,
 		type RtlLease,
+		type SerialLease,
 		type TncLease
 	} from '../devices/device-broker';
+	import type { SerialOptions } from '../devices/tnc';
 
 	interface Props {
 		app: CatalogApp;
@@ -139,6 +141,8 @@
 	let pendingTx: TxOptions | null = null;
 	let tncRequest = $state<TncOptions | null>(null);
 	let tncLease: TncLease | null = null;
+	let serialRequest = $state<SerialOptions | null>(null);
+	let serialLease: SerialLease | null = null;
 	let fileRequest = $state<SaveRequest | null>(null);
 	let fileSink: FileSink | null = null;
 	let resolvedBase = $state<string | null>(null);
@@ -166,11 +170,13 @@
 		await stopStream();
 		await stopTx();
 		await stopTnc();
+		await stopSerial();
 		void abortFileSink();
 		ready = false;
 		pendingStream = null;
 		deviceRequest = null;
 		tncRequest = null;
+		serialRequest = null;
 		fileRequest = null;
 		appPort?.close();
 		appPort = null;
@@ -406,6 +412,12 @@
 				void stopTnc();
 			} else if (data?.type === 'forge:tnc:write' && data.data instanceof ArrayBuffer) {
 				void writeTnc(data.data);
+			} else if (data?.type === 'forge:serial:start' && data.options) {
+				void requestSerialDevice(data.options as SerialOptions);
+			} else if (data?.type === 'forge:serial:stop') {
+				void stopSerial();
+			} else if (data?.type === 'forge:serial:write' && data.data instanceof ArrayBuffer) {
+				void writeSerial(data.data);
 			} else if (
 				data?.type === 'forge:file:save' &&
 				typeof data.id === 'string' &&
@@ -544,6 +556,65 @@
 		tncRequest = null;
 		if (current) await current.close().catch(() => undefined);
 		appPort?.postMessage({ type: 'forge:tnc:stopped' });
+	}
+
+	function serialError(message: string) {
+		appPort?.postMessage({ type: 'forge:serial:error', message });
+	}
+
+	async function requestSerialDevice(options: SerialOptions) {
+		if (!app.capabilities.includes('serial')) {
+			serialError('app is not granted the serial capability');
+			return;
+		}
+		await stopSerial();
+		serialRequest = options;
+	}
+
+	async function allowSerial() {
+		const options = serialRequest;
+		serialRequest = null;
+		if (!options) return;
+		try {
+			const lease = await broker.openSerial(options);
+			serialLease = lease;
+			lease.onData((data) => {
+				const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+				appPort?.postMessage({ type: 'forge:serial:data', data: buffer }, [buffer]);
+			});
+			lease.onClose((message) => {
+				if (serialLease === lease) serialLease = null;
+				appPort?.postMessage({ type: 'forge:serial:closed', message });
+			});
+			appPort?.postMessage({ type: 'forge:serial:opened', info: lease.info });
+		} catch (error) {
+			serialError(error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	function cancelSerial() {
+		serialRequest = null;
+		serialError('serial permission request was cancelled');
+	}
+
+	async function writeSerial(data: ArrayBuffer) {
+		if (!serialLease) {
+			serialError('serial device is not connected');
+			return;
+		}
+		try {
+			await serialLease.write(new Uint8Array(data));
+		} catch (error) {
+			serialError(error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	async function stopSerial() {
+		const current = serialLease;
+		serialLease = null;
+		serialRequest = null;
+		if (current) await current.close().catch(() => undefined);
+		appPort?.postMessage({ type: 'forge:serial:stopped' });
 	}
 
 	function fileError(message: string, id?: string) {
@@ -1091,6 +1162,7 @@
 	onDestroy(() => {
 		void stopStream();
 		void stopTnc();
+		void stopSerial();
 		void abortFileSink();
 		fileRequest = null;
 		appPort?.close();
@@ -1130,11 +1202,24 @@
 			</div>
 		</div>
 	{/if}
+	{#if serialRequest}
+		<div class="device-prompt serial-prompt">
+			<div>
+				<p>[ serial permission ]</p>
+				<strong>{app.name} is requesting access to a serial device.</strong>
+				<span>Choose the device in your browser permission dialog.</span>
+			</div>
+			<div class="device-actions">
+				<button onclick={allowSerial}>[ allow ]</button>
+				<button onclick={cancelSerial}>[ cancel ]</button>
+			</div>
+		</div>
+	{/if}
 	{#if fileRequest}
 		<div class="device-prompt file-prompt">
 			<div>
 				<p>[ local file save ]</p>
-				<strong>{app.name} wants to write an IQ recording to your computer.</strong>
+				<strong>{app.name} wants to write a file to your computer.</strong>
 				<span>
 					Suggested name: <code>{fileRequest.suggestedName}</code>. Nothing is uploaded to the
 					server.

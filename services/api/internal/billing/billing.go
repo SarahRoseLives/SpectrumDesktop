@@ -498,7 +498,7 @@ func (s *Service) StartRegistration(ctx context.Context, input RegistrationInput
 	if exists {
 		return CheckoutResult{}, ErrEmailTaken
 	}
-	hash, err := auth.NewPasswordHasher().Hash(input.Password)
+	hash, err := auth.NewPasswordHasher().HashContext(ctx, input.Password)
 	if err != nil {
 		return CheckoutResult{}, fmt.Errorf("hash password: %w", err)
 	}

@@ -6,6 +6,10 @@ export interface SerialTncOptions {
 	flowControl?: 'none' | 'hardware';
 }
 
+export type SerialOptions = SerialTncOptions;
+export type SerialInfo = TncInfo;
+export type SerialTransport = TncTransport;
+
 export interface BluetoothTncOptions {
 	serviceUuid: string;
 	txUuid: string;
@@ -94,6 +98,10 @@ export function serialSupported(): boolean {
 
 export function bluetoothSupported(): boolean {
 	return bluetoothManager() !== null;
+}
+
+export async function requestSerial(options: SerialOptions): Promise<SerialTransport> {
+	return requestSerialTnc(options);
 }
 
 export async function requestSerialTnc(options: SerialTncOptions): Promise<TncTransport> {

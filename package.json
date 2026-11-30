@@ -34,7 +34,8 @@
 		"app:publish:local": "./deploy/publish-app.sh",
 		"app:publish:remote": "./scripts/publish-app-remote.sh",
 		"deploy:status:local": "./deploy/status.sh",
-		"deploy:rollback:local": "./deploy/rollback.sh"
+		"deploy:rollback:local": "./deploy/rollback.sh",
+		"loadtest:dev": "./scripts/loadtest-dev.sh"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.65.1"

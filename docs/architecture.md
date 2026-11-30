@@ -85,10 +85,11 @@ The live desktop contains only real apps:
 - RTL Test, a trusted built-in WebUSB diagnostic for R820T/R828D RTL-SDR dongles
 - SpectrumITC, a dynamic RTL-SDR app that decodes 220 MHz PTC/ITC frames and receives IQ through DeviceBroker
 - KissConsole, a dynamic catalog app for AX.25 over KISS through the shell TNC bridge
+- Spectrum VNA, a dynamic NanoVNA-H/H4 analyzer using a generic shell serial lease and local OSL calibration
 - Predict, a dynamic satellite tracker using satellite.js and a cached server TLE proxy
 - Connect, a dynamic group community app with profiles, invitations, activity, and durable SSE delivery
 
-Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ over the MessagePort bridge; capability RPC beyond the current SDR stream remains pending. Do not reintroduce mock versions.
+Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ, TNC bytes, or raw serial bytes over the MessagePort bridge; Spectrum VNA uses the generic serial lease. Capability RPC beyond the current device and file bridges remains pending. Do not reintroduce mock versions.
 
 ### Caddy
 

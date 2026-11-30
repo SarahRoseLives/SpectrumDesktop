@@ -18,6 +18,7 @@
 	import type { AppDefinition } from '../desktop/apps';
 	import { openAppWindow } from '../desktop/app-window';
 	import { DeviceBroker, DEVICE_BROKER_CONTEXT } from '../devices/device-broker';
+	import { startJitteredPolling } from '../polling';
 	import type { DesktopLayoutPayload, ResizeDirection } from '../desktop/window-types';
 	import {
 		collectRects,
@@ -370,14 +371,15 @@
 		};
 
 		void loadCatalog();
-		const versionTimer = standalone ? undefined : setInterval(() => void checkVersion(), 30000);
-		const catalogTimer = standalone ? undefined : setInterval(() => void loadCatalog(), 15000);
+		const stopVersionPolling = standalone
+			? undefined
+			: startJitteredPolling(checkVersion, 30_000, { hiddenPause: true });
+		const stopCatalogPolling = standalone
+			? undefined
+			: startJitteredPolling(loadCatalog, 15_000, { hiddenPause: true });
 		if (!standalone) void checkVersion();
 		const onVisibility = () => {
-			if (document.visibilityState === 'visible') {
-				void checkVersion();
-				void loadCatalog();
-			} else {
+			if (document.visibilityState !== 'visible') {
 				flushLatestLayout();
 			}
 		};
@@ -393,8 +395,8 @@
 
 		return () => {
 			if (hintTimer) clearTimeout(hintTimer);
-			if (versionTimer) clearInterval(versionTimer);
-			if (catalogTimer) clearInterval(catalogTimer);
+			stopVersionPolling?.();
+			stopCatalogPolling?.();
 			document.removeEventListener('visibilitychange', onVisibility);
 			window.removeEventListener('forge:release-published', onRelease);
 			window.removeEventListener('forge:catalog-updated', onCatalog);

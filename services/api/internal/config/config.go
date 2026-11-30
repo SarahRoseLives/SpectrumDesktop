@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -21,6 +22,7 @@ type Config struct {
 	MediaDir            string
 	AppOrigin           string
 	PublicOrigin        string
+	ArgonConcurrency    int
 }
 
 func Load() (Config, error) {
@@ -38,6 +40,7 @@ func Load() (Config, error) {
 		DatabaseURL:         getenv("FORGE_DATABASE_URL", "postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable"),
 		SessionSecret:       secret,
 		SecureCookies:       getenv("FORGE_SECURE_COOKIES", "0") == "1",
+		ArgonConcurrency:    getenvInt("FORGE_ARGON2_CONCURRENCY", 2, 1, 8),
 		TrustProxy:          getenv("FORGE_TRUST_PROXY", "0") == "1",
 		BootstrapAdminEmail: getenv("FORGE_BOOTSTRAP_ADMIN_EMAIL", ""),
 		AppsDir:             getenv("FORGE_APPS_DIR", "./data/apps"),
@@ -75,6 +78,19 @@ func getenv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func getenvInt(key string, fallback, min, max int) int {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < min || parsed > max {
+		slog.Warn("invalid integer environment value; using fallback", "key", key, "value", value, "fallback", fallback)
+		return fallback
+	}
+	return parsed
 }
 
 func splitCSV(value string) []string {

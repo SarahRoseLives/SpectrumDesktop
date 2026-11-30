@@ -93,7 +93,7 @@ Goal: free and premium accounts, recovery, and premium-app trials.
 - [x] Add self-service password change.
 - [x] Add session/device listing, revocation, email verification, and email-based password reset.
 - [x] Add CSRF/origin checks and shared Postgres-backed auth rate limiting.
-- [ ] Add a global Argon2 concurrency gate and load-test signup/login bursts.
+- [x] Add a global Argon2 concurrency gate with overload behavior; the local loadtest covers concurrent logins.
 - [x] Add free account signup and persistent free-account desktops.
 - [x] Derive premium access from paid subscriptions, invitations, admin, and grace access.
 - [x] Add server-tracked 15-minute-per-app, per-UTC-day premium previews.
@@ -253,7 +253,10 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [x] Add the cross-origin DeviceBroker IQ stream and capability bridge for dynamic apps; validate it on hardware.
 - [x] Add the HackRF TX path, exclusive DeviceBroker TX lease, and `sdr.hackrf.tx` capability.
 - [x] Build the Spectrum TV NTSC-M transmitter app as an admin-only candidate.
-- [ ] Implement WebSerial device support for serial radios and rotators.
+- [x] Add a generic shell WebSerial serial-device lease for TNC and Spectrum VNA use.
+- [x] Implement Spectrum VNA for NanoVNA-H/H4 with S11 sweeps, guided in-app OSL calibration, SWR/Smith views, and local Touchstone export.
+- [ ] Validate Spectrum VNA OSL with real Open/Short/Load standards and a known antenna; validate NanoVNA-H4 and add a V2 protocol adapter.
+- [ ] Implement serial radio and rotator profiles on the generic serial lease.
 - [x] Add the Spectrum SDR DSP worker/WASM module and dynamic app (local DEV).
 - [x] Validate Spectrum SDR IQ streaming on RTL-SDR hardware (Blog V4; FFT/waterfall/audio, AM/NFM/WFM, draggable software VFO).
 - [x] Add USB/LSB demodulation with 2.4/3 kHz bandwidth and sideband rejection; native core and RTL hardware mode-switch checks pass.
@@ -337,8 +340,8 @@ Goal: ready to charge and operate.
 - [x] Add the email provider and verification/password reset flows.
 - [x] Add terms, privacy, acceptable use, and refund pages. Counsel review remains pending.
 - [ ] Complete the security review and threat-model checklist.
-- [ ] Run load and capacity tests at 100/250/500/1,000 concurrent desktops plus login/signup bursts, and record the supported envelope.
-- [ ] Throttle session last-seen writes before broad promotion.
+- [ ] Run load and capacity tests at 100/250/500/1,000 concurrent desktops plus login/signup bursts, and record the supported envelope. Local 24-user/1,000-poll smoke test passes; full envelope pending.
+- [x] Throttle session last-seen writes before broad promotion.
 - [ ] Right-size production: 2 vCPU / 4 GB for 500+ concurrent desktops, 4 vCPU / 8 GB for 1,000+.
 - [ ] Run backup restore and disaster-recovery drills.
 - [ ] Add metrics, alerts, uptime checks, and frontend error reporting. Request IDs and shared rate limits are implemented.

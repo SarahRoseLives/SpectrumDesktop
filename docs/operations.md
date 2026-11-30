@@ -1,5 +1,15 @@
 # SpectrumDesktop Operations
 
+## Local load testing
+
+`pnpm loadtest:dev` runs only against loopback API/Postgres targets. It seeds test users directly in the local database, resets the local login/signup rate-limit buckets, runs concurrent logins, then sends authenticated catalog requests. Use `-keep` to retain seeded users, and `-allow-remote` is intentionally not supported.
+
+```sh
+pnpm loadtest:dev -users 24 -concurrency 16 -polls 1000
+```
+
+Do not run this command against production. The full 100/250/500/1,000-desktop envelope still requires a dedicated staging/load environment.
+
 ## Local development
 
 The local stack uses Postgres-backed auth, a Go API, and the SvelteKit dev server. Docker Compose is provided for the production-shaped stack; this local environment cannot create Docker bridge networks, so the dev script runs Postgres with host networking instead.
@@ -35,6 +45,7 @@ pnpm lint
 pnpm format
 pnpm build
 pnpm test:e2e
+pnpm loadtest:dev -users 24 -concurrency 16 -polls 1000
 
 pnpm stack:up
 pnpm stack:down
@@ -77,7 +88,7 @@ Auth endpoints:
 
 Guest session creation and renewal have been removed. Those legacy endpoints return `410 Gone`.
 
-Accounts and sessions live in Postgres. Passwords use Argon2id. Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and to encrypt Stripe and Resend credentials at rest; rotating it requires re-entering those credentials. Email verification, self-serve password reset, and signed-in device management are implemented. Account actions use one-time hashed tokens in `account_action_tokens`; password changes and resets revoke sessions.
+Accounts and sessions live in Postgres. Passwords use Argon2id; `FORGE_ARGON2_CONCURRENCY` caps simultaneous hashes (default 2). Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and to encrypt Stripe and Resend credentials at rest; rotating it requires re-entering those credentials. Email verification, self-serve password reset, and signed-in device management are implemented. Account actions use one-time hashed tokens in `account_action_tokens`; password changes and resets revoke sessions.
 
 ### Stripe billing and premium upgrades
 

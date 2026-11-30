@@ -5,9 +5,12 @@ import { PlutoDevice, describePluto, type PlutoInfo } from '../sdr/pluto';
 import {
 	bluetoothSupported,
 	requestBluetoothTnc,
+	requestSerial,
 	requestSerialTnc,
 	serialSupported,
 	type BluetoothTncOptions,
+	type SerialInfo,
+	type SerialOptions,
 	type SerialTncOptions,
 	type TncInfo,
 	type TncTransport
@@ -107,7 +110,13 @@ export interface TncLease extends LeaseBase {
 	onClose(handler: (message: string) => void): void;
 }
 
-export type DeviceLease = RtlLease | HackrfLease | AirspyLease | PlutoLease | TncLease;
+export interface SerialLease extends Omit<TncLease, 'kind' | 'info'> {
+	kind: 'serial';
+	info: SerialInfo;
+}
+
+export type DeviceLease =
+	RtlLease | HackrfLease | AirspyLease | PlutoLease | TncLease | SerialLease;
 
 function usbManager(): UsbManagerLike | null {
 	return (navigator as Navigator & { usb?: UsbManagerLike }).usb ?? null;
@@ -348,6 +357,11 @@ export class DeviceBroker {
 			release.release();
 			throw new DeviceError('open-failed', error instanceof Error ? error.message : String(error));
 		}
+	}
+
+	async openSerial(options: SerialOptions): Promise<SerialLease> {
+		const transport = await requestSerial(options);
+		return (await this.registerTnc(transport)) as SerialLease;
 	}
 
 	async openSerialTnc(options: SerialTncOptions): Promise<TncLease> {

@@ -31,6 +31,9 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm test:e2e apps/web/e2e/meshcore-trx.spec.ts` | Pass: catalog load, Pluto permission prompt, TX arming controls; RX hardware gate passes with `FORGE_MESHCORETRX_HW=1` |
 | `pnpm test:e2e apps/web/e2e/kiss-codec.spec.ts` | Pass: AX.25 UI, connected-mode control frames, and KISS codec round-trips |
 | `pnpm test:e2e apps/web/e2e/kiss.spec.ts` | Pass: serial/BLE UI frames and a connected AX.25 session with I/RR exchange and disconnect |
+| `pnpm test:e2e apps/web/e2e/nanovna.spec.ts` | Pass: mocked NanoVNA connect, sweep, guided OSL calibration, .s1p save, and shell serial/file prompts |
+| `FORGE_NANOVNA_HW=1 pnpm test:e2e apps/web/e2e/nanovna-hw.spec.ts --headed` | Pass on NanoVNA-H firmware 1.2.50: real serial connect, detection, and live S11 sweep |
+| `pnpm loadtest:dev -users 24 -concurrency 16 -polls 1000` | Pass locally: 24/24 logins and 1,000/1,000 catalog polls; login p95 1.75 s, poll p95 26 ms |
 | ACARS sample | The supplied Sigidwiki IQ sample produced the expected `VQ-BKV`, `TC-JSN`, and `VQ-BRE` messages through the AM/MSK demodulator |
 | `node apps/tv-core/check_web.mjs`                                     | Pass: 16 MS/s NTSC/VSB WASM generation and modulation range               |
 | `FORGE_DECT_HW=1 pnpm test:e2e --grep "DECT decodes" --headed`       | Requires HackRF + DECT signal; dynamic bridge validation pending                            |
@@ -80,6 +83,7 @@ Playwright covers:
 - Catalog groups by category, caps and scrolls internally, focuses search, filters RTL/HackRF/Airspy/Pluto/no-radio, and checks multi-hardware badges on Spectrum SDR
 - The empty desktop shows the top used app first after repeated launches; usage API tests cover ordering and limits
 - KISS/AX.25 codecs round-trip; mocked Web Serial and Web Bluetooth transports send and receive AX.25 UI frames
+- Spectrum VNA connects over a mocked serial lease, auto-sweeps, captures Open/Short/Load, applies OSL correction, writes a Touchstone `.s1p`, and presents the shell serial/file prompts; the hardware-gated test connects a real NanoVNA-H and renders a live S11 sweep
 - Predict loads mocked TLEs, defaults to ISS + SO-50, resolves a Maidenhead grid square, adds a satellite from the configuration panel, and recalculates selected pass details
 
 Go integration coverage:

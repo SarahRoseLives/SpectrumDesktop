@@ -162,6 +162,22 @@ Leaflet 1.9.4 (BSD-2-Clause). The world map is the Wikimedia Commons
 with visible attribution rather than bundled. TLEs are fetched through the
 SpectrumDesktop server proxy from Celestrak and cached for 24 hours.
 
+## Spectrum VNA provenance
+
+Spectrum VNA is a proprietary SpectrumDesktop app. Its serial command queue,
+scan parser, S11 math, OSL correction, charts, and Touchstone writer are original
+implementations written for this bundle.
+
+The NanoVNA firmware repositories and existing host clients were used only as
+behavioral references. The NanoVNA firmware project does not provide a clear
+detected license file, and the popular NanoVNA WebUSB client is GPL-2.0; no
+firmware source or GPL host-client source is copied, linked, or shipped in this
+app. Protocol command facts and the Touchstone format are interoperability
+information, not copied implementation.
+
+The shell DeviceBroker owns the Web Serial port; the app receives only a
+data/write lease. No third-party dependency is added by this app.
+
 ## OpenITC provenance
 
 The OpenITC dynamic app is proprietary SpectrumDesktop software assembled from

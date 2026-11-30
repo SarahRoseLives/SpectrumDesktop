@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/mail"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -95,14 +96,19 @@ type Service struct {
 	ipKey            []byte
 	now              func() time.Time
 	guestDailyBypass bool
+	lastSeenMu       sync.Mutex
+	lastSeen         map[string]time.Time
 }
+
+const sessionTouchInterval = 5 * time.Minute
 
 func New(pool *pgxpool.Pool, sessionSecret []byte) *Service {
 	return &Service{
-		pool:   pool,
-		hasher: NewPasswordHasher(),
-		ipKey:  sessionSecret,
-		now:    time.Now,
+		pool:     pool,
+		hasher:   NewPasswordHasher(),
+		ipKey:    sessionSecret,
+		now:      time.Now,
+		lastSeen: make(map[string]time.Time),
 	}
 }
 
@@ -134,7 +140,7 @@ func (s *Service) Signup(ctx context.Context, input SignupInput, ip, userAgent s
 		name = name[:80]
 	}
 
-	hash, err := s.hasher.Hash(input.Password)
+	hash, err := s.hasher.HashContext(ctx, input.Password)
 	if err != nil {
 		return Session{}, "", fmt.Errorf("hash password: %w", err)
 	}
@@ -194,7 +200,11 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 		}
 		return Session{}, "", fmt.Errorf("find user: %w", err)
 	}
-	if !s.hasher.Verify(password, passwordHash) {
+	verified, err := s.hasher.VerifyContext(ctx, password, passwordHash)
+	if err != nil {
+		return Session{}, "", fmt.Errorf("verify password: %w", err)
+	}
+	if !verified {
 		s.recordAudit(ctx, "", "auth.login.failed", user.Email)
 		return Session{}, "", ErrInvalidCredentials
 	}
@@ -362,7 +372,7 @@ func (s *Service) SignupWithInvite(ctx context.Context, input SignupInput, invit
 	if len(name) > 80 {
 		name = name[:80]
 	}
-	hash, err := s.hasher.Hash(input.Password)
+	hash, err := s.hasher.HashContext(ctx, input.Password)
 	if err != nil {
 		return Session{}, "", fmt.Errorf("hash password: %w", err)
 	}
@@ -471,8 +481,31 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		return Session{}, fmt.Errorf("lookup session: %w", err)
 	}
 	session.Premium = premiumFor(session.Role, session.BillingExempt, session.PatreonActive, session.SubscriptionStatus, session.GraceUntil, s.now().UTC())
-	_, _ = s.pool.Exec(ctx, `UPDATE sessions SET last_seen_at = now() WHERE id = $1::uuid`, session.ID)
+	s.touchSession(ctx, session.ID)
 	return session, nil
+}
+
+func (s *Service) touchSession(ctx context.Context, sessionID string) {
+	now := s.now().UTC()
+	s.lastSeenMu.Lock()
+	last, seen := s.lastSeen[sessionID]
+	if seen && now.Sub(last) < sessionTouchInterval {
+		s.lastSeenMu.Unlock()
+		return
+	}
+	s.lastSeen[sessionID] = now
+	if len(s.lastSeen) > 10_000 {
+		for id, touched := range s.lastSeen {
+			if now.Sub(touched) > 2*sessionTouchInterval {
+				delete(s.lastSeen, id)
+			}
+		}
+	}
+	s.lastSeenMu.Unlock()
+	_, _ = s.pool.Exec(ctx, `
+		UPDATE sessions SET last_seen_at = $1
+		WHERE id = $2::uuid AND last_seen_at < $3
+	`, now, sessionID, now.Add(-sessionTouchInterval))
 }
 
 func (s *Service) RenewGuest(context.Context, string, string) (Session, error) {
@@ -940,7 +973,11 @@ func (s *Service) VerifyPassword(ctx context.Context, userID, password string) e
 		}
 		return fmt.Errorf("find unlock user: %w", err)
 	}
-	if !s.hasher.Verify(password, passwordHash) {
+	verified, err := s.hasher.VerifyContext(ctx, password, passwordHash)
+	if err != nil {
+		return fmt.Errorf("verify password: %w", err)
+	}
+	if !verified {
 		return ErrInvalidPassword
 	}
 	return nil
@@ -961,10 +998,14 @@ func (s *Service) ChangePassword(ctx context.Context, userID, currentPassword, n
 		}
 		return fmt.Errorf("find user: %w", err)
 	}
-	if !s.hasher.Verify(currentPassword, passwordHash) {
+	verified, err := s.hasher.VerifyContext(ctx, currentPassword, passwordHash)
+	if err != nil {
+		return fmt.Errorf("verify current password: %w", err)
+	}
+	if !verified {
 		return ErrCurrentPassword
 	}
-	hash, err := s.hasher.Hash(newPassword)
+	hash, err := s.hasher.HashContext(ctx, newPassword)
 	if err != nil {
 		return fmt.Errorf("hash password: %w", err)
 	}

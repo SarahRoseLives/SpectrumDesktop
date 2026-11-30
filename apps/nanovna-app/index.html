@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Spectrum VNA</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="vna-app">
+			<header class="vna-head">
+				<div>
+					<p class="eyebrow mono">[ spectrum vna ]</p>
+					<h2>Antenna analyzer</h2>
+					<p class="sub">NanoVNA sweeps, guided Open/Short/Load calibration, and S11 analysis.</p>
+				</div>
+				<span id="vna-status" class="state mono">[idle]</span>
+			</header>
+
+			<div class="connection-bar mono">
+				<button id="vna-connect" class="action primary">[ connect NanoVNA ]</button>
+				<button id="vna-disconnect" class="action" disabled>[ disconnect ]</button>
+				<span id="vna-device">no serial device</span>
+			</div>
+
+			<div class="notice mono">
+				Connect through the shell serial picker. The app uses its own Open/Short/Load calibration and
+				turns off the device-stored calibration while connected. No measurements are uploaded.
+			</div>
+			<div id="vna-error" class="error mono" role="alert" hidden></div>
+			<div id="vna-toast" class="toast mono" hidden></div>
+
+			<main class="vna-main">
+				<section class="panel controls">
+					<div class="panel-head mono">
+						<span>[ sweep ]</span>
+						<span id="vna-model">NanoVNA</span>
+					</div>
+
+					<div id="vna-calibration-card" class="cal-card">
+						<strong id="vna-cal-status">No calibration loaded</strong>
+						<p id="vna-cal-detail">
+							Run Open, Short, and 50 Ω Load at the antenna connector for meaningful SWR.
+						</p>
+					</div>
+
+					<div class="presets mono">
+						<button data-preset="hf">HF</button>
+						<button data-preset="6m">6 m</button>
+						<button data-preset="2m" class="selected">2 m</button>
+						<button data-preset="70cm">70 cm</button>
+						<button data-preset="gmrs">GMRS</button>
+						<button data-preset="air">AIR</button>
+					</div>
+
+					<div class="fields mono">
+						<label>
+							<span>start MHz</span>
+							<input id="vna-start" type="number" step="0.001" value="144" />
+						</label>
+						<label>
+							<span>stop MHz</span>
+							<input id="vna-stop" type="number" step="0.001" value="148" />
+						</label>
+						<label>
+							<span>points</span>
+							<select id="vna-points">
+								<option value="11">11</option>
+								<option value="21">21</option>
+								<option value="51">51</option>
+								<option value="101" selected>101</option>
+							</select>
+						</label>
+						<label>
+							<span>view</span>
+							<select id="vna-view">
+								<option value="swr" selected>SWR</option>
+								<option value="smith">Smith</option>
+							</select>
+						</label>
+					</div>
+
+					<div class="sweep-actions mono">
+						<button id="vna-start-sweep" class="action primary" disabled>[ start sweep ]</button>
+						<button id="vna-stop-sweep" class="action" disabled>[ stop ]</button>
+					</div>
+					<div class="tool-actions mono">
+						<button id="vna-calibrate" class="action" disabled>[ calibrate ]</button>
+						<button id="vna-export" class="action" disabled>[ export .s1p ]</button>
+						<button id="vna-reset-cal" class="quiet" disabled>[ clear cal ]</button>
+					</div>
+
+					<section id="vna-cal-panel" class="cal-panel" hidden>
+						<div class="cal-head mono">
+							<strong>[ guided calibration ]</strong>
+							<button id="vna-cal-close" class="quiet">close</button>
+						</div>
+						<p>
+							Keep the same range and points. Use the antenna connector plane: leave the port open,
+							then fit a short, then a 50 Ω load.
+						</p>
+						<div id="vna-cal-steps" class="cal-steps">
+							<div class="cal-step" data-standard="open">
+								<span class="cal-label mono">1. OPEN</span>
+								<span class="cal-hint">Leave the connector open.</span>
+								<button class="cal-capture" data-standard="open">[ capture ]</button>
+								<span class="cal-state mono">pending</span>
+							</div>
+							<div class="cal-step" data-standard="short">
+								<span class="cal-label mono">2. SHORT</span>
+								<span class="cal-hint">Fit the short standard.</span>
+								<button class="cal-capture" data-standard="short">[ capture ]</button>
+								<span class="cal-state mono">pending</span>
+							</div>
+							<div class="cal-step" data-standard="load">
+								<span class="cal-label mono">3. LOAD</span>
+								<span class="cal-hint">Fit the 50 Ω load.</span>
+								<button class="cal-capture" data-standard="load">[ capture ]</button>
+								<span class="cal-state mono">pending</span>
+							</div>
+						</div>
+						<p id="vna-cal-message" class="cal-message mono"></p>
+						<button id="vna-cal-apply" class="action primary" disabled>[ apply calibration ]</button>
+					</section>
+				</section>
+
+				<section class="panel results">
+					<div class="summary-grid">
+						<div class="metric">
+							<span class="metric-label mono">minimum SWR</span>
+							<strong id="vna-swr">—</strong>
+							<span id="vna-swr-note" class="metric-note mono">no sweep</span>
+						</div>
+						<div class="metric">
+							<span class="metric-label mono">resonance</span>
+							<strong id="vna-resonance">—</strong>
+							<span class="metric-note mono">lowest SWR</span>
+						</div>
+						<div class="metric">
+							<span class="metric-label mono">impedance</span>
+							<strong id="vna-impedance">—</strong>
+							<span id="vna-phase" class="metric-note mono">—</span>
+						</div>
+						<div class="metric">
+							<span class="metric-label mono">2:1 bandwidth</span>
+							<strong id="vna-bandwidth">—</strong>
+							<span id="vna-return-loss" class="metric-note mono">—</span>
+						</div>
+					</div>
+
+					<div class="chart-head mono">
+						<span id="vna-chart-title">[ SWR sweep ]</span>
+						<span id="vna-marker">move over the chart to inspect</span>
+					</div>
+					<div class="chart-wrap">
+						<canvas id="vna-chart"></canvas>
+						<p id="vna-empty" class="empty mono">connect and start a sweep</p>
+					</div>
+					<p id="vna-verdict" class="verdict mono">
+						[ waiting for measurements ]
+					</p>
+				</section>
+			</main>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

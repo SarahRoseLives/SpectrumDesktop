@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "nanovna",
+	"name": "Spectrum VNA",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "wave",
+	"accent": "var(--forge-cyan)",
+	"summary": "NanoVNA antenna analyzer with guided OSL calibration, SWR, impedance, and Touchstone export.",
+	"capabilities": ["serial", "files"],
+	"window": {
+		"defaultWidth": 1180,
+		"defaultHeight": 760,
+		"minWidth": 760,
+		"minHeight": 560,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	},
+	"category": "diagnostics"
+}

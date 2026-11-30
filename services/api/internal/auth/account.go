@@ -106,7 +106,7 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword string) 
 	if len(newPassword) < minPasswordLength || len(newPassword) > maxPasswordLength {
 		return "", ErrWeakPassword
 	}
-	hash, err := s.hasher.Hash(newPassword)
+	hash, err := s.hasher.HashContext(ctx, newPassword)
 	if err != nil {
 		return "", fmt.Errorf("hash reset password: %w", err)
 	}
