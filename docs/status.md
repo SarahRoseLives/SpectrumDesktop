@@ -338,7 +338,7 @@ Web       http://127.0.0.1:5173
 - Added the `signal-library` catalog app with list/search/detail/edit/delete/open-source flows.
 - Added the shell-owned save dialog and MessagePort contract (`forge:library:*`), plus SDR `0.6.16` Save discovery integration and record-open handling.
 - Free accounts are server-backed with 250 entries; Premium has 10,000. No screenshots, IQ, collections, sharing, or automatic capture in V1.
-- Validation: full Playwright suite passes 77/20; `pnpm check`, `pnpm lint`, `pnpm build`, `go test ./services/api/...`, and `go vet ./services/api/...` pass. Not deployed.
+- Validation: full Playwright suite passes 77/20; `pnpm check`, `pnpm lint`, `pnpm build`, `go test ./services/api/...`, and `go vet ./services/api/...` pass. Pushed as `4894b9b`; not deployed.
 - Not committed or deployed yet.
 
 ### 2026-11-30 - Release 52: capacity guardrails and Spectrum VNA
