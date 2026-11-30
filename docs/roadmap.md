@@ -293,6 +293,9 @@ Goal: prove the ecosystem with real apps.
 - [ ] Port InmarScope DSP/decoders and UI integration.
 - [x] Add the DeDECTive single-channel decoder core and live HackRF probe as the user-facing DECT app.
 - [x] Add Signal Library V1: account-scoped saved discoveries, shell-owned save dialog, PSDR integration, list/search/edit/delete, and source-app open.
+- [x] Add Spectrum Sweep V1 for Airspy/RTL/HackRF wideband segment hopping, worker FFT, stitching, and waterfall.
+- [x] Hardware-validate Spectrum Sweep on Airspy, RTL-SDR, and HackRF.
+- [ ] Tune Airspy settle/overlap quality and add optional display normalization before wider publication.
 - [ ] Attach optional waterfall thumbnails, collections, and automatic event capture after the V1 metadata flow is validated.
 - [ ] Keep upstream DeDECTive ImGui/SDL2 UI and wideband mode deferred.
 - [x] Package DECT (`dedective`) as a dynamic catalog app with DEV/LIVE releases and a DeviceBroker IQ bridge.

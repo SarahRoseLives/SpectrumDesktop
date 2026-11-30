@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "spectrum-sweep",
+	"name": "Spectrum Sweep",
+	"version": "0.1.9",
+	"entry": "index.html",
+	"icon": "wave",
+	"accent": "var(--forge-cyan)",
+	"summary": "Wideband spectrum and waterfall by hopping and stitching Airspy, RTL-SDR, or HackRF segments.",
+	"category": "receive",
+	"capabilities": ["sdr.airspy", "sdr.rtl", "sdr.hackrf"],
+	"window": {
+		"defaultWidth": 1180,
+		"defaultHeight": 760,
+		"minWidth": 780,
+		"minHeight": 540,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

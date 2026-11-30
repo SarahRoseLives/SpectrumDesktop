@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Spectrum Sweep</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="sweep-app">
+			<header class="sweep-head">
+				<div>
+					<p class="eyebrow mono">[ spectrum sweep ]</p>
+					<h2>Wideband survey</h2>
+					<p class="sub">Hop and stitch receiver segments into one continuous spectrum.</p>
+				</div>
+				<span id="sweep-status" class="state mono">[idle]</span>
+			</header>
+
+			<div class="connection-bar mono">
+				<label>source
+					<select id="sweep-source">
+						<option value="airspy" selected>Airspy</option>
+						<option value="rtl">RTL-SDR</option>
+						<option value="hackrf">HackRF</option>
+					</select>
+				</label>
+				<label class="check" title="RTL-SDR/Airspy bias tee; HackRF antenna power"><input id="sweep-bias" type="checkbox" /> bias tee</label>
+				<button id="sweep-start" class="action primary" type="button">[ start sweep ]</button>
+				<button id="sweep-stop" class="action" type="button" disabled>[ stop ]</button>
+				<span id="sweep-device">no device</span>
+			</div>
+
+			<div id="sweep-error" class="error mono" role="alert" hidden></div>
+			<div id="sweep-notice" class="notice mono">
+				Airspy is selected first. Choose the device in the shell prompt, then start a sweep.
+			</div>
+
+			<main class="sweep-main">
+				<aside class="panel controls">
+					<div class="panel-head mono"><span>[ range ]</span><span id="sweep-span-label">100 MHz</span></div>
+					<div class="presets mono">
+						<button data-preset="fm">FM</button>
+						<button data-preset="air">AIR</button>
+						<button data-preset="2m">2 m</button>
+						<button data-preset="70cm">70 cm</button>
+						<button data-preset="wide" class="selected">WIDE</button>
+					</div>
+					<div class="fields mono">
+						<label><span>start MHz</span><input id="sweep-start-mhz" type="number" min="0.1" step="0.001" value="100" /></label>
+						<label><span>stop MHz</span><input id="sweep-stop-mhz" type="number" min="0.1" step="0.001" value="200" /></label>
+						<label><span>dwell ms</span>
+							<select id="sweep-dwell"><option value="80" selected>80</option><option value="160">160</option><option value="300">300</option></select>
+						</label>
+						<label><span>FFT size</span>
+							<select id="sweep-fft"><option value="512">512</option><option value="1024" selected>1024</option><option value="2048">2048</option></select>
+						</label>
+					</div>
+					<div class="gain-controls mono">
+						<div class="gain-label">[ gain ]</div>
+						<div id="sweep-airspy-gain" class="gain-row">
+							<label><span>mode</span>
+								<select id="sweep-airspy-mode"><option value="sensitive" selected>sensitive</option><option value="linear">linear</option></select>
+							</label>
+							<label class="grow"><span>gain <b id="sweep-airspy-gain-label">17</b></span><input id="sweep-airspy-gain-slider" type="range" min="0" max="21" step="1" value="17" /></label>
+						</div>
+						<div id="sweep-rtl-gain" class="gain-row" hidden>
+							<label class="check"><input id="sweep-rtl-auto" type="checkbox" checked /> auto gain</label>
+							<label class="grow"><span>gain <b id="sweep-rtl-gain-label">manual</b></span><input id="sweep-rtl-gain-slider" type="range" min="0" max="50" step="1" value="28" disabled /></label>
+						</div>
+						<div id="sweep-hackrf-gain" class="gain-row" hidden>
+							<label class="grow"><span>lna <b id="sweep-hackrf-lna-label">32</b> dB</span><input id="sweep-hackrf-lna" type="range" min="0" max="40" step="8" value="32" /></label>
+							<label class="grow"><span>vga <b id="sweep-hackrf-vga-label">20</b> dB</span><input id="sweep-hackrf-vga" type="range" min="0" max="62" step="2" value="20" /></label>
+						</div>
+					</div>
+					<div class="metric-list mono">
+						<div><span>segments</span><strong id="sweep-segments">—</strong></div>
+						<div><span>resolution</span><strong id="sweep-resolution">—</strong></div>
+						<div><span>sweep time</span><strong id="sweep-time">—</strong></div>
+						<div><span>sweeps</span><strong id="sweep-count">0</strong></div>
+					</div>
+					<p class="hint mono">Each segment uses the center 80% of the receiver bandwidth to avoid filter edges.</p>
+				</aside>
+
+				<section class="panel display">
+					<div class="display-head mono">
+						<span>[ wideband ]</span>
+						<span id="sweep-marker">move over the spectrum to inspect</span>
+					</div>
+					<canvas id="sweep-spectrum"></canvas>
+					<div class="waterfall-head mono">
+						<span>[ waterfall ]</span>
+						<span id="sweep-waterfall-label">waiting for a sweep</span>
+					</div>
+					<canvas id="sweep-waterfall"></canvas>
+					<p id="sweep-verdict" class="verdict mono">[ waiting for a sweep ]</p>
+				</section>
+			</main>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

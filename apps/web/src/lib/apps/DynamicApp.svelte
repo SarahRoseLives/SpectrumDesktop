@@ -496,14 +496,27 @@
 			} else if (data?.type === 'forge:file:cancel' && data.id) {
 				cancelFileSink(data.id);
 			} else if (data?.type === 'forge:sdr:tune' && typeof data.frequencyHz === 'number') {
+				const tuned = (actualFrequencyHz?: number) => {
+					appPort?.postMessage({
+						type: 'forge:sdr:tuned',
+						frequencyHz: data.frequencyHz,
+						actualFrequencyHz
+					});
+				};
 				if (lease?.kind === 'rtl') {
-					void lease.driver.setCenterFrequency(data.frequencyHz).catch((error) => {
-						sendError(error instanceof Error ? error.message : String(error));
-					});
+					void lease.driver
+						.setCenterFrequency(data.frequencyHz)
+						.then(tuned)
+						.catch((error) => {
+							sendError(error instanceof Error ? error.message : String(error));
+						});
 				} else if (lease?.kind === 'hackrf') {
-					void lease.driver.tune(data.frequencyHz).catch((error) => {
-						sendError(error instanceof Error ? error.message : String(error));
-					});
+					void lease.driver
+						.tune(data.frequencyHz)
+						.then(() => tuned())
+						.catch((error) => {
+							sendError(error instanceof Error ? error.message : String(error));
+						});
 				} else if (lease?.kind === 'airspy') {
 					if (app.id === 'spectrum-sdr') {
 						airspyRetuneTarget = data.frequencyHz;
@@ -512,14 +525,22 @@
 							airspyRetuneTimer = window.setTimeout(() => void restartAirspyStream(), 180);
 						}
 					} else {
-						void lease.driver.tune(data.frequencyHz).catch((error) => {
-							sendError(error instanceof Error ? error.message : String(error));
-						});
+						void lease.driver
+							.tune(data.frequencyHz)
+							.then(() => tuned())
+							.catch((error) => {
+								sendError(error instanceof Error ? error.message : String(error));
+							});
 					}
 				} else if (lease?.kind === 'pluto') {
-					void lease.driver.tune(data.frequencyHz).catch((error) => {
-						sendError(error instanceof Error ? error.message : String(error));
-					});
+					void lease.driver
+						.tune(data.frequencyHz)
+						.then(() => tuned())
+						.catch((error) => {
+							sendError(error instanceof Error ? error.message : String(error));
+						});
+				} else {
+					sendError('no active SDR stream to tune');
 				}
 			} else if (data?.type === 'forge:sdr:bias-tee' && typeof data.enabled === 'boolean') {
 				if (lease?.kind !== 'rtl' && lease?.kind !== 'airspy') {

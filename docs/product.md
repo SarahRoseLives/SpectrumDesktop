@@ -54,6 +54,7 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 Planned and candidate software:
 
 - Browser SDR receiver with spectrum, waterfall, demodulation, recording, and hardware support.
+- Spectrum Sweep, a wideband hopped/stitched spectrum and waterfall view for Airspy, RTL-SDR, and HackRF.
 - Signal Library, saved signal discoveries with notes, tags, frequency search, and source-app links.
 - Spectrum VNA, a NanoVNA-H/H4 antenna analyzer with guided OSL calibration and local Touchstone export.
 - SpectrumITC, a 220 MHz PTC/ITC monitor with beacon map, wayside status, frame log, and RTL bias tee support.
