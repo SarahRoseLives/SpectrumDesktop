@@ -19,12 +19,14 @@ import (
 	"sync"
 	"time"
 
+	"forgedesktop/api/internal/appsettings"
 	"forgedesktop/api/internal/auth"
 	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
 	"forgedesktop/api/internal/changelog"
 	"forgedesktop/api/internal/config"
 	"forgedesktop/api/internal/connect"
+	"forgedesktop/api/internal/customization"
 	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/feedback"
 	"forgedesktop/api/internal/mailer"
@@ -130,6 +132,23 @@ type PatreonService interface {
 	HandleWebhook(ctx context.Context, payload []byte, signature, event string) error
 }
 
+type CustomizationService interface {
+	SaveBackground(ctx context.Context, userID string, input io.Reader) (customization.Background, error)
+	GetBackground(ctx context.Context, userID string) (customization.Background, bool, error)
+	DeleteBackground(ctx context.Context, userID string) (bool, error)
+	ListPresets(ctx context.Context, userID string) ([]customization.PresetSummary, error)
+	GetPreset(ctx context.Context, userID, presetID string) (customization.Preset, error)
+	CreatePreset(ctx context.Context, userID, name string, layout json.RawMessage) (customization.Preset, error)
+	DeletePreset(ctx context.Context, userID, presetID string) (bool, error)
+}
+
+type AppSettingsService interface {
+	Get(ctx context.Context, userID, appID string) (appsettings.Settings, bool, error)
+	Put(ctx context.Context, userID, appID string, schemaVersion int, data json.RawMessage) (appsettings.Settings, error)
+	Delete(ctx context.Context, userID, appID string) (bool, error)
+	List(ctx context.Context, userID string) ([]appsettings.Settings, error)
+}
+
 type FeedbackService interface {
 	Create(ctx context.Context, userID string, input feedback.CreateInput) (feedback.Report, error)
 	ListForUser(ctx context.Context, userID string, limit int) ([]feedback.Report, error)
@@ -139,25 +158,27 @@ type FeedbackService interface {
 }
 
 type Server struct {
-	cfg         config.Config
-	auth        AuthService
-	catalog     CatalogService
-	desktop     DesktopService
-	billing     BillingService
-	email       EmailService
-	patreon     PatreonService
-	connect     *connect.Service
-	changelog   *changelog.Service
-	feedback    FeedbackService
-	trials      *trials.Service
-	started     time.Time
-	now         func() time.Time
-	loginLimit  Limiter
-	signupLimit Limiter
-	resetLimit  Limiter
-	tleMu       sync.Mutex
-	tleBody     string
-	tleAt       time.Time
+	cfg           config.Config
+	auth          AuthService
+	catalog       CatalogService
+	desktop       DesktopService
+	billing       BillingService
+	email         EmailService
+	patreon       PatreonService
+	connect       *connect.Service
+	changelog     *changelog.Service
+	feedback      FeedbackService
+	appSettings   AppSettingsService
+	customization CustomizationService
+	trials        *trials.Service
+	started       time.Time
+	now           func() time.Time
+	loginLimit    Limiter
+	signupLimit   Limiter
+	resetLimit    Limiter
+	tleMu         sync.Mutex
+	tleBody       string
+	tleAt         time.Time
 }
 
 type User struct {
@@ -228,6 +249,14 @@ func (s *Server) SetFeedbackService(service FeedbackService) {
 	s.feedback = service
 }
 
+func (s *Server) SetAppSettingsService(service AppSettingsService) {
+	s.appSettings = service
+}
+
+func (s *Server) SetCustomizationService(service CustomizationService) {
+	s.customization = service
+}
+
 func (s *Server) SetPatreonService(service PatreonService) {
 	s.patreon = service
 }
@@ -271,6 +300,17 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/account/app-usage", s.handleGetAppUsage)
 	mux.HandleFunc("GET /api/v1/account/feedback", s.handleAccountFeedback)
 	mux.HandleFunc("POST /api/v1/account/feedback", s.handleCreateFeedback)
+	mux.HandleFunc("GET /api/v1/account/app-settings", s.handleAppSettingsList)
+	mux.HandleFunc("GET /api/v1/account/app-settings/{appId}", s.handleAppSettingsGet)
+	mux.HandleFunc("PUT /api/v1/account/app-settings/{appId}", s.handleAppSettingsPut)
+	mux.HandleFunc("DELETE /api/v1/account/app-settings/{appId}", s.handleAppSettingsDelete)
+	mux.HandleFunc("GET /api/v1/account/background", s.handleBackgroundGet)
+	mux.HandleFunc("POST /api/v1/account/background", s.handleBackgroundUpload)
+	mux.HandleFunc("DELETE /api/v1/account/background", s.handleBackgroundDelete)
+	mux.HandleFunc("GET /api/v1/account/workspace-presets", s.handleWorkspacePresets)
+	mux.HandleFunc("POST /api/v1/account/workspace-presets", s.handleCreateWorkspacePreset)
+	mux.HandleFunc("GET /api/v1/account/workspace-presets/{id}", s.handleWorkspacePreset)
+	mux.HandleFunc("DELETE /api/v1/account/workspace-presets/{id}", s.handleDeleteWorkspacePreset)
 	mux.HandleFunc("POST /api/v1/account/app-usage/{appId}", s.handleRecordAppUsage)
 	mux.HandleFunc("PUT /api/v1/account/preferences", s.handleSaveAccountPreferences)
 	mux.HandleFunc("GET /api/v1/account/billing", s.handleAccountBilling)
@@ -920,6 +960,10 @@ func (s *Server) handleAccountPreferences(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusInternalServerError, "could not load preferences")
 		return
 	}
+	if !session.Premium {
+		preferences.WindowOpacity = 100
+		preferences.BackgroundURL = ""
+	}
 	writeJSON(w, http.StatusOK, preferences)
 }
 
@@ -931,6 +975,13 @@ func (s *Server) handleSaveAccountPreferences(w http.ResponseWriter, r *http.Req
 	var req desktop.Preferences
 	if !decodeJSON(w, r, &req) {
 		return
+	}
+	if !session.Premium && req.WindowOpacity != 0 && req.WindowOpacity != 100 {
+		writeError(w, http.StatusPaymentRequired, "advanced customization requires an active premium subscription")
+		return
+	}
+	if !session.Premium {
+		req.WindowOpacity = 100
 	}
 	if err := s.desktop.SavePreferences(r.Context(), session.UserID, req); err != nil {
 		if errors.Is(err, desktop.ErrInvalidPreferences) {
@@ -1896,7 +1947,11 @@ func (s *Server) withLogging(next http.Handler) http.Handler {
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, destination any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(destination); err != nil {
+	return decodeJSONLimit(w, r, destination, 8192)
+}
+
+func decodeJSONLimit(w http.ResponseWriter, r *http.Request, destination any, limit int64) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(destination); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return false
 	}

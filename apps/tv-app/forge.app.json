@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "spectrum-tv",
 	"name": "Spectrum TV",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"entry": "index.html",
 	"icon": "monitor",
 	"accent": "var(--forge-amber)",

@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "trunking",
 	"name": "Spectrum Trunking",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-amber)",

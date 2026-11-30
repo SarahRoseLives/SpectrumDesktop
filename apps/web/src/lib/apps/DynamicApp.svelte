@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount } from 'svelte';
-	import type { CatalogApp, Session } from '../api';
+	import {
+		deleteAppSettings,
+		getAppSettings,
+		saveAppSettings,
+		type CatalogApp,
+		type Session
+	} from '../api';
 	import {
 		DeviceBroker,
 		DEVICE_BROKER_CONTEXT,
@@ -14,6 +20,7 @@
 	interface Props {
 		app: CatalogApp;
 		session: Session;
+		onOpen: (appId: string) => void;
 	}
 
 	type SdrKind = 'rtl' | 'hackrf' | 'airspy' | 'pluto';
@@ -107,7 +114,7 @@
 		}) => Promise<SaveHandleLike>;
 	};
 
-	let { app, session }: Props = $props();
+	let { app, session, onOpen }: Props = $props();
 	const broker = getContext<DeviceBroker>(DEVICE_BROKER_CONTEXT);
 	let frame = $state<HTMLIFrameElement | null>(null);
 	let ready = $state(false);
@@ -232,6 +239,71 @@
 		return event.origin === appOrigin;
 	}
 
+	function settingsError(requestId: string, message: string) {
+		appPort?.postMessage({ type: 'forge:settings:error', requestId, message });
+	}
+
+	function settingsUnavailable(requestId: string) {
+		appPort?.postMessage({ type: 'forge:settings:state', requestId, sync: false, settings: null });
+	}
+
+	async function loadAppSettings(requestId: string) {
+		if (!session.premium) {
+			settingsUnavailable(requestId);
+			return;
+		}
+		try {
+			const settings = await getAppSettings(app.id);
+			appPort?.postMessage({
+				type: 'forge:settings:state',
+				requestId,
+				sync: true,
+				settings
+			});
+		} catch (error) {
+			settingsError(
+				requestId,
+				error instanceof Error ? error.message : 'could not load app settings'
+			);
+		}
+	}
+
+	async function saveAppSettingsForApp(
+		requestId: string,
+		schemaVersion: number,
+		data: Record<string, unknown>
+	) {
+		if (!session.premium) {
+			settingsUnavailable(requestId);
+			return;
+		}
+		try {
+			const settings = await saveAppSettings(app.id, data, schemaVersion);
+			appPort?.postMessage({ type: 'forge:settings:saved', requestId, settings });
+		} catch (error) {
+			settingsError(
+				requestId,
+				error instanceof Error ? error.message : 'could not save app settings'
+			);
+		}
+	}
+
+	async function deleteAppSettingsForApp(requestId: string) {
+		if (!session.premium) {
+			settingsUnavailable(requestId);
+			return;
+		}
+		try {
+			await deleteAppSettings(app.id);
+			appPort?.postMessage({ type: 'forge:settings:deleted', requestId });
+		} catch (error) {
+			settingsError(
+				requestId,
+				error instanceof Error ? error.message : 'could not delete app settings'
+			);
+		}
+	}
+
 	function sendError(message: string) {
 		appPort?.postMessage({ type: 'forge:sdr:error', message });
 	}
@@ -242,6 +314,7 @@
 				type: 'forge:init',
 				app: { id: app.id, version: app.version, capabilities: [...app.capabilities] },
 				apiBase: window.location.origin,
+				features: { appSettingsSync: session.premium },
 				session: {
 					id: session.user.id,
 					name: session.user.name,
@@ -274,8 +347,31 @@
 				mime?: string;
 				extensions?: string[];
 				patches?: FilePatch[];
+				requestId?: string;
+				schemaVersion?: number;
+				settings?: Record<string, unknown>;
+				settingsData?: unknown;
 			};
-			if (data?.type === 'forge:sdr:start' && data.options)
+			if (data?.type === 'forge:settings:get' && typeof data.requestId === 'string') {
+				void loadAppSettings(data.requestId);
+			} else if (
+				data?.type === 'forge:settings:put' &&
+				typeof data.requestId === 'string' &&
+				typeof data.schemaVersion === 'number' &&
+				data.data &&
+				typeof data.data === 'object' &&
+				!Array.isArray(data.data)
+			) {
+				void saveAppSettingsForApp(
+					data.requestId,
+					data.schemaVersion,
+					data.data as unknown as Record<string, unknown>
+				);
+			} else if (data?.type === 'forge:open-premium') {
+				onOpen('premium');
+			} else if (data?.type === 'forge:settings:delete' && typeof data.requestId === 'string') {
+				void deleteAppSettingsForApp(data.requestId);
+			} else if (data?.type === 'forge:sdr:start' && data.options)
 				void startStream(data.options as StreamOptions);
 			else if (data?.type === 'forge:sdr:stop') void stopStream();
 			else if (data?.type === 'forge:sdr:tx:start' && data.options)

@@ -2,13 +2,22 @@
 	import { onMount } from 'svelte';
 	import {
 		changePassword,
+		createWorkspacePreset,
+		deleteAccountBackground,
+		deleteWorkspacePreset,
 		getAccountPreferences,
 		getAccountSessions,
+		getAppSettingsList,
+		getWorkspacePreset,
+		getWorkspacePresets,
 		resendEmailVerification,
 		revokeAccountSession,
 		revokeOtherAccountSessions,
 		saveAccountPreferences,
+		uploadAccountBackground,
 		type AccountSession,
+		type AppSettings,
+		type WorkspacePresetSummary,
 		type Session
 	} from '../api';
 	import type { DesktopStore } from '../desktop/desktop.svelte';
@@ -40,6 +49,16 @@
 	let customizeMode = $state<'tiling' | 'windowed'>('tiling');
 	let customizeGap = $state(20);
 	let customizeAccent = $state('#22d3ee');
+	let customizeWindowOpacity = $state(100);
+	let customizeBackgroundUrl = $state('');
+	let backgroundBusy = $state(false);
+	let backgroundMessage = $state('');
+	let backgroundError = $state('');
+	let workspacePresets = $state<WorkspacePresetSummary[]>([]);
+	let presetName = $state('');
+	let presetBusy = $state('');
+	let presetMessage = $state('');
+	let presetError = $state('');
 	let accessibilityScale = $state(100);
 	let accessibilityBusy = $state(false);
 	let accessibilityMessage = $state('');
@@ -48,6 +67,8 @@
 	let customizeMessage = $state('');
 	let customizeError = $state('');
 	let sessions = $state<AccountSession[]>([]);
+	let appSettings = $state<AppSettings[]>([]);
+	let appSettingsError = $state('');
 	let sessionBusy = $state('');
 	let sessionMessage = $state('');
 	let sessionError = $state('');
@@ -73,6 +94,10 @@
 		if (session.mode === 'account') {
 			void loadCustomization();
 			void loadSessions();
+			if (session.premium) {
+				void loadAppSettings();
+				void loadWorkspacePresets();
+			}
 		}
 		return () => window.removeEventListener('forge:clock-format', onClockFormat);
 	});
@@ -83,6 +108,8 @@
 			customizeMode = preferences.desktopMode;
 			customizeGap = preferences.desktopGap;
 			customizeAccent = preferences.accent;
+			customizeWindowOpacity = preferences.windowOpacity ?? 100;
+			customizeBackgroundUrl = preferences.backgroundUrl ?? '';
 			accessibilityScale = preferences.uiScale ?? session.uiScale ?? 100;
 			clockFormat = preferences.clockFormat === '24h' ? '24h' : '12h';
 			applyUiScale(accessibilityScale);
@@ -123,17 +150,125 @@
 				accent: customizeAccent,
 				uiScale: accessibilityScale,
 				clockFormat: session.clockFormat ?? clockFormat,
+				windowOpacity: session.premium ? customizeWindowOpacity : 100,
 				onboardingCompleted: true
 			});
 			store.setAllModes(customizeMode);
 			store.setGap(customizeGap);
 			document.documentElement.style.setProperty('--forge-cyan', customizeAccent);
+			window.dispatchEvent(new CustomEvent('forge:appearance-changed'));
 			customizeMessage = 'customization saved';
 		} catch (err) {
 			customizeError = err instanceof Error ? err.message : 'could not save customization';
 		} finally {
 			customizeBusy = false;
 		}
+	}
+
+	async function loadWorkspacePresets() {
+		if (!session.premium) return;
+		try {
+			workspacePresets = await getWorkspacePresets();
+		} catch (err) {
+			presetError = err instanceof Error ? err.message : 'could not load saved workspaces';
+		}
+	}
+
+	async function uploadBackground(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		backgroundBusy = true;
+		backgroundError = '';
+		backgroundMessage = '';
+		try {
+			const result = await uploadAccountBackground(file);
+			customizeBackgroundUrl = result.backgroundUrl;
+			backgroundMessage = 'background uploaded';
+			window.dispatchEvent(new CustomEvent('forge:appearance-changed'));
+		} catch (err) {
+			backgroundError = err instanceof Error ? err.message : 'could not upload background';
+		} finally {
+			backgroundBusy = false;
+			input.value = '';
+		}
+	}
+
+	async function removeBackground() {
+		backgroundBusy = true;
+		backgroundError = '';
+		backgroundMessage = '';
+		try {
+			await deleteAccountBackground();
+			customizeBackgroundUrl = '';
+			backgroundMessage = 'background removed';
+			window.dispatchEvent(new CustomEvent('forge:appearance-changed'));
+		} catch (err) {
+			backgroundError = err instanceof Error ? err.message : 'could not remove background';
+		} finally {
+			backgroundBusy = false;
+		}
+	}
+
+	async function saveWorkspacePreset() {
+		const name = presetName.trim();
+		if (!name) {
+			presetError = 'give this workspace a name';
+			return;
+		}
+		presetBusy = 'save';
+		presetError = '';
+		presetMessage = '';
+		try {
+			await createWorkspacePreset(name, store.serialize());
+			presetName = '';
+			presetMessage = 'workspace saved';
+			await loadWorkspacePresets();
+		} catch (err) {
+			presetError = err instanceof Error ? err.message : 'could not save workspace';
+		} finally {
+			presetBusy = '';
+		}
+	}
+
+	async function applyWorkspacePreset(preset: WorkspacePresetSummary) {
+		if (!window.confirm('Apply this saved workspace? Current windows will be replaced.')) return;
+		presetBusy = preset.id;
+		presetError = '';
+		presetMessage = '';
+		try {
+			const saved = await getWorkspacePreset(preset.id);
+			store.restoreLayout(saved.layout, store.bounds);
+			presetMessage = `applied ${saved.name}`;
+		} catch (err) {
+			presetError = err instanceof Error ? err.message : 'could not apply workspace';
+		} finally {
+			presetBusy = '';
+		}
+	}
+
+	async function removeWorkspacePreset(preset: WorkspacePresetSummary) {
+		if (!window.confirm(`Delete saved workspace “${preset.name}”?`)) return;
+		presetBusy = preset.id;
+		presetError = '';
+		presetMessage = '';
+		try {
+			await deleteWorkspacePreset(preset.id);
+			await loadWorkspacePresets();
+			presetMessage = 'workspace deleted';
+		} catch (err) {
+			presetError = err instanceof Error ? err.message : 'could not delete workspace';
+		} finally {
+			presetBusy = '';
+		}
+	}
+
+	function previewWindowOpacity() {
+		if (!session.premium) return;
+		document.documentElement.style.setProperty(
+			'--forge-window-opacity',
+			String(customizeWindowOpacity / 100)
+		);
 	}
 
 	function chooseScale(value: number) {
@@ -154,6 +289,7 @@
 				accent: customizeAccent,
 				uiScale: accessibilityScale,
 				clockFormat: session.clockFormat ?? clockFormat,
+				windowOpacity: session.premium ? customizeWindowOpacity : 100,
 				onboardingCompleted: true
 			});
 			applyUiScale(accessibilityScale);
@@ -186,6 +322,16 @@
 						? 'Linux'
 						: 'unknown device';
 		return `${browser} on ${platform}`;
+	}
+
+	async function loadAppSettings() {
+		if (!session.premium) return;
+		appSettingsError = '';
+		try {
+			appSettings = await getAppSettingsList();
+		} catch (err) {
+			appSettingsError = err instanceof Error ? err.message : 'could not load app sync status';
+		}
 	}
 
 	async function loadSessions() {
@@ -431,6 +577,131 @@
 					</div>
 				</div>
 
+				<div class="advanced-customization">
+					<div class="advanced-head mono">
+						<span>[ advanced customization ]</span>
+						<span class="premium-chip">premium</span>
+					</div>
+					{#if session.premium}
+						<div class="setting-row advanced-row">
+							<div>
+								<strong>Custom background</strong>
+								<span>Private to this account · JPEG or PNG, up to 10 MB</span>
+							</div>
+							<div class="background-controls">
+								<div
+									class="background-preview"
+									style:background-image={customizeBackgroundUrl
+										? `url("${customizeBackgroundUrl}")`
+										: 'none'}
+								></div>
+								<label class="file-action mono">
+									{backgroundBusy ? '[ uploading ]' : '[ upload ]'}
+									<input
+										type="file"
+										accept="image/jpeg,image/png"
+										disabled={backgroundBusy}
+										onchange={uploadBackground}
+									/>
+								</label>
+								{#if customizeBackgroundUrl}
+									<button
+										class="text-action mono"
+										disabled={backgroundBusy}
+										onclick={removeBackground}
+									>
+										[ remove ]
+									</button>
+								{/if}
+							</div>
+						</div>
+						{#if backgroundError}<p class="password-error mono">[ error ] {backgroundError}</p>{/if}
+						{#if backgroundMessage}<p class="password-ok mono">[ ok ] {backgroundMessage}</p>{/if}
+
+						<div class="setting-row advanced-row">
+							<div>
+								<strong>Window transparency</strong>
+								<span>Applies to app windows across the desktop</span>
+							</div>
+							<div class="range-control">
+								<input
+									type="range"
+									min="70"
+									max="100"
+									step="1"
+									bind:value={customizeWindowOpacity}
+									oninput={previewWindowOpacity}
+								/>
+								<strong class="value mono">{customizeWindowOpacity}%</strong>
+							</div>
+						</div>
+
+						<div class="saved-workspaces">
+							<div class="setting-row advanced-row">
+								<div>
+									<strong>Saved workspaces</strong>
+									<span>Full desktop snapshots · applying replaces current windows</span>
+								</div>
+							</div>
+							<div class="preset-create">
+								<input
+									bind:value={presetName}
+									maxlength="40"
+									placeholder="name this workspace"
+									spellcheck="false"
+								/>
+								<button
+									class="action mono"
+									disabled={presetBusy !== ''}
+									onclick={saveWorkspacePreset}
+								>
+									{presetBusy === 'save' ? '[ saving ]' : '[ save current desktop ]'}
+								</button>
+							</div>
+							<div class="preset-list">
+								{#each workspacePresets as preset (preset.id)}
+									<div class="preset-row">
+										<div>
+											<strong>{preset.name}</strong>
+											<span class="mono">{new Date(preset.updatedAt).toLocaleString()}</span>
+										</div>
+										<div class="preset-actions">
+											<button
+												class="text-action mono"
+												disabled={presetBusy !== ''}
+												onclick={() => applyWorkspacePreset(preset)}
+											>
+												[ apply ]
+											</button>
+											<button
+												class="text-action mono"
+												disabled={presetBusy !== ''}
+												onclick={() => removeWorkspacePreset(preset)}
+											>
+												[ delete ]
+											</button>
+										</div>
+									</div>
+								{:else}
+									<p class="device-note">No saved workspaces yet.</p>
+								{/each}
+							</div>
+							{#if presetError}<p class="password-error mono">[ error ] {presetError}</p>{/if}
+							{#if presetMessage}<p class="password-ok mono">[ ok ] {presetMessage}</p>{/if}
+						</div>
+					{:else}
+						<div class="premium-lock">
+							<p>
+								Custom backgrounds, window transparency, and saved named workspaces are Spectrum
+								Premium features. Your existing desktop customization remains free.
+							</p>
+							<button class="cap-link mono" onclick={() => onOpen('premium')}>
+								[ unlock advanced customization ]
+							</button>
+						</div>
+					{/if}
+				</div>
+
 				{#if customizeError}<p class="password-error mono">[ error ] {customizeError}</p>{/if}
 				{#if customizeMessage}<p class="password-ok mono">[ ok ] {customizeMessage}</p>{/if}
 				<button class="cap-link mono" onclick={saveCustomization} disabled={customizeBusy}>
@@ -585,6 +856,35 @@
 				{#if session.user.role === 'admin'}
 					<button class="cap-link mono" onclick={() => onOpen('admin')}>[ open admin ]</button>
 				{/if}
+				<div class="password-panel">
+					<p class="panel-label mono">[ app settings sync ]</p>
+					{#if session.premium}
+						<p class="device-note">
+							App preferences follow this account across devices. Changes sync when an app saves.
+						</p>
+						{#if appSettingsError}<p class="password-error mono">
+								[ error ] {appSettingsError}
+							</p>{/if}
+						{#if appSettings.length}
+							<p class="device-note mono">
+								{appSettings.length} app{appSettings.length === 1 ? '' : 's'} · last update
+								{new Date(appSettings[0].updatedAt).toLocaleString()}
+							</p>
+						{:else}
+							<p class="device-note">
+								No app settings synced yet. Open an app and change a setting.
+							</p>
+						{/if}
+					{:else}
+						<p class="device-note">
+							Cloud app settings sync is included with Spectrum Premium. Apps continue to save
+							locally on free accounts.
+						</p>
+						<button class="cap-link mono" onclick={() => onOpen('premium')}>
+							[ go premium ]
+						</button>
+					{/if}
+				</div>
 				<div class="password-panel">
 					<p class="panel-label mono">[ change password ]</p>
 					<label class="field">
@@ -782,6 +1082,156 @@
 	.action:hover {
 		border-color: var(--forge-cyan);
 		color: var(--forge-white);
+	}
+
+	.advanced-customization {
+		margin-top: 18px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+	}
+
+	.advanced-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 8px 10px;
+		border-bottom: 1px solid var(--forge-border-soft);
+		color: var(--forge-cyan);
+		font-size: 9px;
+		text-transform: uppercase;
+	}
+
+	.premium-chip {
+		padding: 2px 5px;
+		border: 1px solid rgba(129, 140, 248, 0.45);
+		color: #c7d2fe;
+		font-size: 8px;
+		letter-spacing: 0.05em;
+	}
+
+	.advanced-row {
+		padding-left: 10px;
+		padding-right: 10px;
+	}
+
+	.background-controls {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		justify-content: flex-end;
+	}
+
+	.background-preview {
+		width: 82px;
+		height: 48px;
+		border: 1px solid var(--forge-border);
+		background-color: var(--forge-bg);
+		background-position: center;
+		background-size: cover;
+	}
+
+	.file-action {
+		position: relative;
+		padding: 5px 7px;
+		border: 1px solid var(--forge-border);
+		color: var(--forge-cyan);
+		font-size: 9px;
+		cursor: pointer;
+	}
+
+	.file-action:hover {
+		border-color: var(--forge-cyan);
+	}
+
+	.file-action input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		cursor: pointer;
+	}
+
+	.saved-workspaces {
+		padding-bottom: 8px;
+	}
+
+	.preset-create {
+		display: flex;
+		gap: 6px;
+		padding: 0 10px 8px;
+	}
+
+	.preset-create input {
+		flex: 1;
+		min-width: 0;
+		padding: 6px 7px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-bg);
+		color: var(--forge-white);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+	}
+
+	.preset-create input:focus {
+		outline: none;
+		border-color: var(--forge-cyan);
+	}
+
+	.preset-list {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		padding: 0 10px;
+	}
+
+	.preset-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 7px 0;
+		border-top: 1px solid var(--forge-border-soft);
+	}
+
+	.preset-row div:first-child {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.preset-row strong {
+		color: var(--forge-white);
+		font-size: 11px;
+		font-weight: 500;
+	}
+
+	.preset-row span {
+		color: var(--forge-text-dim);
+		font-size: 9px;
+	}
+
+	.preset-actions {
+		display: flex;
+		gap: 6px;
+		flex: 0 0 auto;
+	}
+
+	.premium-lock {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 14px;
+		padding: 14px 10px;
+		color: var(--forge-text-dim);
+		font-size: 11px;
+		line-height: 1.5;
+	}
+
+	.premium-lock p {
+		max-width: 430px;
 	}
 
 	.customize-block {

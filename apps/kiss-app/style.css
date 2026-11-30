@@ -26,6 +26,10 @@ html, body {
 	color: var(--forge-text);
 }
 
+[hidden] {
+	display: none !important;
+}
+
 .kiss-console {
 		display: flex;
 		flex-direction: column;
@@ -260,6 +264,64 @@ html, body {
 	.panel-head > span:nth-child(2) {
 		color: var(--forge-text-dim);
 		text-transform: none;
+	}
+
+	.mode-toggle {
+		display: flex;
+		border: 1px solid var(--forge-border);
+	}
+
+	.mode-toggle button {
+		padding: 3px 6px;
+		border: 0;
+		border-right: 1px solid var(--forge-border);
+		background: transparent;
+		color: var(--forge-text-dim);
+		font-family: var(--forge-font-mono);
+		font-size: 8px;
+		text-transform: uppercase;
+	}
+
+	.mode-toggle button:last-child {
+		border-right: 0;
+	}
+
+	.mode-toggle button.selected {
+		background: rgba(34, 211, 238, 0.1);
+		color: var(--forge-cyan);
+	}
+
+	.compose-body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-height: 0;
+	}
+
+	.session-actions {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 0 8px 8px;
+	}
+
+	.session-state {
+		margin-left: auto;
+		color: var(--forge-text-dim);
+		font-size: 8px;
+	}
+
+	.session-state.connected {
+		color: var(--forge-green);
+	}
+
+	.session-state.connecting,
+	.session-state.disconnecting {
+		color: var(--forge-amber);
+	}
+
+	.session-state.error {
+		color: var(--forge-red);
 	}
 
 	.log-actions {

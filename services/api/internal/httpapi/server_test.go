@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"forgedesktop/api/internal/appsettings"
 	"forgedesktop/api/internal/auth"
 	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
@@ -306,6 +307,86 @@ func (f *fakeFeedback) Summary(context.Context) (feedback.Summary, error) {
 func (f *fakeFeedback) UpdateAdmin(_ context.Context, _, _ string, input feedback.UpdateInput) (feedback.AdminReport, error) {
 	f.lastUpdate = input
 	return feedback.AdminReport{Report: f.report}, f.err
+}
+
+type fakeAppSettings struct {
+	item  appsettings.Settings
+	found bool
+	err   error
+	last  json.RawMessage
+}
+
+func (f *fakeAppSettings) Get(context.Context, string, string) (appsettings.Settings, bool, error) {
+	return f.item, f.found, f.err
+}
+
+func (f *fakeAppSettings) Put(_ context.Context, _, appID string, schemaVersion int, data json.RawMessage) (appsettings.Settings, error) {
+	f.last = data
+	f.item = appsettings.Settings{AppID: appID, SchemaVersion: schemaVersion, Revision: 1, Data: data}
+	return f.item, f.err
+}
+
+func (f *fakeAppSettings) Delete(context.Context, string, string) (bool, error) {
+	return true, f.err
+}
+
+func (f *fakeAppSettings) List(context.Context, string) ([]appsettings.Settings, error) {
+	return []appsettings.Settings{f.item}, f.err
+}
+
+func TestCustomizationRequiresPremium(t *testing.T) {
+	server := testServer(newFakeAuth())
+	for _, path := range []string{
+		"/api/v1/account/background",
+		"/api/v1/account/workspace-presets",
+	} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+		rec := httptest.NewRecorder()
+		server.Handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusPaymentRequired {
+			t.Fatalf("expected 402 for %s, got %d", path, rec.Code)
+		}
+	}
+}
+
+func TestAppSettingsRequiresPremium(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Premium = false
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/account/app-settings/predict", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	server := testServer(fake)
+	server.SetAppSettingsService(&fakeAppSettings{})
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusPaymentRequired {
+		t.Fatalf("expected 402, got %d", rec.Code)
+	}
+}
+
+func TestAppSettingsGetAndPutAsPremium(t *testing.T) {
+	fake := newFakeAuth()
+	fake.session.Premium = true
+	service := &fakeAppSettings{found: true, item: appsettings.Settings{AppID: "predict", SchemaVersion: 1, Revision: 2, Data: json.RawMessage(`{"minElevation":35}`)}}
+	server := testServer(fake)
+	server.SetAppSettingsService(service)
+
+	getReq := httptest.NewRequest(http.MethodGet, "/api/v1/account/app-settings/predict", nil)
+	getReq.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	getRec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(getRec, getReq)
+	if getRec.Code != http.StatusOK || !strings.Contains(getRec.Body.String(), `"minElevation":35`) {
+		t.Fatalf("unexpected get response %d: %s", getRec.Code, getRec.Body.String())
+	}
+
+	body := bytes.NewBufferString(`{"schemaVersion":1,"data":{"minElevation":20}}`)
+	putReq := httptest.NewRequest(http.MethodPut, "/api/v1/account/app-settings/predict", body)
+	putReq.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	putRec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(putRec, putReq)
+	if putRec.Code != http.StatusOK || !strings.Contains(putRec.Body.String(), `"minElevation":20`) {
+		t.Fatalf("unexpected put response %d: %s", putRec.Code, putRec.Body.String())
+	}
 }
 
 func TestFeedbackRequiresAccount(t *testing.T) {

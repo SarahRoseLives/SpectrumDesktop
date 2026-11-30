@@ -32,6 +32,33 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 input, select { min-width: 0; }
 
+.settings-sync-note {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	padding: 6px 10px;
+	border-bottom: 1px solid rgba(243, 180, 95, 0.35);
+	background: rgba(243, 180, 95, 0.06);
+	color: var(--forge-text-dim);
+	font-size: 9px;
+}
+
+.settings-sync-note[hidden] {
+	display: none !important;
+}
+
+.settings-sync-note button {
+	border: 0;
+	background: transparent;
+	color: var(--forge-amber);
+	font: inherit;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+}
+
 .meshcore {
 	display: grid;
 	grid-template-rows: auto auto auto minmax(0, 1fr);

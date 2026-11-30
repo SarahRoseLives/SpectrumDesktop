@@ -45,6 +45,8 @@ Single modular monolith with internal packages:
 - `connect` for groups, profiles, activity, moderation, durable event replay, and SSE
 - `patreon` for OAuth account linking, selected-tier entitlement sync, creator-token refresh, and signed member webhooks
 - `changelog` for automatic public release/app entries
+- `appsettings` for Premium shell-brokered per-app settings with local fallback
+- `customization` for Premium background images, window appearance, and saved workspace snapshots
 - `feedback` for account bug reports, suggestions, admin triage, and notification counts
 - `realtime` for catalog/content SSE
 - `jobs` for cleanup, webhooks, and usage rollups
@@ -199,6 +201,8 @@ Core tables:
 - `connect_profiles`, `connect_groups`, `connect_group_members`, `connect_group_invites`, `connect_messages`, `connect_activity`, `connect_events`, `connect_reports`, `connect_blocks`
 - `changelog_entries` for automatic public shell/app release history
 - `feedback_reports` for account bug reports, suggestions, admin replies, internal notes, and triage state
+- `app_settings` for per-account, per-app JSON settings with schema/revision metadata
+- `account_backgrounds` and `desktop_workspace_presets` for Premium appearance and desktop snapshots
 - `publish_tokens`, `audit_log`, `feature_flags`
 - `usage_counters`
 

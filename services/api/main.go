@@ -10,12 +10,14 @@ import (
 	"syscall"
 	"time"
 
+	"forgedesktop/api/internal/appsettings"
 	"forgedesktop/api/internal/auth"
 	"forgedesktop/api/internal/billing"
 	"forgedesktop/api/internal/catalog"
 	"forgedesktop/api/internal/changelog"
 	"forgedesktop/api/internal/config"
 	"forgedesktop/api/internal/connect"
+	"forgedesktop/api/internal/customization"
 	"forgedesktop/api/internal/desktop"
 	"forgedesktop/api/internal/feedback"
 	"forgedesktop/api/internal/httpapi"
@@ -63,6 +65,8 @@ func main() {
 	patreonService := patreon.New(pool, cfg.SessionSecret, cfg.PublicOrigin)
 	connectService := connect.New(pool, cfg.MediaDir)
 	feedbackService := feedback.New(pool)
+	appSettingsService := appsettings.New(pool)
+	customizationService := customization.New(pool, cfg.MediaDir)
 	if cfg.BootstrapAdminEmail != "" {
 		found, err := authService.EnsureAdmin(startupCtx, cfg.BootstrapAdminEmail)
 		switch {
@@ -79,6 +83,8 @@ func main() {
 	apiServer.SetConnectService(connectService)
 	apiServer.SetChangelogService(changelogService)
 	apiServer.SetFeedbackService(feedbackService)
+	apiServer.SetAppSettingsService(appSettingsService)
+	apiServer.SetCustomizationService(customizationService)
 	apiServer.SetPatreonService(patreonService)
 	apiServer.SetRateLimiters(
 		ratelimit.NewDatabase(pool, "login", 30, time.Minute),

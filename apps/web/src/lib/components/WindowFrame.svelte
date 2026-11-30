@@ -154,6 +154,7 @@
 		border: 1px solid var(--forge-border);
 		background: var(--forge-pane);
 		box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+		opacity: var(--forge-window-opacity, 1);
 		overflow: hidden;
 		transition:
 			left 150ms ease,

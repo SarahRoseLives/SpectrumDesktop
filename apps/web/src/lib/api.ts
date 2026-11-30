@@ -338,7 +338,29 @@ export interface DesktopPreferences {
 	accent: string;
 	uiScale: number;
 	clockFormat: '12h' | '24h';
+	windowOpacity?: number;
+	backgroundUrl?: string;
 	onboardingCompleted: boolean;
+}
+
+export interface AccountBackground {
+	contentHash: string;
+	contentType: string;
+	bytes: number;
+	width: number;
+	height: number;
+	updatedAt: string;
+}
+
+export interface WorkspacePresetSummary {
+	id: string;
+	name: string;
+	updatedAt: string;
+}
+
+export interface WorkspacePreset extends WorkspacePresetSummary {
+	layout: DesktopLayoutPayload;
+	createdAt: string;
 }
 
 export async function getAccountPreferences(): Promise<DesktopPreferences> {
@@ -356,6 +378,64 @@ export async function saveAccountPreferences(
 		body: JSON.stringify(preferences)
 	});
 	return readJSON<DesktopPreferences>(response);
+}
+
+export async function uploadAccountBackground(file: File): Promise<{
+	background: AccountBackground;
+	backgroundUrl: string;
+}> {
+	const form = new FormData();
+	form.append('background', file, file.name || 'background.jpg');
+	const response = await fetch('/api/v1/account/background', {
+		method: 'POST',
+		credentials: 'include',
+		body: form
+	});
+	return readJSON<{ background: AccountBackground; backgroundUrl: string }>(response);
+}
+
+export async function deleteAccountBackground(): Promise<void> {
+	const response = await fetch('/api/v1/account/background', {
+		method: 'DELETE',
+		credentials: 'include'
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function getWorkspacePresets(): Promise<WorkspacePresetSummary[]> {
+	const response = await fetch('/api/v1/account/workspace-presets', { credentials: 'include' });
+	const body = await readJSON<{ presets: WorkspacePresetSummary[] }>(response);
+	return body.presets;
+}
+
+export async function getWorkspacePreset(id: string): Promise<WorkspacePreset> {
+	const response = await fetch(`/api/v1/account/workspace-presets/${encodeURIComponent(id)}`, {
+		credentials: 'include'
+	});
+	const body = await readJSON<{ preset: WorkspacePreset }>(response);
+	return body.preset;
+}
+
+export async function createWorkspacePreset(
+	name: string,
+	layout: DesktopLayoutPayload
+): Promise<WorkspacePreset> {
+	const response = await fetch('/api/v1/account/workspace-presets', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ name, layout })
+	});
+	const body = await readJSON<{ preset: WorkspacePreset }>(response);
+	return body.preset;
+}
+
+export async function deleteWorkspacePreset(id: string): Promise<void> {
+	const response = await fetch(`/api/v1/account/workspace-presets/${encodeURIComponent(id)}`, {
+		method: 'DELETE',
+		credentials: 'include'
+	});
+	await readJSON<{ ok: boolean }>(response);
 }
 
 export interface AdminInvite {
@@ -1038,6 +1118,51 @@ export async function updateAdminFeedback(
 	});
 	const body = await readJSON<{ report: AdminFeedbackReport }>(response);
 	return body.report;
+}
+
+export interface AppSettings {
+	appId: string;
+	schemaVersion: number;
+	revision: number;
+	data: Record<string, unknown>;
+	updatedAt: string;
+}
+
+export async function getAppSettings(appId: string): Promise<AppSettings | null> {
+	const response = await fetch(`/api/v1/account/app-settings/${encodeURIComponent(appId)}`, {
+		credentials: 'include'
+	});
+	const body = await readJSON<{ settings: AppSettings | null }>(response);
+	return body.settings;
+}
+
+export async function saveAppSettings(
+	appId: string,
+	data: Record<string, unknown>,
+	schemaVersion = 1
+): Promise<AppSettings> {
+	const response = await fetch(`/api/v1/account/app-settings/${encodeURIComponent(appId)}`, {
+		method: 'PUT',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ schemaVersion, data })
+	});
+	const body = await readJSON<{ settings: AppSettings }>(response);
+	return body.settings;
+}
+
+export async function deleteAppSettings(appId: string): Promise<void> {
+	const response = await fetch(`/api/v1/account/app-settings/${encodeURIComponent(appId)}`, {
+		method: 'DELETE',
+		credentials: 'include'
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export async function getAppSettingsList(): Promise<AppSettings[]> {
+	const response = await fetch('/api/v1/account/app-settings', { credentials: 'include' });
+	const body = await readJSON<{ settings: AppSettings[] }>(response);
+	return body.settings;
 }
 
 export type ChangelogKind = 'shell_release' | 'new_app' | 'app_update';

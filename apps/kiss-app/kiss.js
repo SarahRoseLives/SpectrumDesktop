@@ -94,7 +94,28 @@ function readAddress(data, offset) {
 function formatAddress(address) {
   return address.ssid > 0 ? `${address.call}-${address.ssid}` : address.call;
 }
-function encodeAx25UiFrame(input) {
+function addressControlType(control) {
+  if ((control & 1) === 0) return "I";
+  if ((control & 3) === 1) {
+    if ((control & 15) === 1) return "RR";
+    if ((control & 15) === 5) return "RNR";
+    if ((control & 15) === 9) return "REJ";
+    return "S";
+  }
+  if ((control & 3) === 3) {
+    const base = control & 0xef;
+    if (base === 0x2f) return "SABM";
+    if (base === 0x6f) return "SABME";
+    if (base === 0x43) return "DISC";
+    if (base === 0x63) return "UA";
+    if (base === 0x0f) return "DM";
+    if (base === 0x03) return "UI";
+    if (base === 0x87) return "FRMR";
+    return "U";
+  }
+  return "unknown";
+}
+function encodeAx25Frame(input) {
   const destination = parseAddress(input.destination);
   const source = parseAddress(input.source);
   const path = (input.path ?? []).filter(Boolean).map(parseAddress);
@@ -104,20 +125,50 @@ function encodeAx25UiFrame(input) {
   path.forEach(
     (address, index) => addresses.push(addressBytes(address, index === path.length - 1))
   );
-  const info = typeof input.info === "string" ? new TextEncoder().encode(input.info) : input.info;
-  const frame = new Uint8Array(addresses.length * 7 + 2 + info.length);
+  const control = input.control ?? 3;
+  const hasPid = (control & 1) === 0 || (control & 0xef) === 3;
+  const info = input.info == null
+    ? new Uint8Array(0)
+    : typeof input.info === "string"
+      ? new TextEncoder().encode(input.info)
+      : input.info;
+  const frame = new Uint8Array(addresses.length * 7 + (hasPid ? 2 : 1) + info.length);
   let offset = 0;
   for (const address of addresses) {
     frame.set(address, offset);
     offset += address.length;
   }
-  frame[offset++] = 3;
-  frame[offset++] = 240;
+  frame[offset++] = control;
+  if (hasPid) frame[offset++] = input.pid ?? 0xf0;
   frame.set(info, offset);
   return frame;
 }
+function encodeIFrameControl(ns, nr, poll = false) {
+  return ((ns & 7) << 1) | ((nr & 7) << 5) | (poll ? 0x10 : 0);
+}
+function encodeSFrameControl(type, nr, poll = false) {
+  const base = type === "RR" ? 1 : type === "RNR" ? 5 : type === "REJ" ? 9 : 0;
+  if (!base) throw new Error(`unknown AX.25 supervisory frame: ${type}`);
+  return base | ((nr & 7) << 5) | (poll ? 0x10 : 0);
+}
+function encodeUFrameControl(type, poll = false) {
+  const base = {
+    SABM: 0x2f,
+    SABME: 0x6f,
+    DISC: 0x43,
+    UA: 0x63,
+    DM: 0x0f,
+    FRMR: 0x87,
+    UI: 0x03
+  }[type];
+  if (base === undefined) throw new Error(`unknown AX.25 U frame: ${type}`);
+  return base | (poll ? 0x10 : 0);
+}
+function encodeAx25UiFrame(input) {
+  return encodeAx25Frame({ ...input, control: 3, pid: 0xf0 });
+}
 function parseAx25(data) {
-  if (data.length < 16) return null;
+  if (data.length < 15) return null;
   const addresses = [];
   let offset = 0;
   let last = false;
@@ -131,7 +182,7 @@ function parseAx25(data) {
   const control = data[offset];
   offset += 1;
   let pid;
-  if (control === 3 && offset < data.length) {
+  if (((control & 1) === 0 || (control & 0xef) === 3) && offset < data.length) {
     pid = data[offset];
     offset += 1;
   }
@@ -164,9 +215,14 @@ export {
   KissDecoder,
   TFEND,
   TFESC,
+  addressControlType,
   decodeAx25Info,
+  encodeAx25Frame,
   encodeAx25UiFrame,
+  encodeIFrameControl,
   encodeKissFrame,
+  encodeSFrameControl,
+  encodeUFrameControl,
   formatAddress,
   formatAx25Path,
   kissTypeName,

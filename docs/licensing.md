@@ -77,6 +77,7 @@ The Phase 0/1 scaffold uses permissive tooling:
 | ISM decoder | SpectrumDesktop original clean-room OOK/EV1527 implementation; no rtl_433 source |
 | ACARS decoder | SpectrumDesktop original clean-room VHF AM-MSK/channelizer implementation; no acarsdec source |
 | Go standard library | BSD-3-Clause |
+| golang.org/x/image | BSD-3-Clause | Used for high-quality background-image scaling in the Go API; notice recorded in `THIRD_PARTY_NOTICES.md`. |
 
 The DECT WASM core is MIT clean-room work from upstream DeDECTive. Its source
 wrapper is in `apps/dect-core/`; gr-dect2 is a protocol reference only. The

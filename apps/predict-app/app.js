@@ -1,3 +1,5 @@
+import { createCloudSettings } from './cloud-settings.js';
+
 const API_PATH = '/api/v1/tle/amateur';
 const EARTH_RADIUS_KM = 6378.137;
 const SPEED_OF_LIGHT_KM_S = 299792.458;
@@ -22,6 +24,8 @@ const ui = {
 	tleInput: $('tle-input'),
 	tleApply: $('tle-apply'),
 	tleError: $('tle-error'),
+	syncNote: $('settings-sync-note'),
+	syncUpgrade: $('settings-sync-upgrade'),
 	utc: $('utc-clock'),
 	local: $('local-clock'),
 	mapState: $('map-state'),
@@ -45,6 +49,7 @@ const ui = {
 
 let apiBase = '';
 let userId = 'anonymous';
+let cloudEnabled = false;
 let map = null;
 let mapReady = false;
 let observer = { lat: 55.6761, lon: 12.5683, altM: 0 };
@@ -209,11 +214,7 @@ function loadObserverConfig() {
 }
 
 function saveObserverConfig() {
-	try {
-		localStorage.setItem(observerStorageKey(), JSON.stringify(observer));
-	} catch {
-		// A blocked storage context leaves the observer session-local.
-	}
+	cloudSettings.scheduleSave();
 }
 
 function applyMinElevationField() {
@@ -235,11 +236,7 @@ function loadMinElevationConfig() {
 }
 
 function saveMinElevationConfig() {
-	try {
-		localStorage.setItem(minElevationStorageKey(), String(minElevation));
-	} catch {
-		// A blocked storage context leaves the setting session-local.
-	}
+	cloudSettings.scheduleSave();
 }
 
 function loadTrackedConfig() {
@@ -261,12 +258,57 @@ function loadTrackedConfig() {
 }
 
 function saveTrackedConfig() {
+	cloudSettings.scheduleSave();
+}
+
+function saveLocalConfig() {
 	try {
 		localStorage.setItem(storageKey(), JSON.stringify(trackedKeys));
+		localStorage.setItem(observerStorageKey(), JSON.stringify(observer));
+		localStorage.setItem(minElevationStorageKey(), String(minElevation));
 	} catch {
-		// A blocked storage context leaves configuration session-local.
+		// Keep the working copy in memory when storage is unavailable.
 	}
 }
+
+function applyCloudConfig(data) {
+	if (Array.isArray(data.tracked)) {
+		trackedKeys = data.tracked.filter((value) => typeof value === 'string' && /^\d+$/.test(value));
+	}
+	if (data.observer && typeof data.observer === 'object') {
+		const lat = Number(data.observer.lat);
+		const lon = Number(data.observer.lon);
+		const altM = Number(data.observer.altM);
+		if (Number.isFinite(lat) && lat >= -90 && lat <= 90 && Number.isFinite(lon) && lon >= -180 && lon <= 180) {
+			observer = { lat, lon, altM: Number.isFinite(altM) ? altM : 0 };
+		}
+	}
+	const nextMinElevation = Number(data.minElevation);
+	if (Number.isFinite(nextMinElevation) && nextMinElevation >= 0 && nextMinElevation <= 90) {
+		minElevation = nextMinElevation;
+	}
+	applyObserverFields();
+	applyMinElevationField();
+	resetPassCaches();
+	if (allRecords.length) applyTracked();
+	renderAvailable();
+	tick();
+}
+
+const cloudSettings = createCloudSettings({
+	schemaVersion: 1,
+	snapshot: () => ({
+		tracked: [...trackedKeys],
+		observer: { ...observer },
+		minElevation
+	}),
+	saveLocal: saveLocalConfig,
+	applyRemote: applyCloudConfig,
+	onStatus: (enabled) => {
+		if (ui.syncNote) ui.syncNote.hidden = enabled;
+	}
+});
+if (ui.syncUpgrade) ui.syncUpgrade.addEventListener('click', () => cloudSettings.openPremium());
 
 function resetPassCaches() {
 	nextPassCache = { key: '', at: 0, result: null };
@@ -1119,6 +1161,7 @@ window.addEventListener('message', (event) => {
 	const data = event.data;
 	if (data?.type === 'forge:init') {
 		apiBase = typeof data.apiBase === 'string' ? data.apiBase : '';
+		cloudEnabled = Boolean(data.features?.appSettingsSync);
 		const nextUser = data.session?.id;
 		if (typeof nextUser === 'string' && nextUser) {
 			userId = nextUser;
@@ -1131,6 +1174,11 @@ window.addEventListener('message', (event) => {
 			tick();
 		}
 		if (apiBase && !tleLoaded) void loadAmateurTles();
+	} else if (data?.type === 'forge:port') {
+		const port = event.ports[0];
+		if (!port) return;
+		port.onmessage = (message) => cloudSettings.handle(message.data);
+		cloudSettings.attach(port, cloudEnabled);
 	}
 });
 

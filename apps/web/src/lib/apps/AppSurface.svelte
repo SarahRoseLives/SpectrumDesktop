@@ -52,7 +52,7 @@
 		<PatreonApp {session} />
 	{:else if dynamicApp}
 		<PremiumGuard app={dynamicApp} {session} {onOpen}>
-			<DynamicApp app={dynamicApp} {session} />
+			<DynamicApp app={dynamicApp} {session} {onOpen} />
 		</PremiumGuard>
 	{:else}
 		<div class="missing">

@@ -14,6 +14,10 @@
 		'Unlimited access to every premium app',
 		'No 15-minute daily preview limits',
 		'All future premium apps included',
+		'Sync app settings across devices',
+		'Custom desktop backgrounds',
+		'Window transparency controls',
+		'Saved named workspaces',
 		'Free desktop features and account persistence included',
 		'Cancel anytime from Settings → Plan'
 	];
@@ -190,9 +194,10 @@
 	}
 
 	.benefits ul {
-		display: flex;
-		flex-direction: column;
-		gap: 7px;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+		gap: 7px 22px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -257,6 +262,12 @@
 	.premium-error {
 		color: var(--forge-red);
 		font-size: 9px;
+	}
+
+	@media (max-width: 560px) {
+		.benefits ul {
+			grid-template-columns: 1fr;
+		}
 	}
 
 	@media (max-width: 520px) {

@@ -24,10 +24,16 @@ export interface Ax25Frame {
 	info: Uint8Array;
 }
 
-export interface Ax25UiInput {
+export interface Ax25FrameInput {
 	source: string;
 	destination: string;
 	path?: string[];
+	control?: number;
+	pid?: number;
+	info?: string | Uint8Array;
+}
+
+export interface Ax25UiInput extends Ax25FrameInput {
 	info: string | Uint8Array;
 }
 
@@ -136,7 +142,29 @@ export function formatAddress(address: Ax25Address): string {
 	return address.ssid > 0 ? `${address.call}-${address.ssid}` : address.call;
 }
 
-export function encodeAx25UiFrame(input: Ax25UiInput): Uint8Array {
+export function addressControlType(control: number): string {
+	if ((control & 1) === 0) return 'I';
+	if ((control & 3) === 1) {
+		if ((control & 15) === 1) return 'RR';
+		if ((control & 15) === 5) return 'RNR';
+		if ((control & 15) === 9) return 'REJ';
+		return 'S';
+	}
+	if ((control & 3) === 3) {
+		const base = control & 0xef;
+		if (base === 0x2f) return 'SABM';
+		if (base === 0x6f) return 'SABME';
+		if (base === 0x43) return 'DISC';
+		if (base === 0x63) return 'UA';
+		if (base === 0x0f) return 'DM';
+		if (base === 0x03) return 'UI';
+		if (base === 0x87) return 'FRMR';
+		return 'U';
+	}
+	return 'unknown';
+}
+
+export function encodeAx25Frame(input: Ax25FrameInput): Uint8Array {
 	const destination = parseAddress(input.destination);
 	const source = parseAddress(input.source);
 	const path = (input.path ?? []).filter(Boolean).map(parseAddress);
@@ -146,21 +174,57 @@ export function encodeAx25UiFrame(input: Ax25UiInput): Uint8Array {
 	path.forEach((address, index) =>
 		addresses.push(addressBytes(address, index === path.length - 1))
 	);
-	const info = typeof input.info === 'string' ? new TextEncoder().encode(input.info) : input.info;
-	const frame = new Uint8Array(addresses.length * 7 + 2 + info.length);
+	const control = input.control ?? 0x03;
+	const hasPid = (control & 1) === 0 || (control & 0xef) === 0x03;
+	const info =
+		input.info === undefined
+			? new Uint8Array(0)
+			: typeof input.info === 'string'
+				? new TextEncoder().encode(input.info)
+				: input.info;
+	const frame = new Uint8Array(addresses.length * 7 + (hasPid ? 2 : 1) + info.length);
 	let offset = 0;
 	for (const address of addresses) {
 		frame.set(address, offset);
 		offset += address.length;
 	}
-	frame[offset++] = 0x03; // UI
-	frame[offset++] = 0xf0; // no layer 3
+	frame[offset++] = control;
+	if (hasPid) frame[offset++] = input.pid ?? 0xf0;
 	frame.set(info, offset);
 	return frame;
 }
 
+export function encodeIFrameControl(ns: number, nr: number, poll = false): number {
+	return ((ns & 7) << 1) | ((nr & 7) << 5) | (poll ? 0x10 : 0);
+}
+
+export function encodeSFrameControl(type: 'RR' | 'RNR' | 'REJ', nr: number, poll = false): number {
+	const base = type === 'RR' ? 0x01 : type === 'RNR' ? 0x05 : 0x09;
+	return base | ((nr & 7) << 5) | (poll ? 0x10 : 0);
+}
+
+export function encodeUFrameControl(
+	type: 'SABM' | 'SABME' | 'DISC' | 'UA' | 'DM' | 'FRMR' | 'UI',
+	poll = false
+): number {
+	const base = {
+		SABM: 0x2f,
+		SABME: 0x6f,
+		DISC: 0x43,
+		UA: 0x63,
+		DM: 0x0f,
+		FRMR: 0x87,
+		UI: 0x03
+	}[type];
+	return base | (poll ? 0x10 : 0);
+}
+
+export function encodeAx25UiFrame(input: Ax25UiInput): Uint8Array {
+	return encodeAx25Frame({ ...input, control: 0x03, pid: 0xf0 });
+}
+
 export function parseAx25(data: Uint8Array): Ax25Frame | null {
-	if (data.length < 16) return null;
+	if (data.length < 15) return null;
 	const addresses: Ax25Address[] = [];
 	let offset = 0;
 	let last = false;
@@ -174,7 +238,7 @@ export function parseAx25(data: Uint8Array): Ax25Frame | null {
 	const control = data[offset];
 	offset += 1;
 	let pid: number | undefined;
-	if (control === 0x03 && offset < data.length) {
+	if (((control & 1) === 0 || (control & 0xef) === 0x03) && offset < data.length) {
 		pid = data[offset];
 		offset += 1;
 	}

@@ -102,8 +102,10 @@ Goal: free and premium accounts, recovery, and premium-app trials.
 - [x] Add Patreon OAuth account linking and admin-selected Patreon tiers that grant premium.
 - [ ] Add Turnstile and coarse device signals.
 - [ ] Add plans and entitlements data model.
+- [x] Add Premium cross-device app settings sync with shell-to-Go storage, local fallback, and free-account upgrade notices.
 - [x] Add account settings and free/premium plan UI.
 - [x] Add first-login desktop customization and account preferences.
+- [x] Add Premium custom backgrounds, window transparency, and saved named full-desktop workspaces while keeping free customization unchanged.
 - [x] Add admin bootstrap via CLI/env, admin APIs, and audit events. Signup/login and admin actions are audited.
 - [x] Add a Resend configuration app with encrypted API key storage and test sends.
 - [x] Add real verification/reset email flows using Resend.
@@ -132,9 +134,10 @@ Goal: the desktop exists and feels like the SpectrumDesktop identity.
 - [ ] Add PWA offline shell caching. Manifest, icons, installability, and a no-cache service worker are implemented.
 - [x] Add account-scoped interface text/display scaling with 90-150% presets.
 - [x] Track app launches and show the account's top 10 used apps on the empty desktop.
-- [x] Add KissConsole as a dynamic catalog app with a serial/BLE TNC bridge, KISS codec, and AX.25 UI send/receive.
+- [x] Add KissConsole as a dynamic catalog app with a serial/BLE TNC bridge, KISS codec, connected AX.25 sessions, and AX.25 UI send/receive.
 - [x] Add Predict with satellite.js, Leaflet map, TLE proxy, pass planning, Doppler, and footprints.
 - [ ] Hardware-validate KissConsole with real serial and BLE TNCs, including Bluetooth Classic SPP exposed as a serial port.
+- [ ] Build Spectrum APRS as a separate APRS app for position, status, messaging, and map behavior; keep KissConsole free of APRS-specific logic.
 - [ ] Add keyboard focus management, ARIA roles, and reduced-motion support.
 - [ ] Add responsive single-column fallback for narrow screens.
 - [x] Add Playwright smoke tests for boot, login, free-account, and desktop.
@@ -188,7 +191,7 @@ Goal: files and settings feel like a real account-scoped operating system.
 - [ ] Add file manager and text editor.
 - [ ] Add upload, download, move, rename, delete, trash, and restore.
 - [ ] Add export/import.
-- [ ] Add general settings sync. Desktop-layout sync is implemented.
+- [ ] Add general settings sync. Desktop-layout sync and per-app Premium settings sync are implemented.
 - [ ] Add quota UI and server-side enforcement.
 - [ ] Add backup/restore tests for file metadata and blobs.
 

@@ -1,3 +1,5 @@
+import { createCloudSettings } from './cloud-settings.js';
+
 /*
  * Spectrum TV: NTSC-M transmit UI and shell bridge.
  * SpectrumDesktop original code. See ntsc-worker.js for the signal generator.
@@ -34,7 +36,9 @@ const ui = {
 	monitorSource: $('monitor-source'),
 	video: $('video'),
 	error: $('error'),
-	notice: $('notice')
+	notice: $('notice'),
+	syncNote: $('settings-sync-note'),
+	syncUpgrade: $('settings-sync-upgrade')
 };
 
 const SAMPLE_RATE = 16_000_000;
@@ -54,6 +58,7 @@ const COLORS = ['#bfbfbf', '#bfbf00', '#00bfbf', '#00bf00', '#bf00bf', '#bf0000'
 
 const ctx = ui.preview.getContext('2d', { alpha: false, willReadFrequently: true });
 let bridgePort = null;
+let cloudEnabled = false;
 let worker = null;
 let running = false;
 let starting = false;
@@ -383,7 +388,33 @@ function handleDeviceGranted(info) {
 	}
 }
 
+function saveLocalCallsign() {
+	try {
+		localStorage.setItem('spectrum-tv:callsign', ui.callsign.value);
+	} catch {
+		// Keep the callsign in memory when storage is unavailable.
+	}
+}
+
+function applyCloudCallsign(data) {
+	if (typeof data?.callsign !== 'string') return;
+	ui.callsign.value = data.callsign.slice(0, 32);
+	saveLocalCallsign();
+}
+
+const cloudSettings = createCloudSettings({
+	schemaVersion: 1,
+	snapshot: () => ({ callsign: ui.callsign.value }),
+	saveLocal: saveLocalCallsign,
+	applyRemote: applyCloudCallsign,
+	onStatus: (enabled) => {
+		if (ui.syncNote) ui.syncNote.hidden = enabled;
+	}
+});
+if (ui.syncUpgrade) ui.syncUpgrade.addEventListener('click', () => cloudSettings.openPremium());
+
 function handleBridge(data) {
+	cloudSettings.handle(data);
 	if (data.type === 'forge:sdr:tx:started') {
 		starting = false;
 		running = true;
@@ -433,7 +464,7 @@ function wireUi() {
 	});
 	ui.gain.addEventListener('input', updateGainReadout);
 	ui.callsign.addEventListener('input', () => {
-		localStorage.setItem('spectrum-tv:callsign', ui.callsign.value);
+		cloudSettings.scheduleSave();
 	});
 	ui.audio.addEventListener('change', () => {
 		worker?.postMessage({ type: 'audio', enabled: ui.audio.checked });
@@ -471,12 +502,14 @@ function wireUi() {
 window.addEventListener('message', (event) => {
 	const data = event.data || {};
 	if (data.type === 'forge:init') {
+		cloudEnabled = Boolean(data.features?.appSettingsSync);
 		handleBridge(data);
 		return;
 	}
 	if (data.type === 'forge:port') {
 		bridgePort = event.ports[0];
 		bridgePort.onmessage = (message) => handleBridge(message.data || {});
+		cloudSettings.attach(bridgePort, cloudEnabled);
 		updateStartEnabled();
 		return;
 	}

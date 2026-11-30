@@ -98,6 +98,27 @@ App origin:
 - Admin status, priority, reply, and internal-note updates write `admin.feedback.update` audit events; report contents are not copied into the audit subject.
 - Deleting a user cascades their feedback reports so account removal also removes reporter-owned data.
 
+## Advanced customization
+
+- Custom backgrounds, window transparency, and saved named workspaces require an active Premium account and are enforced server-side.
+- Background uploads are limited to 10 MB, JPEG or PNG only, decoded with dimension limits, re-encoded to bounded JPEG, and stripped of metadata. SVG/GIF and arbitrary HTML/CSS are rejected.
+- Background files live under `FORGE_MEDIA_DIR` and are served only through an authenticated account route with private cache headers. They are not public Caddy assets.
+- Background uploads are rate-limited and replacement removes the previous file.
+- Workspace presets use the existing strict layout validator and 256 KB cap, with 20 presets per account and unique names.
+- Window opacity is limited to 70-100%. Free accounts resolve to 100 and cannot save advanced values.
+- Applying a saved workspace replaces current windows and may interrupt device sessions; the UI warns before applying.
+
+## App settings sync
+
+- App settings sync is available only to Premium accounts and is enforced server-side.
+- The shell brokers settings requests over the app MessagePort and binds the app ID from the catalog; app-provided IDs cannot select another app's namespace.
+- The settings API is not exposed through app-origin CORS.
+- Payloads are JSON objects capped at 64 KiB per app. HTML and arbitrary binary data are not accepted.
+- Account deletion cascades all app settings.
+- MeshCore private channel key bytes are excluded from cloud sync.
+- Predict observer location, Trunking labels, and callsigns are account data; document their storage and provide deletion controls before broad promotion.
+- The no-realtime last-write-wins model is a product tradeoff, not an authorization boundary.
+
 ## Free-account and premium-trial abuse controls
 
 - Guest creation is removed; every user must create an account.

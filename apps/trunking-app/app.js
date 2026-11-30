@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, TrunkingFollower, formatMHz } from './follower.js';
+import { createCloudSettings } from './cloud-settings.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -46,7 +47,9 @@ const ui = {
 	grantList: $('grants-list'),
 	talkgroupsList: $('talkgroups-list'),
 	log: $('log'),
-	logCount: $('log-count')
+	logCount: $('log-count'),
+	syncNote: $('settings-sync-note'),
+	syncUpgrade: $('settings-sync-upgrade')
 };
 
 const STORAGE_PREFIX = 'trunking:settings:';
@@ -65,6 +68,7 @@ const defaultSettings = {
 
 let settings = { ...defaultSettings };
 let userId = 'anonymous';
+let cloudEnabled = false;
 let port = null;
 let worker = null;
 let running = false;
@@ -310,34 +314,57 @@ function loadSettings() {
 	scheduleRender();
 }
 
-function saveSettings() {
-	clearTimeout(saveTimer);
-	saveTimer = setTimeout(() => {
-		try {
-			localStorage.setItem(
-				storageKey(),
-				JSON.stringify({
-					controlMHz: settings.controlMHz,
-					gainDb: settings.gainDb,
-					biasTee: settings.biasTee,
-					ppm: settings.ppm,
-					audio: settings.audio,
-					volume: settings.volume,
-					audioGain: settings.audioGain,
-					nac: settings.nac,
-					rxMode: settings.rxMode,
-					filterMode: settings.filterMode,
-					autoAcquire: settings.autoAcquire,
-					includeAdjacent: settings.includeAdjacent,
-					followUnitCalls: settings.followUnitCalls,
-					talkgroups: sanitizeTalkgroups(settings.talkgroups)
-				})
-			);
-		} catch {
-			// Storage can be unavailable in private browsing; live decoding still works.
-		}
-	}, 200);
+function settingsSnapshot() {
+	return {
+		controlMHz: settings.controlMHz,
+		gainDb: settings.gainDb,
+		biasTee: settings.biasTee,
+		ppm: settings.ppm,
+		audio: settings.audio,
+		volume: settings.volume,
+		audioGain: settings.audioGain,
+		nac: settings.nac,
+		rxMode: settings.rxMode,
+		filterMode: settings.filterMode,
+		autoAcquire: settings.autoAcquire,
+		includeAdjacent: settings.includeAdjacent,
+		followUnitCalls: settings.followUnitCalls,
+		talkgroups: sanitizeTalkgroups(settings.talkgroups)
+	};
 }
+
+function saveLocalSettings() {
+	try {
+		localStorage.setItem(storageKey(), JSON.stringify(settingsSnapshot()));
+	} catch {
+		// Storage can be unavailable in private browsing; live decoding still works.
+	}
+}
+
+function saveSettings() {
+	cloudSettings.scheduleSave();
+}
+
+function applyCloudSettings(data) {
+	if (!data || typeof data !== 'object') return;
+	try {
+		localStorage.setItem(storageKey(), JSON.stringify(data));
+	} catch {
+		// Apply the remote copy in memory even if local storage is unavailable.
+	}
+	loadSettings();
+}
+
+const cloudSettings = createCloudSettings({
+	schemaVersion: 1,
+	snapshot: settingsSnapshot,
+	saveLocal: saveLocalSettings,
+	applyRemote: applyCloudSettings,
+	onStatus: (enabled) => {
+		if (ui.syncNote) ui.syncNote.hidden = enabled;
+	}
+});
+if (ui.syncUpgrade) ui.syncUpgrade.addEventListener('click', () => cloudSettings.openPremium());
 
 function ensureWorker() {
 	if (worker) return;
@@ -856,6 +883,7 @@ window.addEventListener('message', (event) => {
 	const data = event.data;
 	if (data?.type === 'forge:init') {
 		userId = typeof data.session?.id === 'string' && data.session.id ? data.session.id : userId;
+		cloudEnabled = Boolean(data.features?.appSettingsSync);
 		loadSettings();
 		log(`Spectrum Trunking ${data.app?.version ?? '0.2.0'} mounted`);
 	} else if (data?.type === 'forge:port') {
@@ -863,6 +891,7 @@ window.addEventListener('message', (event) => {
 		if (!port) return;
 		port.onmessage = (message) => {
 			const payload = message.data;
+			cloudSettings.handle(payload);
 			if (payload?.type === 'forge:sdr:iq' && payload.data instanceof ArrayBuffer) {
 				if (!running || !worker) return;
 				worker.postMessage({ type: 'feed', buffer: payload.data }, [payload.data]);
@@ -886,6 +915,7 @@ window.addEventListener('message', (event) => {
 				}
 			}
 		};
+		cloudSettings.attach(port, cloudEnabled);
 		updateControls();
 		log('device bridge ready', 'ok');
 	}

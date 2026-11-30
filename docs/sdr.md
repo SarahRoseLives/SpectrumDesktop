@@ -206,16 +206,17 @@ R820T/R828D LNA and mixer registers; the app never opens WebUSB directly.
 
 ## KissConsole and KISS TNC transport
 
-KissConsole is a built-in `control` app for AX.25 packet operation over KISS. The shell DeviceBroker owns the browser transports; the app receives only a `TncLease` with write and data callbacks.
+KissConsole is a dynamic `control` app for generic AX.25 operation over KISS. It is not an APRS client; APRS is planned as the separate Spectrum APRS app. The shell DeviceBroker owns the browser transports; the app receives only a `TncLease` with write and data callbacks.
 
 - Web Serial: serial port picker, configurable baud/data/stop/parity/flow. This also covers Bluetooth Classic SPP when the OS exposes it as a serial port.
 - Web Bluetooth: BLE UART with configurable service, write, and notify UUIDs; defaults to the Nordic UART service.
 - KISS FEND/FESC/TFEND/TFESC framing, port/command parsing, and streaming decode.
 - AX.25 UI frame encode/decode with source, destination, digipeater path, control/PID, and info payload.
+- Connected AX.25 sessions: SABM/SABME, UA, DISC, DM, I, RR, RNR, and REJ frames; window-one sequencing; acknowledgement; and retry timers.
 - TX/RX/KISS console log with clear and export.
-- No audio, APRS parser, connected-mode AX.25 state machine, or TNC firmware configuration yet.
+- No audio, APRS parser, or TNC firmware configuration. Spectrum APRS will be a separate app rather than adding APRS semantics to KissConsole.
 
-Transport and codec are covered by mocked serial/BLE browser tests. Real TNC hardware validation remains pending.
+Transport, UI codec, and connected-session flow are covered by mocked serial/BLE browser tests. Real TNC hardware validation remains pending. Local app source is `0.2.1`; production remains `0.1.1` until publish/promotion.
 
 ### Linux Bluetooth Classic SPP
 

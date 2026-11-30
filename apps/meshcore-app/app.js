@@ -1,3 +1,5 @@
+import { createCloudSettings } from './cloud-settings.js';
+
 const PUBLIC_KEY = {
 	id: 'public',
 	label: 'Public',
@@ -45,10 +47,13 @@ const ui = {
 	nodeEmpty: $('node-empty'), typeFilter: $('type-filter'), packetSearch: $('packet-search'),
 	packetCount: $('packet-count'), packetList: $('packet-list'), packetEmpty: $('packet-empty'),
 	inspector: $('inspector'), mapCount: $('map-count'), mapFit: $('map-fit'), map: $('map'),
-	mapEmpty: $('map-empty')
+	mapEmpty: $('map-empty'),
+	syncNote: $('settings-sync-note'),
+	syncUpgrade: $('settings-sync-upgrade')
 };
 
 let userId = 'anonymous';
+let cloudEnabled = false;
 let settings = { ...DEFAULTS };
 let keys = [structuredClone(PUBLIC_KEY)];
 let port = null;
@@ -115,7 +120,7 @@ function setRunning(value) {
 	updateControls();
 }
 
-function saveState() {
+function saveLocalState() {
 	try {
 		localStorage.setItem(
 			`meshcore:state:${userId}`,
@@ -135,14 +140,12 @@ function saveState() {
 	}
 }
 
-function loadState() {
-	let saved = null;
-	try {
-		saved = JSON.parse(localStorage.getItem(`meshcore:state:${userId}`) ?? 'null');
-	} catch {
-		saved = null;
-	}
-	settings = { ...DEFAULTS, ...(saved?.settings ?? {}) };
+function saveState() {
+	cloudSettings.scheduleSave();
+}
+
+function applySettings(savedSettings) {
+	settings = { ...DEFAULTS, ...(savedSettings ?? {}) };
 	settings.sampleRate = Number(settings.sampleRate) || DEFAULTS.sampleRate;
 	settings.sf = Number(settings.sf) || DEFAULTS.sf;
 	settings.bw = Number(settings.bw) || DEFAULTS.bw;
@@ -150,6 +153,34 @@ function loadState() {
 	settings.gainDb = Number(settings.gainDb) || DEFAULTS.gainDb;
 	settings.ppm = Number(settings.ppm) || 0;
 	settings.threshold = Number(settings.threshold) || DEFAULTS.threshold;
+	syncRadioControls();
+}
+
+function applyCloudSettings(data) {
+	if (!data || typeof data !== 'object' || !data.settings || typeof data.settings !== 'object') return;
+	applySettings(data.settings);
+	saveLocalState();
+}
+
+const cloudSettings = createCloudSettings({
+	schemaVersion: 1,
+	snapshot: () => ({ settings: { ...settings } }),
+	saveLocal: saveLocalState,
+	applyRemote: applyCloudSettings,
+	onStatus: (enabled) => {
+		if (ui.syncNote) ui.syncNote.hidden = enabled;
+	}
+});
+if (ui.syncUpgrade) ui.syncUpgrade.addEventListener('click', () => cloudSettings.openPremium());
+
+function loadState() {
+	let saved = null;
+	try {
+		saved = JSON.parse(localStorage.getItem(`meshcore:state:${userId}`) ?? 'null');
+	} catch {
+		saved = null;
+	}
+	applySettings(saved?.settings);
 	const restored = [];
 	for (const key of saved?.keys ?? []) {
 		if (!Array.isArray(key.bytes) || (key.bytes.length !== 16 && key.bytes.length !== 32)) continue;
@@ -998,6 +1029,7 @@ window.addEventListener('message', (event) => {
 		const nextUser = data.session?.id;
 		if (typeof nextUser === 'string' && nextUser) {
 			userId = nextUser;
+			cloudEnabled = Boolean(data.features?.appSettingsSync);
 			loadState();
 		}
 	} else if (data?.type === 'forge:port') {
@@ -1005,6 +1037,7 @@ window.addEventListener('message', (event) => {
 		if (!port) return;
 		port.onmessage = (message) => {
 			const payload = message.data;
+			cloudSettings.handle(payload);
 			if (payload?.type === 'forge:sdr:iq' && payload.data instanceof ArrayBuffer) {
 				if (worker) worker.postMessage({ type: 'iq', data: payload.data }, [payload.data]);
 			} else if (payload?.type === 'forge:sdr:started') {
@@ -1029,6 +1062,7 @@ window.addEventListener('message', (event) => {
 				updateControls();
 			}
 		};
+		cloudSettings.attach(port, cloudEnabled);
 		updateControls();
 	}
 });

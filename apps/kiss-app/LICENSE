@@ -6,6 +6,6 @@ This bundle is licensed for use only as part of an authorized SpectrumDesktop
 account. Redistribution, reverse engineering for commercial use, or independent
 hosting is prohibited except where required by applicable law.
 
-KISS framing and AX.25 UI encoding/decoding are implemented in this bundle.
+KISS framing, AX.25 connected sessions, and AX.25 UI encoding/decoding are implemented in this bundle.
 The shell DeviceBroker owns Web Serial and Web Bluetooth access; this app
 receives only a data/write lease.

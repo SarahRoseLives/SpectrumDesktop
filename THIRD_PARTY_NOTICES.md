@@ -105,3 +105,11 @@ the driver.
 - License text: `apps/trunking-app/LICENSE-RadioFoundry.txt`
 - IMBE dequantizer/tables: mbelib, ISC, `apps/trunking-app/LICENSE-ISC.txt`
 - Notes: P25 receive/FEC/trunking and IMBE code adapted from RadioFoundry. dsd-neo is a protocol/behavior reference only; no code is incorporated.
+
+## Go x/image
+
+- Component: background image scaling (`golang.org/x/image/draw`)
+- Source: https://pkg.go.dev/golang.org/x/image
+- License: BSD-3-Clause
+- Shipped: Go API server
+- Usage: Premium background images are decoded and scaled to a bounded JPEG before storage.

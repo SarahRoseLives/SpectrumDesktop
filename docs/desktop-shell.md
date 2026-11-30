@@ -199,6 +199,8 @@ New account sessions without a completed preference record get a three-step setu
 
 The choices are saved to `account_preferences`, the layout mode is applied across workspaces, and the gap/accent are applied to the shell. Settings → Customize exposes the same controls later. Existing accounts are backfilled as completed so they are not interrupted; new accounts and invitation signups get the wizard once.
 
+Premium accounts get an Advanced Customization block in Settings → Customize. It supports one private background image, a 70-100% global window opacity, and up to 20 saved named full-desktop workspaces. Free accounts keep the existing controls and see the advanced block locked. See `docs/customization.md`.
+
 ## Persistence
 
 Implemented per account:

@@ -4,6 +4,7 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Session } from '../api';
 	import {
+		getAccountPreferences,
 		getAppUsage,
 		getCatalog,
 		getDesktopLayout,
@@ -55,6 +56,7 @@
 	let layoutReady = $state(false);
 	let layoutSync = $state(false);
 	let layoutStatus = $state<'loading' | 'saving' | 'saved' | 'error' | 'guest'>('loading');
+	let wallpaperUrl = $state('');
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
 	let pendingLayout: string | null = null;
 	let lastSavedLayout = '';
@@ -238,6 +240,23 @@
 		}
 	}
 
+	function applyWindowOpacity(value: number) {
+		const opacity = session.premium ? Math.min(100, Math.max(70, value)) : 100;
+		document.documentElement.style.setProperty('--forge-window-opacity', String(opacity / 100));
+	}
+
+	async function loadAdvancedAppearance() {
+		if (session.mode !== 'account') return;
+		try {
+			const preferences = await getAccountPreferences();
+			wallpaperUrl = session.premium ? (preferences.backgroundUrl ?? '') : '';
+			applyWindowOpacity(session.premium ? (preferences.windowOpacity ?? 100) : 100);
+		} catch {
+			wallpaperUrl = '';
+			applyWindowOpacity(100);
+		}
+	}
+
 	function applyAppearance() {
 		applyUiScale(session.uiScale ?? 100);
 		store.setGap(session.desktopGap ?? 10);
@@ -302,6 +321,7 @@
 		onboarding = !standalone && session.mode === 'account' && !session.onboardingCompleted;
 		deviceBroker.start();
 		applyAppearance();
+		if (!standalone) void loadAdvancedAppearance();
 		const hintTimer = standalone ? undefined : setTimeout(() => (showHint = false), 9000);
 		if (!standalone) void loadAppUsage();
 
@@ -364,10 +384,12 @@
 		const onRelease = () => void checkVersion();
 		const onCatalog = () => void loadCatalog();
 		const onHide = () => flushLatestLayout();
+		const onAppearance = () => void loadAdvancedAppearance();
 		document.addEventListener('visibilitychange', onVisibility);
 		window.addEventListener('forge:release-published', onRelease);
 		window.addEventListener('forge:catalog-updated', onCatalog);
 		window.addEventListener('pagehide', onHide);
+		window.addEventListener('forge:appearance-changed', onAppearance);
 
 		return () => {
 			if (hintTimer) clearTimeout(hintTimer);
@@ -377,6 +399,7 @@
 			window.removeEventListener('forge:release-published', onRelease);
 			window.removeEventListener('forge:catalog-updated', onCatalog);
 			window.removeEventListener('pagehide', onHide);
+			window.removeEventListener('forge:appearance-changed', onAppearance);
 		};
 	});
 
@@ -725,6 +748,10 @@
 			bind:clientHeight={height}
 		>
 			<div class="wallpaper" aria-hidden="true">
+				<div
+					class="wallpaper-image"
+					style:background-image={wallpaperUrl ? `url("${wallpaperUrl}")` : 'none'}
+				></div>
 				<div class="wallpaper-grid"></div>
 				<div class="wallpaper-glow"></div>
 				<div class="wallpaper-word">SPECTRUM</div>
@@ -968,6 +995,14 @@
 		min-height: 0;
 		overflow: hidden;
 		background: var(--forge-bg);
+	}
+
+	.wallpaper-image {
+		position: absolute;
+		inset: 0;
+		background-position: center;
+		background-size: cover;
+		opacity: 0.72;
 	}
 
 	.wallpaper {
