@@ -40,6 +40,23 @@ test('login shows browser capabilities and no host prompt', async ({ page }) => 
 	await expect(page.locator('.capability', { hasText: 'SharedArrayBuffer' })).toBeVisible();
 });
 
+test('login hero stays clear of the auth pane', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/?boot=skip');
+	const heading = page.locator('.hero h1');
+	await expect(heading).toBeVisible();
+	const boxes = await page.evaluate(() => {
+		const h1 = document.querySelector('.hero h1')?.getBoundingClientRect();
+		const pane = document.querySelector('.auth-pane')?.getBoundingClientRect();
+		if (!h1 || !pane) throw new Error('login layout missing');
+		const range = document.createRange();
+		range.selectNodeContents(document.querySelector('.hero h1') as Node);
+		const text = range.getBoundingClientRect();
+		return { headingRight: Math.max(h1.right, text.right), paneLeft: pane.left };
+	});
+	expect(boxes.headingRight).toBeLessThan(boxes.paneLeft);
+});
+
 test('legal pages render', async ({ page }) => {
 	await page.goto('/terms');
 	await expect(page.getByRole('heading', { name: 'Terms of Service' })).toBeVisible();

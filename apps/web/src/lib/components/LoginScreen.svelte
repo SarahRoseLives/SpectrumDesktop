@@ -453,6 +453,9 @@
 	}
 
 	.hero {
+		position: relative;
+		z-index: 1;
+		min-width: 0;
 		max-width: 680px;
 		padding-left: clamp(0px, 2vw, 22px);
 	}
@@ -472,7 +475,7 @@
 
 	.hero h1 {
 		font-family: var(--forge-font-sans);
-		font-size: clamp(42px, 6vw, 82px);
+		font-size: clamp(40px, 4.8vw, 68px);
 		line-height: 0.95;
 		letter-spacing: -0.055em;
 		font-weight: 800;
@@ -594,6 +597,9 @@
 	}
 
 	.auth-pane {
+		position: relative;
+		z-index: 2;
+		min-width: 0;
 		border: 1px solid var(--forge-border);
 		background: rgba(22, 25, 31, 0.9);
 		box-shadow: var(--forge-shadow);
@@ -815,6 +821,17 @@
 
 	.sys-link:hover {
 		color: var(--forge-white);
+	}
+
+	@media (max-width: 1360px) {
+		.hero h1 {
+			font-size: clamp(42px, 7.2vw, 66px);
+		}
+
+		.word-spectrum,
+		.word-desktop {
+			display: block;
+		}
 	}
 
 	@media (max-width: 980px) {
