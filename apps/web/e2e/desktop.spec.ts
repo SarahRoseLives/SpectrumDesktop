@@ -83,7 +83,7 @@ test('welcome is customer-facing and launches radio apps', async ({ page }) => {
 	await expect(welcome.locator('.quick', { hasText: 'DECT' })).toBeVisible({
 		timeout: 15000
 	});
-	await expect(welcome.locator('.quick', { hasText: 'OpenITC' })).toBeVisible();
+	await expect(welcome.locator('.quick', { hasText: 'SpectrumITC' })).toBeVisible();
 	await expect(welcome.locator('.quick', { hasText: 'Settings' })).toBeVisible();
 	await expect(welcome.locator('.quick', { hasText: 'Admin' })).toHaveCount(0);
 	await expect(welcome).not.toContainText(/postgres|hot-published|phase 6|subsystems/i);
@@ -154,19 +154,19 @@ test('top used apps lead the empty desktop', async ({ page }) => {
 	for (let index = 0; index < 2; index += 1) {
 		await page.locator('.forge-button').click();
 		const search = page.getByRole('searchbox', { name: 'Search application catalog' });
-		await search.fill('openitc');
+		await search.fill('spectrumitc');
 		await page
 			.locator('.app-tile')
-			.filter({ has: page.locator('.app-meta strong', { hasText: /^OpenITC$/ }) })
+			.filter({ has: page.locator('.app-meta strong', { hasText: /^SpectrumITC$/ }) })
 			.click();
-		await expect(windowByTitle(page, 'OpenITC')).toBeVisible();
-		await windowByTitle(page, 'OpenITC').locator('.window-action.close').click();
+		await expect(windowByTitle(page, 'SpectrumITC')).toBeVisible();
+		await windowByTitle(page, 'SpectrumITC').locator('.window-action.close').click();
 	}
 	while ((await page.locator('.window:visible .window-action.close').count()) > 0) {
 		await page.locator('.window:visible .window-action.close').first().click();
 	}
 	await expect(page.locator('.empty-workspace')).toBeVisible();
-	await expect(page.locator('.empty-grid .empty-app strong').first()).toHaveText('OpenITC');
+	await expect(page.locator('.empty-grid .empty-app strong').first()).toHaveText('SpectrumITC');
 });
 
 test('account desktop locks and unlocks with the password', async ({ page }) => {

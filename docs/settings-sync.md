@@ -10,7 +10,7 @@ Free accounts keep working with local app storage. The first release does not ta
 
 - Premium-only cloud reads and writes.
 - Local fallback when cloud sync is unavailable.
-- First-wave apps: Predict, Spectrum Trunking, MeshCore settings only, and Spectrum TV.
+- Synced apps: Predict, Spectrum Trunking, MeshCore settings only, Spectrum TV, ACARS, SpectrumITC, and Spectrum SDR.
 - No realtime push in v1; apps load the cloud copy when opened and save changes as the user makes them.
 - Last-write-wins per app. The newest successful save replaces the cloud copy.
 - No private MeshCore channel keys in the cloud copy.
@@ -94,7 +94,10 @@ When `appSettingsSync` is false, the app uses local storage and shows a small no
 
 - **Predict:** tracked NORAD IDs, observer location/altitude, minimum elevation. Observer location is sensitive account data.
 - **Spectrum Trunking:** scanner settings, frequencies, gain/PPM, NAC, filters, audio, and talkgroup labels/policies.
-- **MeshCore:** radio settings only. Custom private channel key bytes stay device-local.
+- **MeshCore:** radio settings only, including selected SDR, bias tee, and sample rate. Custom private channel key bytes stay device-local.
+- **ACARS:** selected SDR, channel list, and bias tee.
+- **SpectrumITC:** selected SDR, gain, and bias tee.
+- **Spectrum SDR:** source, VFO/center, sample rate, demod mode/bandwidth, bias tee, PPM, volume/squelch, and per-source gain controls.
 - **Spectrum TV:** callsign and non-device-specific defaults.
 
 KissConsole is not a first-wave sync app because it has no durable settings model yet. Device-specific TNC details should remain local when it is added.

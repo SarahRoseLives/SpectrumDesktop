@@ -12,7 +12,7 @@
 				<div>
 					<p class="eyebrow mono">[ acars / vhf datalink ]</p>
 					<h1>ACARS</h1>
-					<p class="sub mono">RTL-SDR · multi-channel AM-MSK</p>
+					<p class="sub mono">RTL-SDR / Airspy · multi-channel AM-MSK</p>
 				</div>
 				<div class="head-status">
 					<span id="status" class="state mono">idle</span>
@@ -21,6 +21,13 @@
 			</header>
 
 			<div class="toolbar mono">
+				<label class="field source-field">
+					source
+					<select id="source">
+						<option value="rtl" selected>RTL-SDR</option>
+						<option value="airspy">Airspy</option>
+					</select>
+				</label>
 				<label class="field channels-field">
 					channels
 					<input id="channels" type="text" spellcheck="false" value="131.525, 131.725, 131.825" />
@@ -62,7 +69,7 @@
 			</div>
 
 			<div class="footer mono">
-				<span>RTL-SDR DeviceBroker · local WebUSB</span>
+				<span>DeviceBroker · local WebUSB</span>
 				<span>AM-MSK · NRZI · ARINC-style frames</span>
 			</div>
 		</div>

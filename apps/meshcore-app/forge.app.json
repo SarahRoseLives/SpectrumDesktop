@@ -2,13 +2,16 @@
 	"schemaVersion": 1,
 	"id": "meshcore",
 	"name": "MeshCore",
-	"version": "0.1.3",
+	"version": "0.2.3",
 	"entry": "index.html",
 	"icon": "wave",
 	"accent": "var(--forge-green)",
-	"summary": "Live MeshCore LoRa packet, channel, and node monitor for RTL-SDR.",
+	"summary": "Live MeshCore LoRa packet, channel, and node monitor for RTL-SDR/Airspy.",
 	"category": "decode",
-	"capabilities": ["sdr.rtl"],
+	"capabilities": [
+		"sdr.rtl",
+		"sdr.airspy"
+	],
 	"window": {
 		"defaultWidth": 1180,
 		"defaultHeight": 760,

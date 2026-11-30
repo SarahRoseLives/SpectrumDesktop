@@ -2,13 +2,14 @@
 	"schemaVersion": 1,
 	"id": "trunking",
 	"name": "Spectrum Trunking",
-	"version": "0.2.1",
+	"version": "0.2.5",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-amber)",
-	"summary": "P25 Phase 1 trunked scanner and conventional monitor with voice decoding.",
+	"summary": "P25 Phase 1 trunked scanner and conventional monitor with voice decoding on RTL-SDR or Airspy.",
 	"capabilities": [
-		"sdr.rtl"
+		"sdr.rtl",
+		"sdr.airspy"
 	],
 	"window": {
 		"defaultWidth": 1180,

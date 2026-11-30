@@ -1,14 +1,15 @@
 {
 	"schemaVersion": 1,
 	"id": "openitc",
-	"name": "OpenITC",
-	"version": "0.1.0",
+	"name": "SpectrumITC",
+	"version": "0.2.1",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-green)",
-	"summary": "220 MHz PTC/ITC monitor with beacon map and wayside status.",
+	"summary": "220 MHz PTC/ITC monitor with beacon map and wayside status on RTL-SDR or Airspy.",
 	"capabilities": [
-		"sdr.rtl"
+		"sdr.rtl",
+		"sdr.airspy"
 	],
 	"window": {
 		"defaultWidth": 1280,

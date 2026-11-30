@@ -51,6 +51,11 @@ const LINEARITY_VGA = [
 ];
 const LINEARITY_MIXER = [12, 12, 11, 9, 8, 7, 6, 6, 5, 0, 0, 1, 0, 0, 2, 2, 1, 1, 1, 1, 0, 0];
 const LINEARITY_LNA = [14, 14, 14, 13, 12, 10, 9, 9, 8, 9, 8, 6, 5, 3, 1, 0, 0, 0, 0, 0, 0, 0];
+const SENSITIVITY_VGA = [13, 12, 11, 10, 9, 8, 7, 6, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4];
+const SENSITIVITY_MIXER = [12, 12, 12, 12, 11, 10, 10, 9, 9, 8, 7, 4, 4, 4, 3, 2, 2, 1, 0, 0, 0, 0];
+const SENSITIVITY_LNA = [
+	14, 14, 14, 14, 14, 14, 14, 14, 14, 13, 12, 12, 9, 9, 8, 7, 6, 5, 3, 2, 1, 0
+];
 
 function usbManager(): {
 	requestDevice(options: {
@@ -166,19 +171,38 @@ class AirspyConnection {
 	}
 
 	async setFrequency(hz: number) {
-		const data = new ArrayBuffer(4);
-		new DataView(data).setUint32(0, Math.round(hz), true);
+		const data = new Uint8Array(4);
+		new DataView(data.buffer).setUint32(0, Math.round(hz), true);
 		await this.controlOut(CMD.SET_FREQ, 0, 0, data);
 	}
 
-	async setLinearityGain(value: number) {
-		const index = Math.max(0, Math.min(GAIN_COUNT - 1, Math.round(value)));
-		const reverse = GAIN_COUNT - 1 - index;
+	async setGain(
+		mode: 'sensitive' | 'linear' | 'free',
+		value: number,
+		free: { lna: number; mixer: number; vga: number } = { lna: 14, mixer: 12, vga: 13 }
+	) {
 		await this.controlIn(CMD.SET_MIXER_AGC, 0, 0, 1);
 		await this.controlIn(CMD.SET_LNA_AGC, 0, 0, 1);
-		await this.controlIn(CMD.SET_VGA_GAIN, 0, LINEARITY_VGA[reverse], 1);
-		await this.controlIn(CMD.SET_MIXER_GAIN, 0, LINEARITY_MIXER[reverse], 1);
-		await this.controlIn(CMD.SET_LNA_GAIN, 0, LINEARITY_LNA[reverse], 1);
+		if (mode === 'free') {
+			await this.controlIn(CMD.SET_VGA_GAIN, 0, Math.max(0, Math.min(15, Math.round(free.vga))), 1);
+			await this.controlIn(
+				CMD.SET_MIXER_GAIN,
+				0,
+				Math.max(0, Math.min(15, Math.round(free.mixer))),
+				1
+			);
+			await this.controlIn(CMD.SET_LNA_GAIN, 0, Math.max(0, Math.min(14, Math.round(free.lna))), 1);
+			return;
+		}
+		const index = Math.max(0, Math.min(GAIN_COUNT - 1, Math.round(value)));
+		const reverse = GAIN_COUNT - 1 - index;
+		const tables =
+			mode === 'sensitive'
+				? { vga: SENSITIVITY_VGA, mixer: SENSITIVITY_MIXER, lna: SENSITIVITY_LNA }
+				: { vga: LINEARITY_VGA, mixer: LINEARITY_MIXER, lna: LINEARITY_LNA };
+		await this.controlIn(CMD.SET_VGA_GAIN, 0, tables.vga[reverse], 1);
+		await this.controlIn(CMD.SET_MIXER_GAIN, 0, tables.mixer[reverse], 1);
+		await this.controlIn(CMD.SET_LNA_GAIN, 0, tables.lna[reverse], 1);
 	}
 
 	async setBiasTee(on: boolean) {
@@ -269,17 +293,28 @@ export class AirspyDevice {
 			frequencyHz: number;
 			sampleRateHz: number;
 			gain: number;
+			gainMode?: 'sensitive' | 'linear' | 'free';
+			lnaGain?: number;
+			mixerGain?: number;
+			vgaGain?: number;
 			biasTee?: boolean;
 			blockBytes?: number;
 		}
 	) {
 		await this.connection.setSampleRate(options.sampleRateHz, this.info.sampleRates);
-		await this.connection.setFrequency(options.frequencyHz);
-		await this.connection.setLinearityGain(options.gain);
+		await this.connection.setGain(options.gainMode ?? 'linear', options.gain, {
+			lna: options.lnaGain ?? 14,
+			mixer: options.mixerGain ?? 12,
+			vga: options.vgaGain ?? 13
+		});
 		await this.connection.setBiasTee(options.biasTee === true);
 		this.biasTee = options.biasTee === true;
+		// Put the device in a known stopped state before tuning. If it is still
+		// in RX mode from a previous session, some Airspy firmware ignores the
+		// frequency write and keeps the old LO.
 		await this.connection.setReceiverMode(false);
 		await this.connection.deviceClearHalt();
+		await this.connection.setFrequency(options.frequencyHz);
 		await this.connection.setReceiverMode(true);
 		this.receiving = true;
 		const blockBytes = options.blockBytes ?? 262144;

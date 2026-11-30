@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
-		<title>OpenITC</title>
+		<title>SpectrumITC</title>
 		<link rel="stylesheet" href="./style.css" />
 	</head>
 	<body>
@@ -12,14 +12,14 @@
 				<div class="brand">
 					<span class="led" id="led"></span>
 					<div>
-						<h1>OpenITC</h1>
+						<h1>SpectrumITC</h1>
 						<p class="mono">220 MHz PTC / ITC monitor</p>
 					</div>
 				</div>
 				<div class="chips mono">
 					<span id="device-chip" class="chip">RTL-SDR</span>
 					<span class="chip">221.050 MHz</span>
-					<span class="chip">2.304 MS/s</span>
+					<span class="chip" id="rate-chip">2.304 MS/s</span>
 					<span class="chip" id="gain-chip">42.0 dB</span>
 					<span class="chip" id="bias-chip">bias T off</span>
 					<span class="chip" id="scan-chip">scan 1/4</span>
@@ -30,7 +30,13 @@
 					<span class="mono drift" id="itc-drift">waiting for TIME</span>
 				</div>
 				<div class="actions mono">
-					<label class="check" title="GPIO 0 bias tee on supported RTL-SDR hardware">
+					<label class="gain">source
+						<select id="source">
+							<option value="rtl" selected>RTL-SDR</option>
+							<option value="airspy">Airspy</option>
+						</select>
+					</label>
+					<label class="check" title="Bias tee on supported SDR hardware">
 						<input id="bias" type="checkbox" /> bias tee
 					</label>
 					<label class="gain">gain
@@ -127,7 +133,7 @@
 						</div>
 					</div>
 					<div id="log" class="log mono">
-						<p class="empty">connect an RTL-SDR and start a scan</p>
+						<p class="empty">connect an RTL-SDR or Airspy and start a scan</p>
 					</div>
 				</section>
 			</main>

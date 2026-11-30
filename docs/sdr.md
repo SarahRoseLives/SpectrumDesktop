@@ -172,11 +172,13 @@ is admin-only until it is validated on hardware and promoted through the
 catalog. The shell must eventually grant device access through a trusted prompt
 so the iframe never opens WebUSB directly.
 
-## OpenITC dynamic app
+## SpectrumITC dynamic app
 
 The `openitc` dynamic app is a proprietary SpectrumDesktop port of SarahRose's
-OpenITC 220 MHz PTC/ITC monitor. It uses `sdr.rtl` and receives `u8` IQ from the
-shell DeviceBroker over a MessagePort; it never opens WebUSB directly.
+SpectrumITC 220 MHz PTC/ITC monitor. It uses `sdr.rtl`/`sdr.airspy` and receives IQ from the
+shell DeviceBroker over a MessagePort; it never opens WebUSB directly. Airspy
+12-bit u16 IQ is converted and resampled from 3.0/2.5 MS/s to the core's
+2.304 MS/s rate before decode.
 
 - 2.304 MS/s wideband scan centered at 221.050 MHz.
 - 27 ITC channels; 7 channels are processed per 250 ms chunk, so a full sweep is
@@ -197,12 +199,28 @@ admin-only production candidate pending real ITC signal validation; it is not pr
 
 Spectrum Trunking (`trunking`) is a P25 Phase 1 receive app with `sdr.rtl`.
 It receives 2.4 MS/s `u8` IQ from the shell DeviceBroker over the dynamic-app
-MessagePort, decimates and discriminates in WASM, and runs the RadioFoundry
+MessagePort, resamples Airspy 3.0/2.5 MS/s IQ to 2.4 MS/s, decimates and discriminates in WASM, and runs the RadioFoundry
 P25 framer/FEC/IMBE path. The app defaults to 771.18125 MHz, 47.2 dB manual
 gain, and the RTL bias tee enabled. It retunes through
 `forge:sdr:tune` to follow clear voice grants and returns to the control
 channel after a terminator or voice loss. The RTL manual-gain path writes the
 R820T/R828D LNA and mixer registers; the app never opens WebUSB directly.
+
+### Airspy real-ADC conversion
+
+Airspy USB streaming is not interleaved IQ. The device sends real 12-bit ADC
+samples at 2× the selected IQ rate, centred on an Fs/4 IF. The shell now performs
+the same front-end conversion as libairspy: pair adjacent real samples, apply
+the alternating Fs/4 sign, and emit complex IQ at the selected rate. Dynamic apps
+receive that normalized `u8` IQ and resample/decimate to their own decoder rate.
+This is why SDR++ and libairspy do not need a user-visible frequency offset.
+
+### ACARS and MeshCore Airspy input
+
+ACARS and MeshCore also accept Airspy through the same DeviceBroker. Both
+consume the shell-converted normalized `u8` IQ; ACARS resamples it to its
+2.4 MS/s channelizer, while MeshCore decimates it to the selected
+250 kS/s-1 MS/s core rate.
 
 ## KissConsole and KISS TNC transport
 

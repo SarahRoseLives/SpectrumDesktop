@@ -3,7 +3,7 @@ const BLOCK_BYTES = 131072;
 let core = null;
 let bufferPtr = 0;
 let started = false;
-let config = { frequencyHz: 910525000, sf: 7, bw: 62500, fs: 250000 };
+let config = { frequencyHz: 910525000, sf: 7, bw: 62500, fs: 250000, sourceRate: 250000, format: 'u8' };
 let lastStatsAt = 0;
 
 function postError(message) {
@@ -122,7 +122,24 @@ self.onmessage = (event) => {
 		postStats(true);
 	} else if (data.type === 'iq' && data.data instanceof ArrayBuffer) {
 		if (!started) return;
-		const bytes = new Uint8Array(data.data);
+		let bytes = new Uint8Array(data.data);
+		const factor = Math.max(1, Math.round((Number(config.sourceRate) || config.fs) / config.fs));
+		if (factor > 1) {
+			const pairs = Math.floor(bytes.byteLength / 2);
+			const outPairs = Math.floor(pairs / factor);
+			const reduced = new Uint8Array(outPairs * 2);
+			for (let n = 0; n < outPairs; n += 1) {
+				let sumI = 0;
+				let sumQ = 0;
+				for (let k = 0; k < factor; k += 1) {
+					sumI += bytes[(n * factor + k) * 2];
+					sumQ += bytes[(n * factor + k) * 2 + 1];
+				}
+				reduced[n * 2] = Math.round(sumI / factor);
+				reduced[n * 2 + 1] = Math.round(sumQ / factor);
+			}
+			bytes = reduced;
+		}
 		if (bytes.byteLength > BLOCK_BYTES) return;
 		core.HEAPU8.set(bytes, bufferPtr);
 		core._mc_feed(bufferPtr, bytes.byteLength);

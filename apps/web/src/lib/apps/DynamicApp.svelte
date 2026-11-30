@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount } from 'svelte';
+	import { AirspyIqConverter } from '../sdr/airspy-iq';
 	import {
 		deleteAppSettings,
 		getAppSettings,
@@ -48,6 +49,8 @@
 		ppm?: number;
 		autoGain?: boolean;
 		gainDb?: number;
+		gainMode?: 'sensitive' | 'linear' | 'free';
+		mixerGain?: number;
 		biasTee?: boolean;
 		lnaGain?: number;
 		vgaGain?: number;
@@ -126,6 +129,10 @@
 	let lease: RtlLease | HackrfLease | AirspyLease | PlutoLease | null = null;
 	let streaming = false;
 	let transmitting = false;
+	let lastStreamOptions: StreamOptions | null = null;
+	let airspyRetuneTimer = 0;
+	let airspyRetuneTarget = 0;
+	let airspyRetuneRunning = false;
 	let txWriteChain = Promise.resolve();
 	let deviceRequest = $state<SdrKind | null>(null);
 	let pendingStream: StreamOptions | null = null;
@@ -427,9 +434,17 @@
 						sendError(error instanceof Error ? error.message : String(error));
 					});
 				} else if (lease?.kind === 'airspy') {
-					void lease.driver.tune(data.frequencyHz).catch((error) => {
-						sendError(error instanceof Error ? error.message : String(error));
-					});
+					if (app.id === 'spectrum-sdr') {
+						airspyRetuneTarget = data.frequencyHz;
+						if (!airspyRetuneRunning) {
+							if (airspyRetuneTimer) clearTimeout(airspyRetuneTimer);
+							airspyRetuneTimer = window.setTimeout(() => void restartAirspyStream(), 180);
+						}
+					} else {
+						void lease.driver.tune(data.frequencyHz).catch((error) => {
+							sendError(error instanceof Error ? error.message : String(error));
+						});
+					}
 				} else if (lease?.kind === 'pluto') {
 					void lease.driver.tune(data.frequencyHz).catch((error) => {
 						sendError(error instanceof Error ? error.message : String(error));
@@ -716,6 +731,7 @@
 			return;
 		}
 		streaming = true;
+		lastStreamOptions = { ...options };
 		try {
 			if (kind === 'rtl') {
 				lease = await broker.openRtl(device.key, {
@@ -733,7 +749,7 @@
 				});
 				void lease.driver
 					.startReceive(
-						(data) => {
+						(data: Uint8Array) => {
 							const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
 							appPort?.postMessage({ type: 'forge:sdr:iq', data: buffer }, [buffer]);
 						},
@@ -752,30 +768,49 @@
 						appPort?.postMessage({ type: 'forge:sdr:stopped' });
 					});
 			} else if (kind === 'airspy') {
-				lease = await broker.openAirspy(device.key);
-				const sampleRateHz = lease.info.sampleRates.includes(options.sampleRateHz)
-					? options.sampleRateHz
-					: lease.info.sampleRates[0];
+				const airspyLease = await broker.openAirspy(device.key);
+				const airspyConverter = new AirspyIqConverter();
+				lease = airspyLease;
+				const sampleRateHz = airspyLease.info.sampleRates.reduce((best, rate) =>
+					Math.abs(rate - options.sampleRateHz) < Math.abs(best - options.sampleRateHz)
+						? rate
+						: best
+				);
 				appPort?.postMessage({
 					type: 'forge:sdr:started',
 					kind: 'airspy',
-					info: lease.info,
-					sampleFormat: 'u16le12',
+					info: airspyLease.info,
+					sampleFormat: 'u8',
 					sampleRateHz,
-					sampleRates: lease.info.sampleRates,
-					model: lease.info.model,
+					sampleRates: airspyLease.info.sampleRates,
+					model: airspyLease.info.model,
 					biasTee: options.biasTee === true
 				});
-				void lease.driver
+				let firstBlock = true;
+				void airspyLease.driver
 					.startReceive(
-						(data) => {
-							const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+						(data: Uint8Array) => {
+							const iq = airspyConverter.process(data);
+							if (!iq.length) return;
+							const buffer = iq.buffer.slice(iq.byteOffset, iq.byteOffset + iq.byteLength);
 							appPort?.postMessage({ type: 'forge:sdr:iq', data: buffer }, [buffer]);
+							if (firstBlock) {
+								firstBlock = false;
+								void airspyLease.driver
+									.tune(options.frequencyHz)
+									.catch((error) =>
+										sendError(error instanceof Error ? error.message : String(error))
+									);
+							}
 						},
 						{
 							frequencyHz: options.frequencyHz,
 							sampleRateHz,
 							gain: options.gainDb ?? 10,
+							gainMode: options.gainMode ?? 'linear',
+							lnaGain: options.lnaGain,
+							mixerGain: options.mixerGain,
+							vgaGain: options.vgaGain,
 							biasTee: options.biasTee === true,
 							blockBytes: options.blockBytes ?? 262144
 						}
@@ -952,6 +987,30 @@
 		if (lease?.kind === 'hackrf') await lease.driver.stopTransmit().catch(() => undefined);
 		await closeLease();
 		appPort?.postMessage({ type: 'forge:sdr:tx:stopped' });
+	}
+
+	async function restartAirspyStream() {
+		if (airspyRetuneRunning || !lastStreamOptions) return;
+		airspyRetuneRunning = true;
+		airspyRetuneTimer = 0;
+		try {
+			let target = airspyRetuneTarget;
+			airspyRetuneTarget = 0;
+			if (!target) return;
+			await stopStream();
+			if (!lastStreamOptions) return;
+			await startStream({ ...lastStreamOptions, frequencyHz: target });
+			if (airspyRetuneTarget && lastStreamOptions) {
+				target = airspyRetuneTarget;
+				airspyRetuneTarget = 0;
+				await stopStream();
+				await startStream({ ...lastStreamOptions, frequencyHz: target });
+			}
+		} catch (error) {
+			if (streaming) sendError(error instanceof Error ? error.message : String(error));
+		} finally {
+			airspyRetuneRunning = false;
+		}
 	}
 
 	async function stopStream() {

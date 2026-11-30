@@ -323,6 +323,15 @@ test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page })
 	await expect(frame.locator('#frequency')).toHaveAttribute('min', '24');
 	await expect(frame.locator('#frequency')).toHaveAttribute('max', '1750');
 	await expect(frame.locator('#sample-rate option')).toHaveText(['6 MS/s', '3 MS/s']);
+	await expect(frame.getByRole('radio', { name: 'sensitive' })).toBeChecked();
+	await expect(frame.locator('#airspy-gain')).toHaveValue('17');
+	await frame.getByRole('radio', { name: 'free' }).check();
+	await expect(frame.locator('#airspy-free-controls')).toBeVisible();
+	await expect(frame.locator('#airspy-gain-field')).toBeHidden();
+	await frame.getByRole('radio', { name: 'linear' }).check();
+	await expect(frame.locator('#airspy-free-controls')).toBeHidden();
+	await expect(frame.locator('#airspy-gain-field')).toBeVisible();
+	await frame.getByRole('radio', { name: 'sensitive' }).check();
 	await frame.locator('#sdr-kind').selectOption('airspy-r2');
 	await expect(frame.locator('#sample-rate option')).toHaveText(['10 MS/s', '2.500 MS/s']);
 

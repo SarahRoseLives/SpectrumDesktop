@@ -68,13 +68,13 @@ Playwright covers:
 - Trunking scanner logic is covered without hardware: voice-loss timeout regression, grant hijack prevention, allow/block filters, hold/skip, unit calls, identifier resolution, SCCB/primary control search with previous-channel fallback, and conventional no-return behavior
 - Trunking account settings (control frequency, gain, PPM, NAC, filter, audio) persist across a desktop reload
 - The top bar clock defaults to 12-hour time, switches to 24-hour from the clock or Settings, always shows UTC, and persists across reload
-- OpenITC loads its Worker/WASM decoder, enables Start after the device bridge is ready, defaults the bias tee off, and surfaces a cancelled RTL permission prompt
+- SpectrumITC loads its Worker/WASM decoder, enables Start after the device bridge is ready, defaults the bias tee off, and surfaces a cancelled RTL permission prompt. Airspy output is resampled to the core's 2.304 MS/s rate.
 - Accessibility scale selection applies immediately, saves to the account, survives a reload without the local cache, and keeps the 125% root zoom
 - Right-clicking a launcher app, empty-desktop app, or titlebar opens a context menu under the pointer (including at 150% UI scale); `open in new window` opens an authenticated standalone app browser tab without the boot screen
 - The shared Patreon app shows account linking to members and hides the credential/tier configuration section from non-admins; the admin view exposes Patreon setup fields
 - Patreon OAuth linking, active selected-tier entitlement, session premium, webhook revocation, invalid signatures, and disconnect are covered by the Go integration test
 - Spectrum SDR renders correctly in the standalone app tab with its own iframe handshake and DeviceBroker context; the standalone boot screen is skipped
-- ACARS loads with the three default channels, 2 MHz bandpass summary, and RTL bias tee enabled by default
+- ACARS loads with the three default channels, 2 MHz bandpass summary, and bias tee enabled by default; Airspy input is resampled to 2.4 MS/s
 - ISM loads at 433.920 MHz with the RTL bias tee enabled by default for an inline LNA; its synthetic EV1527 frame decoder and catalog UI tests pass
 - Spectrum TV loads the cable-58 NTSC controls, requires the arm checklist, starts/stops real HackRF TX through the `sdr.hackrf.tx` DeviceBroker lease, and acquires a fake camera stream through the iframe camera permission policy
 - Catalog groups by category, caps and scrolls internally, focuses search, filters RTL/HackRF/Airspy/Pluto/no-radio, and checks multi-hardware badges on Spectrum SDR
@@ -107,7 +107,7 @@ pnpm test:e2e:ui
 TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' go test ./services/api/...
 ```
 
-Free signup is the normal account path; Stripe is only used for premium upgrades. Playwright `globalSetup` starts the local Postgres helper, publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only, and publishes OpenITC, Predict, KissConsole, Spectrum SDR, Spectrum TV, ACARS, ISM, MeshCore, and Spectrum Trunking live for app-load coverage unless `FORGE_SKIP_DB=1` is set. A page fixture clears `rate_limits` before each test so the suite's signup/login coverage does not trip production rate limits. There is no test App in the user-visible catalog. `globalTeardown` removes Playwright/e2e test accounts, test audit entries, dynamic test apps, and resets the release version, app premium flags, Spectrum Notes/OpenITC/Predict/Spectrum SDR/Spectrum TV/ACARS/ISM/Spectrum Trunking visibility. The admin test promotes a disposable account through the local Docker Postgres fixture and toggles an app premium flag.
+Free signup is the normal account path; Stripe is only used for premium upgrades. Playwright `globalSetup` starts the local Postgres helper, publishes the `Spectrum Notes` example (`examples/forge-notes`) as admin-only, and publishes SpectrumITC, Predict, KissConsole, Spectrum SDR, Spectrum TV, ACARS, ISM, MeshCore, and Spectrum Trunking live for app-load coverage unless `FORGE_SKIP_DB=1` is set. A page fixture clears `rate_limits` before each test so the suite's signup/login coverage does not trip production rate limits. There is no test App in the user-visible catalog. `globalTeardown` removes Playwright/e2e test accounts, test audit entries, dynamic test apps, and resets the release version, app premium flags, Spectrum Notes/SpectrumITC/Predict/Spectrum SDR/Spectrum TV/ACARS/ISM/Spectrum Trunking visibility. The admin test promotes a disposable account through the local Docker Postgres fixture and toggles an app premium flag.
 
 Playwright uses the system Chromium at `/usr/bin/chromium` by default. Override it with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 

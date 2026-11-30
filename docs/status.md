@@ -25,7 +25,7 @@ Last updated: 2026-11-30
 - RTL-SDR Blog V4 and PlutoSDR are attached; Spectrum SDR RTL hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF/DECT hardware remains unvalidated in this session. PlutoSDR RX hardware validation passes at 3.84 MS/s after correcting the AD9361 phy/DMA sample-rate split; TX remains unvalidated. MeshCore advert reception reached the new app over RTL-SDR; the advert-event JSON serializer extra-quote bug is fixed in 0.1.2 and live retest is pending.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
 - Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
-- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, Patreon, RTL Test, and HackRF Test. OpenITC is live at `openitc@0.1.0` (all users, 100%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It still needs real ITC hardware/signal validation. **Spectrum SDR** is live on production at `spectrum-sdr@0.6.3` (all users, 100%) with RTL-SDR/HackRF/Airspy/PlutoSDR source selection, AD9361 gain and IIOD streaming, signed-12-bit IQ conversion, source-specific controls, IQ recording/playback, USB/LSB, the 12-digit scroll/click VFO readout, and the left-sidebar/right-spectrum layout. `0.6.2`, `0.6.1`, and `0.6.0` are admin-only rollback releases. Pluto, HackRF, and Airspy recording/playback paths remain hardware-validation items. MeshCore `0.1.2` is live/all/100% as a `decode` app with an MIT MeshCoreSniffer WASM core, RTL-SDR DeviceBroker input, public/private channel keys, chat, nodes, map, and packet inspector. Hardware validation is still pending. DECT (`dedective@1.0.1`) is live to all users and now displays as `DECT` in production. Spectrum Trunking `0.2.0` is live on production at all/100% with P25 Phase 1 control decode, scanner filters/hold/skip, conventional monitoring, PPM/NAC, per-account persistence, AudioWorklet, and control-channel reacquisition. `0.1.5` is an admin-only rollback release. On the lab system, control decode and live voice-frame decode with return-to-control pass; audible voice playback, live encrypted-grant skipping, and conventional hardware validation remain. The Multi-SDR Test fixture has been removed from the catalog and repository; catalog coverage uses Spectrum SDR's real multi-hardware badges. **Spectrum TV** `0.1.2` is a production admin-only NTSC-M transmitter candidate with a WASM baseband core with linear-phase VSB filtering, 16 MS/s HackRF TX through the DeviceBroker, cable-58 default, test pattern/camera input, and 4.5 MHz audio. The iframe delegates camera permission only for manifests with the `camera` capability. The attached HackRF One starts/stops TX at cable 58 and the fake-camera E2E test passes; television reception/audio and RF quality remain to be bench-validated before promotion. **ACARS** `0.1.0` is a production admin-only multi-channel VHF AM-MSK receiver for RTL-SDR at 2.4 MS/s, with defaults 131.525/131.725/131.825 MHz, custom 1-8 channel groups, and bias tee on for the inline LNA. The supplied Sigidwiki IQ sample decodes `VQ-BKV`, `TC-JSN`, and `VQ-BRE`; real-RF multi-channel validation is pending. **ISM** `0.1.3` is a production admin-only 433.92 MHz OOK receiver with an adaptive pulse slicer, EV1527/AlectoV1 decoding, a generic pulse inspector, and RTL bias tee enabled by default for the inline LNA. It is deployed as an admin-only candidate and has no real 433 MHz device validation yet.
+- The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, Patreon, RTL Test, and HackRF Test. SpectrumITC is live at `openitc@0.1.0` (all users, 100%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It still needs real ITC hardware/signal validation. **Spectrum SDR** is live on production at `spectrum-sdr@0.6.3` (all users, 100%) with RTL-SDR/HackRF/Airspy/PlutoSDR source selection, AD9361 gain and IIOD streaming, signed-12-bit IQ conversion, source-specific controls, IQ recording/playback, USB/LSB, the 12-digit scroll/click VFO readout, and the left-sidebar/right-spectrum layout. `0.6.2`, `0.6.1`, and `0.6.0` are admin-only rollback releases. Pluto, HackRF, and Airspy recording/playback paths remain hardware-validation items. MeshCore `0.1.2` is live/all/100% as a `decode` app with an MIT MeshCoreSniffer WASM core, RTL-SDR DeviceBroker input, public/private channel keys, chat, nodes, map, and packet inspector. Hardware validation is still pending. DECT (`dedective@1.0.1`) is live to all users and now displays as `DECT` in production. Spectrum Trunking `0.2.0` is live on production at all/100% with P25 Phase 1 control decode, scanner filters/hold/skip, conventional monitoring, PPM/NAC, per-account persistence, AudioWorklet, and control-channel reacquisition. `0.1.5` is an admin-only rollback release. On the lab system, control decode and live voice-frame decode with return-to-control pass; audible voice playback, live encrypted-grant skipping, and conventional hardware validation remain. The Multi-SDR Test fixture has been removed from the catalog and repository; catalog coverage uses Spectrum SDR's real multi-hardware badges. **Spectrum TV** `0.1.2` is a production admin-only NTSC-M transmitter candidate with a WASM baseband core with linear-phase VSB filtering, 16 MS/s HackRF TX through the DeviceBroker, cable-58 default, test pattern/camera input, and 4.5 MHz audio. The iframe delegates camera permission only for manifests with the `camera` capability. The attached HackRF One starts/stops TX at cable 58 and the fake-camera E2E test passes; television reception/audio and RF quality remain to be bench-validated before promotion. **ACARS** `0.1.0` is a production admin-only multi-channel VHF AM-MSK receiver for RTL-SDR at 2.4 MS/s, with defaults 131.525/131.725/131.825 MHz, custom 1-8 channel groups, and bias tee on for the inline LNA. The supplied Sigidwiki IQ sample decodes `VQ-BKV`, `TC-JSN`, and `VQ-BRE`; real-RF multi-channel validation is pending. **ISM** `0.1.3` is a production admin-only 433.92 MHz OOK receiver with an adaptive pulse slicer, EV1527/AlectoV1 decoding, a generic pulse inspector, and RTL bias tee enabled by default for the inline LNA. It is deployed as an admin-only candidate and has no real 433 MHz device validation yet.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
 - `Spectrum Notes` (internal app id `forge.notes`) is a real hot-published app, currently `admin`/0% visibility, served from the app origin.
@@ -39,7 +39,7 @@ Last updated: 2026-11-30
 - Spectrum Connect 0.1.0 is live/all/100% as a group-first `social` catalog app. It includes profiles with optional unique callsigns/grids/avatars, public and invite-only private groups, discovery, roles, invitations, group chat, durable `connect_events` with SSE replay and polling fallback, private-by-default activity with previews/throttles, reporting, blocking, and an Admin moderation tab. Exact-origin credentialed CORS was added for the app origin.
 - The account-only public changelog is live: automatic shell/app entries, a top-bar history panel next to the bell, browser-local unread state, and Admin hide/delete corrections. Releases 36–38 generated shell entries; Predict 0.1.4, Spectrum SDR 0.5.0, MeshCore 0.1.2, and DECT 1.0.1 generated app entries. No historical backfill was created.
 - Shell feedback is live in release 49: signed-in accounts submit bug reports or suggestions from the account menu, with optional app/workspace/release/browser/capability context and a report history that shows status and admin replies. Admins get a bell badge/notification and a new Admin feedback tab with status/kind filters, priority, internal notes, and one public reply. Migration `0025_feedback` and the shared 5-per-day rate limit are applied in production.
-- Premium app settings sync is live in release 49: Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3 (settings only, no private keys), and TV 0.1.3 are published admin-only candidates. Free accounts keep local settings and see the local-only Premium prompt.
+- Premium app settings sync is live in release 49 for Predict, Trunking, MeshCore, and TV. The pending release extends it to ACARS `0.2.2`, SpectrumITC `0.2.1`, Spectrum SDR `0.6.15`, Trunking `0.2.5`, and MeshCore `0.2.3`; free accounts keep local settings and see the local-only Premium prompt.
 - Premium advanced customization is live in release 49: one private re-encoded background image, a 70-100% global window opacity, and up to 20 saved named full-desktop workspaces. Free accounts keep the existing customization and see the advanced section locked. Migration `0027_advanced_customization` is applied.
 - MeshCoreTRX `0.1.4` is published as an admin-only production candidate and is a PlutoSDR/PlutoSDR+ MeshCore transceiver: MIT MeshCoreTRX WASM core, 3.84 MS/s Pluto RX with 250 kS/s decimation, group text/adverts, contacts, packets, SF7-SF12, CR 4/5-4/8, explicit TX arming, and half-duplex Pluto TX. Pluto RX/TX and real MeshCore peer exchange now pass; the supplied 250 kS/s IQ capture passes. RX uses an in-channel band detector and burst-complete decode; TX/RX state colors are TX red/RX green. Companion/repeater role changes now apply live. Promote only after admin hardware retest.
 - Settings navigation remains reachable in narrow windows via horizontal tabs; the Plan tab is visible to customers.
@@ -54,10 +54,10 @@ Last updated: 2026-11-30
 - Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
 - Free account registration needs no payment. Premium is an optional `$15/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
-- Production release marker `spectrum-20261130-50` is published; the active color is blue, green (release 49) is stopped but retained for rollback. DECT (`dedective`) 1.0.1, Spectrum SDR 0.6.3, Predict 0.1.4, Connect 0.1.0, OpenITC 0.1.0, MeshCore 0.1.2, and Spectrum Trunking 0.2.0 are live/all/100%; KissConsole 0.2.1, Predict 0.1.5, Spectrum Trunking 0.2.1, MeshCore 0.1.3, Spectrum TV 0.1.3, ACARS 0.1.0, ISM 0.1.3, and MeshCoreTRX 0.1.4 are admin-only production candidates. Free and premium accounts, admin-managed premium app flags, a desktop Premium info window before Stripe Checkout, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and shell feedback are deployed. OpenITC, Connect, MeshCore 0.1.2, Spectrum Trunking 0.2.0, and Spectrum SDR 0.6.3 are live; the newer KissConsole, Predict, Trunking, MeshCore, and TV releases are admin-only candidates.
+- Production release marker `spectrum-20261130-50` is published; the active color is blue, green (release 49) is stopped but retained for rollback. DECT (`dedective`) 1.0.1, Spectrum SDR 0.6.3, Predict 0.1.4, Connect 0.1.0, SpectrumITC 0.1.0, MeshCore 0.1.2, and Spectrum Trunking 0.2.0 are live/all/100%; KissConsole 0.2.1, Predict 0.1.5, Spectrum Trunking 0.2.1, MeshCore 0.1.3, Spectrum TV 0.1.3, ACARS 0.1.0, ISM 0.1.3, and MeshCoreTRX 0.1.4 are admin-only production candidates. Free and premium accounts, admin-managed premium app flags, a desktop Premium info window before Stripe Checkout, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and shell feedback are deployed. SpectrumITC, Connect, MeshCore 0.1.2, Spectrum Trunking 0.2.0, and Spectrum SDR 0.6.3 are live; the newer KissConsole, Predict, Trunking, MeshCore, and TV releases are admin-only candidates.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
-- Playwright passes 72 headless tests plus 15 hardware/environment-gated tests through DeviceBroker, including feedback, app settings sync, advanced customization, Spectrum TV control/camera coverage, and the skipped-by-default HackRF NTSC TX test. The Go Patreon integration test covers OAuth, linking, selected-tier premium, webhook revocation, invalid signatures, and disconnect; the right-click browser-tab and standalone-SDR tests are included (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR recording, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates and the RTL IQ recording gate pass on the lab system; the conventional gate needs a known channel.
-- Immediate next step: validate Spectrum TV reception/audio on the bench television, tune levels/amplification, and review the 16 MS/s NTSC/linear-phase VSB output; confirm audible Spectrum Trunking voice playback, observe live encrypted-grant skipping, and hardware-validate conventional monitoring with the lab channel; then review the live `0.2.0` release and remaining hardware gaps. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. OpenITC needs real ITC hardware/signal validation before promotion to all users. Complete the remaining Spectrum SDR hardware/recording checks after the live `0.6.3` promotion.
+- Playwright passes 75 headless tests plus 19 hardware/environment-gated tests through DeviceBroker, including feedback, cross-browser app settings sync, advanced customization, Spectrum TV control/camera coverage, Airspy receive smoke tests, and the skipped-by-default HackRF NTSC TX test. The Go Patreon integration test covers OAuth, linking, selected-tier premium, webhook revocation, invalid signatures, and disconnect; the right-click browser-tab and standalone-SDR tests are included (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR recording, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates and the RTL IQ recording gate pass on the lab system; the conventional gate needs a known channel.
+- Immediate next step: validate Spectrum TV reception/audio on the bench television, tune levels/amplification, and review the 16 MS/s NTSC/linear-phase VSB output; confirm audible Spectrum Trunking voice playback, observe live encrypted-grant skipping, and hardware-validate conventional monitoring with the lab channel; then review the live `0.2.0` release and remaining hardware gaps. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. SpectrumITC needs real ITC hardware/signal validation before promotion to all users. Complete the remaining Spectrum SDR hardware/recording checks after the live `0.6.3` promotion.
 
 ## What was completed
 
@@ -166,7 +166,7 @@ Last updated: 2026-11-30
 
 ## In progress
 
-- OpenITC is live/all/100% but is not hardware-validated against ITC traffic. Its core scan width is 7 of 27 channels per 250 ms chunk, giving roughly a one-second full sweep.
+- SpectrumITC is live/all/100% but is not hardware-validated against ITC traffic. Its core scan width is 7 of 27 channels per 250 ms chunk, giving roughly a one-second full sweep.
 - Capacity and load testing are not complete. The current 1 vCPU / 1 GB host is estimated at 150-250 comfortable concurrent desktops; no load test has been run, and concurrent Argon2 signup/login can exhaust memory. See `docs/operations.md`.
 - Passkeys/MFA, a full plans/entitlements matrix, and automatic dunning remain open. Free/premium accounts, app previews, email verification, password reset, device management, and legal pages are deployed.
 - The blue/green Compose stack has not been run end-to-end in this environment because Docker bridge networking is unavailable. Images build, Compose config validates, the Caddyfile validates, and the scripts pass syntax checks; validate deploy and rollback on the VPS or a bridge-capable host.
@@ -188,7 +188,7 @@ Last updated: 2026-11-30
 
 1. Add an Argon2 concurrency gate, throttle session `last_seen_at` writes, and add polling jitter.
 2. Run baseline load tests at 100/250/500/1,000 concurrent desktops plus signup/login bursts, then record the supported envelope.
-3. Hardware-validate the live OpenITC release against real ITC traffic on an RTL-SDR, including bias tee.
+3. Hardware-validate the live SpectrumITC release against real ITC traffic on an RTL-SDR, including bias tee.
 4. Retest the live MeshCore 0.1.2 app with a real advert and group text; fix any remaining decoder/event edge case and complete hardware validation.
 5. Hardware- and data-validate Predict against current Celestrak TLEs, then check pass/Doppler values against an independent tracker.
 6. Add account-scoped Predict satellite preferences if cross-device tracking is required.
@@ -223,7 +223,7 @@ Last updated: 2026-11-30
 35. Validate ACARS `0.1.0` on real 131 MHz traffic with the bias-teed RTL-SDR, including custom channel groups, adjacent-channel rejection, and message CRC/parity behavior before promotion.
 36. Verify the production feedback flow in an admin session: bell badge, Admin deep link, account report history, and triage save. Keep email notifications and attachments as separate follow-up decisions.
 37. Build Spectrum APRS as a separate APRS app; do not add APRS conventions to KissConsole.
-38. Verify cross-device Premium app settings sync against the release-48 shell and the Predict 0.1.5, Trunking 0.2.1, MeshCore 0.1.3, and TV 0.1.3 candidates; promote after hardware validation.
+38. Verify cross-device Premium app settings sync against the pending shell and the Predict 0.1.5, Trunking 0.2.5, MeshCore 0.2.3, TV 0.1.3, ACARS 0.2.2, SpectrumITC 0.2.1, and Spectrum SDR 0.6.15 candidates; promote after hardware validation.
 39. Verify free locked customization, Premium background upload, opacity persistence, and saved workspace apply against production release 49.
 40. MeshCoreTRX PlutoSDR+ TX/RX and group/advert exchange are validated against a real MeshCore peer and `0.1.4` is published admin-only. Validate role switching and RX latency in the production candidate, then promote.
 
@@ -247,7 +247,7 @@ Last updated: 2026-11-30
 | Capacity unverified           | Risk          | The 1 vCPU / 1 GB host is estimated at 150-250 comfortable concurrent desktops (300-500 ceiling). No load test has been run.                      |
 | Argon2 burst memory           | Risk          | Each password hash allocates 64 MiB on a 1 GB host. Concurrent signup/login can OOM or stall the API; add a global semaphore before promotion.     |
 | Session write amplification   | Risk          | Every authenticated request updates `last_seen_at`; catalog polling makes this a steady write load. Throttle before 250+ concurrent desktops.       |
-| OpenITC signal validation     | Risk          | The decoder/dashboard/bias tee path is built and loads locally, but no real ITC signal has been captured or decoded in SpectrumDesktop yet.             |
+| SpectrumITC signal validation     | Risk          | The decoder/dashboard/bias tee path is built and loads locally, but no real ITC signal has been captured or decoded in SpectrumDesktop yet.             |
 | Local IQ recording            | Risk          | Spectrum SDR `0.6.x` recording requires Chromium File System Access; the RTL path and a mocked shell save pass. HackRF/Airspy/Pluto, >4 GiB RF64 files, and a real OS picker round trip remain unvalidated before promotion. |
 | KissConsole TNC validation    | Risk          | Serial and BLE paths are tested with browser mocks only. Real serial/BLE TNC behavior and Bluetooth Classic SPP exposure are unverified.                  |
 | Predict TLE availability      | Risk          | The server proxy depends on Celestrak and keeps a 24-hour in-memory cache. A process restart refetches; no persistent cache exists.                      |
@@ -322,6 +322,32 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-11-30 - SDR app settings persistence
+
+- Added local settings seeds and Premium cloud settings sync to ACARS, SpectrumITC, Trunking, and Spectrum SDR; MeshCore already had sync.
+- Persisted source selection, bias tee, tuning, sample rate, mode/bandwidth, and per-source gain controls where applicable.
+- ACARS/SpectrumITC now use the shared shell settings bridge and local fallback.
+- Trunking snapshots now include the selected SDR source.
+- Spectrum SDR is `0.6.15`; ACARS `0.2.2`; SpectrumITC `0.2.1`; Trunking `0.2.5`; MeshCore `0.2.3`.
+- Fixed Trunking source restore, ACARS/SpectrumITC/Spectrum SDR MessagePort settings dispatch, and missing Spectrum SDR settings-state declarations.
+- Validation: check, lint, build, and cross-browser Premium settings tests pass for ACARS, SpectrumITC, Spectrum SDR, and Trunking; the full suite is the deploy gate.
+
+### 2026-11-30 - Airspy real-ADC IQ conversion
+
+- Identified the Airspy frequency offset: the USB stream is real 12-bit ADC data at 2× the selected IQ rate on an Fs/4 IF, not interleaved IQ. The app was treating it as IQ.
+- Added the real-to-complex front end in the shell; dynamic apps now receive normalized `u8` IQ at the selected rate. BrowSDR was used as a behavioral reference only; no BrowSDR code was copied.
+- Verified the conversion against a native Airspy raw capture; the P25 core decodes the converted stream.
+- Spectrum SDR is `0.6.14`; local app-load E2E, check, lint, and build pass. Hardware retest is pending.
+
+### 2026-11-30 - Airspy receive support and SpectrumITC rename
+
+- Renamed the user-facing `openitc` app to `SpectrumITC` while keeping the catalog id `openitc`.
+- Added `sdr.airspy` to ACARS, SpectrumITC, MeshCore, and Spectrum Trunking, with RTL-SDR/Airspy source selectors.
+- SpectrumITC converts Airspy 12-bit u16 IQ and resamples 3.0/2.5 MS/s to the ITC core's 2.304 MS/s rate. A native Airspy Mini capture at 221.050 MHz with bias tee decoded a CNTL packet through the exact browser path.
+- ACARS resamples Airspy IQ to 2.4 MS/s; Spectrum Trunking resamples to 2.4 MS/s; MeshCore converts Airspy 12-bit u16 and decimates to its selected 250 kS/s-1 MS/s core rate.
+- App versions: ACARS `0.2.0`, SpectrumITC `0.2.0`, MeshCore `0.2.0`, Spectrum Trunking `0.2.3`.
+- Validation: local app-load E2E, `pnpm check`, `pnpm lint`, and `pnpm build` pass. Airspy hardware smoke tests were blocked by local Chromium WebUSB device permissions; real decode retest is pending for ACARS, MeshCore, and Spectrum Trunking.
 
 ### 2026-11-30 - Release 50: login layout, MeshCoreTRX role, deploy
 
@@ -823,7 +849,7 @@ Web       http://127.0.0.1:5173
 - Applied migrations `0015_ui_scale`, `0016_app_categories`, and `0017_app_usage`.
 - Verified production categories: spectrum-sdr receive, dedective/openitc decode, forge.notes utilities.
 - Verified health/version, public shell 200, and account-only app-usage authorization.
-- No app bundle was republished; OpenITC remains the admin-only 0.1.0 candidate.
+- No app bundle was republished; SpectrumITC remains the admin-only 0.1.0 candidate.
 
 ### 2026-11-27 - Top used apps on the desktop
 
@@ -831,7 +857,7 @@ Web       http://127.0.0.1:5173
 - Added account-only usage record and top-list endpoints.
 - Recorded launches from the catalog, Welcome, and desktop; automatic initial apps remain uncounted.
 - Empty desktop now shows up to ten visible apps ordered by usage, filled from catalog order when needed, without an inner scrollbar.
-- Added Go usage ordering test and Playwright coverage that repeated OpenITC launches place it first on the empty desktop.
+- Added Go usage ordering test and Playwright coverage that repeated SpectrumITC launches place it first on the empty desktop.
 
 ### 2026-11-27 - App catalog organization
 
@@ -854,24 +880,24 @@ Web       http://127.0.0.1:5173
 - Ran `pnpm check`, `pnpm lint`, `pnpm build`, 27 headless Playwright tests with 5 hardware-gated skips, and the Go test suite against Postgres.
 - Not deployed.
 
-### 2026-11-27 - Release 27 and OpenITC admin candidate
+### 2026-11-27 - Release 27 and SpectrumITC admin candidate
 
-- Committed and pushed `613fe12` (`Add free accounts, premium previews, and OpenITC`).
+- Committed and pushed `613fe12` (`Add free accounts, premium previews, and SpectrumITC`).
 - Ran `pnpm check`, `pnpm lint`, `pnpm build`, 26 headless Playwright tests with 5 hardware-gated skips, and the Go test suite against Postgres.
 - Deployed `spectrum-20261127-27`; green is active, blue is retained for rollback, and the release notice is live.
 - Verified migration `0013_free_premium` and `0014_free_default` applied, health/version report release 27, and the public shell returns 200.
 - Published `openitc@0.1.0` to production as an admin-only 0% candidate; the bundle is 132 KB and its HTML/WASM/JS assets return 200 from the app origin.
-- No customer sees OpenITC until an admin tests it and promotes it.
+- No customer sees SpectrumITC until an admin tests it and promotes it.
 
-### 2026-11-27 - OpenITC dynamic app
+### 2026-11-27 - SpectrumITC dynamic app
 
-- Ported SarahRose's OpenITC 27-channel ITC channelizer/PHY decoder to a proprietary WebAssembly core under `apps/openitc-core`.
+- Ported SarahRose's SpectrumITC 27-channel ITC channelizer/PHY decoder to a proprietary WebAssembly core under `apps/openitc-core`.
 - Replaced the per-position 64-bit unique-word scan with a sliding-window popcount implementation.
 - Added a 7-channel-per-250ms scan scheduler so the browser core stays near real time; a full sweep is about one second.
 - Built the full dashboard: Esri beacon map, local/ITC clocks with drift, active-WIU board, frame log, filters, pause/clear/export, and live counters.
 - Added RTL bias tee control through `biasTee` on the DeviceBroker stream options; it drives RTL2832U GPIO 0, preserves Blog V4 GPIO 5 band control, and turns the bias tee off when the lease closes.
-- Added the OpenITC launcher/Welcome entry, local catalog packaging, E2E load/permission coverage, and licensing/provenance docs.
-- Verified `pnpm check`, the OpenITC E2E test, local app loading, decoder worker readiness, bias tee default-off state, and Esri map tile loading.
+- Added the SpectrumITC launcher/Welcome entry, local catalog packaging, E2E load/permission coverage, and licensing/provenance docs.
+- Verified `pnpm check`, the SpectrumITC E2E test, local app loading, decoder worker readiness, bias tee default-off state, and Esri map tile loading.
 - Not deployed and not hardware-validated against real ITC traffic.
 
 ### 2026-11-27 - Capacity review

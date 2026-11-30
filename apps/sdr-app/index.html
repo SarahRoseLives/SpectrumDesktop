@@ -81,11 +81,33 @@
 								</div>
 
 								<div id="airspy-controls" class="source-extra" hidden>
-									<label class="field">
-										<span>gain <b id="airspy-gain-label">10</b></span>
-										<input id="airspy-gain" type="range" min="0" max="21" step="1" value="10" />
+									<div class="field">
+										<span>gain mode</span>
+										<div class="radio-row">
+											<label class="check"><input type="radio" name="airspy-gain-mode" value="sensitive" checked /> sensitive</label>
+											<label class="check"><input type="radio" name="airspy-gain-mode" value="linear" /> linear</label>
+											<label class="check"><input type="radio" name="airspy-gain-mode" value="free" /> free</label>
+										</div>
+									</div>
+									<label class="field" id="airspy-gain-field">
+										<span>gain <b id="airspy-gain-label">17</b></span>
+										<input id="airspy-gain" type="range" min="0" max="21" step="1" value="17" />
 									</label>
-									<small>Airspy linearity gain preset. Higher values trade dynamic range for sensitivity.</small>
+									<div id="airspy-free-controls" class="two" hidden>
+										<label class="field">
+											<span>lna <b id="airspy-lna-label">14</b></span>
+											<input id="airspy-lna" type="range" min="0" max="14" step="1" value="14" />
+										</label>
+										<label class="field">
+											<span>mixer <b id="airspy-mixer-label">12</b></span>
+											<input id="airspy-mixer" type="range" min="0" max="15" step="1" value="12" />
+										</label>
+										<label class="field">
+											<span>vga <b id="airspy-vga-label">13</b></span>
+											<input id="airspy-vga" type="range" min="0" max="15" step="1" value="13" />
+										</label>
+									</div>
+									<small>Sensitive and Linear use fixed gain tables. Free exposes LNA, mixer, and VGA separately.</small>
 								</div>
 
 								<div id="hackrf-controls" class="source-extra" hidden>

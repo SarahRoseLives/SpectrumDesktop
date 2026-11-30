@@ -54,7 +54,7 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 Planned and candidate software:
 
 - Browser SDR receiver with spectrum, waterfall, demodulation, recording, and hardware support.
-- OpenITC, a 220 MHz PTC/ITC monitor with beacon map, wayside status, frame log, and RTL bias tee support.
+- SpectrumITC, a 220 MHz PTC/ITC monitor with beacon map, wayside status, frame log, and RTL bias tee support.
 - IridiumScope, the browser evolution of the Iridium decoder.
 - InmarScope, with its DSP and decoder cores brought into the browser.
 - A clean-room CHIRP-like radio programmer using WebSerial.

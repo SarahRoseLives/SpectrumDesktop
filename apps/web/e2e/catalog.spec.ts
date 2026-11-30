@@ -31,21 +31,22 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await expect(sdr).toBeVisible();
 	await expect(sdr.locator('.hardware-badge')).toHaveText(['RTL', 'HACKRF', 'AIRSPY', 'PLUTO']);
 
-	const meshcore = panel.locator('.app-tile').filter({
-		has: page.locator('.app-meta strong', { hasText: /^MeshCore$/ })
-	});
+	const meshcore = panel
+		.locator('.app-tile')
+		.filter({ hasText: 'MeshCore' })
+		.filter({ hasNotText: 'TRX' });
 	await expect(meshcore).toBeVisible();
-	await expect(meshcore.locator('.hardware-badge')).toHaveText(['RTL']);
+	await expect(meshcore.locator('.hardware-badge')).toHaveText(['RTL', 'AIRSPY']);
 
 	await panel.getByRole('button', { name: 'HackRF', exact: true }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
 	await expect(meshcore).toHaveCount(0);
-	await expect(panel.locator('.app-tile', { hasText: 'OpenITC' })).toHaveCount(0);
+	await expect(panel.locator('.app-tile', { hasText: 'SpectrumITC' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'RTL-SDR' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
-	await expect(panel.locator('.app-tile', { hasText: 'OpenITC' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'SpectrumITC' })).toBeVisible();
 	await expect(meshcore).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toHaveCount(0);
 
@@ -64,9 +65,9 @@ test('application catalog groups by category, searches, and filters hardware', a
 	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toHaveCount(0);
 
 	await panel.locator('.filter-chip', { hasText: 'all' }).click();
-	await search.fill('openitc');
+	await search.fill('spectrumitc');
 	await expect(panel.locator('.app-tile')).toHaveCount(1);
-	await expect(panel.locator('.app-tile', { hasText: 'OpenITC' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'SpectrumITC' })).toBeVisible();
 	await expect(panel.locator('.app-section-head', { hasText: 'decode' })).toBeVisible();
 
 	await search.press('Escape');

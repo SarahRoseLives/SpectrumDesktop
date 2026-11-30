@@ -5,7 +5,40 @@ let ready = false;
 let iqPtr = 0;
 let iqCapacity = 0;
 let mode = 0;
+let sourceRate = 2400000;
+let format = 'u8';
+const targetRate = 2400000;
 const pending = [];
+
+
+function convertIq(buffer) {
+	const bytes = new Uint8Array(buffer);
+	if (format !== 'u16le12') return bytes;
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const out = new Uint8Array(Math.floor(bytes.byteLength / 2));
+	for (let i = 0; i < out.length; i += 1) out[i] = view.getUint16(i * 2, true) >> 4;
+	return out;
+}
+
+function resampleIq(bytes) {
+	if (sourceRate === targetRate || bytes.byteLength < 8) return bytes;
+	const pairs = Math.floor(bytes.byteLength / 2);
+	const outPairs = Math.floor((pairs * targetRate) / sourceRate);
+	const out = new Uint8Array(outPairs * 2);
+	const step = sourceRate / targetRate;
+	for (let n = 0; n < outPairs; n += 1) {
+		let pos = n * step;
+		let index = Math.floor(pos);
+		if (index >= pairs - 1) index = pairs - 2;
+		const frac = pos - index;
+		for (let c = 0; c < 2; c += 1) {
+			const a = bytes[index * 2 + c];
+			const b = bytes[(index + 1) * 2 + c];
+			out[n * 2 + c] = Math.round(a + (b - a) * frac);
+		}
+	}
+	return out;
+}
 
 function ensureModule() {
 	if (!module) {
@@ -62,6 +95,8 @@ function handle(message) {
 	if (!ready) return;
 	if (message.type === 'start') {
 		mode = message.mode === 1 ? 1 : 0;
+		sourceRate = Number(message.sampleRateHz) || 2400000;
+		format = message.format === 'u16le12' ? 'u16le12' : 'u8';
 		module._tr_set_nac(message.nac ?? 0xf7e);
 		module._tr_reset(mode);
 		self.postMessage({ type: 'mode-set', mode });
@@ -78,7 +113,7 @@ function handle(message) {
 		return;
 	}
 	if (message.type !== 'feed') return;
-	const bytes = new Uint8Array(message.buffer);
+	const bytes = resampleIq(convertIq(message.buffer));
 	ensureIqBuffer(bytes.byteLength);
 	module.HEAP8.set(bytes, iqPtr);
 	module._tr_feed(iqPtr, bytes.byteLength);

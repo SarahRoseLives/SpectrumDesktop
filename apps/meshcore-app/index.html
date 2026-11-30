@@ -55,11 +55,18 @@
 							<label>center MHz
 								<input id="frequency" type="number" min="300" max="1766" step="0.000001" value="910.525000" />
 							</label>
+							<label>source
+								<select id="source">
+									<option value="rtl" selected>RTL-SDR</option>
+									<option value="airspy">Airspy</option>
+								</select>
+							</label>
 							<label>sample rate
 								<select id="sample-rate">
 									<option value="250000" selected>250 kS/s</option>
 									<option value="500000">500 kS/s</option>
 									<option value="1000000">1 MS/s</option>
+									<option value="3000000">3 MS/s</option>
 								</select>
 							</label>
 							<div class="pair">
@@ -100,7 +107,7 @@
 									<input id="threshold" type="number" min="1" max="20" step="0.5" value="3" />
 								</label>
 							</div>
-							<label class="check"><input id="bias" type="checkbox" /> RTL bias tee</label>
+							<label class="check"><input id="bias" type="checkbox" /> bias tee</label>
 							<p class="hint mono" id="rate-hint">500 kS/s = 8× oversampling</p>
 						</div>
 					</section>

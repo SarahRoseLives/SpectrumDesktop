@@ -1,11 +1,12 @@
-# OpenITC dynamic app
+# SpectrumITC dynamic app
 
-Proprietary SpectrumDesktop port of SarahRose's OpenITC 220 MHz PTC/ITC monitor.
+Proprietary SpectrumDesktop port of SarahRose's SpectrumITC 220 MHz PTC/ITC monitor.
 
 ## Features
 
-- RTL-SDR through the shell DeviceBroker (`sdr.rtl`); the app never opens WebUSB directly.
-- Bias tee control (RTL2832U GPIO 0) for supported RTL-SDR hardware. Defaults off; enable it before starting only when an inline LNA needs power.
+- RTL-SDR and Airspy through the shell DeviceBroker (`sdr.rtl`, `sdr.airspy`); the app never opens WebUSB directly.
+- Bias tee control for supported RTL-SDR and Airspy hardware. Defaults off; enable it before starting only when an inline LNA needs power.
+- Local settings persistence with Premium cloud sync for source, gain, and bias tee.
 - Wideband 2.304 MS/s scan of the 27-channel ITC band, centered at 221.050 MHz.
 - Native ITC PHY in WebAssembly: channelizer, pi/4-DQPSK, unique-word sync,
   K=7 Viterbi header FEC, RS(16,12), CRC-16/ARC, and link-layer payload decode.

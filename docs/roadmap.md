@@ -261,7 +261,7 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [x] Add a draggable VFO on the spectrum, drag-to-pan center tuning on the waterfall, user-resizable FFT height/dB zoom, and smooth incremental waterfall rendering.
 - [x] Publish Spectrum SDR LIVE after review.
 - [x] Add RTL bias tee control through the DeviceBroker lease.
-- [x] Add the OpenITC WASM decoder and dashboard dynamic app (local catalog and production admin candidate).
+- [x] Add the SpectrumITC WASM decoder and dashboard dynamic app (local catalog and production admin candidate).
 - [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
 - [ ] Implement WebGPU spectrum/waterfall with WebGL2/WASM fallback.
 - [x] Implement WebAudio/AudioWorklet demod audio in Spectrum SDR (local DEV).
@@ -291,10 +291,10 @@ Goal: prove the ecosystem with real apps.
 - [x] Add the DeDECTive single-channel decoder core and live HackRF probe as the user-facing DECT app.
 - [ ] Keep upstream DeDECTive ImGui/SDL2 UI and wideband mode deferred.
 - [x] Package DECT (`dedective`) as a dynamic catalog app with DEV/LIVE releases and a DeviceBroker IQ bridge.
-- [x] Port OpenITC to a dynamic catalog app with a Worker/WASM ITC decoder, beacon map, WIU board, and bias tee option.
+- [x] Port SpectrumITC to a dynamic catalog app with a Worker/WASM ITC decoder, beacon map, WIU board, and bias tee option.
 - [x] Implement Spectrum Connect as a group-first dynamic `social` app with profiles, public/private groups, invitations, chat, durable SSE, activity, avatars, reports, blocks, and Admin moderation.
 - [ ] Load-test Connect SSE, validate media backup/restore, QA the deployed admin-only `connect@0.1.0` candidate, then promote.
-- [ ] Validate the OpenITC admin candidate against real ITC traffic on an RTL-SDR, then promote it.
+- [ ] Validate the SpectrumITC admin candidate against real ITC traffic on an RTL-SDR, then promote it.
 - [ ] Validate the dynamic DECT bridge and voice/audio with an attached SDR.
 - [x] Add Spectrum Trunking (`trunking`) with P25 Phase 1 control-channel decode on RTL-SDR.
 - [x] Validate P25 voice-grant follow and IMBE decode with return-to-control on a live clear call.

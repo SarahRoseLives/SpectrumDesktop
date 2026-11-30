@@ -18,7 +18,7 @@
 				<div>
 					<p class="eyebrow mono">[ spectrum / trunking ]</p>
 					<h1>Spectrum Trunking</h1>
-					<p class="sub">P25 Phase 1 trunked scanner and conventional monitor.</p>
+					<p class="sub">P25 Phase 1 trunked scanner and conventional monitor · RTL-SDR / Airspy.</p>
 				</div>
 				<div class="head-state">
 					<span id="mode" class="mode mono" aria-live="polite">[ control ]</span>
@@ -40,6 +40,12 @@
 				</label>
 				<label class="field" id="control-label">control MHz
 					<input id="control" type="number" min="100" max="1000" step="0.00001" value="771.18125" />
+				</label>
+				<label class="field">source
+					<select id="source">
+						<option value="rtl" selected>RTL-SDR</option>
+						<option value="airspy">Airspy</option>
+					</select>
 				</label>
 				<label class="field">gain <input id="gain" type="number" min="0" max="49.6" step="0.1" value="47.2" /> dB</label>
 				<label class="field">ppm <input id="ppm" type="number" min="-100" max="100" step="1" value="0" /></label>

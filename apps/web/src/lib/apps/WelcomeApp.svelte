@@ -35,7 +35,7 @@
 		},
 		{
 			id: 'openitc',
-			label: 'OpenITC',
+			label: 'SpectrumITC',
 			hint: '220 MHz PTC / ITC monitor',
 			icon: 'radio' as const,
 			accent: 'var(--forge-green)',
@@ -121,7 +121,9 @@
 					</span>
 					WebUSB
 				</div>
-				<div class="hardware-row"><span>RTL-SDR</span><strong>Spectrum SDR · OpenITC</strong></div>
+				<div class="hardware-row">
+					<span>RTL-SDR / Airspy</span><strong>Spectrum SDR · SpectrumITC</strong>
+				</div>
 				<div class="hardware-row"><span>HackRF</span><strong>DECT</strong></div>
 				<p class="side-note">
 					{webusb

@@ -521,3 +521,9 @@ input[type="checkbox"], input[type="radio"] { width: auto; height: auto; accent-
 .iq-progress-wrap[hidden] { display: none; }
 .iq-progress-wrap input { height: 16px; }
 .iq-time { display: flex; justify-content: space-between; color: var(--dim); font-size: 8px; }
+
+.radio-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.radio-row .check { flex: 0 0 auto; }
+
+#airspy-gain-field[hidden],
+#airspy-free-controls[hidden] { display: none; }

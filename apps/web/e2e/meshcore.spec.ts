@@ -9,7 +9,7 @@ test('MeshCore loads the decoder and requests RTL permission', async ({ page }) 
 		.locator('.app-tile')
 		.filter({ has: page.locator('.app-meta strong', { hasText: /^MeshCore$/ }) });
 	await expect(tile).toBeVisible({ timeout: 15000 });
-	await expect(tile.locator('.hardware-badge')).toHaveText(['RTL']);
+	await expect(tile.locator('.hardware-badge')).toHaveText(['RTL', 'AIRSPY']);
 	await tile.click();
 
 	const app = page
