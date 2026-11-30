@@ -5,14 +5,16 @@ test('MeshCore loads the decoder and requests RTL permission', async ({ page }) 
 	await enterAsFree(page);
 	await page.locator('.forge-button').click();
 
-	const tile = page.locator('.app-tile', { hasText: 'MeshCore' });
+	const tile = page
+		.locator('.app-tile')
+		.filter({ has: page.locator('.app-meta strong', { hasText: /^MeshCore$/ }) });
 	await expect(tile).toBeVisible({ timeout: 15000 });
 	await expect(tile.locator('.hardware-badge')).toHaveText(['RTL']);
 	await tile.click();
 
 	const app = page
 		.locator('.window')
-		.filter({ has: page.locator('.title', { hasText: 'MeshCore' }) });
+		.filter({ has: page.locator('.title', { hasText: /^MeshCore$/ }) });
 	const frame = app.frameLocator('iframe');
 	await expect(frame.getByRole('heading', { name: 'MeshCore', exact: true })).toBeVisible({
 		timeout: 15000
