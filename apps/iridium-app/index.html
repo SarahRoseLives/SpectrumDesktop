@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Spectrum Iridium</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="iridium">
+			<header class="head">
+				<div>
+					<p class="eyebrow mono">[ spectrum iridium / l-band ]</p>
+					<h1>Spectrum Iridium</h1>
+					<p class="sub mono">Local IQ file analysis · clean-room decoder in progress</p>
+				</div>
+				<div class="head-status">
+					<span id="status" class="state mono">idle</span>
+					<span id="device" class="device mono">no file</span>
+				</div>
+			</header>
+
+			<div class="layout">
+				<aside class="sidebar mono">
+					<section class="panel">
+						<div class="panel-head"><span>[ source ]</span><span>IQ recording</span></div>
+						<label class="file-drop">
+							<input id="file" type="file" accept=".wav" />
+							<strong id="file-name">choose IQ recording</strong>
+							<small>WAV 8-bit stereo IQ</small>
+						</label>
+						<div id="file-meta" class="meta">No recording loaded.</div>
+						<div class="two">
+							<label class="field">
+								<span>start (s)</span>
+								<input id="start-sec" type="number" min="0" step="0.1" value="0" />
+							</label>
+							<label class="field">
+								<span>duration (s, 0=all)</span>
+								<input id="duration-sec" type="number" min="0" step="1" value="30" />
+							</label>
+						</div>
+						<div class="actions">
+							<button id="start" class="action primary" type="button" disabled>process IQ</button>
+							<button id="stop" class="action danger" type="button" disabled>stop</button>
+						</div>
+						<div class="progress"><span id="progress"></span></div>
+					</section>
+
+					<section class="stats">
+						<div><span>bursts</span><strong id="stat-bursts">0</strong></div>
+						<div><span>frames</span><strong id="stat-frames">0</strong></div>
+						<div><span>messages</span><strong id="stat-messages">0</strong></div>
+						<div><span>position</span><strong id="stat-time">0.0 s</strong></div>
+					</section>
+
+					<section class="panel log-panel">
+						<div class="panel-head"><span>[ decoder ]</span><span id="spectrum-meta">waiting</span></div>
+						<div id="log" class="log">
+							<p class="dim">The clean-room burst, demod, and message decoder is being built against the supplied reference IQ.</p>
+							<p class="dim">This first pass exposes real local IQ ingestion, spectrum, and waterfall processing.</p>
+						</div>
+					</section>
+				</aside>
+
+				<main class="monitor">
+					<div class="monitor-head mono">
+						<span>[ spectrum ]</span>
+						<span>Iridium L-band · 10 MS/s target</span>
+					</div>
+					<canvas id="spectrum" width="1024" height="300"></canvas>
+					<div class="monitor-head mono">
+						<span>[ waterfall ]</span>
+						<span>live FFT rows</span>
+					</div>
+					<canvas id="waterfall" width="1024" height="260"></canvas>
+					<div id="error" class="notice error mono" role="alert" hidden></div>
+				</main>
+			</div>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

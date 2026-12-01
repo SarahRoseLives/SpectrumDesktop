@@ -7,7 +7,7 @@ This document records licensing constraints and clean-room provenance. It is not
 | Asset | License | Notes |
 |---|---|---|
 | InmarScope | GPLv3 | Sarah's project. Vendored dependencies are mostly permissive. Contributor copyright still needs review. |
-| IridiumScope / IridiScope | Sarah's project | Confirm the complete source history and dependency licenses before porting or relicensing. |
+| IridiumScope / IridiScope | GPLv3 | Reference only. Spectrum Iridium is being implemented clean-room; no IridiumScope or iridium-sniffer source is shipped. |
 | iridium-sniffer | GPLv3 | Uses FFTW, optional libacars, optional OpenCL/Vulkan. |
 | CHIRP-like programmer | GPLv3 upstream | Must be a clean-room implementation. |
 | gpredict-like tracker | GPLv3 upstream | Must be a clean-room implementation. |

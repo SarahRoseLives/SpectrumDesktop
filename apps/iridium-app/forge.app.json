@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "iridium",
+	"name": "Spectrum Iridium",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "satellite",
+	"accent": "var(--forge-cyan)",
+	"summary": "Iridium L-band IQ analyzer for burst, message, and satellite decoding.",
+	"category": "decode",
+	"capabilities": [],
+	"window": {
+		"defaultWidth": 1200,
+		"defaultHeight": 760,
+		"minWidth": 800,
+		"minHeight": 560,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}
