@@ -4,7 +4,7 @@
 
 V1 is implemented locally. The shell IQBus broker, Spectrum SDR `0.6.19` VFO publisher, catalog IQ BUS badges/filter, and clean-room POCSAG `0.1.2` consumer are present. The no-hardware IQ-file playback -> bus -> synthetic POCSAG E2E passes.
 
-Nothing is deployed or promoted from this work. The Sigidwiki `POCSAG_IQ.wav` reference IQ decodes `THIS IS A TEST PERIODIC PAGE SEQUENTIAL NUMBER 2379` at 512 baud at the default VFO with the 50 kS/s slice; the wider slice preserves the off-center signal. This also exercised message assembly across batch syncs. The 439.9875 MHz real capture with page-after-page traffic decodes `PORTAPACK` at 1200 baud. Real-RF validation now has a known-page pass; more captures and long-run behavior remain.
+Release `spectrum-20261201-55` is deployed, and Spectrum SDR `0.6.19` plus POCSAG `0.1.2` are published to production as admin-only candidates at 0%. They are not promoted to all users. The Sigidwiki `POCSAG_IQ.wav` reference IQ decodes `THIS IS A TEST PERIODIC PAGE SEQUENTIAL NUMBER 2379` at 512 baud at the default VFO with the 50 kS/s slice; the wider slice preserves the off-center signal. This also exercised message assembly across batch syncs. The 439.9875 MHz real capture with page-after-page traffic decodes `PORTAPACK` at 1200 baud. Real-RF validation now has a known-page pass; more captures and long-run behavior remain.
 
 This document is the design contract. Implementation updates it in the same change.
 
