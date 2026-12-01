@@ -46,7 +46,7 @@ Last updated: 2026-12-01
 - Spectrum Digi `0.2.0` is a local admin-only multi-mode dynamic `decode` audio modem candidate. It supports RTTY (ITA2/Baudot) and BPSK31 (Varicode, differential BPSK, polarity inversion, automatic phase locking) with local TX synthesis, a click-tuned waterfall, microphone/line or internal loopback input, serial RTS/DTR PTT, and mode-specific audio loopback self-tests. The Sigidwiki RTTY and PSK31 samples decode locally (PSK31 at center 1510 Hz, inverted polarity). Real microphone/line, TX audio into a radio, and PTT hardware validation remain pending. It is local-only and not deployed.
 - Capacity guardrails are implemented locally: Argon2 hashing is capped by `FORGE_ARGON2_CONCURRENCY` (default 2) with a 503/Retry-After overload path, session `last_seen_at` writes are throttled to five minutes, and release/catalog/changelog/feedback polling is jittered and visibility-aware. The local `pnpm loadtest:dev` seeded 24 users and completed 1,000 authenticated catalog requests with 0 failures (login p95 1.75 s; poll p95 26 ms) on the development host. The full 100/250/500/1,000 envelope remains pending.
 - Signal Library `0.1.0` is a production admin-only dynamic `utilities` app and platform service. It saves account-scoped signal discoveries from Spectrum SDR through a shell-owned dialog, supports frequency/app/tag/text search, edit/delete, source-app open, and free quota 250/Premium 10,000. The SDR `0.6.16` candidate adds the `library` capability. Records are metadata-only; screenshots, IQ, collections, sharing, and automatic capture are deferred.
-- Spectrum SDR `0.6.17` is a local admin-only layout candidate. Record to Disk and Signal Library now live in the Radio drawer; the Source drawer retains source selection, device controls, IQ playback, and hardware settings. No deploy or catalog promotion yet.
+- Spectrum SDR `0.6.17` is a local admin-only candidate. Record to Disk and Signal Library now live in the Radio drawer; the Source drawer retains source selection, device controls, IQ playback, and hardware settings. The FFT mouse wheel now zooms the visible spectrum span around the pointer instead of changing intensity. No deploy or catalog promotion yet.
 - Spectrum Sweep `0.1.9` is a production admin-only dynamic `receive` candidate for wideband Airspy/RTL-SDR/HackRF hopping and FFT stitching. Airspy, RTL-SDR, and HackRF are hardware-validated. Airspy requests 10 MS/s for R2 and falls back to 6 MS/s on Mini; RTL uses 2.4 MS/s; HackRF uses 8 MS/s. Gain and bias/DC controls are available for all three sources. The waterfall updates once per completed pass. Settings are local; no demodulation, recording, cloud history, or automatic detection.
 - Premium advanced customization is live in release 49: one private re-encoded background image, a 70-100% global window opacity, and up to 20 saved named full-desktop workspaces. Free accounts keep the existing customization and see the advanced section locked. Migration `0027_advanced_customization` is applied.
 - MeshCoreTRX `0.1.4` is published as an admin-only production candidate and is a PlutoSDR/PlutoSDR+ MeshCore transceiver: MIT MeshCoreTRX WASM core, 3.84 MS/s Pluto RX with 250 kS/s decimation, group text/adverts, contacts, packets, SF7-SF12, CR 4/5-4/8, explicit TX arming, and half-duplex Pluto TX. Pluto RX/TX and real MeshCore peer exchange now pass; the supplied 250 kS/s IQ capture passes. RX uses an in-channel band detector and burst-complete decode; TX/RX state colors are TX red/RX green. Companion/repeater role changes now apply live. Promote only after admin hardware retest.
@@ -345,12 +345,13 @@ Web       http://127.0.0.1:5173
 
 ## Session log
 
-### 2026-12-01 - Spectrum SDR drawer layout
+### 2026-12-01 - Spectrum SDR drawer layout and FFT zoom
 
 - Moved Record to Disk and Signal Library from the Source drawer to the Radio drawer in `apps/sdr-app/index.html`.
 - Bumped the local Spectrum SDR candidate to `0.6.17`; IQ playback and source/hardware controls remain under Source.
 - Added a Signal Library regression assertion that both controls are inside the Radio drawer and absent from Source.
-- `pnpm lint` and the targeted Signal Library E2E test pass (`1 passed`). Published `spectrum-sdr@0.6.17` to the local catalog as admin-only at 0%. No commit, deployment, or full-suite run.
+- Replaced FFT-wheel intensity adjustment with pointer-anchored spectrum zoom (1-32x), visible-span labeling, zoom-aware grid/VFO/click mapping, and waterfall reset on zoom.
+- Added a Spectrum SDR wheel-zoom regression test. `pnpm lint`, the targeted Signal Library E2E, and the targeted wheel-zoom E2E pass. Published `spectrum-sdr@0.6.17` to the local catalog as admin-only at 0%. No commit, deployment, or full-suite run.
 
 ### 2026-12-01 - Spectrum Digi PSK31 multi-mode
 

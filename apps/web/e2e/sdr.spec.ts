@@ -263,6 +263,22 @@ test('Spectrum SDR WAV IQ containers write and parse metadata', async ({ page })
 	expect(result.rawBytes).toBe(8000);
 });
 
+test('Spectrum SDR wheel zooms the spectrum span', async ({ page }) => {
+	await enterAsFree(page);
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Spectrum SDR' }).click();
+	const frame = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+		.frameLocator('iframe');
+	const span = frame.locator('#span-label');
+	await expect(span).toHaveText('2.400 MHz span', { timeout: 15000 });
+	await frame.locator('#spectrum').dispatchEvent('wheel', { deltaY: -100 });
+	await expect(span).toContainText('1.920 MHz span');
+	await frame.locator('#spectrum').dispatchEvent('wheel', { deltaY: 100 });
+	await expect(span).toHaveText('2.400 MHz span');
+});
+
 test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page }) => {
 	await enterAsFree(page);
 	await page.locator('.forge-button').click();

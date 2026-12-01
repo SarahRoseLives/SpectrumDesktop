@@ -169,6 +169,9 @@ let squelchOn = false;
 let biasTeeOn = false;
 let volume = 0.8;
 let fftSize = 4096;
+let spectrumZoom = 1;
+let viewOffsetHz = 0;
+const MAX_SPECTRUM_ZOOM = 32;
 let smoothedBins = null;
 let pendingRow = false;
 let displayDirty = false;
@@ -540,6 +543,8 @@ function settingsSnapshot() {
     airspyMixer: Number(ui.airspyMixer.value),
     airspyVga: Number(ui.airspyVga.value),
     plutoGain: Number(ui.plutoGain.value),
+    spectrumZoom,
+    viewOffsetHz,
   };
 }
 
@@ -611,6 +616,12 @@ function applySettings(saved = {}) {
   numeric("airspyMixer", ui.airspyMixer, 12);
   numeric("airspyVga", ui.airspyVga, 13);
   numeric("plutoGain", ui.plutoGain, 40);
+  spectrumZoom = Math.max(
+    1,
+    Math.min(MAX_SPECTRUM_ZOOM, Number(saved.spectrumZoom) || 1),
+  );
+  viewOffsetHz = Number(saved.viewOffsetHz) || 0;
+  spectrumView();
   updateSourceControls();
   updateReadouts();
   updateIqUI();
@@ -736,7 +747,10 @@ function updateBiasReadout() {
 
 function updateReadouts() {
   ui.freqLabel.textContent = `VFO ${(vfoHz / 1e6).toFixed(6)} MHz`;
-  ui.spanLabel.textContent = `${(sampleRate / 1e6).toFixed(3)} MHz span`;
+  const view = spectrumView();
+  ui.spanLabel.textContent = `${(view.span / 1e6).toFixed(3)} MHz span${
+    spectrumZoom > 1.001 ? ` · ${spectrumZoom.toFixed(1)}×` : ""
+  }`;
   ui.readCenter.textContent = `${(centerHz / 1e6).toFixed(6)} MHz`;
   ui.readVfo.textContent = `${(vfoHz / 1e6).toFixed(6)} MHz`;
   ui.readMode.textContent = MODES[mode];
@@ -825,12 +839,15 @@ function drawFrame() {
 
   if (smoothedBins) {
     const count = Math.max(64, Math.min(2048, Math.floor(width)));
-    const bins = resampleBins(smoothedBins, count);
+    const view = spectrumView();
+    const start = ((view.left - (centerHz - sampleRate / 2)) / sampleRate) * smoothedBins.length;
+    const end = start + (view.span / sampleRate) * smoothedBins.length;
+    const bins = resampleBins(smoothedBins, count, start, end);
     updateFftRange(bins);
     drawTrace(spectrumCtx, bins, width, height);
     drawVfo(spectrumCtx, width, height);
     if (pendingRow) {
-      addWaterfallRow(smoothedBins, fftFloor, fftCeil);
+      addWaterfallRow(smoothedBins, fftFloor, fftCeil, start, end);
       pendingRow = false;
       waterfallDirty = true;
     }
@@ -861,7 +878,8 @@ function drawGrid(ctx, width, height) {
     ctx.moveTo(x, 0);
     ctx.lineTo(x, height);
     ctx.stroke();
-    const mhz = (centerHz + (i / 4 - 0.5) * sampleRate) / 1e6;
+    const view = spectrumView();
+    const mhz = (view.left + (i / 4) * view.span) / 1e6;
     ctx.fillText(
       `${mhz.toFixed(4)}`,
       Math.min(Math.max(x + 4, 4), width - 58),
@@ -911,14 +929,14 @@ function shiftSpectrum(deltaHz) {
   smoothedBins = out;
 }
 
-function resampleBins(bins, count) {
+function resampleBins(bins, count, rangeStart = 0, rangeEnd = bins.length) {
   const out = new Float32Array(count);
-  const ratio = bins.length / count;
+  const ratio = (rangeEnd - rangeStart) / count;
   for (let i = 0; i < count; i += 1) {
-    const start = Math.floor(i * ratio);
-    const end = Math.max(start + 1, Math.floor((i + 1) * ratio));
+    const start = Math.floor(rangeStart + i * ratio);
+    const end = Math.max(start + 1, Math.floor(rangeStart + (i + 1) * ratio));
     let sum = 0;
-    for (let j = start; j < end; j += 1) sum += bins[j];
+    for (let j = start; j < end; j += 1) sum += bins[j] || -125;
     out[i] = sum / (end - start);
   }
   return out;
@@ -967,10 +985,10 @@ function drawTrace(ctx, bins, width, height) {
 }
 
 function drawVfo(ctx, width, height) {
-  const left = centerHz - sampleRate / 2;
-  const x = ((vfoHz - left) / sampleRate) * width;
+  const view = spectrumView();
+  const x = ((vfoHz - view.left) / view.span) * width;
   if (x < -20 || x > width + 20) return;
-  const passband = ((mode === 2 ? 200000 : bandwidth) / sampleRate) * width;
+  const passband = ((mode === 2 ? 200000 : bandwidth) / view.span) * width;
   const dpr = window.devicePixelRatio || 1;
   const sidebandStart =
     mode === 3 ? x : mode === 4 ? x - passband : x - passband / 2;
@@ -1019,7 +1037,7 @@ function drawWaterfall() {
   waterfallDirty = false;
 }
 
-function addWaterfallRow(bins, floor, ceiling) {
+function addWaterfallRow(bins, floor, ceiling, rangeStart = 0, rangeEnd = bins.length) {
   const ctx = waterfallBack.getContext("2d", { alpha: false });
   ctx.drawImage(
     waterfallFront,
@@ -1034,10 +1052,10 @@ function addWaterfallRow(bins, floor, ceiling) {
   );
   const image = waterfallRow;
   for (let x = 0; x < WATERFALL_BINS; x += 1) {
-    const start = Math.floor((x / WATERFALL_BINS) * bins.length);
+    const start = Math.floor(rangeStart + (x / WATERFALL_BINS) * (rangeEnd - rangeStart));
     const end = Math.max(
       start + 1,
-      Math.floor(((x + 1) / WATERFALL_BINS) * bins.length),
+      Math.floor(rangeStart + ((x + 1) / WATERFALL_BINS) * (rangeEnd - rangeStart)),
     );
     let value = -125;
     for (let i = start; i < end; i += 1) value = Math.max(value, bins[i]);
@@ -1946,7 +1964,8 @@ function frequencyAtPointer(event) {
     1,
     Math.max(0, (event.clientX - rect.left) / rect.width),
   );
-  return centerHz + (fraction - 0.5) * sampleRate;
+  const view = spectrumView();
+  return view.left + fraction * view.span;
 }
 
 function beginVfoDrag(event) {
@@ -2016,7 +2035,7 @@ function moveCenterDrag(event) {
   if (!centerDragging) return;
   const rect = centerDragTarget?.getBoundingClientRect();
   if (!rect?.width) return;
-  const deltaHz = ((event.clientX - centerStartX) / rect.width) * sampleRate;
+  const deltaHz = ((event.clientX - centerStartX) / rect.width) * spectrumView().span;
   const previousCenter = centerHz;
   centerHz = clampFrequency(centerStartHz - deltaHz);
   vfoHz = clampFrequency(centerHz + centerStartOffset);
@@ -2049,6 +2068,7 @@ function recenterOnVfo() {
   if (playback || iqSource || recording) return;
   centerHz = clampFrequency(vfoHz);
   vfoHz = centerHz;
+  viewOffsetHz = 0;
   if (running) send("forge:sdr:tune", { frequencyHz: centerHz });
   clearDisplayData();
   updateReadouts();
@@ -2084,19 +2104,59 @@ function endSplitDrag(event) {
   ui.splitter.releasePointerCapture?.(event.pointerId);
 }
 
-function zoomFft(event) {
+function spectrumView() {
+  const span = sampleRate / spectrumZoom;
+  const maxOffset = Math.max(0, (sampleRate - span) / 2);
+  viewOffsetHz = Math.max(-maxOffset, Math.min(maxOffset, viewOffsetHz || 0));
+  const center = centerHz + viewOffsetHz;
+  return { span, center, left: center - span / 2 };
+}
+
+function resetWaterfallImage() {
+  if (!waterfallFront || !waterfallBack) return;
+  for (const canvas of [waterfallFront, waterfallBack]) {
+    const ctx = canvas.getContext("2d", { alpha: false });
+    ctx.fillStyle = "#050a0e";
+    ctx.fillRect(0, 0, WATERFALL_BINS, WATERFALL_ROWS);
+  }
+  waterfallDirty = true;
+}
+
+function zoomSpectrum(event) {
   event.preventDefault();
-  dbSpan = Math.max(
-    20,
-    Math.min(100, dbSpan * (event.deltaY > 0 ? 1.12 : 0.9)),
+  if (!event.deltaY) return;
+  const rect = ui.spectrum.getBoundingClientRect();
+  if (!rect.width) return;
+  const fraction = Math.min(
+    1,
+    Math.max(0, (event.clientX - rect.left) / rect.width),
   );
-  scheduleDraw();
+  const before = spectrumView();
+  const anchor = before.left + fraction * before.span;
+  const factor = event.deltaY < 0 ? 1.25 : 0.8;
+  const nextZoom = Math.max(
+    1,
+    Math.min(MAX_SPECTRUM_ZOOM, spectrumZoom * factor),
+  );
+  if (Math.abs(nextZoom - spectrumZoom) < 0.001) return;
+  const nextSpan = sampleRate / nextZoom;
+  const maxOffset = Math.max(0, (sampleRate - nextSpan) / 2);
+  const nextCenter = anchor - (fraction - 0.5) * nextSpan;
+  spectrumZoom = nextZoom;
+  viewOffsetHz = Math.max(
+    -maxOffset,
+    Math.min(maxOffset, nextCenter - centerHz),
+  );
+  resetWaterfallImage();
+  updateReadouts();
+  scheduleDraw(true);
+  saveSettings();
 }
 
 function wireControls() {
   wireVfoSurface(ui.spectrum);
   wireCenterSurface(ui.waterfall);
-  ui.spectrum.addEventListener("wheel", zoomFft, { passive: false });
+  ui.spectrum.addEventListener("wheel", zoomSpectrum, { passive: false });
   ui.frequencyEntry.addEventListener("click", onFrequencyClick);
   ui.frequencyEntry.addEventListener("contextmenu", onFrequencyContextMenu);
   ui.frequencyEntry.addEventListener("wheel", onFrequencyWheel, {
