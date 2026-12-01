@@ -49,7 +49,7 @@ This means InmarScope's GPLv3 is largely Sarah's own licensing choice, not force
 - External contributors may hold copyright in merged changes.
 - Some vendored files may have different or additional notices.
 - Relicensing requires owning or having permission for all copyright interests.
-- The safest path is a contributor audit and, if needed, a CLA or permission from contributors.
+- The safest path is a contributor audit and, if needed, a CLA or permission from contributors. The planned POCSAG decoder must be a clean-room implementation; no GPL pager-decoder source or tables may be copied.
 
 ## iridium-sniffer
 
@@ -99,6 +99,7 @@ Clean-room work is required for:
 - HackRF TX and any future GPL/HackRF firmware work until a separate decision is recorded
 - CHIRP-like radio programmer
 - gpredict-like satellite tracker
+- POCSAG decoder and IQBus consumer code
 
 RTL-SDR exception: the current driver is an adapted Apache-2.0 implementation (D-037), not a clean-room port. It must not incorporate GPL driver code.
 

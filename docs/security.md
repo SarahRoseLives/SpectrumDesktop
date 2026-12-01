@@ -72,6 +72,16 @@ App origin:
 - Argon2id operations are globally capped by `FORGE_ARGON2_CONCURRENCY` (default 2). Requests that cannot acquire a slot within two seconds receive `503` with `Retry-After` instead of piling up memory allocations.
 - `sessions.last_seen_at` is updated at most once per five minutes per process/session; expiry and suspension checks still run on every session lookup. Desktop polling is jittered, visibility-aware, and paused while hidden.
 
+## Planned IQBus
+
+- The shell owns the IQBus registry, capability checks, channel identity, and subscriber fan-out.
+- Spectrum SDR publishes one channelized VFO slice only with `iqbus.publish`; source app identity is injected by the shell.
+- Consumer apps require `iqbus` and receive only their own MessagePort frames. POCSAG must not receive `sdr.*` capabilities or raw WebUSB access.
+- Channels are scoped to the signed-in account/session. No IQ reaches Postgres, the Go API, or the network.
+- Frame sizes, formats, channel ids, subscriber counts, and per-subscriber queues are bounded; overflow drops oldest frames and reports gaps.
+- Producer or consumer close/reload, session logout, or shell teardown destroys channels and subscriptions.
+- IQBus is free for all signed-in accounts; publishing remains limited to admin-reviewed catalog apps during V1.
+
 ## Spectrum Connect
 
 - Connect is available only to authenticated accounts; verified email is required for group creation, messages, reports, invitations, and uploads.

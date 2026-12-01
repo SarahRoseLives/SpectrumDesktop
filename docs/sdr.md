@@ -182,6 +182,25 @@ is admin-only until it is validated on hardware and promoted through the
 catalog. The shell must eventually grant device access through a trusted prompt
 so the iframe never opens WebUSB directly.
 
+## Planned IQBus VFO publisher
+
+The shell-owned IQBus will let Spectrum SDR publish one channelized VFO slice as
+interleaved signed 16-bit complex IQ (`ci16le`) instead of exposing raw hardware
+IQ to decoder apps. V1 exposes one VFO; the descriptor/channel model is designed
+for multiple VFOs later.
+
+Planned shape:
+
+- a dedicated VFO channelizer tap in the Spectrum SDR worker
+- 25 kS/s default, 50 kS/s selectable
+- absolute VFO center frequency, bandwidth, sample rate, sequence, and descriptor updates
+- a Radio-drawer share toggle and subscriber count
+- a shell MessagePort broker with capability checks, bounded per-subscriber queues, and drop reporting
+- no server or network transport; no raw WebUSB access for consumers
+
+POCSAG will consume the bus with `iqbus` and will not declare `sdr.*`
+capabilities. See `iqbus.md` for the contract.
+
 ## SpectrumITC dynamic app
 
 The `openitc` dynamic app is a proprietary SpectrumDesktop port of SarahRose's

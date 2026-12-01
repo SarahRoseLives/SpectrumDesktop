@@ -115,7 +115,7 @@ Go integration coverage:
 - Dynamic app catalog loading and the DeviceBroker MessagePort error path (no-device start)
 - RTL/HackRF driver helper logic is covered by hardware end-to-end tests; unit tests for protocol math are pending
 
-Not yet covered: load/capacity testing, visual regression, keyboard workspace switching, RTL/HackRF/Airspy/Pluto variants for IQ recording/playback, recordings larger than 4 GiB, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host. Spectrum Trunking still needs a live encrypted-grant observation, conventional voice on a known channel, a listening check of voice audio, and a 30-minute stability run.
+Not yet covered: load/capacity testing, visual regression, keyboard workspace switching, RTL/HackRF/Airspy/Pluto variants for IQ recording/playback, recordings larger than 4 GiB, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host. IQBus/POCSAG coverage is planned but not implemented: broker capability denial, channel lifecycle, multi-subscriber fan-out, slow-consumer drops, IQ BUS badge/filter, no-hardware SDR IQ-file playback → POCSAG subscription, and synthetic POCSAG decoding. Spectrum Trunking still needs a live encrypted-grant observation, conventional voice on a known channel, a listening check of voice audio, and a 30-minute stability run.
 
 Run local end-to-end tests with the dev stack available:
 

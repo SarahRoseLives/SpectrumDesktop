@@ -43,6 +43,7 @@ Last updated: 2026-12-01
 - Shell feedback is live in release 49: signed-in accounts submit bug reports or suggestions from the account menu, with optional app/workspace/release/browser/capability context and a report history that shows status and admin replies. Admins get a bell badge/notification and a new Admin feedback tab with status/kind filters, priority, internal notes, and one public reply. Migration `0025_feedback` and the shared 5-per-day rate limit are applied in production.
 - Premium app settings sync is live in release 49 for Predict, Trunking, MeshCore, and TV. Release 51 extends it to ACARS `0.2.2`, SpectrumITC `0.2.1`, Spectrum SDR `0.6.15`, Trunking `0.2.5`, and MeshCore `0.2.3`, published as admin-only candidates; free accounts keep local settings and see the local-only Premium prompt.
 - Spectrum VNA `0.1.0` is a production admin-only dynamic `diagnostics` candidate for NanoVNA-H/H4. It runs S11 sweeps through a generic shell serial lease, guides Open/Short/Load calibration, renders SWR/Smith views, and exports `.s1p` locally. It is validated on a NanoVNA-H (firmware 1.2.50, 101 points, 50 kHz–900 MHz) with mocked calibration/export and a real hardware sweep. Real OSL standards, H4, and V2 remain unvalidated.
+- IQBus and the POCSAG decoder are planned but not implemented. V1 is a shell-owned, account-scoped, free VFO slice bus with one Spectrum SDR publisher, per-subscriber MessagePorts, `ci16le` at 25/50 kS/s, `iqbus`/`iqbus.publish` capabilities, IQ BUS catalog badges/filter, and a clean-room POCSAG consumer that never receives SDR hardware access. See `docs/iqbus.md`.
 - Spectrum Digi `0.2.0` is a local admin-only multi-mode dynamic `decode` audio modem candidate. It supports RTTY (ITA2/Baudot) and BPSK31 (Varicode, differential BPSK, polarity inversion, automatic phase locking) with local TX synthesis, a click-tuned waterfall, microphone/line or internal loopback input, serial RTS/DTR PTT, and mode-specific audio loopback self-tests. The Sigidwiki RTTY and PSK31 samples decode locally (PSK31 at center 1510 Hz, inverted polarity). Real microphone/line, TX audio into a radio, and PTT hardware validation remain pending. It is local-only and not deployed.
 - Capacity guardrails are implemented locally: Argon2 hashing is capped by `FORGE_ARGON2_CONCURRENCY` (default 2) with a 503/Retry-After overload path, session `last_seen_at` writes are throttled to five minutes, and release/catalog/changelog/feedback polling is jittered and visibility-aware. The local `pnpm loadtest:dev` seeded 24 users and completed 1,000 authenticated catalog requests with 0 failures (login p95 1.75 s; poll p95 26 ms) on the development host. The full 100/250/500/1,000 envelope remains pending.
 - Signal Library `0.1.0` is a production admin-only dynamic `utilities` app and platform service. It saves account-scoped signal discoveries from Spectrum SDR through a shell-owned dialog, supports frequency/app/tag/text search, edit/delete, source-app open, and free quota 250/Premium 10,000. The SDR `0.6.16` candidate adds the `library` capability. Records are metadata-only; screenshots, IQ, collections, sharing, and automatic capture are deferred.
@@ -69,6 +70,7 @@ Last updated: 2026-12-01
 
 ## What was completed
 
+- Documented the planned shell-owned IQBus and POCSAG consumer in `docs/iqbus.md`, including the V1 `ci16le` VFO slice contract, capability model, MessagePort fan-out, limits, security, app badges/filter, testing, and implementation phases.
 - Added Spectrum Digi `0.2.0` with RTTY and BPSK31 modes, mode-specific settings, AudioWorklet receive, local TX synthesis, click-tuned waterfall, TX-to-RX loopback self-tests, microphone/line input, and serial RTS/DTR PTT.
 - Added PSK31 Varicode/differential-BPSK TX and RX, preamble/postamble, polarity inversion, automatic symbol-phase locking, resync, and PSK31 sample/loopback validation.
 - Added shell microphone permission for the `audio` capability and the `forge:serial:signals` bridge for RTS/DTR serial PTT; no raw serial object reaches the app.
@@ -248,6 +250,7 @@ Last updated: 2026-12-01
 43. Validate production Signal Library `0.1.0` with Spectrum SDR `0.6.16` save/search/edit/open, then decide on thumbnail attachments, collections, and other source-app integrations; promote only after hardware and quota checks.
 44. Test the admin-only Spectrum Sweep `0.1.9` candidate on production, then tune segment settling/overlap quality and optional display normalization before promotion; Airspy, RTL-SDR, and HackRF hardware validation passes.
 45. Hardware-validate Spectrum Digi RTTY/PSK31: microphone/line input from a radio, TX audio into the radio with monitor/TX levels, and serial RTS/DTR PTT timing with a real interface. Then promote the local admin-only `digi@0.2.0` candidate when the audio and PTT paths are checked.
+46. Implement IQBus V1 from `docs/iqbus.md`: add the shell broker/capabilities, one Spectrum SDR channelized VFO publisher, IQ BUS badges/filter, then the clean-room POCSAG consumer and no-hardware IQ-file end-to-end test. Do not deploy until the bus and POCSAG are validated.
 
 ## Blockers and risks
 
@@ -344,6 +347,15 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-12-01 - IQBus and POCSAG plan
+
+- Documented the planned IQBus as a shell-owned, account-scoped local VFO slice bus in `docs/iqbus.md`.
+- Locked V1 scope: one shared Spectrum SDR VFO, free access, `ci16le` complex IQ at 25 kS/s default/50 kS/s, per-subscriber MessagePort fan-out, and a SharedArrayBuffer ring deferred.
+- Defined `iqbus` consumer and `iqbus.publish` source capabilities, channel descriptors, frame metadata, request/response messages, queue limits, drop behavior, lifecycle, and security boundaries.
+- Defined the planned `pocsag` app as an `iqbus`-only dynamic `decode` consumer with numeric/alpha messages, address filtering, baud auto/512/1200/2400, polarity control, and no direct SDR access.
+- Planned IQ BUS capability badges and catalog filter, plus no-hardware IQ-file E2E and synthetic POCSAG test vectors.
+- No implementation, deployment, catalog publish, or full-suite run. Code changes are a separate phase.
 
 ### 2026-12-01 - Spectrum SDR drawer layout and FFT zoom
 

@@ -90,10 +90,11 @@ The live desktop contains only real apps:
 - Signal Library, a dynamic utilities app backed by a shell-brokered, account-scoped discovery service
 - Spectrum VNA, a dynamic NanoVNA-H/H4 analyzer using a generic shell serial lease and local OSL calibration
 - Spectrum Digi, a dynamic multi-mode RTTY/PSK31 audio modem using app-local Web Audio/AudioWorklet and shell-brokered serial RTS/DTR PTT
+- POCSAG, planned as a dynamic decoder that consumes shell-brokered IQBus VFO slices without hardware capabilities
 - Predict, a dynamic satellite tracker using satellite.js and a cached server TLE proxy
 - Connect, a dynamic group community app with profiles, invitations, activity, and durable SSE delivery
 
-Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ, TNC bytes, or raw serial bytes over the MessagePort bridge; Spectrum VNA uses the generic serial lease. Spectrum Digi keeps audio inside the app origin and uses the serial lease only for RTS/DTR PTT signals. Capability RPC beyond the current device and file bridges remains pending. Do not reintroduce mock versions.
+Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ, TNC bytes, or raw serial bytes over the MessagePort bridge; Spectrum VNA uses the generic serial lease. Spectrum Digi keeps audio inside the app origin and uses the serial lease only for RTS/DTR PTT signals. Planned IQBus: Spectrum SDR will publish one channelized VFO slice through a shell broker over a per-subscriber MessagePort; POCSAG will consume it with `iqbus`, never `sdr.*`. Capability RPC beyond the current device and file bridges remains pending. Do not reintroduce mock versions.
 
 ### Caddy
 
