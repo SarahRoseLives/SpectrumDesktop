@@ -26,6 +26,7 @@
 		type SerialLease,
 		type TncLease
 	} from '../devices/device-broker';
+	import { IqBusBroker, IQ_BUS_CONTEXT } from '../devices/iq-bus-broker';
 	import type { SerialOptions, SerialSignals } from '../devices/tnc';
 
 	interface Props {
@@ -140,6 +141,10 @@
 
 	let { app, session, onOpen }: Props = $props();
 	const broker = getContext<DeviceBroker>(DEVICE_BROKER_CONTEXT);
+	const iqBus = getContext<IqBusBroker>(IQ_BUS_CONTEXT);
+	const iqBusOwnerId =
+		globalThis.crypto?.randomUUID?.() ??
+		`iqbus-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 	let frame = $state<HTMLIFrameElement | null>(null);
 	let ready = $state(false);
 	let appPort: MessagePort | null = null;
@@ -200,6 +205,7 @@
 		tncRequest = null;
 		serialRequest = null;
 		fileRequest = null;
+		iqBus.releaseOwner(iqBusOwnerId);
 		appPort?.close();
 		appPort = null;
 		resolvedBase = null;
@@ -274,8 +280,8 @@
 	}
 
 	function acceptsEvent(event: MessageEvent) {
-		if (sameOriginFallback) return !frame || event.source === frame.contentWindow;
-		return event.origin === appOrigin;
+		if (!frame || event.source !== frame.contentWindow) return false;
+		return sameOriginFallback || event.origin === appOrigin;
 	}
 
 	function settingsError(requestId: string, message: string) {
@@ -358,7 +364,13 @@
 				apiBase: window.location.origin,
 				features: {
 					appSettingsSync: session.premium,
-					signalLibrary: app.capabilities.includes('library')
+					signalLibrary: app.capabilities.includes('library'),
+					iqBus: app.capabilities.includes('iqbus') || app.capabilities.includes('iqbus.publish'),
+					iqBusRole: app.capabilities.includes('iqbus.publish')
+						? 'publish'
+						: app.capabilities.includes('iqbus')
+							? 'consume'
+							: null
 				},
 				libraryRecord,
 				session: {
@@ -374,8 +386,101 @@
 		);
 	}
 
+	function iqBusError(requestId: string | undefined, message: string) {
+		appPort?.postMessage({ type: 'forge:iqbus:error', requestId, message });
+	}
+
+	function registerIqBus() {
+		iqBus.registerOwner(
+			{
+				ownerId: iqBusOwnerId,
+				appId: app.id,
+				appVersion: app.version,
+				capabilities: [...app.capabilities]
+			},
+			(event) => appPort?.postMessage(event)
+		);
+	}
+
+	function iqBusPublish(requestId: string | undefined, descriptor: Record<string, unknown>) {
+		try {
+			const result = iqBus.publish(iqBusOwnerId, descriptor);
+			appPort?.postMessage(
+				{
+					type: 'forge:iqbus:published',
+					requestId,
+					channelId: result.channel.id,
+					channel: result.channel,
+					port: result.port
+				},
+				[result.port]
+			);
+		} catch (error) {
+			iqBusError(requestId, error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	function iqBusUpdate(
+		requestId: string | undefined,
+		channelId: string,
+		descriptor: Record<string, unknown>
+	) {
+		try {
+			const channel = iqBus.update(iqBusOwnerId, channelId, descriptor);
+			appPort?.postMessage({ type: 'forge:iqbus:updated', requestId, channelId, channel });
+		} catch (error) {
+			iqBusError(requestId, error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	function iqBusStop(requestId: string | undefined, channelId: string) {
+		try {
+			iqBus.stop(iqBusOwnerId, channelId);
+			appPort?.postMessage({ type: 'forge:iqbus:stopped', requestId, channelId });
+		} catch (error) {
+			iqBusError(requestId, error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	function iqBusList(requestId: string | undefined) {
+		try {
+			const channels = iqBus.list(iqBusOwnerId);
+			appPort?.postMessage({ type: 'forge:iqbus:state', requestId, channels });
+		} catch (error) {
+			iqBusError(requestId, error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	function iqBusSubscribe(requestId: string | undefined, channelId: string) {
+		try {
+			const result = iqBus.subscribe(iqBusOwnerId, channelId);
+			appPort?.postMessage(
+				{
+					type: 'forge:iqbus:subscribed',
+					requestId,
+					channelId,
+					channel: result.channel,
+					port: result.port
+				},
+				[result.port]
+			);
+		} catch (error) {
+			iqBusError(requestId, error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	function iqBusUnsubscribe(requestId: string | undefined, channelId: string) {
+		try {
+			iqBus.unsubscribe(iqBusOwnerId, channelId);
+			appPort?.postMessage({ type: 'forge:iqbus:unsubscribed', requestId, channelId });
+		} catch (error) {
+			iqBusError(requestId, error instanceof Error ? error.message : String(error));
+		}
+	}
+
 	function attachPort() {
 		if (!frame?.contentWindow) return;
+		iqBus.releaseOwner(iqBusOwnerId);
 		appPort?.close();
 		const channel = new MessageChannel();
 		appPort = channel.port1;
@@ -397,6 +502,8 @@
 				schemaVersion?: number;
 				settings?: Record<string, unknown>;
 				settingsData?: unknown;
+				descriptor?: Record<string, unknown>;
+				channelId?: string;
 				candidate?: LibraryCandidate;
 				query?: SignalLibraryQuery;
 				entry?: SignalLibraryEntry;
@@ -424,6 +531,22 @@
 				onOpen('premium');
 			} else if (data?.type === 'forge:settings:delete' && typeof data.requestId === 'string') {
 				void deleteAppSettingsForApp(data.requestId);
+			} else if (data?.type === 'forge:iqbus:publish' && data.descriptor) {
+				iqBusPublish(data.requestId, data.descriptor);
+			} else if (
+				data?.type === 'forge:iqbus:update' &&
+				typeof data.channelId === 'string' &&
+				data.descriptor
+			) {
+				iqBusUpdate(data.requestId, data.channelId, data.descriptor);
+			} else if (data?.type === 'forge:iqbus:stop' && typeof data.channelId === 'string') {
+				iqBusStop(data.requestId, data.channelId);
+			} else if (data?.type === 'forge:iqbus:list') {
+				iqBusList(data.requestId);
+			} else if (data?.type === 'forge:iqbus:subscribe' && typeof data.channelId === 'string') {
+				iqBusSubscribe(data.requestId, data.channelId);
+			} else if (data?.type === 'forge:iqbus:unsubscribe' && typeof data.channelId === 'string') {
+				iqBusUnsubscribe(data.requestId, data.channelId);
 			} else if (data?.type === 'forge:sdr:start' && data.options)
 				void startStream(data.options as StreamOptions);
 			else if (data?.type === 'forge:sdr:stop') void stopStream();
@@ -568,6 +691,7 @@
 					});
 			}
 		};
+		registerIqBus();
 		frame.contentWindow.postMessage({ type: 'forge:port' }, postTarget(), [channel.port2]);
 	}
 
@@ -1395,6 +1519,7 @@
 	});
 
 	onDestroy(() => {
+		iqBus.releaseOwner(iqBusOwnerId);
 		void stopStream();
 		void stopTnc();
 		void stopSerial();

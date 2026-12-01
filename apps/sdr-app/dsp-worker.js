@@ -10,6 +10,8 @@ let iqBlocks = 0;
 let config = { mode: 0, bandwidth: 10000, squelch: -120, squelchOn: false, volume: 0.8 };
 let offsetHz = 0;
 let sampleFormat = 'u8';
+let iqbusPort = null;
+let iqbusEnabled = false;
 
 const pending = [];
 let initPromise = null;
@@ -61,6 +63,34 @@ function handle(message) {
 	}
 	if (message.type === 'audio-port') {
 		audioPort = message.port;
+		return;
+	}
+	if (message.type === 'iqbus-port') {
+		iqbusPort = message.port;
+		return;
+	}
+	if (message.type === 'iqbus') {
+		if (!message.enabled) {
+			module._sdr_iqbus_disable();
+			iqbusEnabled = false;
+			self.postMessage({ type: 'iqbus-state', enabled: false });
+			return;
+		}
+		module._sdr_iqbus_enable(
+			Number(message.sampleRateHz) || 25000,
+			Number(message.bandwidthHz) || 20000,
+			Number(message.offsetHz) || 0
+		);
+		iqbusEnabled = true;
+		self.postMessage({
+			type: 'iqbus-state',
+			enabled: true,
+			sampleRateHz: module._sdr_iqbus_rate()
+		});
+		return;
+	}
+	if (message.type === 'iqbus-offset') {
+		module._sdr_iqbus_set_offset(Number(message.offsetHz) || 0);
 		return;
 	}
 	if (message.type === 'vfo') {
@@ -117,6 +147,28 @@ function handle(message) {
 	ensureIqBuffer(bytes.byteLength);
 	module.HEAP8.set(bytes, iqPtr);
 	module._sdr_process_rtl(iqPtr, bytes.byteLength);
+
+	if (iqbusEnabled && iqbusPort) {
+		const count = module._sdr_iqbus_count();
+		if (count > 0) {
+			const seq = module._sdr_iqbus_seq();
+			const data = new Int16Array(
+				module.HEAP8.buffer,
+				module._sdr_iqbus_ptr(),
+				count
+			).slice();
+			module._sdr_iqbus_clear();
+			try {
+				iqbusPort.postMessage(
+					{ type: 'iq', seq, capturedAt: Date.now(), data: data.buffer },
+					[data.buffer]
+				);
+			} catch {
+				iqbusEnabled = false;
+				module._sdr_iqbus_disable();
+			}
+		}
+	}
 
 	const audioCount = module._sdr_audio_count();
 	if (audioCount > 0) {

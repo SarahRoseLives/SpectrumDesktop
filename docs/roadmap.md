@@ -324,11 +324,11 @@ Goal: prove the ecosystem with real apps.
 - [x] Add the ACARS VHF multi-channel AM-MSK receiver and ARINC-style frame parser as a local candidate.
 - [x] Add the ISM 433.92 MHz clean-room OOK receiver and EV1527 decoder as an admin candidate.
 - [ ] Validate ISM against real remotes/weather sensors and add FSK/Manchester protocols before promotion.
-- [ ] Define the shell-owned IQBus contract: `iqbus`/`iqbus.publish` capabilities, VFO channel descriptors, `ci16le` frames, MessagePort fan-out, limits, and lifecycle.
-- [ ] Add a Spectrum SDR IQ Bus share control and one VFO channelizer publisher at 25/50 kS/s.
-- [ ] Add IQ BUS capability badges and catalog filter for bus-consuming and bus-publishing apps.
-- [ ] Build the `pocsag` POCSAG decoder as an `iqbus` consumer with numeric/alpha messages, address filtering, and no direct SDR access.
-- [ ] Add no-hardware IQBus E2E using Spectrum SDR IQ-file playback and synthetic POCSAG vectors.
+- [x] Define the shell-owned IQBus contract: `iqbus`/`iqbus.publish` capabilities, VFO channel descriptors, `ci16le` frames, MessagePort fan-out, limits, and lifecycle.
+- [x] Add a Spectrum SDR IQ Bus share control and one VFO channelizer publisher at 25/50 kS/s.
+- [x] Add IQ BUS capability badges and catalog filter for bus-consuming and bus-publishing apps.
+- [ ] Build the `pocsag` POCSAG decoder as an `iqbus` consumer with numeric/alpha messages, address filtering, and no direct SDR access. Decoder, address-prefix filtering, and synthetic E2E are implemented; real-RF validation remains.
+- [x] Add no-hardware IQBus E2E using Spectrum SDR IQ-file playback and synthetic POCSAG vectors.
 - [ ] Implement clean-room CHIRP-like radio programming.
 - [ ] Implement clean-room gpredict-like satellite tracking.
 - [x] Add a HackRF WebUSB diagnostic from the MIT `hackrf.js` baseline and verify RX on a HackRF One.

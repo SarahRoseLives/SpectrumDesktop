@@ -29,7 +29,17 @@ test('application catalog groups by category, searches, and filters hardware', a
 
 	const sdr = panel.locator('.app-tile').filter({ hasText: 'Spectrum SDR' });
 	await expect(sdr).toBeVisible();
-	await expect(sdr.locator('.hardware-badge')).toHaveText(['RTL', 'HACKRF', 'AIRSPY', 'PLUTO']);
+	await expect(sdr.locator('.hardware-badge')).toHaveText([
+		'RTL',
+		'HACKRF',
+		'AIRSPY',
+		'PLUTO',
+		'IQ BUS'
+	]);
+
+	const pocsag = panel.locator('.app-tile').filter({ hasText: 'POCSAG' });
+	await expect(pocsag).toBeVisible();
+	await expect(pocsag.locator('.hardware-badge')).toHaveText(['IQ BUS']);
 
 	const meshcore = panel
 		.locator('.app-tile')
@@ -65,6 +75,11 @@ test('application catalog groups by category, searches, and filters hardware', a
 
 	await panel.locator('.filter-chip', { hasText: 'Airspy' }).click();
 	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
+	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toHaveCount(0);
+
+	await panel.locator('.filter-chip', { hasText: 'IQ Bus' }).click();
+	await expect(panel.locator('.app-tile', { hasText: 'Spectrum SDR' })).toBeVisible();
+	await expect(pocsag).toBeVisible();
 	await expect(panel.locator('.app-tile', { hasText: 'DECT' })).toHaveCount(0);
 
 	await panel.getByRole('button', { name: 'PlutoSDR', exact: true }).click();

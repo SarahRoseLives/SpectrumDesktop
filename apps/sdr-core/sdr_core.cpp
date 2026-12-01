@@ -39,6 +39,7 @@ struct Core {
     double offsetHz = 0.0;
 
     std::unique_ptr<Ddc> ddc;
+    std::unique_ptr<Ddc> iqbusDdc;
     std::unique_ptr<AmNfmDemod> amnfm;
     std::unique_ptr<SsbDemod> ssb;
     std::unique_ptr<WfmDemod> wfm;
@@ -54,6 +55,14 @@ struct Core {
     std::vector<float> audio;
     std::vector<double> ddcInput;
     std::vector<double> ddcOutput;
+    std::vector<double> iqbusOutput;
+    std::vector<int16_t> iqbusSamples;
+    double iqbusTargetRate = 25000.0;
+    double iqbusBandwidth = 20000.0;
+    double iqbusOffsetHz = 0.0;
+    double iqbusActualRate = 25000.0;
+    bool iqbusEnabled = false;
+    uint32_t iqbusSeq = 0;
 
     void configureDemod() {
         ddc.reset();
@@ -189,6 +198,53 @@ void sdr_set_offset(double offsetHz) {
     if (core.ddc) core.ddc->setOffset(offsetHz);
 }
 
+void sdr_iqbus_enable(double targetRate, double bandwidthHz, double offsetHz) {
+    core.iqbusTargetRate = targetRate > 1000.0 ? targetRate : 25000.0;
+    core.iqbusBandwidth = bandwidthHz > 1000.0 ? bandwidthHz : core.iqbusTargetRate * 0.8;
+    core.iqbusOffsetHz = offsetHz;
+    core.iqbusDdc = std::make_unique<Ddc>(
+        core.sampleRate,
+        core.iqbusOffsetHz,
+        core.iqbusTargetRate,
+        core.iqbusBandwidth
+    );
+    core.iqbusActualRate = core.iqbusDdc->outputRate();
+    core.iqbusEnabled = true;
+    core.iqbusSamples.clear();
+    core.iqbusSeq = 0;
+}
+
+void sdr_iqbus_disable() {
+    core.iqbusEnabled = false;
+    core.iqbusDdc.reset();
+    core.iqbusSamples.clear();
+}
+
+void sdr_iqbus_set_offset(double offsetHz) {
+    core.iqbusOffsetHz = offsetHz;
+    if (core.iqbusDdc) core.iqbusDdc->setOffset(offsetHz);
+}
+
+double sdr_iqbus_rate() {
+    return core.iqbusActualRate;
+}
+
+int16_t* sdr_iqbus_ptr() {
+    return core.iqbusSamples.data();
+}
+
+int sdr_iqbus_count() {
+    return static_cast<int>(core.iqbusSamples.size());
+}
+
+uint32_t sdr_iqbus_seq() {
+    return core.iqbusSeq;
+}
+
+void sdr_iqbus_clear() {
+    core.iqbusSamples.clear();
+}
+
 void sdr_set_squelch(double db, int enabled) {
     core.squelchDb = db;
     core.squelchEnabled = enabled != 0;
@@ -210,6 +266,22 @@ void sdr_process_rtl(const uint8_t* data, int bytes) {
         core.rawRing[core.rawWrite] = {iSample, qSample};
         core.rawWrite = (core.rawWrite + 1) % FFT_SIZE;
         core.rawCount = std::min(core.rawCount + 1, static_cast<size_t>(FFT_SIZE));
+    }
+
+    if (core.iqbusEnabled && core.iqbusDdc) {
+        core.iqbusOutput.clear();
+        core.iqbusDdc->process(core.ddcInput.data(), count, core.iqbusOutput);
+        const size_t outputSamples = core.iqbusOutput.size();
+        if (outputSamples >= 2) {
+            core.iqbusSamples.resize(outputSamples);
+            for (size_t i = 0; i < outputSamples; ++i) {
+                const double sample = std::clamp(core.iqbusOutput[i], -1.0, 1.0);
+                core.iqbusSamples[i] = static_cast<int16_t>(std::lround(sample * 32767.0));
+            }
+            ++core.iqbusSeq;
+        } else {
+            core.iqbusSamples.clear();
+        }
     }
 
     if (!core.ddc) return;

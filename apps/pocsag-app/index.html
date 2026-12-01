@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POCSAG</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="head">
+        <div>
+          <p class="eyebrow mono">[ pocsag ]</p>
+          <p class="sub mono">iq bus · local decoder</p>
+        </div>
+        <div class="head-state">
+          <span id="status" class="state mono">waiting for IQ Bus</span>
+        </div>
+      </header>
+      <div class="body">
+        <aside class="side mono">
+          <section class="panel">
+            <div class="panel-head">
+              <span>source</span><span id="source-count">0</span>
+            </div>
+            <label class="field">
+              <span>channel</span>
+              <select id="channel">
+                <option value="">no source</option>
+              </select>
+            </label>
+            <div class="row">
+              <button id="refresh" class="action" type="button">refresh</button>
+              <button id="toggle" class="action primary" type="button" disabled>
+                subscribe
+              </button>
+            </div>
+            <p id="source-detail" class="hint">
+              Open Spectrum SDR, play or receive a signal, then share its VFO on
+              the IQ Bus.
+            </p>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <span>decoder</span><span id="decoder-state">idle</span>
+            </div>
+            <label class="field">
+              <span>baud</span>
+              <select id="baud">
+                <option value="auto">auto</option>
+                <option value="512">512</option>
+                <option value="1200">1200</option>
+                <option value="2400">2400</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>polarity</span>
+              <select id="polarity">
+                <option value="auto" selected>auto</option>
+                <option value="normal">normal</option>
+                <option value="inverted">inverted</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>address filter</span>
+              <input
+                id="address-filter"
+                inputmode="numeric"
+                placeholder="all addresses"
+              />
+            </label>
+            <p class="hint">
+              POCSAG is decoded locally from the shared VFO slice. No IQ is
+              uploaded.
+            </p>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <span>messages</span><span id="message-count">0</span>
+            </div>
+            <button id="clear" class="action" type="button">clear log</button>
+          </section>
+        </aside>
+        <main class="log">
+          <div class="log-head mono">
+            <span>time</span><span>address</span><span>function</span
+            ><span>payload</span>
+          </div>
+          <ul id="messages" class="messages"></ul>
+          <div id="empty" class="empty mono">
+            [ no POCSAG messages decoded ]
+          </div>
+          <div id="notice" class="notice mono">
+            Waiting for a Spectrum SDR IQ Bus channel.
+          </div>
+          <div id="error" class="error mono" role="alert" hidden></div>
+        </main>
+      </div>
+    </div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

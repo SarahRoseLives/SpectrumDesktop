@@ -19,15 +19,47 @@ async function signupAccount(page: Page): Promise<string> {
 	return enterAsFree(page, 'Layout Pilot');
 }
 
-test('boot splash reaches login', async ({ page }) => {
+test('slow startup shows the real diagnostic overlay and reaches login', async ({ page }) => {
+	await page.route('**/api/v1/health', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 700));
+		await route.continue();
+	});
 	await page.goto('/');
 	await expect(page.locator('main.boot')).toBeVisible();
 	await expect(page.locator('.wordmark')).toContainText(/SpectrumDesktop/i);
-	await expect(page.locator('.boot-log')).toContainText(/release dev/i);
-	await expect(page.locator('.boot-log')).toContainText(/api and database online/i);
+	await expect(page.locator('.boot-log')).toContainText(/release/i);
+	await expect(page.locator('.boot-log')).toContainText(/api health/i);
+	await expect(page.locator('.boot-log')).toContainText(/200 OK/i);
+	await expect(page.locator('.boot-log')).toContainText(/session/i);
+	await expect(page.locator('.boot-log')).toContainText(/webusb/i);
 	await expect(page.locator('.boot-log')).not.toContainText(/spectrum kernel/i);
 	await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible();
 	await expect(page.getByRole('button', { name: /continue as guest/i })).toHaveCount(0);
+});
+
+test('fast startup reaches login without a boot overlay', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible({
+		timeout: 10000
+	});
+	await expect(page.locator('main.boot')).toHaveCount(0);
+});
+
+test('boot reports API failure and still reaches login', async ({ page }) => {
+	await page.route('**/api/v1/health', (route) =>
+		route.fulfill({
+			status: 503,
+			contentType: 'application/json',
+			body: JSON.stringify({ status: 'unavailable' })
+		})
+	);
+	await page.goto('/');
+	await expect(page.locator('main.boot')).toBeVisible();
+	await expect(page.locator('.boot-log')).toContainText(/api health/i);
+	await expect(page.locator('.boot-log')).toContainText(/503/i);
+	await expect(page.getByRole('heading', { name: /enter the spectrum/i })).toBeVisible({
+		timeout: 10000
+	});
 });
 
 test('login shows browser capabilities and no host prompt', async ({ page }) => {

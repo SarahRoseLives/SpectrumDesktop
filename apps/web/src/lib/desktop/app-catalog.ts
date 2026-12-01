@@ -40,6 +40,8 @@ const KNOWN_HARDWARE: Record<string, HardwareSupport> = {
 	'sdr.pluto': { id: 'sdr.pluto', short: 'PLUTO', label: 'PlutoSDR', tone: 'amber' },
 	'sdr.pluto.tx': { id: 'sdr.pluto.tx', short: 'PLUTO TX', label: 'PlutoSDR TX', tone: 'amber' },
 	'sdr.hackrf.tx': { id: 'sdr.hackrf.tx', short: 'HACKRF TX', label: 'HackRF TX', tone: 'violet' },
+	iqbus: { id: 'iqbus', short: 'IQ BUS', label: 'IQ Bus', tone: 'cyan' },
+	'iqbus.publish': { id: 'iqbus', short: 'IQ BUS', label: 'IQ Bus', tone: 'cyan' },
 	serial: { id: 'serial', short: 'SERIAL', label: 'Serial', tone: 'amber' },
 	bluetooth: { id: 'bluetooth', short: 'BLE', label: 'Bluetooth LE', tone: 'green' }
 };
@@ -57,7 +59,7 @@ export function hardwareForCapabilities(capabilities: string[]): HardwareSupport
 	for (const capability of capabilities) {
 		const known = KNOWN_HARDWARE[capability];
 		if (known) {
-			hardware.push(known);
+			if (!hardware.some((item) => item.id === known.id)) hardware.push(known);
 			continue;
 		}
 		if (capability.startsWith('sdr.')) {
@@ -71,6 +73,12 @@ export function hardwareForCapabilities(capabilities: string[]): HardwareSupport
 		}
 	}
 	return hardware;
+}
+
+export function iqBusRoleForCapabilities(capabilities: string[]): 'source' | 'consumer' | null {
+	if (capabilities.includes('iqbus.publish')) return 'source';
+	if (capabilities.includes('iqbus')) return 'consumer';
+	return null;
 }
 
 export type HardwareFilter = string;

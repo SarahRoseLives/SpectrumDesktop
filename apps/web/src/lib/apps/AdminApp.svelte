@@ -53,6 +53,7 @@
 		APP_CATEGORY_META,
 		APP_CATEGORY_ORDER,
 		hardwareForCapabilities,
+		iqBusRoleForCapabilities,
 		type AppCategory
 	} from '../desktop/app-catalog';
 
@@ -990,7 +991,12 @@
 											{APP_CATEGORY_META[app.category].label}
 										</span>
 										{#each hardwareForCapabilities(app.capabilities) as hardware (hardware.id)}
-											<span class={`status-pill hardware-pill ${hardware.tone}`}>
+											<span
+												class={`status-pill hardware-pill ${hardware.tone}`}
+												title={hardware.id === 'iqbus'
+													? `IQ Bus ${iqBusRoleForCapabilities(app.capabilities) ?? 'app'}`
+													: hardware.label}
+											>
 												{hardware.short}
 											</span>
 										{/each}

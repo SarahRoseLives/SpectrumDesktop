@@ -7,12 +7,24 @@ import {
 	type Session
 } from './api';
 
-export async function restoreSession(): Promise<Session | null> {
+export interface SessionRestoreResult {
+	session: Session | null;
+	error?: string;
+}
+
+export async function restoreSessionResult(): Promise<SessionRestoreResult> {
 	try {
-		return await getSession();
-	} catch {
-		return null;
+		return { session: await getSession() };
+	} catch (error) {
+		return {
+			session: null,
+			error: error instanceof Error ? error.message : 'session restore failed'
+		};
 	}
+}
+
+export async function restoreSession(): Promise<Session | null> {
+	return (await restoreSessionResult()).session;
 }
 
 export async function authenticateSession(input: AuthInput): Promise<AuthResult> {

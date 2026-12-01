@@ -2,9 +2,11 @@
 
 ## Status
 
-Planned. The IQBus, its shell broker, Spectrum SDR VFO publishing, and the POCSAG app are not implemented yet.
+V1 is implemented locally. The shell IQBus broker, Spectrum SDR `0.6.19` VFO publisher, catalog IQ BUS badges/filter, and clean-room POCSAG `0.1.2` consumer are present. The no-hardware IQ-file playback -> bus -> synthetic POCSAG E2E passes.
 
-This document is the design contract. Implementation must update it in the same change.
+Nothing is deployed or promoted from this work. The Sigidwiki `POCSAG_IQ.wav` reference IQ decodes `THIS IS A TEST PERIODIC PAGE SEQUENTIAL NUMBER 2379` at 512 baud at the default VFO with the 50 kS/s slice; the wider slice preserves the off-center signal. This also exercised message assembly across batch syncs. The 439.9875 MHz real capture with page-after-page traffic decodes `PORTAPACK` at 1200 baud. Real-RF validation now has a known-page pass; more captures and long-run behavior remain.
+
+This document is the design contract. Implementation updates it in the same change.
 
 ## Goal
 
@@ -19,7 +21,8 @@ The first consumer is a POCSAG pager decoder. Future consumers can be other digi
 - Spectrum SDR produces channelized VFO IQ; it does not republish raw hardware IQ.
 - Consumer apps receive complex IQ over a per-subscriber `MessagePort`.
 - IQ format is interleaved signed 16-bit little-endian complex samples (`ci16le`).
-- Default slice sample rate is 25 kS/s; 50 kS/s is selectable for wider slices.
+- Default slice sample rate is 50 kS/s for POCSAG coverage; 25 kS/s is selectable for narrower slices.
+- The descriptor reports the DDC's actual output rate, which can differ slightly from the requested rate.
 - The first publisher is Spectrum SDR with the `iqbus.publish` capability.
 - Consumers declare `iqbus` and never receive `sdr.*` capabilities.
 - The bus is free for all signed-in accounts.
@@ -96,6 +99,14 @@ Sample layout:
 
 A descriptor update is sent when center, bandwidth, sample rate, or state changes. Consumers must reset their demodulator after a gap, descriptor change, or channel restart.
 
+Consumers acknowledge delivered frames on the data port:
+
+```text
+{ type: "ack", seq }
+```
+
+The broker holds a 256 KiB credit window per subscriber and queues frames before posting. If the queue would exceed the cap, the oldest queued frame is dropped and a `dropped` count is reported. Consumers must cope with sequence gaps.
+
 ## Capability contract
 
 Manifest capabilities:
@@ -151,7 +162,7 @@ Initial guardrails:
 - sequence gaps and dropped counts are reported to the consumer
 - no retransmission; digital decoders must recover or show a gap
 
-POCSAG at 25 kS/s produces about 100 kB/s, so a MessagePort relay is comfortably within budget.
+POCSAG at 50 kS/s produces about 200 kB/s, so a MessagePort relay is comfortably within budget.
 
 ## Spectrum SDR integration
 
@@ -165,11 +176,13 @@ Spectrum SDR adds a Radio-drawer **IQ Bus** section:
 
 The DSP worker gets a dedicated channelizer tap for the shared VFO, separate from the audio demodulator. V1 may use one extra DDC. Multi-VFO work will replace this with a channel bank where each VFO has its own DDC and bus channel.
 
-The active VFO descriptor updates when the VFO frequency, bandwidth, or sample rate changes.
+The active VFO descriptor updates when the VFO frequency, bandwidth, or sample rate changes. The worker reports the DDC's actual output rate back to the app, and the app republishes that rate in the descriptor.
+
+Implemented in Spectrum SDR `0.6.19`. The share control is in the Radio drawer and is hidden unless the app has `iqbus.publish`.
 
 ## POCSAG app
 
-Planned app: `pocsag`, version `0.1.0`, dynamic catalog `decode` app.
+Implemented app: `pocsag`, version `0.1.1`, dynamic catalog `decode` app. It is local-only and published to the local catalog as an admin candidate.
 
 Capabilities:
 
@@ -190,11 +203,13 @@ Scope:
 - local-only settings and history
 - clear failure state when no IQBus source is available
 
+Implemented: VFO/channel picker, auto/512/1200/2400 baud, automatic-normal/inverted polarity, address-prefix filtering, numeric and alpha payloads, a message log, clear no-source state, BCH correction, partial-page recovery when an address codeword is damaged, majority filtering of repeated phase decodes, and frame acknowledgements.
+
 Deferred: multimedia messages, group paging, remote history, network transport.
 
 ## Catalog identification
 
-Use the capability-derived interface system:
+Implemented with the capability-derived interface system:
 
 - show `IQ BUS` on Spectrum SDR and POCSAG tiles
 - show `IQ BUS SOURCE` / `IQ BUS CONSUMER` in app details or tooltips
@@ -236,25 +251,24 @@ This is a capability badge, not a hardware badge.
 
 ## Testing plan
 
-- IQBus broker capability denial tests.
-- Producer create/update/stop and consumer subscribe/unsubscribe tests.
-- Multi-subscriber fan-out and slow-consumer drop tests.
-- Catalog IQ BUS badge and filter tests.
-- E2E using Spectrum SDR local IQ playback, no hardware:
+- No-hardware E2E using Spectrum SDR local IQ playback:
   1. open Spectrum SDR with an IQ file
   2. publish the VFO
   3. open POCSAG
-  4. verify channel discovery, subscription, metadata, and sample flow
-- Synthetic POCSAG IQ fixture for decoder unit/integration tests.
-- Optional RTL-SDR hardware smoke test after the no-hardware path passes.
+  4. subscribe and verify channel discovery, metadata, and sample flow
+  5. start playback and verify a synthetic numeric POCSAG message (`123456` / `12345`)
+- Synthetic POCSAG IQ fixture uses BCH/parity-valid address and message codewords at 1200 baud.
+- Decoder has offline synthetic coverage through `PocsagDecoder`; the broker capability denial, fan-out, and slow-consumer paths still need dedicated automated tests.
+- The local `apps/web/e2e/iqbus.spec.ts` passes.
+- Manual reference check: the Sigidwiki `POCSAG_IQ.wav` sample decodes at the default VFO with the 50 kS/s slice, and the real 439.9875 MHz capture decodes `PORTAPACK` at 1200 baud. The decoder carries an active message across batch syncs, corrects BCH errors, auto-detects polarity, and filters per-phase garbage by repeated hits.
 
 ## Implementation phases
 
-1. Contract: add capability names, types, shell IQBusBroker, MessagePort request/response handlers, limits, and docs.
-2. Spectrum SDR publisher: add the IQ Bus section, one VFO channelizer tap, `ci16le` frames, descriptor updates, and lifecycle.
-3. POCSAG consumer: add the `pocsag` catalog app, channel picker, FSK/POCSAG decoder, message log, and address filtering.
-4. Identification: add IQ BUS badge/filter and Admin capability display.
-5. Tests and documentation: no-hardware E2E, synthetic POCSAG vectors, security tests, status/roadmap updates.
+1. [x] Contract: capability names, types, shell IqBusBroker, MessagePort request/response handlers, limits, and docs.
+2. [x] Spectrum SDR publisher: IQ Bus section, VFO channelizer tap, `ci16le` frames, descriptor updates, and lifecycle.
+3. [x] POCSAG consumer: catalog app, channel picker, FSK/POCSAG decoder, message log, and local clearable history.
+4. [x] Identification: IQ BUS badge/filter and Admin capability display.
+5. [ ] Tests and documentation: no-hardware E2E passes; broker security/drop tests and real-RF validation remain.
 
 ## Non-goals for V1
 

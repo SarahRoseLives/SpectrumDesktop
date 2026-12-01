@@ -101,6 +101,14 @@ const ui = {
   recordDetail: $("record-detail"),
   librarySave: $("library-save"),
   libraryState: $("library-state"),
+  iqbusSection: $("iqbus-section"),
+  iqbusToggle: $("iqbus-toggle"),
+  iqbusState: $("iqbus-state"),
+  iqbusRate: $("iqbus-rate"),
+  iqbusHelp: $("iqbus-help"),
+  iqbusMeta: $("iqbus-meta"),
+  iqbusName: $("iqbus-name"),
+  iqbusDetail: $("iqbus-detail"),
 };
 
 const WATERFALL_ROWS = 180;
@@ -146,6 +154,16 @@ const SDR_SOURCES = {
 };
 
 let bridgePort = null;
+let iqBusRole = null;
+let iqBusEnabled = false;
+let iqBusChannelId = "";
+let iqBusPort = null;
+let iqBusRequestId = "";
+let iqBusState = "off";
+let iqBusRate = 50000;
+let iqBusActualRate = 50000;
+let iqBusSubscribers = 0;
+let iqBusUpdateTimer = 0;
 let worker = null;
 let audioContext = null;
 let audioNode = null;
@@ -159,7 +177,7 @@ let mode = 0;
 let bandwidth = 10000;
 let ppm = 0;
 let sdrSource = "rtl";
-let appVersion = "0.6.16";
+let appVersion = "0.6.19";
 let userId = "anonymous";
 let cloudEnabled = false;
 let iqSource = false;
@@ -466,6 +484,7 @@ function updatePlaybackUI() {
 function updateIqUI() {
   updateRecordUI();
   updatePlaybackUI();
+  updateIqBusUI();
 }
 
 function setRunning(value) {
@@ -486,6 +505,7 @@ function setRunning(value) {
   updateSourceControls();
   updateBiasReadout();
   updateRecordUI();
+  updateIqBusUI();
 }
 
 function sourceConfig() {
@@ -545,6 +565,7 @@ function settingsSnapshot() {
     plutoGain: Number(ui.plutoGain.value),
     spectrumZoom,
     viewOffsetHz,
+    iqBusRate,
   };
 }
 
@@ -616,6 +637,10 @@ function applySettings(saved = {}) {
   numeric("airspyMixer", ui.airspyMixer, 12);
   numeric("airspyVga", ui.airspyVga, 13);
   numeric("plutoGain", ui.plutoGain, 40);
+  iqBusRate = [25000, 50000].includes(Number(saved.iqBusRate))
+    ? Number(saved.iqBusRate)
+    : 50000;
+  if (ui.iqbusRate) ui.iqbusRate.value = String(iqBusRate);
   spectrumZoom = Math.max(
     1,
     Math.min(MAX_SPECTRUM_ZOOM, Number(saved.spectrumZoom) || 1),
@@ -1107,6 +1132,17 @@ function ensureWorker() {
       ui.notice.textContent = "DSP worker ready.";
       return;
     }
+    if (message.type === "iqbus-state") {
+      if (message.enabled && Number.isFinite(Number(message.sampleRateHz))) {
+        const next = Number(message.sampleRateHz);
+        if (Math.abs(next - iqBusActualRate) > 0.5) {
+          iqBusActualRate = next;
+          scheduleIqBusUpdate();
+        }
+      }
+      updateIqBusUI();
+      return;
+    }
     if (message.type === "spectrum") {
       updateSpectrum(message.bins);
       return;
@@ -1117,6 +1153,7 @@ function ensureWorker() {
     }
   };
   worker.postMessage({ type: "init", sampleRate, audioRate: 48000 });
+  syncIqBusWorker();
   postVfo();
   applyDspConfig();
 }
@@ -1257,8 +1294,10 @@ async function playPlayback() {
     ensureWorker();
     if (playback.offsetBytes >= playback.dataBytes) playback.offsetBytes = 0;
     initPlaybackWorker();
+    syncIqBusWorker();
     clearDisplayData();
     playbackPlaying = true;
+    if (iqBusEnabled) scheduleIqBusUpdate();
     playbackStartWall =
       performance.now() -
       (playback.offsetBytes / playbackBytesPerSecond()) * 1000;
@@ -1281,6 +1320,7 @@ function pausePlayback() {
 }
 
 function stopPlayback() {
+  stopIqBus(true);
   clearPlaybackTimer();
   playbackPlaying = false;
   if (playback) playback.offsetBytes = 0;
@@ -1290,6 +1330,7 @@ function stopPlayback() {
 
 function closePlayback() {
   if (!playback) return;
+  stopIqBus(true);
   clearPlaybackTimer();
   playbackPlaying = false;
   playback = null;
@@ -1311,6 +1352,7 @@ function closePlayback() {
     ? "IQ file closed. Open another file or select an SDR source."
     : "IQ file closed. Connect an SDR to receive again.";
   worker?.postMessage({ type: "init", sampleRate, audioRate: 48000 });
+  syncIqBusWorker();
   worker?.postMessage({ type: "format", format: sdrFormat });
   postVfo();
   clearDisplayData();
@@ -1447,6 +1489,122 @@ function newId() {
     globalThis.crypto?.randomUUID?.() ??
     `rec-${Date.now()}-${Math.random().toString(36).slice(2)}`
   );
+}
+
+function iqBusDescriptor() {
+  const requested = Math.max(1000, Number(iqBusRate) || 50000);
+  const rate = iqBusEnabled && iqBusActualRate > 0 ? iqBusActualRate : requested;
+  return {
+    vfoId: "vfo-1",
+    label: `VFO ${(vfoHz / 1e6).toFixed(6)} MHz`,
+    centerHz: Math.round(vfoHz),
+    bandwidthHz: Math.round(rate * 0.9),
+    sampleRateHz: rate,
+    state: running || playbackPlaying ? "live" : "starting",
+  };
+}
+
+function iqBusWorkerConfig() {
+  if (!iqBusEnabled) return;
+  worker?.postMessage({
+    type: "iqbus",
+    enabled: true,
+    sampleRateHz: iqBusRate,
+    bandwidthHz: Math.round(iqBusRate * 0.9),
+    offsetHz: vfoOffset(),
+  });
+}
+
+function updateIqBusUI() {
+  if (!ui.iqbusSection) return;
+  if (iqBusRole !== "publish") {
+    ui.iqbusSection.hidden = true;
+    return;
+  }
+  ui.iqbusSection.hidden = false;
+  ui.iqbusState.textContent = iqBusState === "publishing" ? "publishing" : iqBusEnabled ? iqBusState : "off";
+  ui.iqbusToggle.textContent = iqBusEnabled ? "stop sharing" : "share VFO";
+  ui.iqbusToggle.classList.toggle("active", iqBusEnabled);
+  ui.iqbusToggle.disabled = !bridgePort || (!iqBusEnabled && !running && !playback);
+  ui.iqbusRate.disabled = iqBusEnabled;
+  ui.iqbusMeta.hidden = !iqBusEnabled;
+  if (!iqBusEnabled) return;
+  ui.iqbusName.textContent = iqBusChannelId || "publishing…";
+  const actual = iqBusActualRate > 0 ? iqBusActualRate : iqBusRate;
+  ui.iqbusDetail.textContent = `${(actual / 1000).toFixed(1)} kS/s · ${iqBusSubscribers} subscriber${iqBusSubscribers === 1 ? "" : "s"}`;
+}
+
+function startIqBus() {
+  if (!bridgePort) {
+    showError("the shell bridge is not ready yet");
+    return;
+  }
+  if (!running && !playback) {
+    showError("start the receiver or load and play an IQ file before sharing the VFO");
+    return;
+  }
+  if (iqBusEnabled) return;
+  iqBusRate = Number(ui.iqbusRate.value) || iqBusRate;
+  iqBusRequestId = newId();
+  iqBusState = "publishing";
+  updateIqBusUI();
+  send("forge:iqbus:publish", {
+    requestId: iqBusRequestId,
+    descriptor: iqBusDescriptor(),
+  });
+  ui.notice.textContent = "Requesting an IQ Bus channel from the shell.";
+}
+
+function stopIqBus(silent = false) {
+  if (!iqBusEnabled && !iqBusChannelId) return;
+  if (iqBusChannelId) {
+    send("forge:iqbus:stop", {
+      requestId: newId(),
+      channelId: iqBusChannelId,
+    });
+  }
+  iqBusEnabled = false;
+  iqBusChannelId = "";
+  iqBusPort = null;
+  iqBusSubscribers = 0;
+  iqBusState = "off";
+  worker?.postMessage({ type: "iqbus", enabled: false });
+  updateIqBusUI();
+  if (!silent) ui.notice.textContent = "IQ Bus sharing stopped.";
+}
+
+function resetIqBus() {
+  iqBusEnabled = false;
+  iqBusChannelId = "";
+  iqBusPort = null;
+  iqBusSubscribers = 0;
+  iqBusState = "off";
+  worker?.postMessage({ type: "iqbus", enabled: false });
+  updateIqBusUI();
+}
+
+function scheduleIqBusUpdate() {
+  if (!iqBusEnabled || !iqBusChannelId) return;
+  if (iqBusUpdateTimer) clearTimeout(iqBusUpdateTimer);
+  iqBusUpdateTimer = window.setTimeout(() => {
+    iqBusUpdateTimer = 0;
+    if (!iqBusEnabled || !iqBusChannelId) return;
+    send("forge:iqbus:update", {
+      requestId: newId(),
+      channelId: iqBusChannelId,
+      descriptor: iqBusDescriptor(),
+    });
+  }, 140);
+}
+
+function syncIqBusWorker() {
+  if (!iqBusEnabled) return;
+  if (iqBusPort && worker) {
+    const port = iqBusPort;
+    iqBusPort = null;
+    worker.postMessage({ type: "iqbus-port", port }, [port]);
+  }
+  iqBusWorkerConfig();
 }
 
 function requestRecording() {
@@ -1689,6 +1847,7 @@ async function start() {
 function stop() {
   if (!running && !starting && !recording && !recordRequestId) return;
   if (recording || recordRequestId) finishRecording();
+  stopIqBus(true);
   if (running || starting) send("forge:sdr:stop");
   setRunning(false);
   ui.notice.textContent = "Receiver stopped.";
@@ -1715,6 +1874,51 @@ function fmtDevice(info) {
 function handleBridge(event) {
   const data = event.data ?? {};
   cloudSettings.handle(data);
+  if (data.type === "forge:iqbus:published") {
+    if (data.requestId !== iqBusRequestId || !data.port) return;
+    iqBusEnabled = true;
+    iqBusChannelId = String(data.channelId || "");
+    iqBusSubscribers = Number(data.channel?.subscribers) || 0;
+    iqBusState = "live";
+    iqBusPort = data.port;
+    if (data.channel?.sampleRateHz) iqBusActualRate = Number(data.channel.sampleRateHz);
+    syncIqBusWorker();
+    updateIqBusUI();
+    ui.notice.textContent = "VFO is shared on the IQ Bus.";
+    return;
+  }
+  if (data.type === "forge:iqbus:updated") {
+    if (data.channelId !== iqBusChannelId) return;
+    if (data.channel) {
+      iqBusSubscribers = Number(data.channel.subscribers) || 0;
+      iqBusState = data.channel.state || iqBusState;
+    }
+    updateIqBusUI();
+    return;
+  }
+  if (data.type === "forge:iqbus:channel" && data.channel) {
+    if (data.channel.id !== iqBusChannelId) return;
+    iqBusSubscribers = Number(data.channel.subscribers) || 0;
+    iqBusState = data.channel.state || iqBusState;
+    updateIqBusUI();
+    return;
+  }
+  if (data.type === "forge:iqbus:closed") {
+    if (data.channelId && data.channelId !== iqBusChannelId) return;
+    resetIqBus();
+    ui.notice.textContent = "IQ Bus channel closed.";
+    return;
+  }
+  if (data.type === "forge:iqbus:stopped") {
+    resetIqBus();
+    return;
+  }
+  if (data.type === "forge:iqbus:error") {
+    iqBusState = "error";
+    updateIqBusUI();
+    showError(data.message || "IQ Bus request failed.");
+    return;
+  }
   if (data.type === "forge:library:record") {
     applyLibraryRecord(data.entry);
     return;
@@ -1776,6 +1980,7 @@ function handleBridge(event) {
   }
   if (data.type === "forge:sdr:stopped") {
     if (recording || recordRequestId) finishRecording();
+    stopIqBus(true);
     setRunning(false);
     ui.notice.textContent = "Receiver stopped. Bias tee is off.";
     return;
@@ -1886,9 +2091,11 @@ window.addEventListener("message", (event) => {
     if (typeof data.app?.version === "string") appVersion = data.app.version;
     if (typeof data.session?.id === "string") userId = data.session.id;
     cloudEnabled = Boolean(data.features?.appSettingsSync);
+    iqBusRole = data.features?.iqBusRole ?? null;
     loadLocalSettings();
     if (data.libraryRecord) applyLibraryRecord(data.libraryRecord);
     ui.notice.textContent = `Signed in as ${data.session?.name ?? "operator"}. Select and connect an SDR.`;
+    updateIqBusUI();
     return;
   }
   if (data.type === "forge:port") {
@@ -1896,6 +2103,7 @@ window.addEventListener("message", (event) => {
     bridgePort.onmessage = handleBridge;
     cloudSettings.attach(bridgePort, cloudEnabled);
     ui.start.disabled = false;
+    updateIqBusUI();
     return;
   }
 });
@@ -1914,6 +2122,10 @@ function vfoOffset() {
 
 function postVfo() {
   worker?.postMessage({ type: "vfo", offsetHz: vfoOffset() });
+  if (iqBusEnabled) {
+    worker?.postMessage({ type: "iqbus-offset", offsetHz: vfoOffset() });
+    scheduleIqBusUpdate();
+  }
 }
 
 function clearDisplayData() {
@@ -2293,6 +2505,7 @@ function wireControls() {
   ui.sampleRate.addEventListener("change", () => {
     sampleRate = Number(ui.sampleRate.value);
     worker?.postMessage({ type: "init", sampleRate, audioRate: 48000 });
+    syncIqBusWorker();
     postVfo();
     updateReadouts();
     clearDisplayData();
@@ -2305,6 +2518,19 @@ function wireControls() {
     });
   }
   ui.librarySave.addEventListener("click", saveDiscovery);
+  ui.iqbusToggle.addEventListener("click", () => {
+    if (iqBusEnabled) stopIqBus();
+    else startIqBus();
+  });
+  ui.iqbusRate.addEventListener("change", () => {
+    iqBusRate = Number(ui.iqbusRate.value) || 50000;
+    if (iqBusEnabled) {
+      iqBusWorkerConfig();
+      scheduleIqBusUpdate();
+    }
+    updateIqBusUI();
+    saveSettings();
+  });
   ui.bandwidth.addEventListener("change", () => {
     bandwidth = Number(ui.bandwidth.value);
     applyDspConfig();
@@ -2351,6 +2577,7 @@ function init() {
   updateReadouts();
   updateSourceControls();
   updateIqUI();
+  updateIqBusUI();
   setRunning(false);
   window.parent.postMessage({ type: "forge:ready" }, "*");
 }

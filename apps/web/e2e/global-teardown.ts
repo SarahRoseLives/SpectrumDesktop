@@ -33,7 +33,8 @@ export default function globalTeardown() {
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'trunking'",
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'meshcore-trx'",
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'digi'",
-					"DELETE FROM changelog_entries WHERE source_key LIKE 'app:test.catalog.%' OR source_key LIKE 'app:connect:%' OR source_key LIKE 'app:openitc:%' OR source_key LIKE 'app:kissconsole:%' OR source_key LIKE 'app:predict:%' OR source_key LIKE 'app:spectrum-sdr:%' OR source_key LIKE 'app:forge.notes:%' OR source_key LIKE 'app:spectrum-tv:%' OR source_key LIKE 'app:ism:%' OR source_key LIKE 'app:digi:%' OR source_key LIKE 'app:acars:%' OR source_key LIKE 'shell:e2e-%' OR source_key LIKE 'test.changelog.%'",
+					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'pocsag'",
+					"DELETE FROM changelog_entries WHERE source_key LIKE 'app:test.catalog.%' OR source_key LIKE 'app:connect:%' OR source_key LIKE 'app:openitc:%' OR source_key LIKE 'app:kissconsole:%' OR source_key LIKE 'app:predict:%' OR source_key LIKE 'app:spectrum-sdr:%' OR source_key LIKE 'app:forge.notes:%' OR source_key LIKE 'app:spectrum-tv:%' OR source_key LIKE 'app:ism:%' OR source_key LIKE 'app:digi:%' OR source_key LIKE 'app:pocsag:%' OR source_key LIKE 'app:acars:%' OR source_key LIKE 'shell:e2e-%' OR source_key LIKE 'test.changelog.%'",
 					"DELETE FROM apps WHERE id LIKE 'test.catalog.%'",
 					"DELETE FROM audit_log WHERE subject LIKE 'test.catalog.%'"
 				].join('; ')

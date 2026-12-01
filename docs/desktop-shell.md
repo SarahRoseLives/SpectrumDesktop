@@ -34,29 +34,34 @@ A single `packages/design-tokens` source feeds both the marketing site and the d
 
 ## Boot and login
 
-The boot splash extends the spectrum identity:
+The shell does not gate normal startup on a boot screen. It renders login/desktop immediately and uses a real startup report overlay only when startup takes longer than about 300 ms or a check fails. The overlay auto-hides; normal fast starts are invisible.
 
-- Centered neon radio-tower emblem with radiating spectrum waves.
-- No operator prompt inside the boot logo.
-- `Spectrum` in white and `Desktop` in a cyan-to-green-to-amber gradient.
-- Cyan-to-green-to-amber progress bar with a glow.
-- Boot lines report the real deployment release, API/database health, cross-origin isolation, WebUSB availability, and shell startup. The release marker is fetched from `/api/v1/system/version`; failures show `[ -- ]` instead of a fake success.
-- Low-opacity antenna, spectrum bars, waterfall, and waveform motifs in the corners.
-- Subtle grain, scanlines, and a central cyan glow.
-- The whole sequence is skippable with a key or the `[ skip ]` control.
+- Small monochrome SpectrumDesktop wordmark; no large emblem, scanlines, grain, or luminous art.
+- A startup table reports actual work only:
+  - shell mount
+  - local preferences/UI scale
+  - service-worker registration
+  - API health, HTTP status, and measured duration
+  - deployed release metadata
+  - session restoration result
+  - browser version
+  - cross-origin isolation
+  - WebUSB, WebSerial, WebAssembly, and SharedArrayBuffer availability
+  - viewport and device pixel ratio
+  - online/network type where available
+- Pending, success, warning, and failure states are text labels, not color alone.
+- API or session failures are shown as warnings/errors but do not trap the user; the page proceeds to login.
+- The overlay is not a gate: login/desktop state updates behind it, and it auto-hides after checks complete. `[ escape · skip ]` dismisses it immediately.
+- A user-requested restart shows a 2-second branded `RESTARTING` overlay on a black background with a progress bar and `Applying system updates...` before the page reloads. Update notifications and the desktop update toast use the same restart path.
+- `?boot=skip` remains for development and standalone app tabs.
+- Service-worker registration is part of the measured startup path.
+- No fake progress percentage, fixed animation timer, kernel/compositor copy, invented hardware status, or minimum boot delay.
 
 Login:
 
-- Boot sequence presents a short, skippable terminal-style log:
-  - deployed release marker
-  - API and database health
-  - cross-origin isolation and WebUSB capability
-  - desktop shell startup
 - Login screen supports free and premium account sign-in and free account creation.
-- `sarah@spectrum:~` style prompt and account identity.
 - The account menu shows plan state and a premium upgrade path.
-- Returning paid users can skip most of the boot animation.
-- Reduced-motion preferences shorten or disable the sequence.
+- Reduced-motion preferences shorten or disable motion.
 
 ## SPECTRUM catalog
 

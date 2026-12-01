@@ -7,11 +7,17 @@
 
 	interface Props {
 		apiOnline: boolean;
+		releaseVersion?: string;
 		loginNotice?: string;
 		onAuthenticate: (input: AuthInput) => Promise<void> | void;
 	}
 
-	let { apiOnline, loginNotice = '', onAuthenticate }: Props = $props();
+	let {
+		apiOnline,
+		releaseVersion = 'checking release',
+		loginNotice = '',
+		onAuthenticate
+	}: Props = $props();
 	let authMode = $state<AuthMode>('login');
 	let busy = $state<AuthMode | 'forgot' | null>(null);
 	let error = $state('');
@@ -157,6 +163,8 @@
 		<div class="system-state">
 			<span class:online={apiOnline} class="state-dot"></span>
 			<span>{apiOnline ? 'api online' : 'api offline'}</span>
+			<span class="divider">|</span>
+			<span class="dim">{releaseVersion}</span>
 			<span class="divider">|</span>
 			<span class="dim">workspace 1</span>
 		</div>

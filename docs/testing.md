@@ -78,6 +78,9 @@ Playwright covers:
 - Spectrum Trunking loads, opens the RTL-SDR directly through DeviceBroker, decodes live P25 control signaling, and can wait for live voice frames plus return-to-control (hardware-gated, headed)
 - Spectrum SDR selects `IQ file` as a Source, hides hardware controls, and opens a local WAV IQ file to stream it through the DSP/spectrum pipeline, pause/stop, and close it without hardware
 - Spectrum SDR exposes USB/LSB modes with the 2.4 kHz default and switches them while receiving on RTL-SDR
+- Startup diagnostics appear only for slow or failed startup; a fast start reaches login without a boot overlay, and an API failure remains visible while login proceeds
+- IQBus V1 publishes a Spectrum SDR VFO from IQ-file playback and decodes a synthetic BCH-valid 1200-baud POCSAG message (`123456` / `12345`) in POCSAG; catalog coverage checks the IQ BUS badge/filter
+- Manual reference check: Sigidwiki `POCSAG_IQ.wav` decodes `THIS IS A TEST PERIODIC PAGE SEQUENTIAL NUMBER 2379` at 512 baud at the default VFO with the 50 kS/s slice; the real 439.9875 MHz capture decodes `PORTAPACK` at 1200 baud. This exercises cross-batch assembly, BCH correction, auto polarity, and alpha selection
 - The large frequency readout formats the VFO, increments on digit click, scrolls, decrements on right-click, and stays synchronized with the VFO input
 - Spectrum SDR builds and parses RF64 WAV metadata and infers raw IQ formats without hardware
 - Spectrum SDR records live RTL IQ through a mocked shell-owned save sink and validates the RF64 header, ds64 sizes, and metadata (hardware-gated, headed)
@@ -115,7 +118,7 @@ Go integration coverage:
 - Dynamic app catalog loading and the DeviceBroker MessagePort error path (no-device start)
 - RTL/HackRF driver helper logic is covered by hardware end-to-end tests; unit tests for protocol math are pending
 
-Not yet covered: load/capacity testing, visual regression, keyboard workspace switching, RTL/HackRF/Airspy/Pluto variants for IQ recording/playback, recordings larger than 4 GiB, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host. IQBus/POCSAG coverage is planned but not implemented: broker capability denial, channel lifecycle, multi-subscriber fan-out, slow-consumer drops, IQ BUS badge/filter, no-hardware SDR IQ-file playback → POCSAG subscription, and synthetic POCSAG decoding. Spectrum Trunking still needs a live encrypted-grant observation, conventional voice on a known channel, a listening check of voice audio, and a 30-minute stability run.
+Not yet covered: load/capacity testing, visual regression, keyboard workspace switching, RTL/HackRF/Airspy/Pluto variants for IQ recording/playback, recordings larger than 4 GiB, hotplug/multi-tab broker tests, HackRF TX/sweep, long-run SDR stability, real-browser WebGPU, Edge, PWA behavior, accessibility audits, and the full blue/green deploy/rollback on a bridge-capable host. IQBus/POCSAG coverage now includes the no-hardware IQ-file playback → POCSAG subscription, synthetic POCSAG decoding, catalog IQ BUS badge/filter, and a real 439.9875 MHz `PORTAPACK` capture; broker capability denial, channel lifecycle, multi-subscriber fan-out, and slow-consumer drops still need dedicated automated tests. Spectrum Trunking still needs a live encrypted-grant observation, conventional voice on a known channel, a listening check of voice audio, and a 30-minute stability run.
 
 Run local end-to-end tests with the dev stack available:
 

@@ -435,6 +435,30 @@
                   notes and tags in the shell dialog.</small
                 >
               </section>
+
+              <section id="iqbus-section" class="iq-section" hidden>
+                <div class="iq-head">
+                  <span>iq bus</span>
+                  <span id="iqbus-state" class="iq-state">off</span>
+                </div>
+                <div class="control-row iq-actions">
+                  <button id="iqbus-toggle" class="action" type="button">
+                    share VFO
+                  </button>
+                  <select id="iqbus-rate" class="compact-select">
+                    <option value="50000" selected>50 kS/s</option>
+                    <option value="25000">25 kS/s</option>
+                  </select>
+                </div>
+                <small id="iqbus-help" class="iq-help"
+                  >Publish a channelized ci16le IQ slice of this VFO to local
+                  decoder apps. No IQ leaves this browser.</small
+                >
+                <div id="iqbus-meta" class="iq-file-meta" hidden>
+                  <strong id="iqbus-name">—</strong>
+                  <span id="iqbus-detail">—</span>
+                </div>
+              </section>
             </div>
           </details>
 

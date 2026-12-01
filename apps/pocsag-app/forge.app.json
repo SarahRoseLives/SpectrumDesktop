@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "pocsag",
+	"name": "POCSAG",
+	"version": "0.1.2",
+	"entry": "index.html",
+	"icon": "wave",
+	"accent": "var(--forge-cyan)",
+	"summary": "IQ Bus POCSAG pager decoder with numeric and alpha messages.",
+	"capabilities": ["iqbus"],
+	"window": {
+		"defaultWidth": 920,
+		"defaultHeight": 620,
+		"minWidth": 680,
+		"minHeight": 440,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	},
+	"category": "decode"
+}

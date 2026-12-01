@@ -22,6 +22,7 @@
 		groupAppsByCategory,
 		hardwareFilterOptions,
 		hardwareForCapabilities,
+		iqBusRoleForCapabilities,
 		matchesHardwareFilter,
 		type HardwareFilter
 	} from '../desktop/app-catalog';
@@ -513,7 +514,14 @@
 												: app.name)}
 									</span>
 									{#each hardwareForCapabilities(app.capabilities) as hardware (hardware.id)}
-										<span class={`hardware-badge ${hardware.tone} mono`}>{hardware.short}</span>
+										<span
+											class={`hardware-badge ${hardware.tone} mono`}
+											title={hardware.id === 'iqbus'
+												? `IQ Bus ${iqBusRoleForCapabilities(app.capabilities) ?? 'app'}`
+												: hardware.label}
+										>
+											{hardware.short}
+										</span>
 									{/each}
 								</span>
 							</span>

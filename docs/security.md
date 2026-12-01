@@ -172,7 +172,7 @@ App origin:
 - App catalog visibility and rollout are enforced server-side; admin-only releases are not returned to member sessions.
 - App bundles are public at the app origin. Visibility is a catalog gate, not file secrecy.
 - App assets are served with COOP, COEP, CORP, immutable caching, and safe path handling.
-- Dynamic apps run in a sandboxed iframe on a separate origin. Session identity is passed via `postMessage`. The shell mediates DeviceBroker IQ/TNC streams, HackRF TX, and local file recording; other capability RPC remains pending.
+- Dynamic apps run in a sandboxed iframe on a separate origin. Session identity is passed via `postMessage`. The shell accepts app control messages only when the message source is the app's own iframe and the origin matches the configured app origin; same-origin app iframes cannot consume each other's `forge:ready` or capability messages. The shell mediates DeviceBroker IQ/TNC streams, HackRF TX, and local file recording; other capability RPC remains pending.
 - MeshCore runs its decoder in a Web Worker/WASM and stores radio settings plus private channel keys in account-keyed localStorage on the shared app origin. This is acceptable only while catalog apps remain trusted and admin-gated; move keys to shell-managed per-app storage before untrusted publishing.
 
 ## Local app file recording

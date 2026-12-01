@@ -90,11 +90,11 @@ The live desktop contains only real apps:
 - Signal Library, a dynamic utilities app backed by a shell-brokered, account-scoped discovery service
 - Spectrum VNA, a dynamic NanoVNA-H/H4 analyzer using a generic shell serial lease and local OSL calibration
 - Spectrum Digi, a dynamic multi-mode RTTY/PSK31 audio modem using app-local Web Audio/AudioWorklet and shell-brokered serial RTS/DTR PTT
-- POCSAG, planned as a dynamic decoder that consumes shell-brokered IQBus VFO slices without hardware capabilities
+- POCSAG, a dynamic decoder that consumes shell-brokered IQBus VFO slices without hardware capabilities
 - Predict, a dynamic satellite tracker using satellite.js and a cached server TLE proxy
 - Connect, a dynamic group community app with profiles, invitations, activity, and durable SSE delivery
 
-Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ, TNC bytes, or raw serial bytes over the MessagePort bridge; Spectrum VNA uses the generic serial lease. Spectrum Digi keeps audio inside the app origin and uses the serial lease only for RTS/DTR PTT signals. Planned IQBus: Spectrum SDR will publish one channelized VFO slice through a shell broker over a per-subscriber MessagePort; POCSAG will consume it with `iqbus`, never `sdr.*`. Capability RPC beyond the current device and file bridges remains pending. Do not reintroduce mock versions.
+Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ, TNC bytes, or raw serial bytes over the MessagePort bridge; Spectrum VNA uses the generic serial lease. Spectrum Digi keeps audio inside the app origin and uses the serial lease only for RTS/DTR PTT signals. IQBus V1: Spectrum SDR publishes one channelized VFO slice through the shell `IqBusBroker` over a per-subscriber MessagePort; POCSAG consumes it with `iqbus`, never `sdr.*`. The bus is local-only and account/shell scoped. Capability RPC beyond the current device and file bridges remains pending. Do not reintroduce mock versions.
 
 ### Caddy
 
@@ -142,11 +142,11 @@ ForgeDesktop/
 
 ### Desktop boot and session
 
-1. Browser loads the desktop shell.
-2. Shell calls `/api/v1/session` and `/api/v1/entitlements`.
-3. Shell loads layout, settings, file metadata, and catalog. Layout is currently `GET /api/v1/account/desktop`; all account layouts persist.
-4. Catalog SSE subscription opens.
-5. Shell renders workspace and windows from the persisted layout.
+1. Browser loads the shell and mounts the page.
+2. The shell applies local preferences and starts real checks in parallel: service worker, `/api/v1/health`, `/api/v1/system/version`, and session restoration.
+3. The startup report is an overlay, not a gate: it appears only when checks exceed about 300 ms or fail. It records actual status, duration, and warnings; API/session failures do not block login.
+4. Unauthenticated accounts see login immediately; authenticated sessions load layout, settings, catalog, and desktop state.
+5. The desktop restores workspace/window state from the account layout and opens the catalog-backed workspace.
 6. Free and premium accounts receive the same desktop; premium apps are gated by access checks.
 
 Current auth behavior:

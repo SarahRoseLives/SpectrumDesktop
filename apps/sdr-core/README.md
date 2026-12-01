@@ -14,6 +14,9 @@ Sarah Rose's SignalScope source:
 The USB/LSB demodulator in `ssb_demod.h` is new SpectrumDesktop code: a complex
 sideband filter with a 300 Hz lower audio edge, slow AGC, and DC block.
 
+The IQBus channelizer tap uses the existing `ddc.h` and exports an interleaved
+`ci16le` VFO slice through the browser API. It is new SpectrumDesktop code.
+
 The FFT, waterfall spectrum calculation, RTL sample conversion, squelch,
 volume control, and browser API are new SpectrumDesktop code. No GPL-derived
 source or `nrsc5`, `libacars`, `acarsdec`, BrowSDR, or other copyleft code is

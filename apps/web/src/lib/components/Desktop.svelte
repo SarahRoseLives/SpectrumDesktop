@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, setContext } from 'svelte';
+	import { onDestroy, onMount, setContext } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { Session } from '../api';
@@ -18,6 +18,7 @@
 	import type { AppDefinition } from '../desktop/apps';
 	import { openAppWindow } from '../desktop/app-window';
 	import { DeviceBroker, DEVICE_BROKER_CONTEXT } from '../devices/device-broker';
+	import { IqBusBroker, IQ_BUS_CONTEXT } from '../devices/iq-bus-broker';
 	import { startJitteredPolling } from '../polling';
 	import type { DesktopLayoutPayload, ResizeDirection } from '../desktop/window-types';
 	import {
@@ -34,6 +35,7 @@
 	import WindowFrame from './WindowFrame.svelte';
 	import AppSurface from '../apps/AppSurface.svelte';
 	import OnboardingWizard from './OnboardingWizard.svelte';
+	import RestartScreen from './RestartScreen.svelte';
 	import LockScreen from './LockScreen.svelte';
 	import Icon from './Icon.svelte';
 	import { applyUiScale } from '../accessibility';
@@ -49,7 +51,9 @@
 
 	const store = new DesktopStore();
 	const deviceBroker = new DeviceBroker();
+	const iqBusBroker = new IqBusBroker();
 	setContext(DEVICE_BROKER_CONTEXT, deviceBroker);
+	setContext(IQ_BUS_CONTEXT, iqBusBroker);
 	let width = $state(0);
 	let height = $state(0);
 	let contentEl = $state<HTMLDivElement | null>(null);
@@ -64,6 +68,7 @@
 	let lastSavedLayout = '';
 	let lastHiddenFlush = '';
 	let updateAvailable = $state(false);
+	let restarting = $state(false);
 	let releaseVersion = $state('dev');
 	let initialVersion = '';
 	let catalogUpdate = $state<{ name: string; version: string } | null>(null);
@@ -409,7 +414,9 @@
 	});
 
 	function restart() {
-		location.reload();
+		if (restarting) return;
+		restarting = true;
+		setTimeout(() => location.reload(), 2000);
 	}
 
 	function stageScale() {
@@ -698,6 +705,10 @@
 		if (!menu) return;
 		openFromMenu(menu.app, newWindow);
 	}
+
+	onDestroy(() => {
+		iqBusBroker.dispose();
+	});
 </script>
 
 <svelte:window
@@ -705,6 +716,10 @@
 	onpointerup={onPointerUp}
 	onpointercancel={cancelDrag}
 />
+
+{#if restarting}
+	<RestartScreen {releaseVersion} />
+{/if}
 
 <div class="desktop" class:dragging={drag !== null} data-layout-status={layoutStatus}>
 	{#if standalone}
