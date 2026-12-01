@@ -34,7 +34,8 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm test:e2e apps/web/e2e/kiss.spec.ts` | Pass: serial/BLE UI frames and a connected AX.25 session with I/RR exchange and disconnect |
 | `pnpm test:e2e apps/web/e2e/nanovna.spec.ts` | Pass: mocked NanoVNA connect, sweep, guided OSL calibration, .s1p save, and shell serial/file prompts |
 | `node apps/digi-app/check_rtty.mjs` | Pass: Baudot shifts, synthesized RTTY loopback at 45.45/50/75/100 Bd; optional Sigidwiki sample decodes with reverse mark/space |
-| `pnpm test:e2e apps/web/e2e/digi.spec.ts` | Pass: catalog load, TX-to-RX AudioWorklet loopback, mocked serial RTS PTT, and (with `FORGE_FAKE_CAMERA=1`) microphone/line RX input |
+| `node apps/digi-app/check_psk31.mjs` | Pass: PSK31 Varicode, differential BPSK loopback, polarity inversion; optional Sigidwiki sample decodes with center 1510 Hz and inverted polarity |
+| `pnpm test:e2e apps/web/e2e/digi.spec.ts` | Pass: RTTY and PSK31 catalog/mode load, both TX-to-RX AudioWorklet loopbacks, mocked serial RTS PTT, and (with `FORGE_FAKE_CAMERA=1`) microphone/line RX input |
 | `FORGE_NANOVNA_HW=1 pnpm test:e2e apps/web/e2e/nanovna-hw.spec.ts --headed` | Pass on NanoVNA-H firmware 1.2.50: real serial connect, detection, and live S11 sweep |
 | `pnpm loadtest:dev -users 24 -concurrency 16 -polls 1000` | Pass locally: 24/24 logins and 1,000/1,000 catalog polls; login p95 1.75 s, poll p95 26 ms |
 | `pnpm test:e2e apps/web/e2e/signal-library.spec.ts` | Pass: SDR saves a discovery, library search/edit/open/delete; free account quota |
@@ -95,7 +96,7 @@ Playwright covers:
 - The empty desktop shows the top used app first after repeated launches; usage API tests cover ordering and limits
 - KISS/AX.25 codecs round-trip; mocked Web Serial and Web Bluetooth transports send and receive AX.25 UI frames
 - Spectrum VNA connects over a mocked serial lease, auto-sweeps, captures Open/Short/Load, applies OSL correction, writes a Touchstone `.s1p`, and presents the shell serial/file prompts; the hardware-gated test connects a real NanoVNA-H and renders a live S11 sweep
-- Spectrum Digi loads from the catalog, runs the TX synthesizer through the Web Audio graph and RX AudioWorklet, decodes the loopback text, toggles RTS PTT through the shell serial bridge, and opens a fake microphone/line input when `FORGE_FAKE_CAMERA=1` is set
+- Spectrum Digi loads from the catalog, switches between RTTY and PSK31, runs each TX synthesizer through the Web Audio graph and RX AudioWorklet, decodes the loopback text, toggles RTS PTT through the shell serial bridge, and opens a fake microphone/line input when `FORGE_FAKE_CAMERA=1` is set
 - Predict loads mocked TLEs, defaults to ISS + SO-50, resolves a Maidenhead grid square, adds a satellite from the configuration panel, and recalculates selected pass details
 
 Go integration coverage:

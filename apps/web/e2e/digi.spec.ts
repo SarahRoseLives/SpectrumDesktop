@@ -54,7 +54,7 @@ async function openSpectrumDigi(page: Page) {
 test('Spectrum Digi loads and passes the TX-to-RX audio loopback test', async ({ page }) => {
 	await enterAsFree(page, 'Digi Pilot');
 	const app = await openSpectrumDigi(page);
-	await expect(app.getByRole('heading', { name: 'RTTY audio modem' })).toBeVisible({
+	await expect(app.getByRole('heading', { name: 'Digital audio modem' })).toBeVisible({
 		timeout: 15000
 	});
 	await expect(app.locator('#source')).toHaveValue('loopback');
@@ -68,7 +68,7 @@ test('Spectrum Digi toggles serial RTS PTT through the shell bridge', async ({ p
 	await page.addInitScript(mockSerial);
 	await enterAsFree(page, 'Digi PTT Pilot');
 	const app = await openSpectrumDigi(page);
-	await expect(app.getByRole('heading', { name: 'RTTY audio modem' })).toBeVisible({
+	await expect(app.getByRole('heading', { name: 'Digital audio modem' })).toBeVisible({
 		timeout: 15000
 	});
 
@@ -102,7 +102,7 @@ test('Spectrum Digi opens microphone/line RX input', async ({ page }) => {
 	test.skip(process.env.FORGE_FAKE_CAMERA !== '1', 'set FORGE_FAKE_CAMERA=1 for fake audio input');
 	await enterAsFree(page, 'Digi Audio Pilot');
 	const app = await openSpectrumDigi(page);
-	await expect(app.getByRole('heading', { name: 'RTTY audio modem' })).toBeVisible({
+	await expect(app.getByRole('heading', { name: 'Digital audio modem' })).toBeVisible({
 		timeout: 15000
 	});
 	await app.locator('#source').selectOption('mic');
@@ -111,4 +111,19 @@ test('Spectrum Digi opens microphone/line RX input', async ({ page }) => {
 	await expect(app.locator('#audio-state')).toContainText('Hz');
 	await app.locator('#stop').click();
 	await expect(app.locator('#status')).toContainText('idle');
+});
+
+test('Spectrum Digi switches to PSK31 and passes loopback', async ({ page }) => {
+	await enterAsFree(page, 'Digi PSK Pilot');
+	const app = await openSpectrumDigi(page);
+	await expect(app.getByRole('heading', { name: 'Digital audio modem' })).toBeVisible({
+		timeout: 15000
+	});
+	await app.locator('#mode').selectOption('psk31');
+	await expect(app.locator('#mode-note')).toContainText('BPSK');
+	await expect(app.locator('#send')).toContainText('PSK31');
+	await app.locator('#loopback-text').fill('The quick brown fox 12345');
+	await app.locator('#loopback-run-panel').click();
+	await expect(app.locator('#loopback-result')).toContainText('PASS', { timeout: 30000 });
+	await expect(app.locator('#loopback-state')).toHaveText('pass');
 });

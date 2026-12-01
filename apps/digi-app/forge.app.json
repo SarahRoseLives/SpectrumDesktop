@@ -2,11 +2,11 @@
 	"schemaVersion": 1,
 	"id": "digi",
 	"name": "Spectrum Digi",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"entry": "index.html",
 	"icon": "wave",
 	"accent": "var(--forge-cyan)",
-	"summary": "RTTY audio modem with browser audio loopback testing and serial RTS/DTR PTT.",
+	"summary": "Multi-mode RTTY and PSK31 audio modem with loopback testing and serial RTS/DTR PTT.",
 	"category": "decode",
 	"capabilities": ["audio", "serial"],
 	"window": {

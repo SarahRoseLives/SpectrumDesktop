@@ -9,11 +9,20 @@ import {
 	rttyFrequencies,
 	synthesizeRtty
 } from "./rtty.js";
+import {
+	Psk31Decoder,
+	clampPskOptions,
+	estimatePsk31Duration,
+	normalizePsk31Text,
+	PSK31_DEFAULTS,
+	synthesizePsk31
+} from "./psk31.js";
 
 const $ = (id) => document.getElementById(id);
 const ui = {
 	status: $("status"),
 	audioState: $("audio-state"),
+	mode: $("mode"),
 	source: $("source"),
 	start: $("start"),
 	stop: $("stop"),
@@ -29,10 +38,21 @@ const ui = {
 	rxText: $("rx-text"),
 	rxLast: $("rx-last"),
 	rxClear: $("rx-clear"),
+	modeNote: $("mode-note"),
 	baud: $("baud"),
+	baudField: $("baud-field"),
 	center: $("center"),
 	shift: $("shift"),
+	shiftField: $("shift-field"),
 	reverse: $("reverse"),
+	reverseField: $("reverse-field"),
+	pskInvert: $("psk-invert"),
+	pskInvertField: $("psk-invert-field"),
+	pskResync: $("psk-resync"),
+	pskResyncRow: $("psk-resync-row"),
+	settingsHint: $("settings-hint"),
+	meterALabel: $("meter-a-label"),
+	meterBLabel: $("meter-b-label"),
 	pttMode: $("ptt-mode"),
 	serialBaud: $("serial-baud"),
 	pttLead: $("ptt-lead"),
@@ -57,10 +77,14 @@ const ui = {
 };
 
 const DEFAULT_SETTINGS = {
+	mode: "rtty",
 	baud: RTTY_DEFAULTS.baud,
 	center: RTTY_DEFAULTS.center,
+	rttyCenter: RTTY_DEFAULTS.center,
+	pskCenter: PSK31_DEFAULTS.center,
 	shift: RTTY_DEFAULTS.shift,
 	reverse: false,
+	pskInvert: false,
 	source: "loopback",
 	pttMode: "none",
 	serialBaud: 9600,
@@ -123,9 +147,18 @@ function loadSettings() {
 	} catch {
 		settings = { ...DEFAULT_SETTINGS };
 	}
+	if (!["rtty", "psk31"].includes(settings.mode)) settings.mode = "rtty";
+	settings.rttyCenter = clampNumber(
+		settings.rttyCenter ?? settings.center,
+		200,
+		3600,
+		DEFAULT_SETTINGS.rttyCenter
+	);
+	settings.pskCenter = clampNumber(settings.pskCenter, 200, 3600, DEFAULT_SETTINGS.pskCenter);
+	settings.center = settings.mode === "psk31" ? settings.pskCenter : settings.rttyCenter;
 	settings.baud = clampNumber(settings.baud, 20, 300, DEFAULT_SETTINGS.baud);
-	settings.center = clampNumber(settings.center, 200, 3600, DEFAULT_SETTINGS.center);
 	settings.shift = clampNumber(settings.shift, 20, 1500, DEFAULT_SETTINGS.shift);
+	settings.pskInvert = Boolean(settings.pskInvert);
 	settings.serialBaud = clampNumber(settings.serialBaud, 1200, 115200, DEFAULT_SETTINGS.serialBaud);
 	settings.pttLead = clampNumber(settings.pttLead, 0, 2000, DEFAULT_SETTINGS.pttLead);
 	settings.pttTail = clampNumber(settings.pttTail, 0, 2000, DEFAULT_SETTINGS.pttTail);
@@ -144,10 +177,12 @@ function saveSettings() {
 }
 
 function applySettingsToUi() {
+	ui.mode.value = settings.mode;
 	ui.baud.value = String(settings.baud);
 	ui.center.value = String(Math.round(settings.center));
 	ui.shift.value = String(settings.shift);
 	ui.reverse.checked = settings.reverse;
+	ui.pskInvert.checked = settings.pskInvert;
 	ui.source.value = settings.source;
 	ui.pttMode.value = settings.pttMode;
 	ui.serialBaud.value = String(settings.serialBaud);
@@ -162,12 +197,18 @@ function applySettingsToUi() {
 }
 
 function readSettingsFromUi() {
+	const mode = ["rtty", "psk31"].includes(ui.mode.value) ? ui.mode.value : "rtty";
+	const center = clampNumber(ui.center.value, 200, 3600, DEFAULT_SETTINGS.center);
 	settings = {
 		...settings,
+		mode,
 		baud: clampNumber(ui.baud.value, 20, 300, DEFAULT_SETTINGS.baud),
-		center: clampNumber(ui.center.value, 200, 3600, DEFAULT_SETTINGS.center),
+		center,
+		rttyCenter: mode === "rtty" ? center : settings.rttyCenter,
+		pskCenter: mode === "psk31" ? center : settings.pskCenter,
 		shift: clampNumber(ui.shift.value, 20, 1500, DEFAULT_SETTINGS.shift),
 		reverse: ui.reverse.checked,
+		pskInvert: ui.pskInvert.checked,
 		source: ui.source.value === "mic" ? "mic" : "loopback",
 		pttMode: ["none", "rts", "dtr"].includes(ui.pttMode.value) ? ui.pttMode.value : "none",
 		serialBaud: clampNumber(ui.serialBaud.value, 1200, 115200, DEFAULT_SETTINGS.serialBaud),
@@ -184,10 +225,38 @@ function readSettingsFromUi() {
 	audioEngine?.setVolume(settings.monitor ? settings.volume : 0);
 }
 
+function applyModeVisibility() {
+	const psk = settings.mode === "psk31";
+	ui.baudField.hidden = psk;
+	ui.shiftField.hidden = psk;
+	ui.reverseField.hidden = psk;
+	ui.pskInvertField.hidden = !psk;
+	ui.pskResyncRow.hidden = !psk;
+	ui.modeNote.textContent = psk ? "BPSK · 31.25 Bd" : "ITA2 · 5N1.5";
+	ui.send.textContent = psk ? "[ send PSK31 ]" : "[ send RTTY ]";
+	ui.settingsHint.textContent = psk
+		? "Click the waterfall to tune the PSK31 carrier. The decoder finds the symbol phase automatically; use resync after tuning or drift."
+		: "Click the waterfall to set the center frequency. RTTY polarity can be reversed.";
+	ui.rxText.placeholder = psk
+		? "Decoded PSK31 text appears here."
+		: "Decoded RTTY text appears here.";
+	ui.tuningState.textContent = psk ? "waiting for PSK31" : "waiting for audio";
+}
+
 function updateLabels() {
-	const frequencies = rttyFrequencies(settings);
-	ui.tuningLabel.textContent = `mark ${Math.round(frequencies.mark)} · space ${Math.round(frequencies.space)} Hz`;
-	ui.settingsLabel.textContent = `RTTY ${settings.baud} Bd · ${settings.shift} Hz shift`;
+	applyModeVisibility();
+	if (settings.mode === "psk31") {
+		ui.tuningLabel.textContent = `carrier ${Math.round(settings.pskCenter)} Hz`;
+		ui.settingsLabel.textContent = `PSK31 ${PSK31_DEFAULTS.baud} Bd · ${Math.round(settings.pskCenter)} Hz`;
+		ui.meterALabel.textContent = "carrier";
+		ui.meterBLabel.textContent = "lock";
+	} else {
+		const frequencies = rttyFrequencies(settings);
+		ui.tuningLabel.textContent = `mark ${Math.round(frequencies.mark)} · space ${Math.round(frequencies.space)} Hz`;
+		ui.settingsLabel.textContent = `RTTY ${settings.baud} Bd · ${settings.shift} Hz shift`;
+		ui.meterALabel.textContent = "mark";
+		ui.meterBLabel.textContent = "space";
+	}
 }
 
 function setStatus(value) {
@@ -195,6 +264,7 @@ function setStatus(value) {
 	ui.status.className = `state mono ${value}`;
 	ui.start.disabled = running || loopbackRunning;
 	ui.stop.disabled = !running;
+	ui.mode.disabled = running || loopbackRunning || transmitting;
 	ui.source.disabled = running || loopbackRunning;
 	ui.loopbackRun.disabled = running || loopbackRunning;
 	ui.loopbackRunPanel.disabled = running || loopbackRunning;
@@ -240,37 +310,53 @@ function renderRx() {
 	ui.rxLast.textContent = `last: ${lastRx || "—"}`;
 }
 
+function appendRx(text) {
+	if (!text || text === "\r") return;
+	rxChars += text.length;
+	lastRx = text === "\n" ? "LF" : text.slice(-1);
+	rxText += text;
+	if (rxText.length > 24000) rxText = rxText.slice(-24000);
+	renderRx();
+}
+
 function handleCode(code) {
 	const result = decodeBaudotCode(code, rxShift);
 	rxShift = result.shift;
-	if (!result.text || result.text === "\r") return;
-	rxChars += 1;
-	lastRx = result.text === "\n" ? "LF" : result.text;
-	rxText += result.text;
-	if (rxText.length > 24000) rxText = rxText.slice(-24000);
-	renderRx();
+	appendRx(result.text);
+}
+
+function handleText(text) {
+	appendRx(text);
 }
 
 function handleStatus(status) {
 	latestStatus = status;
 }
 
-function decoderOptions(extra = {}) {
-	return {
-		...clampRttyOptions(settings),
-		sampleRate: 8000,
-		onCode: handleCode,
-		onStatus: handleStatus,
-		...extra
-	};
-}
-
 function createDecoder() {
-	detector = new RttyDecoder(decoderOptions());
+	if (settings.mode === "psk31") {
+		detector = new Psk31Decoder({
+			...clampPskOptions({ center: settings.pskCenter, invert: settings.pskInvert }),
+			sampleRate: 8000,
+			onText: handleText,
+			onStatus: handleStatus
+		});
+	} else {
+		detector = new RttyDecoder({
+			...clampRttyOptions(settings),
+			sampleRate: 8000,
+			onCode: handleCode,
+			onStatus: handleStatus
+		});
+	}
 }
 
 function reconfigureDecoder() {
-	detector?.reconfigure(clampRttyOptions(settings));
+	if (settings.mode === "psk31") {
+		detector?.reconfigure(clampPskOptions({ center: settings.pskCenter, invert: settings.pskInvert }));
+	} else {
+		detector?.reconfigure(clampRttyOptions(settings));
+	}
 }
 
 function ensureAudioEngine() {
@@ -298,7 +384,14 @@ async function startRx() {
 	readSettingsFromUi();
 	rxShift = "L";
 	createDecoder();
-	latestStatus = { discriminator: 0, markPower: 0, spacePower: 0, inFrame: false };
+	latestStatus = {
+		discriminator: 0,
+		markPower: 0,
+		spacePower: 0,
+		inFrame: false,
+		level: 0,
+		locked: false
+	};
 	try {
 		const engine = ensureAudioEngine();
 		await engine.ensureContext();
@@ -328,7 +421,8 @@ async function stopRx() {
 	await audioEngine?.stopCapture().catch(() => undefined);
 	setStatus("idle");
 	setAudioState("audio off");
-	ui.tuningState.textContent = "waiting for audio";
+	ui.tuningState.textContent =
+		settings.mode === "psk31" ? "waiting for PSK31" : "waiting for audio";
 	ui.markMeter.style.width = "0%";
 	ui.spaceMeter.style.width = "0%";
 	log("receiver stopped");
@@ -365,10 +459,16 @@ async function sendTx() {
 		await engine.ensureContext();
 		if (settings.source === "loopback" && !running) await startRx();
 		setStatus("tx");
-		const samples = synthesizeRtty(text, engine.sampleRate, {
-			...clampRttyOptions(settings),
-			amplitude: 0.32
-		});
+		const samples =
+			settings.mode === "psk31"
+				? synthesizePsk31(text, engine.sampleRate, {
+						...clampPskOptions({ center: settings.pskCenter, invert: settings.pskInvert }),
+						amplitude: 0.32
+					})
+				: synthesizeRtty(text, engine.sampleRate, {
+						...clampRttyOptions(settings),
+						amplitude: 0.32
+					});
 		const seconds = samples.length / engine.sampleRate;
 		if (settings.pttMode !== "none") {
 			ui.txStatus.textContent = "PTT lead";
@@ -377,7 +477,7 @@ async function sendTx() {
 			await sleep(settings.pttLead);
 		}
 		ui.txStatus.textContent = `transmitting ${seconds.toFixed(1)} s`;
-		log(`TX ${text.length} chars / ${seconds.toFixed(1)} s`, "ok");
+		log(`TX ${settings.mode.toUpperCase()} ${text.length} chars / ${seconds.toFixed(1)} s`, "ok");
 		await engine.transmit(samples, {
 			loopback: settings.source === "loopback",
 			monitor: settings.monitor
@@ -400,11 +500,16 @@ async function sendTx() {
 	}
 }
 
+function normalizeDecoded(mode, text) {
+	return mode === "psk31" ? normalizePsk31Text(text) : normalizeRttyText(text);
+}
+
 async function runLoopbackTest() {
 	if (loopbackRunning || transmitting) return;
 	readSettingsFromUi();
+	const mode = settings.mode;
 	const text = (ui.loopbackText.value.trim() || DEFAULT_SETTINGS.loopbackText).slice(0, 240);
-	const expected = normalizeRttyText(text);
+	const expected = normalizeDecoded(mode, text);
 	loopbackRunning = true;
 	setStatus("loopback");
 	ui.loopbackResult.textContent = "running…";
@@ -412,45 +517,71 @@ async function runLoopbackTest() {
 	ui.loopbackState.textContent = "running";
 	ui.loopbackRun.textContent = "[ testing… ]";
 	ui.loopbackRunPanel.textContent = "[ testing… ]";
-	log(`loopback test: ${text}`);
+	log(`loopback test (${mode.toUpperCase()}): ${text}`);
 	let decoded = "";
 	try {
 		testEngine = new DigiAudioEngine({
 			onSamples: (samples) => testDetector?.feed(samples),
 			onError: (message) => {
-				decoded += "";
 				log(message, "error");
 			}
 		});
 		const context = await testEngine.ensureContext();
-		const synth = synthesizeRtty(text, context.sampleRate, {
-			...clampRttyOptions(settings),
-			amplitude: 0.32
-		});
-		let testShift = "L";
-		testDetector = new RttyDecoder({
-			...clampRttyOptions(settings),
-			sampleRate: 8000,
-			onCode: (code) => {
-				const result = decodeBaudotCode(code, testShift);
-				testShift = result.shift;
-				decoded += result.text;
-			}
-		});
+		let synth;
+		if (mode === "psk31") {
+			synth = synthesizePsk31(text, context.sampleRate, {
+				...clampPskOptions({ center: settings.pskCenter, invert: settings.pskInvert }),
+				amplitude: 0.32
+			});
+			testDetector = new Psk31Decoder({
+				...clampPskOptions({ center: settings.pskCenter, invert: settings.pskInvert }),
+				sampleRate: 8000,
+				onText: (char) => {
+					decoded += char;
+				}
+			});
+		} else {
+			synth = synthesizeRtty(text, context.sampleRate, {
+				...clampRttyOptions(settings),
+				amplitude: 0.32
+			});
+			let testShift = "L";
+			testDetector = new RttyDecoder({
+				...clampRttyOptions(settings),
+				sampleRate: 8000,
+				onCode: (code) => {
+					const result = decodeBaudotCode(code, testShift);
+					testShift = result.shift;
+					decoded += result.text;
+				}
+			});
+		}
 		await testEngine.startLoopback();
 		const transmittingAudio = testEngine.transmit(synth, { loopback: true, monitor: false });
-		const deadline = Date.now() + Math.max(4000, estimateRttyDuration(text, context.sampleRate, settings) * 1000 + 3500);
-		while (Date.now() < deadline && !normalizeRttyText(decoded).includes(expected)) {
+		const duration =
+			mode === "psk31"
+				? estimatePsk31Duration(text, context.sampleRate, {
+						center: settings.pskCenter,
+						invert: settings.pskInvert
+					})
+				: estimateRttyDuration(text, context.sampleRate, settings);
+		const deadline = Date.now() + Math.max(4000, duration * 1000 + 3500);
+		while (Date.now() < deadline && !normalizeDecoded(mode, decoded).includes(expected)) {
 			await sleep(50);
 		}
 		await transmittingAudio;
 		await sleep(250);
-		const normalized = normalizeRttyText(decoded);
+		const normalized = normalizeDecoded(mode, decoded);
 		const pass = normalized.includes(expected);
 		ui.loopbackResult.textContent = pass ? "PASS · TX → RX audio path" : "FAIL · text mismatch";
 		ui.loopbackResult.className = `result mono ${pass ? "pass" : "fail"}`;
 		ui.loopbackState.textContent = pass ? "pass" : "fail";
-		log(pass ? `loopback pass: ${decoded.trim()}` : `loopback fail: ${decoded.trim() || "(no decode)"}`, pass ? "ok" : "error");
+		log(
+			pass
+				? `loopback pass: ${decoded.trim()}`
+				: `loopback fail: ${decoded.trim() || "(no decode)"}`,
+			pass ? "ok" : "error"
+		);
 	} catch (error) {
 		ui.loopbackResult.textContent = "FAIL · audio path";
 		ui.loopbackResult.className = "result mono fail";
@@ -597,11 +728,14 @@ function drawWaterfall(now = 0) {
 			context.fillRect((bin * width) / values.length, y, width / values.length + 0.5, rowHeight + 0.5);
 		}
 	}
-	const frequencies = rttyFrequencies(settings);
-	for (const [frequency, color] of [
-		[frequencies.mark, "#22d3ee"],
-		[frequencies.space, "#fbbf24"]
-	]) {
+	const markers =
+		settings.mode === "psk31"
+			? [[settings.pskCenter, "#22d3ee"]]
+			: [
+					[rttyFrequencies(settings).mark, "#22d3ee"],
+					[rttyFrequencies(settings).space, "#fbbf24"]
+				];
+	for (const [frequency, color] of markers) {
 		const x = (frequency / 4000) * width;
 		context.strokeStyle = color;
 		context.globalAlpha = 0.65;
@@ -630,22 +764,31 @@ function drawWaterfall(now = 0) {
 function updateLiveUi(now) {
 	if (now - lastUiAt < 90) return;
 	lastUiAt = now;
-	const mark = Math.min(100, Math.sqrt(latestStatus.markPower) * 1800);
-	const space = Math.min(100, Math.sqrt(latestStatus.spacePower) * 1800);
-	ui.markMeter.style.width = `${mark}%`;
-	ui.spaceMeter.style.width = `${space}%`;
-	if (latestStatus.inFrame) {
-		ui.tuningState.textContent = "frame sync";
-		ui.tuningState.className = "tuning-state locked";
-	} else if (latestStatus.discriminator < -0.12) {
-		ui.tuningState.textContent = "space";
-		ui.tuningState.className = "tuning-state";
-	} else if (latestStatus.discriminator > 0.12) {
-		ui.tuningState.textContent = "mark";
-		ui.tuningState.className = "tuning-state locked";
+	if (settings.mode === "psk31") {
+		const level = Math.min(100, (latestStatus.level || 0) * 500);
+		ui.markMeter.style.width = `${level}%`;
+		ui.spaceMeter.style.width = latestStatus.locked ? "100%" : "0%";
+		ui.tuningState.textContent = latestStatus.locked ? "PSK31 lock" : "searching for phase";
+		ui.tuningState.className = `tuning-state${latestStatus.locked ? " locked" : ""}`;
 	} else {
-		ui.tuningState.textContent = settings.source === "mic" ? "waiting for signal" : "waiting for audio";
-		ui.tuningState.className = "tuning-state";
+		const mark = Math.min(100, Math.sqrt(latestStatus.markPower) * 1800);
+		const space = Math.min(100, Math.sqrt(latestStatus.spacePower) * 1800);
+		ui.markMeter.style.width = `${mark}%`;
+		ui.spaceMeter.style.width = `${space}%`;
+		if (latestStatus.inFrame) {
+			ui.tuningState.textContent = "frame sync";
+			ui.tuningState.className = "tuning-state locked";
+		} else if (latestStatus.discriminator < -0.12) {
+			ui.tuningState.textContent = "space";
+			ui.tuningState.className = "tuning-state";
+		} else if (latestStatus.discriminator > 0.12) {
+			ui.tuningState.textContent = "mark";
+			ui.tuningState.className = "tuning-state locked";
+		} else {
+			ui.tuningState.textContent =
+				settings.source === "mic" ? "waiting for signal" : "waiting for audio";
+			ui.tuningState.className = "tuning-state";
+		}
 	}
 	drawWaterfall(now);
 }
@@ -673,6 +816,21 @@ function tuneFromPointer(event) {
 	readSettingsFromUi();
 	drawWaterfall(performance.now());
 	log(`tuned center to ${next} Hz`);
+}
+
+function changeMode() {
+	const next = ui.mode.value === "psk31" ? "psk31" : "rtty";
+	if (next === settings.mode) return;
+	if (running || loopbackRunning || transmitting) {
+		ui.mode.value = settings.mode;
+		return;
+	}
+	settings.mode = next;
+	settings.center = next === "psk31" ? settings.pskCenter : settings.rttyCenter;
+	saveSettings();
+	applySettingsToUi();
+	reconfigureDecoder();
+	log(`mode set to ${next.toUpperCase()}`);
 }
 
 function handleBridgeMessage(payload) {
@@ -729,7 +887,21 @@ window.addEventListener("message", (event) => {
 	}
 });
 
-for (const element of [ui.baud, ui.center, ui.shift, ui.reverse, ui.pttMode, ui.serialBaud, ui.pttLead, ui.pttTail, ui.pttActiveLow, ui.loopbackText, ui.monitor, ui.volume]) {
+for (const element of [
+	ui.baud,
+	ui.center,
+	ui.shift,
+	ui.reverse,
+	ui.pskInvert,
+	ui.pttMode,
+	ui.serialBaud,
+	ui.pttLead,
+	ui.pttTail,
+	ui.pttActiveLow,
+	ui.loopbackText,
+	ui.monitor,
+	ui.volume
+]) {
 	element.addEventListener("change", readSettingsFromUi);
 	element.addEventListener("input", readSettingsFromUi);
 }
@@ -752,6 +924,11 @@ ui.pttConnect.addEventListener("click", connectSerial);
 ui.pttDisconnect.addEventListener("click", disconnectSerial);
 ui.pttTest.addEventListener("click", () => void testPtt());
 ui.pttMode.addEventListener("change", () => setStatus(running ? "receiving" : "idle"));
+ui.mode.addEventListener("change", changeMode);
+ui.pskResync.addEventListener("click", () => {
+	detector?.reset?.();
+	log("PSK31 decoder resynchronized");
+});
 ui.waterfall.addEventListener("click", tuneFromPointer);
 window.addEventListener("pagehide", () => {
 	if (pttAsserted) {

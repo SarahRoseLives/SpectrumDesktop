@@ -10,9 +10,9 @@
 		<div class="digi-app">
 			<header class="digi-head">
 				<div>
-					<p class="eyebrow mono">[ spectrum digi / audio modem ]</p>
-					<h1>RTTY audio modem</h1>
-					<p class="sub">Baudot ITA2 receive and transmit with audio loopback and serial-keyed PTT.</p>
+					<p class="eyebrow mono">[ spectrum digi / multi-mode audio modem ]</p>
+					<h1>Digital audio modem</h1>
+					<p class="sub">RTTY and PSK31 receive/transmit with audio loopback and serial-keyed PTT.</p>
 				</div>
 				<div class="head-status">
 					<span id="status" class="state mono">[idle]</span>
@@ -23,7 +23,10 @@
 			<div class="toolbar mono">
 				<label class="field">
 					<span>mode</span>
-					<select id="mode"><option value="rtty">RTTY</option></select>
+					<select id="mode">
+						<option value="rtty">RTTY</option>
+						<option value="psk31">PSK31</option>
+					</select>
 				</label>
 				<label class="field">
 					<span>input</span>
@@ -50,19 +53,19 @@
 						<span id="tuning-label">mark 1085 · space 915 Hz</span>
 					</div>
 					<div class="waterfall-wrap">
-						<canvas id="waterfall" aria-label="RTTY audio waterfall"></canvas>
+						<canvas id="waterfall" aria-label="Digital mode audio waterfall"></canvas>
 						<div class="frequency-axis mono">
 							<span>0</span><span>1k</span><span>2k</span><span>3k</span><span>4k</span>
 						</div>
 					</div>
 					<div class="tuning-strip mono">
-						<span class="meter-label">mark</span>
+						<span id="meter-a-label" class="meter-label">mark</span>
 						<div class="meter"><i id="mark-meter"></i></div>
-						<span class="meter-label">space</span>
+						<span id="meter-b-label" class="meter-label">space</span>
 						<div class="meter"><i id="space-meter"></i></div>
 						<span id="tuning-state" class="tuning-state">waiting for audio</span>
 					</div>
-					<textarea id="rx-text" class="text-pane rx-text" readonly spellcheck="false" placeholder="Decoded RTTY text appears here."></textarea>
+					<textarea id="rx-text" class="text-pane rx-text" readonly spellcheck="false" placeholder="Decoded digital-mode text appears here."></textarea>
 					<div class="pane-footer mono">
 						<span id="rx-last">last: —</span>
 						<button id="rx-clear" class="quiet">[ clear rx ]</button>
@@ -71,9 +74,9 @@
 
 				<aside class="side-column">
 					<section class="panel settings-panel">
-						<div class="panel-head mono"><span>[ RTTY settings ]</span><span>ITA2 · 5N1.5</span></div>
+						<div class="panel-head mono"><span>[ mode settings ]</span><span id="mode-note">ITA2 · 5N1.5</span></div>
 						<div class="fields">
-							<label>
+							<label id="baud-field">
 								<span>baud</span>
 								<select id="baud">
 									<option value="45.45" selected>45.45</option>
@@ -86,7 +89,7 @@
 								<span>center Hz</span>
 								<input id="center" type="number" min="200" max="3600" step="5" value="1000" />
 							</label>
-							<label>
+							<label id="shift-field">
 								<span>shift Hz</span>
 								<select id="shift">
 									<option value="170" selected>170</option>
@@ -95,12 +98,19 @@
 									<option value="850">850</option>
 								</select>
 							</label>
-							<label class="check">
+							<label id="reverse-field" class="check">
 								<input id="reverse" type="checkbox" />
 								<span>reverse mark/space</span>
 							</label>
+							<label id="psk-invert-field" class="check">
+								<input id="psk-invert" type="checkbox" />
+								<span>invert BPSK polarity</span>
+							</label>
 						</div>
-						<div class="hint-box mono">Click the waterfall to set the center frequency. RTTY polarity can be reversed.</div>
+						<div id="psk-resync-row" class="button-row">
+							<button id="psk-resync" class="action">[ resync PSK31 ]</button>
+						</div>
+						<div id="settings-hint" class="hint-box mono">Click the waterfall to set the center frequency. RTTY polarity can be reversed.</div>
 					</section>
 
 					<section class="panel ptt-panel">

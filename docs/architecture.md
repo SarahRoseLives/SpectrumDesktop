@@ -89,7 +89,7 @@ The live desktop contains only real apps:
 - Spectrum Sweep, a dynamic wideband receiver that hops and stitches Airspy/RTL/HackRF segments
 - Signal Library, a dynamic utilities app backed by a shell-brokered, account-scoped discovery service
 - Spectrum VNA, a dynamic NanoVNA-H/H4 analyzer using a generic shell serial lease and local OSL calibration
-- Spectrum Digi, a dynamic RTTY audio modem using app-local Web Audio/AudioWorklet and shell-brokered serial RTS/DTR PTT
+- Spectrum Digi, a dynamic multi-mode RTTY/PSK31 audio modem using app-local Web Audio/AudioWorklet and shell-brokered serial RTS/DTR PTT
 - Predict, a dynamic satellite tracker using satellite.js and a cached server TLE proxy
 - Connect, a dynamic group community app with profiles, invitations, activity, and durable SSE delivery
 
