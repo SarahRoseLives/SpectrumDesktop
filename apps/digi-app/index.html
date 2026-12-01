@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Spectrum Digi</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="digi-app">
+			<header class="digi-head">
+				<div>
+					<p class="eyebrow mono">[ spectrum digi / audio modem ]</p>
+					<h1>RTTY audio modem</h1>
+					<p class="sub">Baudot ITA2 receive and transmit with audio loopback and serial-keyed PTT.</p>
+				</div>
+				<div class="head-status">
+					<span id="status" class="state mono">[idle]</span>
+					<span id="audio-state" class="audio-state mono">audio off</span>
+				</div>
+			</header>
+
+			<div class="toolbar mono">
+				<label class="field">
+					<span>mode</span>
+					<select id="mode"><option value="rtty">RTTY</option></select>
+				</label>
+				<label class="field">
+					<span>input</span>
+					<select id="source">
+						<option value="loopback">internal loopback</option>
+						<option value="mic">microphone / line in</option>
+					</select>
+				</label>
+				<div class="tool-group">
+					<button id="start" class="action primary">[ start rx ]</button>
+					<button id="stop" class="action" disabled>[ stop ]</button>
+				</div>
+				<button id="loopback-run" class="action">[ run loopback test ]</button>
+				<span id="loopback-result" class="result mono">loopback ready</span>
+				<span id="rx-count" class="hint mono">0 chars</span>
+			</div>
+
+			<div id="error" class="notice bad mono" role="alert" hidden></div>
+
+			<main class="workspace">
+				<section class="panel rx-panel">
+					<div class="panel-head mono">
+						<span>[ receive / audio tuning ]</span>
+						<span id="tuning-label">mark 1085 · space 915 Hz</span>
+					</div>
+					<div class="waterfall-wrap">
+						<canvas id="waterfall" aria-label="RTTY audio waterfall"></canvas>
+						<div class="frequency-axis mono">
+							<span>0</span><span>1k</span><span>2k</span><span>3k</span><span>4k</span>
+						</div>
+					</div>
+					<div class="tuning-strip mono">
+						<span class="meter-label">mark</span>
+						<div class="meter"><i id="mark-meter"></i></div>
+						<span class="meter-label">space</span>
+						<div class="meter"><i id="space-meter"></i></div>
+						<span id="tuning-state" class="tuning-state">waiting for audio</span>
+					</div>
+					<textarea id="rx-text" class="text-pane rx-text" readonly spellcheck="false" placeholder="Decoded RTTY text appears here."></textarea>
+					<div class="pane-footer mono">
+						<span id="rx-last">last: —</span>
+						<button id="rx-clear" class="quiet">[ clear rx ]</button>
+					</div>
+				</section>
+
+				<aside class="side-column">
+					<section class="panel settings-panel">
+						<div class="panel-head mono"><span>[ RTTY settings ]</span><span>ITA2 · 5N1.5</span></div>
+						<div class="fields">
+							<label>
+								<span>baud</span>
+								<select id="baud">
+									<option value="45.45" selected>45.45</option>
+									<option value="50">50</option>
+									<option value="75">75</option>
+									<option value="100">100</option>
+								</select>
+							</label>
+							<label>
+								<span>center Hz</span>
+								<input id="center" type="number" min="200" max="3600" step="5" value="1000" />
+							</label>
+							<label>
+								<span>shift Hz</span>
+								<select id="shift">
+									<option value="170" selected>170</option>
+									<option value="85">85</option>
+									<option value="450">450</option>
+									<option value="850">850</option>
+								</select>
+							</label>
+							<label class="check">
+								<input id="reverse" type="checkbox" />
+								<span>reverse mark/space</span>
+							</label>
+						</div>
+						<div class="hint-box mono">Click the waterfall to set the center frequency. RTTY polarity can be reversed.</div>
+					</section>
+
+					<section class="panel ptt-panel">
+						<div class="panel-head mono"><span>[ serial PTT ]</span><span id="ptt-status">not connected</span></div>
+						<div class="fields">
+							<label>
+								<span>key line</span>
+								<select id="ptt-mode">
+									<option value="none" selected>none</option>
+									<option value="rts">RTS</option>
+									<option value="dtr">DTR</option>
+								</select>
+							</label>
+							<label>
+								<span>serial baud</span>
+								<select id="serial-baud">
+									<option value="9600" selected>9600</option>
+									<option value="19200">19200</option>
+									<option value="38400">38400</option>
+									<option value="115200">115200</option>
+								</select>
+							</label>
+							<label>
+								<span>lead ms</span>
+								<input id="ptt-lead" type="number" min="0" max="2000" step="10" value="120" />
+							</label>
+							<label>
+								<span>tail ms</span>
+								<input id="ptt-tail" type="number" min="0" max="2000" step="10" value="80" />
+							</label>
+							<label class="check">
+								<input id="ptt-active-low" type="checkbox" />
+								<span>active low</span>
+							</label>
+						</div>
+						<div class="button-row">
+							<button id="ptt-connect" class="action">[ connect serial ]</button>
+							<button id="ptt-disconnect" class="action" disabled>[ disconnect ]</button>
+							<button id="ptt-test" class="action" disabled>[ test ptt ]</button>
+						</div>
+						<div class="hint-box mono">The shell owns the serial port. This app toggles only RTS or DTR for a radio interface.</div>
+					</section>
+
+					<section class="panel loopback-panel">
+						<div class="panel-head mono"><span>[ audio loopback ]</span><span id="loopback-state">idle</span></div>
+						<label class="loopback-field mono">
+							<span>test text</span>
+							<input id="loopback-text" type="text" spellcheck="false" value="THE QUICK BROWN FOX 12345" />
+						</label>
+						<div class="button-row">
+							<button id="loopback-run-panel" class="action primary">[ run audio loopback ]</button>
+						</div>
+						<p class="hint-box mono">
+							This injects the transmitter audio through the browser audio graph, then decodes it through
+							the RX AudioWorklet. It verifies TX synthesis, RX demodulation, and Baudot shifts.
+						</p>
+					</section>
+				</aside>
+
+				<section class="panel tx-panel">
+					<div class="panel-head mono"><span>[ transmit ]</span><span id="tx-status">idle</span></div>
+					<textarea id="tx-text" class="text-pane tx-text" spellcheck="false">CQ CQ CQ DE SPECTRUM DIGI
+THE QUICK BROWN FOX 12345 RTTY TEST</textarea>
+					<div class="tx-controls mono">
+						<label class="check">
+							<input id="monitor" type="checkbox" checked />
+							<span>monitor audio</span>
+						</label>
+						<label class="volume">
+							<span>level</span>
+							<input id="volume" type="range" min="0" max="100" value="45" />
+						</label>
+						<button id="send" class="action primary">[ send RTTY ]</button>
+						<button id="tx-clear" class="quiet">[ clear ]</button>
+					</div>
+					<div class="log-head mono"><span>[ event log ]</span><span id="log-count">0 lines</span></div>
+					<div id="log" class="log mono"></div>
+				</section>
+			</main>
+
+			<footer class="footer mono">
+				<span>local audio · no upload</span>
+				<span id="settings-label">RTTY 45.45 Bd · 170 Hz shift</span>
+				<span>shell serial PTT</span>
+			</footer>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

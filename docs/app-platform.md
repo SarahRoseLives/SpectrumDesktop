@@ -29,6 +29,7 @@ The first real app-catalog slice is live:
 - Spectrum Sweep (`spectrum-sweep@0.1.9`) is a production admin-only dynamic `receive` candidate that hops Airspy, RTL-SDR, or HackRF segments and stitches FFTs into a wideband spectrum and waterfall. Airspy, RTL-SDR, and HackRF are hardware-validated. It requests 10 MS/s for Airspy R2 / 6 MS/s on Mini, and exposes source-specific gain and bias/DC power controls. It uses the existing `sdr.airspy`, `sdr.rtl`, and `sdr.hackrf` capabilities and the shell tune/start/stop bridge. No demodulation or recording is included in V1.
 - Signal Library (`signal-library@0.1.0`) is a production admin-only dynamic `utilities` app for saved signal discoveries. It has the `library` capability and uses the shell bridge for list/update/delete/open; source apps request `forge:library:save` and the shell owns the save dialog. The Go service stores account-scoped metadata only; screenshots, IQ, collections, sharing, and automation are deferred.
 - Spectrum VNA (`nanovna@0.1.0`) is a dynamic `diagnostics` app for NanoVNA-H/H4. It uses a generic shell serial lease and the shell file-save bridge for `.s1p` export. It detects the board/firmware, disables device-stored calibration while connected, captures Open/Short/Load standards, applies one-port OSL correction, and renders SWR/Smith views. It is receive-only and does not flash firmware. V2 protocol support, S21, and TDR are deferred.
+- Spectrum Digi (`digi@0.1.0`) is a local dynamic `decode` audio modem. Its first mode is RTTY with ITA2/Baudot, configurable baud/shift/center, reverse mark/space, a click-tuned waterfall, and microphone/line or internal audio input. RX uses an AudioWorklet FSK demodulator; TX synthesizes audio locally. A built-in loopback self-test routes TX through the Web Audio graph into the RX worklet and verifies the decoded text, and serial PTT uses the shell serial lease to toggle RTS or DTR. Audio is never uploaded. Stereo/multi-channel modes and non-RTTY modes are deferred.
 - Spectrum Trunking `0.2.2` is a local candidate with `sdr.rtl`/`sdr.airspy`; `0.2.0` remains the production live baseline. The app is a dynamic `decode` catalog app for P25 Phase 1 trunked systems and conventional voice channels. It uses the DeviceBroker, resamples Airspy input to the core's 2.4 MS/s rate, decodes the control channel, follows clear voice grants using learned identifier updates, plays IMBE PCM through an AudioWorklet, filters and holds talkgroups, and supervises/reacquires the control channel from learned primary and SCCB channels. Per-account scanner settings and talkgroup labels persist in app-origin localStorage and mirror to Premium app settings sync. It is live in production at all/100%; `0.1.5` remains available as an admin-only rollback release.
 - Spectrum SDR `0.6.16` is a production admin-only candidate. It adds the `library` capability and Save discovery action while retaining IQ recording/playback, Source-drawer controls, USB/LSB, and the large frequency readout. `0.6.3` remains the production live baseline. It uses the `files` capability for shell-mediated local recording and the browser File API for local playback.
 - MeshCoreTRX `0.1.0` is a local dynamic `transmit` app for PlutoSDR/PlutoSDR+ RX and half-duplex MeshCore group/advert TX with SF7-SF12 and CR 4/5-4/8. It uses the shell Pluto DeviceBroker and a WASM core built from MIT MeshCoreTRX source; RX hardware validation passes, TX/peer validation is pending.
@@ -157,7 +158,7 @@ Future runtime:
 Capabilities:
 
 - `usb`
-- `serial` (implemented for generic shell-mediated serial devices, including TNCs and Spectrum VNA)
+- `serial` (implemented for generic shell-mediated serial devices, including TNCs, Spectrum VNA, and RTS/DTR serial PTT)
 - `library` (implemented for the shell-brokered Signal Library save and browse flows)
 - `files` (implemented for shell-mediated local IQ recording and Touchstone export)
 - `sdr.hackrf.tx` (implemented for shell-mediated HackRF transmit)
@@ -165,7 +166,7 @@ Capabilities:
 - `settings`
 - `notifications`
 - `clipboard`
-- `audio`
+- `audio` (implemented for Spectrum Digi microphone/line input; the shell grants iframe microphone permission only when this capability is declared)
 - `network` (only for declared origins; default deny)
 
 Capability prompts are stored per user and app. Denying a capability must degrade gracefully.
@@ -178,6 +179,7 @@ Capability prompts are stored per user and app. Denying a capability must degrad
 - Device ownership survives window focus changes but not app close unless explicitly transferred.
 - Multi-tab ownership is resolved with Web Locks and a leader election.
 - The DeviceBroker exposes device metadata and health, not raw control transfers by default.
+- Serial leases expose read/write streams and optional RTS/DTR control signals. Spectrum Digi uses `forge:serial:signals` for PTT; the app never receives a `SerialPort` object. Apps must release PTT when closing or losing the device.
 - If an SDR app starts before a device is granted, the shell opens the device prompt and retries the pending stream after approval; cancellation returns an error to the app.
 
 ## Local file save contract

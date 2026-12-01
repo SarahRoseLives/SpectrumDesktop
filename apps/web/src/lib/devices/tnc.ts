@@ -6,6 +6,15 @@ export interface SerialTncOptions {
 	flowControl?: 'none' | 'hardware';
 }
 
+export interface SerialSignals {
+	dataCarrierDetect?: boolean;
+	clearToSend?: boolean;
+	ringIndicator?: boolean;
+	dataSetReady?: boolean;
+	dataTerminalReady?: boolean;
+	requestToSend?: boolean;
+}
+
 export type SerialOptions = SerialTncOptions;
 export type SerialInfo = TncInfo;
 export type SerialTransport = TncTransport;
@@ -28,6 +37,7 @@ export interface TncTransport {
 	write(data: Uint8Array): Promise<void>;
 	onData(handler: (data: Uint8Array) => void): void;
 	onClose(handler: (message: string) => void): void;
+	setSignals?(signals: SerialSignals): Promise<void>;
 	close(): Promise<void>;
 }
 
@@ -42,6 +52,7 @@ interface SerialPortLike {
 	open(options: SerialTncOptions): Promise<void>;
 	close(): Promise<void>;
 	getInfo?(): SerialPortInfoLike;
+	setSignals?(signals: SerialSignals): Promise<void>;
 }
 
 interface SerialManagerLike {
@@ -175,6 +186,10 @@ export async function requestSerialTnc(options: SerialTncOptions): Promise<TncTr
 		},
 		onClose(next) {
 			closeHandler = next;
+		},
+		async setSignals(signals) {
+			if (!port.setSignals) throw new Error('serial port does not support control signals');
+			await port.setSignals(signals);
 		},
 		async close() {
 			if (closed) return;

@@ -89,10 +89,11 @@ The live desktop contains only real apps:
 - Spectrum Sweep, a dynamic wideband receiver that hops and stitches Airspy/RTL/HackRF segments
 - Signal Library, a dynamic utilities app backed by a shell-brokered, account-scoped discovery service
 - Spectrum VNA, a dynamic NanoVNA-H/H4 analyzer using a generic shell serial lease and local OSL calibration
+- Spectrum Digi, a dynamic RTTY audio modem using app-local Web Audio/AudioWorklet and shell-brokered serial RTS/DTR PTT
 - Predict, a dynamic satellite tracker using satellite.js and a cached server TLE proxy
 - Connect, a dynamic group community app with profiles, invitations, activity, and durable SSE delivery
 
-Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ, TNC bytes, or raw serial bytes over the MessagePort bridge; Spectrum VNA uses the generic serial lease. Capability RPC beyond the current device and file bridges remains pending. Do not reintroduce mock versions.
+Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ, TNC bytes, or raw serial bytes over the MessagePort bridge; Spectrum VNA uses the generic serial lease. Spectrum Digi keeps audio inside the app origin and uses the serial lease only for RTS/DTR PTT signals. Capability RPC beyond the current device and file bridges remains pending. Do not reintroduce mock versions.
 
 ### Caddy
 

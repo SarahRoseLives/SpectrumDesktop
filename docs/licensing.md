@@ -79,6 +79,7 @@ The Phase 0/1 scaffold uses permissive tooling:
 | Spectrum TV DVB-S test transport | Generated locally with FFmpeg from synthetic SMPTE bars and a sine tone |
 | ISM decoder | SpectrumDesktop original clean-room OOK/EV1527 implementation; no rtl_433 source |
 | ACARS decoder | SpectrumDesktop original clean-room VHF AM-MSK/channelizer implementation; no acarsdec source |
+| Spectrum Digi RTTY/Baudot | SpectrumDesktop original clean-room modem; no fldigi source |
 | MeshCoreTRX | MIT | Pluto+ MeshCore transceiver PHY, engine, identity, and group/advert building adapted from SarahRoseLives/MeshCoreTRX at `bd424ff`; MeshCoreSniffer and orlp/ed25519 notices retained. |
 | Go standard library | BSD-3-Clause |
 | golang.org/x/image | BSD-3-Clause | Used for high-quality background-image scaling in the Go API; notice recorded in `THIRD_PARTY_NOTICES.md`. |
@@ -155,6 +156,18 @@ Before relicensing or porting Sarah's GPL projects:
 - Whether a GPL source-download section will be offered for future GPL components.
 - Whether any app bundles will include third-party GPL components.
 - Marketplace licensing model if third-party apps are added later.
+
+## Spectrum Digi provenance
+
+Spectrum Digi is proprietary SpectrumDesktop software. The ITA2/Baudot code
+tables, RTTY start/stop framing, audio FSK synthesizer, quadrature demodulator,
+AudioWorklet capture path, waterfall, and RTS/DTR PTT bridge are original
+implementations. fldigi and other GPL modem programs are behavioral references
+only; no source is copied, translated, or linked.
+
+The public Sigidwiki RTTY 170 Hz / 45.45 Bd sample was used locally as a
+validation fixture with reverse mark/space and was not added to the bundle or
+repository. The shipped loopback tests synthesize their own audio.
 
 ## Predict provenance
 

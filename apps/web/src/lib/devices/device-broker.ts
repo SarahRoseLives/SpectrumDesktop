@@ -108,6 +108,7 @@ export interface TncLease extends LeaseBase {
 	write(data: Uint8Array): Promise<void>;
 	onData(handler: (data: Uint8Array) => void): void;
 	onClose(handler: (message: string) => void): void;
+	setSignals?(signals: import('./tnc').SerialSignals): Promise<void>;
 }
 
 export interface SerialLease extends Omit<TncLease, 'kind' | 'info'> {

@@ -43,6 +43,7 @@ Last updated: 2026-12-01
 - Shell feedback is live in release 49: signed-in accounts submit bug reports or suggestions from the account menu, with optional app/workspace/release/browser/capability context and a report history that shows status and admin replies. Admins get a bell badge/notification and a new Admin feedback tab with status/kind filters, priority, internal notes, and one public reply. Migration `0025_feedback` and the shared 5-per-day rate limit are applied in production.
 - Premium app settings sync is live in release 49 for Predict, Trunking, MeshCore, and TV. Release 51 extends it to ACARS `0.2.2`, SpectrumITC `0.2.1`, Spectrum SDR `0.6.15`, Trunking `0.2.5`, and MeshCore `0.2.3`, published as admin-only candidates; free accounts keep local settings and see the local-only Premium prompt.
 - Spectrum VNA `0.1.0` is a production admin-only dynamic `diagnostics` candidate for NanoVNA-H/H4. It runs S11 sweeps through a generic shell serial lease, guides Open/Short/Load calibration, renders SWR/Smith views, and exports `.s1p` locally. It is validated on a NanoVNA-H (firmware 1.2.50, 101 points, 50 kHz–900 MHz) with mocked calibration/export and a real hardware sweep. Real OSL standards, H4, and V2 remain unvalidated.
+- Spectrum Digi `0.1.0` is a local admin-only dynamic RTTY audio modem candidate (`digi|0.1.0|admin|0`). It uses an AudioWorklet FSK demodulator, local TX synthesis, a click-tuned waterfall, microphone/line or internal loopback input, and serial RTS/DTR PTT through the shell. The built-in TX-to-RX AudioWorklet loopback test passes, and a Sigidwiki 170 Hz / 45.45 Bd sample decodes with reverse mark/space. Real microphone/line, TX audio into a radio, and PTT hardware validation remain pending. It is local-only and not deployed.
 - Capacity guardrails are implemented locally: Argon2 hashing is capped by `FORGE_ARGON2_CONCURRENCY` (default 2) with a 503/Retry-After overload path, session `last_seen_at` writes are throttled to five minutes, and release/catalog/changelog/feedback polling is jittered and visibility-aware. The local `pnpm loadtest:dev` seeded 24 users and completed 1,000 authenticated catalog requests with 0 failures (login p95 1.75 s; poll p95 26 ms) on the development host. The full 100/250/500/1,000 envelope remains pending.
 - Signal Library `0.1.0` is a production admin-only dynamic `utilities` app and platform service. It saves account-scoped signal discoveries from Spectrum SDR through a shell-owned dialog, supports frequency/app/tag/text search, edit/delete, source-app open, and free quota 250/Premium 10,000. The SDR `0.6.16` candidate adds the `library` capability. Records are metadata-only; screenshots, IQ, collections, sharing, and automatic capture are deferred.
 - Spectrum Sweep `0.1.9` is a production admin-only dynamic `receive` candidate for wideband Airspy/RTL-SDR/HackRF hopping and FFT stitching. Airspy, RTL-SDR, and HackRF are hardware-validated. Airspy requests 10 MS/s for R2 and falls back to 6 MS/s on Mini; RTL uses 2.4 MS/s; HackRF uses 8 MS/s. Gain and bias/DC controls are available for all three sources. The waterfall updates once per completed pass. Settings are local; no demodulation, recording, cloud history, or automatic detection.
@@ -67,6 +68,8 @@ Last updated: 2026-12-01
 
 ## What was completed
 
+- Added Spectrum Digi `0.1.0` as a local dynamic RTTY audio modem with an AudioWorklet receiver, local TX synthesizer, click-tuned waterfall, internal TX-to-RX loopback self-test, microphone/line input, and serial RTS/DTR PTT.
+- Added shell microphone permission for the `audio` capability and the `forge:serial:signals` bridge for RTS/DTR serial PTT; no raw serial object reaches the app.
 - Added the built-in Task Manager with account presence, admin Fleet visibility, open-app durations, and an Analytics tab for adoption, session length, device cohorts, and premium/free retention.
 - Added Spectrum TV `0.2.0` DVB-S mode at 1250.000 MHz with HackDVBS-compatible QPSK/FEC 1/2 encoding, 2 MS/s IQ, live H.264 preview-canvas transport, a selectable MPEG-2 test transport, and NTSC-M fallback.
 - Added Spectrum Sweep V1 for wideband Airspy/RTL/HackRF hopping, FFT stitching, and a rolling waterfall, with a hardware-validated Airspy 100-110 MHz sweep.
@@ -242,6 +245,7 @@ Last updated: 2026-12-01
 42. Validate Spectrum VNA on NanoVNA-H4 and add a NanoVNA V2 protocol adapter before advertising wider device support.
 43. Validate production Signal Library `0.1.0` with Spectrum SDR `0.6.16` save/search/edit/open, then decide on thumbnail attachments, collections, and other source-app integrations; promote only after hardware and quota checks.
 44. Test the admin-only Spectrum Sweep `0.1.9` candidate on production, then tune segment settling/overlap quality and optional display normalization before promotion; Airspy, RTL-SDR, and HackRF hardware validation passes.
+45. Hardware-validate Spectrum Digi: microphone/line input from a radio, TX audio into the radio with monitor/TX levels, and serial RTS/DTR PTT timing with a real interface. Then promote the local admin-only `digi@0.1.0` candidate when the audio and PTT paths are checked.
 
 ## Blockers and risks
 
@@ -338,6 +342,20 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-12-01 - Spectrum Digi RTTY audio modem
+
+- Added `apps/digi-app` `digi@0.1.0`, a proprietary dynamic `decode` app.
+- Implemented ITA2/Baudot letters/figures, RTTY start/stop framing, audio FSK synthesis, and a quadrature demodulator with start-bit framing.
+- Added AudioWorklet RX capture and an internal TX -> Web Audio graph -> RX worklet loopback self-test; the waterfall is click-tuned.
+- Added microphone/line input and internal loopback source selection; audio remains inside the app origin and is not uploaded.
+- Added serial RTS/DTR PTT through the shell's new `forge:serial:signals` bridge, with active-low, lead, tail, connection, and test controls. The app never receives a `SerialPort` object.
+- Added the `audio` iframe permission for apps that declare it, and app-asset `Permissions-Policy` headers.
+- Validated the decoder against the public Sigidwiki RTTY 170 Hz / 45.45 Bd sample locally (center 1000 Hz, reverse mark/space); no sample audio is bundled.
+- Added `apps/digi-app/check_rtty.mjs`; 45.45/50/75/100 Bd synthesized loopback and Baudot shifts pass.
+- Added `apps/web/e2e/digi.spec.ts`: 3 tests pass with `FORGE_FAKE_CAMERA=1` for catalog load/audio loopback, mocked serial RTS PTT, and microphone/line input; 2 pass without fake media. Targeted KissConsole and Spectrum VNA serial tests also pass (6 total).
+- `go test ./services/api/...`, `go vet ./services/api/...`, `go build ./services/api/...`, `pnpm check`, `pnpm lint`, and `pnpm build` pass. No production deployment, shell release, full-suite gate, or catalog promotion was performed.
+- Published `digi@0.1.0` to the local catalog as an admin-only candidate at 0%. Real microphone/line, TX-audio, and serial PTT hardware validation remain next.
 
 ### 2026-12-01 - Task Manager and activity analytics
 

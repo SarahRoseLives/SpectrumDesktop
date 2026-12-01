@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "digi",
+	"name": "Spectrum Digi",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "wave",
+	"accent": "var(--forge-cyan)",
+	"summary": "RTTY audio modem with browser audio loopback testing and serial RTS/DTR PTT.",
+	"category": "decode",
+	"capabilities": ["audio", "serial"],
+	"window": {
+		"defaultWidth": 1260,
+		"defaultHeight": 780,
+		"minWidth": 900,
+		"minHeight": 600,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

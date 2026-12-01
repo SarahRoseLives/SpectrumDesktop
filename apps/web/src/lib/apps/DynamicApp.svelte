@@ -26,7 +26,7 @@
 		type SerialLease,
 		type TncLease
 	} from '../devices/device-broker';
-	import type { SerialOptions } from '../devices/tnc';
+	import type { SerialOptions, SerialSignals } from '../devices/tnc';
 
 	interface Props {
 		app: CatalogApp;
@@ -403,6 +403,7 @@
 				title?: string;
 				notes?: string;
 				tags?: string[];
+				signals?: SerialSignals;
 			};
 			if (data?.type === 'forge:settings:get' && typeof data.requestId === 'string') {
 				void loadAppSettings(data.requestId);
@@ -453,6 +454,8 @@
 				void stopSerial();
 			} else if (data?.type === 'forge:serial:write' && data.data instanceof ArrayBuffer) {
 				void writeSerial(data.data);
+			} else if (data?.type === 'forge:serial:signals' && data.signals) {
+				void setSerialSignals(data.signals);
 			} else if (data?.type === 'forge:library:save' && data.candidate) {
 				openLibrarySave(data.candidate, data.requestId);
 			} else if (data?.type === 'forge:library:list' && typeof data.requestId === 'string') {
@@ -807,6 +810,22 @@
 		}
 		try {
 			await serialLease.write(new Uint8Array(data));
+		} catch (error) {
+			serialError(error instanceof Error ? error.message : String(error));
+		}
+	}
+
+	async function setSerialSignals(signals: SerialSignals) {
+		if (!serialLease) {
+			serialError('serial device is not connected');
+			return;
+		}
+		if (!serialLease.setSignals) {
+			serialError('serial device does not support control signals');
+			return;
+		}
+		try {
+			await serialLease.setSignals(signals);
 		} catch (error) {
 			serialError(error instanceof Error ? error.message : String(error));
 		}
@@ -1485,7 +1504,12 @@
 			bind:this={frame}
 			src={`${resolvedBase}${app.entry}`}
 			title={app.name}
-			allow={app.capabilities.includes('camera') ? 'camera' : undefined}
+			allow={[
+				app.capabilities.includes('camera') ? 'camera' : '',
+				app.capabilities.includes('audio') ? 'microphone' : ''
+			]
+				.filter(Boolean)
+				.join('; ') || undefined}
 			sandbox={sameOriginFallback
 				? 'allow-scripts allow-forms'
 				: 'allow-scripts allow-same-origin allow-forms'}

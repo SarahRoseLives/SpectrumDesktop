@@ -1629,6 +1629,7 @@ func (s *Server) handleAppAsset(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
 	w.Header().Set("Cross-Origin-Embedder-Policy", "require-corp")
 	w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+	w.Header().Set("Permissions-Policy", "microphone=(self), camera=(self)")
 	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 }
 
