@@ -18,7 +18,12 @@ async function openCatalogApp(page: Parameters<typeof enterAsFree>[0], name: str
 test('Signal Library saves, searches, edits, and deletes a discovery', async ({ page }) => {
 	await enterAsFree(page, 'Library Pilot');
 	const sdr = await openCatalogApp(page, 'Spectrum SDR');
-	await expect(sdr.locator('#library-save')).toBeVisible({ timeout: 15000 });
+	const sourceDrawer = sdr.locator('details.drawer', { hasText: 'Source' });
+	const radioDrawer = sdr.locator('details.drawer', { hasText: 'Radio' });
+	await expect(radioDrawer.locator('#record')).toBeVisible({ timeout: 15000 });
+	await expect(radioDrawer.locator('#library-save')).toBeVisible({ timeout: 15000 });
+	await expect(sourceDrawer.locator('#record')).toHaveCount(0);
+	await expect(sourceDrawer.locator('#library-save')).toHaveCount(0);
 	await sdr.locator('#frequency').fill('131.550000');
 	await sdr.locator('#frequency').dispatchEvent('change');
 	await sdr.locator('#library-save').click();

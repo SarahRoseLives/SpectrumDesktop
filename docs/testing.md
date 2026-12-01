@@ -38,7 +38,7 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm test:e2e apps/web/e2e/digi.spec.ts` | Pass: RTTY and PSK31 catalog/mode load, both TX-to-RX AudioWorklet loopbacks, mocked serial RTS PTT, and (with `FORGE_FAKE_CAMERA=1`) microphone/line RX input |
 | `FORGE_NANOVNA_HW=1 pnpm test:e2e apps/web/e2e/nanovna-hw.spec.ts --headed` | Pass on NanoVNA-H firmware 1.2.50: real serial connect, detection, and live S11 sweep |
 | `pnpm loadtest:dev -users 24 -concurrency 16 -polls 1000` | Pass locally: 24/24 logins and 1,000/1,000 catalog polls; login p95 1.75 s, poll p95 26 ms |
-| `pnpm test:e2e apps/web/e2e/signal-library.spec.ts` | Pass: SDR saves a discovery, library search/edit/open/delete; free account quota |
+| `pnpm test:e2e apps/web/e2e/signal-library.spec.ts` | Pass: SDR saves a discovery, library search/edit/open/delete; free account quota; Record and Signal Library are asserted inside the Radio drawer, not Source |
 | `pnpm test:e2e apps/web/e2e/spectrum-sweep.spec.ts` | Pass: catalog app loads with Airspy selected |
 | `FORGE_SWEEP_AIRSPY_HW=1 pnpm test:e2e apps/web/e2e/spectrum-sweep.spec.ts --grep stitches --headed` | Pass: real Airspy 100-110 MHz wideband sweep, stitched waterfall, stop |
 | `FORGE_SWEEP_RTL_HW=1 pnpm test:e2e apps/web/e2e/spectrum-sweep.spec.ts --grep "RTL-SDR sweep" --headed` | Pass: real RTL-SDR 100-110 MHz wideband sweep |
