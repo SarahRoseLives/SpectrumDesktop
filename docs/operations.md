@@ -417,7 +417,8 @@ Provider snapshots alone are not proof of recoverability.
 
 - Caddy access and error logs.
 - Go API structured logs with `request_id`; the same ID is returned as `X-Request-ID`.
-- Shared Postgres-backed rate limits for login, signup, premium trials, and password recovery. The limiter survives blue/green switches and restarts.
+- Shared Postgres-backed rate limits for login, signup, premium trials, and password recovery.
+- Task Manager presence is swept after two minutes. Raw activity app sessions are retained for 90 days and daily aggregates for one year; the API cleanup loop runs every six hours. The limiter survives blue/green switches and restarts.
 - Webhook event IDs are stored in `stripe_webhook_events`; duplicate deliveries are ignored and failed processing releases the event for retry.
 - Metrics: request latency, error rate, auth failures, free signup, premium trials, publish operations, disk usage, backup status.
 - Alerts: API down, elevated 5xx, disk above threshold, backup failure, webhook failure.

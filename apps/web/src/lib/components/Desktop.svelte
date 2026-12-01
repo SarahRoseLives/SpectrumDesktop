@@ -37,6 +37,7 @@
 	import LockScreen from './LockScreen.svelte';
 	import Icon from './Icon.svelte';
 	import { applyUiScale } from '../accessibility';
+	import { startActivityTracker } from '../activity/tracker';
 
 	interface Props {
 		session: Session;
@@ -371,6 +372,7 @@
 		};
 
 		void loadCatalog();
+		const stopActivityTracker = startActivityTracker(store, session);
 		const stopVersionPolling = standalone
 			? undefined
 			: startJitteredPolling(checkVersion, 30_000, { hiddenPause: true });
@@ -394,6 +396,7 @@
 		window.addEventListener('forge:appearance-changed', onAppearance);
 
 		return () => {
+			stopActivityTracker();
 			if (hintTimer) clearTimeout(hintTimer);
 			stopVersionPolling?.();
 			stopCatalogPolling?.();

@@ -47,6 +47,7 @@ Single modular monolith with internal packages:
 - `changelog` for automatic public release/app entries
 - `appsettings` for Premium shell-brokered per-app settings with local fallback
 - `customization` for Premium background images, window appearance, and saved workspace snapshots
+- `activity` for account presence, open-app sessions, fleet visibility, and aggregated usage analytics
 - `feedback` for account bug reports, suggestions, admin triage, and notification counts
 - `realtime` for catalog/content SSE
 - `jobs` for cleanup, webhooks, and usage rollups
@@ -206,6 +207,7 @@ Core tables:
 - `feedback_reports` for account bug reports, suggestions, admin replies, internal notes, and triage state
 - `app_settings` for per-account, per-app JSON settings with schema/revision metadata
 - `account_backgrounds` and `desktop_workspace_presets` for Premium appearance and desktop snapshots
+- `activity_presence`, `activity_app_sessions`, `activity_user_daily`, and `activity_app_daily` for Task Manager presence and usage
 - `publish_tokens`, `audit_log`, `feature_flags`
 - `usage_counters`
 

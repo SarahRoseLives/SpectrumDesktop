@@ -1,6 +1,6 @@
 # SpectrumDesktop Status
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 ## Current phase
 
@@ -21,6 +21,8 @@ Last updated: 2026-11-30
 ## Compact snapshot
 
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
+- Task Manager is built into the shell. Signed-in clients send a 30-second activity heartbeat with app IDs, window IDs, workspace, visibility, and a coarse device class; no titles, files, frequencies, or content. The user view shows this session; admins get Fleet presence and an Analytics tab for adoption, launches vs session length, device skew, and premium/free returning rates.
+- Activity migration `0029_activity` and cohort migration `0030_activity_cohorts` are applied locally. Raw app sessions are retained 90 days, daily aggregates one year, and stale presence is swept after two minutes. There is no opt-out; the privacy policy contains the notice.
 - Production is live at https://spectrumdesktop.com on `155.138.217.28` (Debian 13, Docker Compose, Caddy automatic HTTPS). App bundles use `https://www.spectrumdesktop.com` as the separate app origin. The server keeps deploy assets and app data only; development source stays local.
 - RTL-SDR Blog V4 and PlutoSDR are attached; Spectrum SDR RTL hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF diagnostics and Spectrum Sweep receive are validated; DECT hardware remains unvalidated in this session. PlutoSDR RX hardware validation passes at 3.84 MS/s after correcting the AD9361 phy/DMA sample-rate split; TX remains unvalidated. MeshCore advert reception reached the new app over RTL-SDR; the advert-event JSON serializer extra-quote bug is fixed in 0.1.2 and live retest is pending.
 - Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
@@ -61,10 +63,11 @@ Last updated: 2026-11-30
 - Production release marker `spectrum-20261130-53` is published; the active color is green, blue (release 52) is stopped but retained for rollback. DECT (`dedective`) 1.0.1, Spectrum SDR 0.6.3, Predict 0.1.4, Connect 0.1.0, SpectrumITC 0.1.0, MeshCore 0.1.2, and Spectrum Trunking 0.2.0 are live/all/100%; KissConsole 0.2.1, Predict 0.1.5, Spectrum Trunking 0.2.5, MeshCore 0.2.3, Spectrum TV 0.2.0, ACARS 0.2.2, SpectrumITC 0.2.1, Spectrum SDR 0.6.16, Signal Library 0.1.0, Spectrum Sweep 0.1.9, ISM 0.1.3, MeshCoreTRX 0.1.4, and Spectrum VNA 0.1.0 are admin-only production candidates. Free and premium accounts, admin-managed premium app flags, a desktop Premium info window before Stripe Checkout, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and shell feedback are deployed. SpectrumITC, Connect, MeshCore 0.1.2, Spectrum Trunking 0.2.0, and Spectrum SDR 0.6.3 are live; the newer KissConsole, Predict, Trunking, MeshCore, TV, ACARS, SpectrumITC, Spectrum SDR, and Spectrum VNA releases are admin-only candidates.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - The full Playwright suite passes 79 headless tests plus 23 hardware/environment-gated skips through DeviceBroker, including feedback, cross-browser app settings sync, advanced customization, Spectrum TV live DVB-S control/camera coverage, Airspy receive smoke tests, and the skipped-by-default HackRF DVB-S TX test. The Go Patreon integration test covers OAuth, linking, selected-tier premium, webhook revocation, invalid signatures, and disconnect; the right-click browser-tab and standalone-SDR tests are included (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR recording, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates and the RTL IQ recording gate pass on the lab system; the conventional gate needs a known channel.
-- Immediate next step: test Spectrum TV 0.2.0 DVB-S at 1250.000 MHz with the external-clocked HackRF and lab receiver, verify live H.264 lock/picture and the MPEG-2 test transport audio, and check long-run pacing; then revalidate the NTSC cable-58 path. Confirm audible Spectrum Trunking voice playback, observe live encrypted-grant skipping, and hardware-validate conventional monitoring with the lab channel; then review remaining hardware gaps. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. SpectrumITC needs real ITC hardware/signal validation before promotion to all users. Complete the remaining Spectrum SDR hardware/recording checks after the live `0.6.3` promotion. Verify the new release-51 admin candidates on production hardware before promoting them. Validate Spectrum VNA OSL with real standards and a known antenna, then test H4/V2 support before wider publication.
+- Immediate next step: audit admin access to individual-user activity detail, run a heartbeat/analytics volume check, and review the no-opt-out privacy notice. Then test Spectrum TV 0.2.0 DVB-S at 1250.000 MHz with the external-clocked HackRF and lab receiver, verify live H.264 lock/picture and the MPEG-2 test transport audio, and check long-run pacing; then revalidate the NTSC cable-58 path. Confirm audible Spectrum Trunking voice playback, observe live encrypted-grant skipping, and hardware-validate conventional monitoring with the lab channel; then review remaining hardware gaps. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. SpectrumITC needs real ITC hardware/signal validation before promotion to all users. Complete the remaining Spectrum SDR hardware/recording checks after the live `0.6.3` promotion. Verify the new release-51 admin candidates on production hardware before promoting them. Validate Spectrum VNA OSL with real standards and a known antenna, then test H4/V2 support before wider publication.
 
 ## What was completed
 
+- Added the built-in Task Manager with account presence, admin Fleet visibility, open-app durations, and an Analytics tab for adoption, session length, device cohorts, and premium/free retention.
 - Added Spectrum TV `0.2.0` DVB-S mode at 1250.000 MHz with HackDVBS-compatible QPSK/FEC 1/2 encoding, 2 MS/s IQ, live H.264 preview-canvas transport, a selectable MPEG-2 test transport, and NTSC-M fallback.
 - Added Spectrum Sweep V1 for wideband Airspy/RTL/HackRF hopping, FFT stitching, and a rolling waterfall, with a hardware-validated Airspy 100-110 MHz sweep.
 - Added Signal Library V1 with a server-backed discovery service, shell-owned save dialog, catalog browser, and Spectrum SDR `0.6.16` save/open integration; both are now admin-only production candidates.
@@ -335,6 +338,30 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-12-01 - Task Manager and activity analytics
+
+- Added `activity_presence`, `activity_app_sessions`, `activity_user_daily`, and `activity_app_daily` via migrations `0029_activity` and `0030_activity_cohorts`.
+- Added the Go `activity` service: heartbeat ingestion, session/app reconciliation, stale sweeps, account activity, admin fleet users/detail, and admin analytics.
+- Added shell presence tracking with a 30-second heartbeat, visibility changes, pagehide beacon, per-tab client IDs, and a coarse device class.
+- Added the built-in Task Manager app:
+  - This Session: current workspace, active app, open apps, durations, recent app usage, and clients.
+  - Fleet: online now, active today/7d, returning users, app hours, average session, current app distribution, user list, and user detail.
+  - Analytics: dynamic insight cards, app adoption, launches vs average session length, premium/free returning rates, and device cohort skew indexes.
+- Added online/active stats and a Task Manager link to the Admin overview.
+- Added privacy-policy notice for activity collection; recording is app ID, workspace, timestamps, duration, and coarse device class only. No opt-out is provided.
+- Validation: `go test ./services/api/...`, `pnpm check`, `pnpm lint`, `pnpm build`, targeted `activity.spec.ts` (2 passed), and `admin.spec.ts` pass. Full suite not rerun because this is not a release gate.
+- Local database migrations applied; no production deployment, shell release, or full-suite gate.
+
+### 2026-12-01 - Spectrum Iridium decoder
+
+- Added a local-file Spectrum Iridium catalog app and WASM core.
+- Implemented WAV 8-bit stereo IQ intake, spectrum, waterfall, and processing progress.
+- Removed the temporary GPL reference pipeline; the Spectrum Iridium app is being rebuilt as a clean-room decoder. The current build is the local IQ/spectrum foundation.
+- Added a local FFT shim instead of shipping FFTW.
+- Validated 5 seconds of the supplied 3.4 GB / 10 MS/s recording: 1,604 bursts, 589 successful frames, 452 parsed messages, including IRA/IBC/IDA/ITL/VOC/VO6/LCW records. One-second runs also decode.
+- Voice audio remains deferred; raw voice payloads are recognized. The future voice decoder will be a separately reviewed AGPL component and is not included.
+- Removed the temporary `iridium@0.1.0` catalog entry and local bundle on request. The clean-room source remains in `apps/iridium-app` and `apps/iridium-core`; it is not published or committed. The GPL reference has been removed; clean-room decoder work continues.
 
 ### 2026-12-01 - Spectrum Sweep production candidate
 

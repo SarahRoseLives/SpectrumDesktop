@@ -911,6 +911,206 @@ export async function recordAppUsage(appId: string): Promise<void> {
 	await readJSON<{ ok: boolean }>(response);
 }
 
+export interface ActivityAppWindow {
+	windowId: string;
+	appId: string;
+	workspace: number;
+}
+
+export interface ActivityPresence {
+	clientId: string;
+	firstSeenAt: string;
+	lastHeartbeatAt: string;
+	lastActiveAt: string;
+	visibility: 'visible' | 'hidden';
+	workspace: number;
+	activeAppId?: string;
+	activeWindowId?: string;
+	openAppCount: number;
+	online: boolean;
+}
+
+export interface ActivityOpenApp {
+	windowId: string;
+	appId: string;
+	workspace: number;
+	openedAt: string;
+	lastSeenAt: string;
+	focusedSeconds: number;
+	openSeconds: number;
+}
+
+export interface ActivityDaily {
+	day: string;
+	activeSeconds: number;
+	launches: number;
+}
+
+export interface ActivityAppDaily {
+	day: string;
+	appId: string;
+	launches: number;
+	openSeconds: number;
+	focusedSeconds: number;
+}
+
+export interface AccountActivity {
+	presence: ActivityPresence[];
+	apps: ActivityOpenApp[];
+	daily: ActivityDaily[];
+	appDaily: ActivityAppDaily[];
+}
+
+export interface ActivityCount {
+	appId: string;
+	users: number;
+	clients: number;
+	seconds?: number;
+}
+
+export interface AdminActivityOverview {
+	onlineUsers: number;
+	onlineClients: number;
+	activeToday: number;
+	active7d: number;
+	returning7d: number;
+	appSeconds7d: number;
+	averageSessionSec: number;
+	currentApps: ActivityCount[];
+	topApps: ActivityCount[];
+}
+
+export interface AdminActivityUser {
+	userId: string;
+	name: string;
+	email: string;
+	online: boolean;
+	visibility: 'visible' | 'hidden';
+	workspace: number;
+	activeAppId?: string;
+	activeWindowId?: string;
+	clientId?: string;
+	sessionId?: string;
+	sessionStarted?: string;
+	lastHeartbeatAt?: string;
+	lastActiveAt?: string;
+	apps: ActivityOpenApp[];
+}
+
+export interface AdminActivityDetail {
+	user: AdminActivityUser;
+	apps: ActivityOpenApp[];
+	appDaily: ActivityAppDaily[];
+	daily: ActivityDaily[];
+}
+
+export async function getAccountActivity(): Promise<AccountActivity> {
+	const response = await fetch('/api/v1/account/activity', { credentials: 'include' });
+	return readJSON<AccountActivity>(response);
+}
+
+export async function heartbeatActivity(input: {
+	clientId: string;
+	visibility: 'visible' | 'hidden';
+	workspace: number;
+	activeAppId?: string;
+	activeWindowId?: string;
+	apps: ActivityAppWindow[];
+}): Promise<void> {
+	const response = await fetch('/api/v1/account/activity/heartbeat', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(input)
+	});
+	await readJSON<{ ok: boolean }>(response);
+}
+
+export function beaconActivity(input: {
+	clientId: string;
+	visibility: 'visible' | 'hidden';
+	workspace: number;
+	activeAppId?: string;
+	activeWindowId?: string;
+	apps: ActivityAppWindow[];
+}): void {
+	const body = JSON.stringify(input);
+	navigator.sendBeacon?.(
+		'/api/v1/account/activity/heartbeat',
+		new Blob([body], { type: 'application/json' })
+	);
+}
+
+export async function getAdminActivityOverview(): Promise<AdminActivityOverview> {
+	const response = await fetch('/api/v1/admin/activity/overview', { credentials: 'include' });
+	return readJSON<AdminActivityOverview>(response);
+}
+
+export interface ActivityAppAdoption {
+	appId: string;
+	users: number;
+	adoptionPct: number;
+	launches: number;
+	openSeconds: number;
+	avgSessionSec: number;
+}
+
+export interface ActivityDeviceApp {
+	appId: string;
+	users: number;
+	sharePct: number;
+	index: number;
+}
+
+export interface ActivityDeviceCohort {
+	device: string;
+	users: number;
+	topApps: ActivityDeviceApp[];
+}
+
+export interface ActivityPlanCohort {
+	plan: 'free' | 'premium';
+	users: number;
+	returningUsers: number;
+	returningPct: number;
+	avgActiveDays: number;
+	activeSeconds: number;
+}
+
+export interface AdminActivityAnalytics {
+	days: number;
+	activeUsers: number;
+	apps: ActivityAppAdoption[];
+	devices: ActivityDeviceCohort[];
+	plans: ActivityPlanCohort[];
+}
+
+export async function getAdminActivityAnalytics(days = 30): Promise<AdminActivityAnalytics> {
+	const response = await fetch(`/api/v1/admin/activity/analytics?days=${days}`, {
+		credentials: 'include'
+	});
+	return readJSON<AdminActivityAnalytics>(response);
+}
+
+export async function getAdminActivityUsers(
+	onlineOnly = false,
+	limit = 100
+): Promise<AdminActivityUser[]> {
+	const response = await fetch(
+		`/api/v1/admin/activity/users?online=${onlineOnly ? '1' : '0'}&limit=${limit}`,
+		{ credentials: 'include' }
+	);
+	const body = await readJSON<{ users: AdminActivityUser[] }>(response);
+	return body.users;
+}
+
+export async function getAdminActivityUser(id: string): Promise<AdminActivityDetail> {
+	const response = await fetch(`/api/v1/admin/activity/users/${encodeURIComponent(id)}`, {
+		credentials: 'include'
+	});
+	return readJSON<AdminActivityDetail>(response);
+}
+
 export async function getAdminApps(): Promise<AdminCatalogApp[]> {
 	const response = await fetch('/api/v1/admin/apps', { credentials: 'include' });
 	const body = await readJSON<{ apps: AdminCatalogApp[] }>(response);

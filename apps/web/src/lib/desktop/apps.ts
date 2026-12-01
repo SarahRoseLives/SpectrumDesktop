@@ -6,6 +6,7 @@ export type AppId =
 	| 'stripe'
 	| 'email'
 	| 'settings'
+	| 'taskmanager'
 	| 'rtltest'
 	| 'hackrftest'
 	| 'premium'
@@ -107,6 +108,21 @@ export const APPS: Record<AppId, AppDefinition> = {
 		category: 'system',
 		capabilities: [],
 		adminOnly: true
+	},
+	taskmanager: {
+		id: 'taskmanager',
+		name: 'Task Manager',
+		shortName: 'Task Manager',
+		icon: 'cpu',
+		accent: 'var(--forge-violet)',
+		defaultWidth: 980,
+		defaultHeight: 700,
+		minWidth: 700,
+		minHeight: 500,
+		singleInstance: true,
+		preferredMode: 'tile',
+		category: 'utilities',
+		capabilities: []
 	},
 	settings: {
 		id: 'settings',

@@ -24,6 +24,7 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `FORGE_FAKE_CAMERA=1 pnpm test:e2e apps/web/e2e/tv.spec.ts` | Pass: Spectrum TV switches to NTSC-M, acquires a fake camera stream in the app iframe, and selects the camera source |
 | `pnpm test:e2e apps/web/e2e/ism.spec.ts` | Pass: synthetic EV1527 and AlectoV1 decode + ISM catalog/app load; RTL hardware test is opt-in |
 | `pnpm test:e2e apps/web/e2e/acars.spec.ts` | Pass: ARINC frame parser and ACARS multi-channel app load |
+| `pnpm test:e2e apps/web/e2e/activity.spec.ts` | Pass: Task Manager session view, admin Fleet, and Analytics adoption/device/premium panels |
 | `pnpm test:e2e apps/web/e2e/feedback.spec.ts` | Pass: account submission, browser capability context, admin notification, deep link, reply/status, and reporter history |
 | `pnpm test:e2e apps/web/e2e/app-settings.spec.ts` | Pass: Premium Predict settings sync across browser contexts; free local-only notice and Premium open |
 | `pnpm test:e2e apps/web/e2e/customization.spec.ts` | Pass: free advanced lock; Premium background upload, opacity persistence, and workspace save/apply |

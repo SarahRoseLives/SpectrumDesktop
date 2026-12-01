@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"forgedesktop/api/internal/activity"
 	"forgedesktop/api/internal/appsettings"
 	"forgedesktop/api/internal/auth"
 	"forgedesktop/api/internal/billing"
@@ -158,6 +159,17 @@ type SignalLibraryService interface {
 	Delete(ctx context.Context, userID, entryID string) (bool, error)
 }
 
+type ActivityService interface {
+	Heartbeat(ctx context.Context, userID, sessionID, userAgent string, premium bool, input activity.HeartbeatInput) error
+	Account(ctx context.Context, userID string) (activity.AccountActivity, error)
+	AdminOverview(ctx context.Context) (activity.AdminOverview, error)
+	AdminUsers(ctx context.Context, onlineOnly bool, limit int) ([]activity.AdminUserActivity, error)
+	AdminUserDetail(ctx context.Context, userID string) (activity.AdminUserDetail, error)
+	AdminAnalytics(ctx context.Context, days int) (activity.AdminAnalytics, error)
+	Sweep(ctx context.Context) error
+	Cleanup(ctx context.Context) error
+}
+
 type FeedbackService interface {
 	Create(ctx context.Context, userID string, input feedback.CreateInput) (feedback.Report, error)
 	ListForUser(ctx context.Context, userID string, limit int) ([]feedback.Report, error)
@@ -180,12 +192,14 @@ type Server struct {
 	appSettings   AppSettingsService
 	customization CustomizationService
 	signalLibrary SignalLibraryService
+	activity      ActivityService
 	trials        *trials.Service
 	started       time.Time
 	now           func() time.Time
 	loginLimit    Limiter
 	signupLimit   Limiter
 	resetLimit    Limiter
+	activityLimit Limiter
 	tleMu         sync.Mutex
 	tleBody       string
 	tleAt         time.Time
@@ -229,17 +243,18 @@ type loginRequest struct {
 
 func New(cfg config.Config, authService AuthService, catalogService CatalogService, desktopService DesktopService, billingService BillingService, emailService EmailService) *Server {
 	return &Server{
-		cfg:         cfg,
-		auth:        authService,
-		catalog:     catalogService,
-		desktop:     desktopService,
-		billing:     billingService,
-		email:       emailService,
-		started:     time.Now().UTC(),
-		now:         time.Now,
-		loginLimit:  ratelimit.New(30, time.Minute),
-		signupLimit: ratelimit.New(20, time.Hour),
-		resetLimit:  ratelimit.New(10, time.Hour),
+		cfg:           cfg,
+		auth:          authService,
+		catalog:       catalogService,
+		desktop:       desktopService,
+		billing:       billingService,
+		email:         emailService,
+		started:       time.Now().UTC(),
+		now:           time.Now,
+		loginLimit:    ratelimit.New(30, time.Minute),
+		signupLimit:   ratelimit.New(20, time.Hour),
+		resetLimit:    ratelimit.New(10, time.Hour),
+		activityLimit: ratelimit.New(20, time.Minute),
 	}
 }
 
@@ -257,6 +272,10 @@ func (s *Server) SetChangelogService(service *changelog.Service) {
 
 func (s *Server) SetFeedbackService(service FeedbackService) {
 	s.feedback = service
+}
+
+func (s *Server) SetActivityService(service ActivityService) {
+	s.activity = service
 }
 
 func (s *Server) SetAppSettingsService(service AppSettingsService) {
@@ -331,6 +350,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/account/workspace-presets/{id}", s.handleWorkspacePreset)
 	mux.HandleFunc("DELETE /api/v1/account/workspace-presets/{id}", s.handleDeleteWorkspacePreset)
 	mux.HandleFunc("POST /api/v1/account/app-usage/{appId}", s.handleRecordAppUsage)
+	mux.HandleFunc("POST /api/v1/account/activity/heartbeat", s.handleActivityHeartbeat)
+	mux.HandleFunc("GET /api/v1/account/activity", s.handleAccountActivity)
 	mux.HandleFunc("PUT /api/v1/account/preferences", s.handleSaveAccountPreferences)
 	mux.HandleFunc("GET /api/v1/account/billing", s.handleAccountBilling)
 	mux.HandleFunc("POST /api/v1/account/billing/portal", s.handleAccountBillingPortal)
@@ -351,6 +372,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/admin/patreon/webhook", s.handleAdminPatreonWebhook)
 	mux.HandleFunc("POST /api/v1/admin/patreon/sync", s.handleAdminPatreonSync)
 	mux.HandleFunc("GET /api/v1/admin/overview", s.handleAdminOverview)
+	mux.HandleFunc("GET /api/v1/admin/activity/overview", s.handleAdminActivityOverview)
+	mux.HandleFunc("GET /api/v1/admin/activity/users", s.handleAdminActivityUsers)
+	mux.HandleFunc("GET /api/v1/admin/activity/users/{id}", s.handleAdminActivityUser)
+	mux.HandleFunc("GET /api/v1/admin/activity/analytics", s.handleAdminActivityAnalytics)
 	mux.HandleFunc("GET /api/v1/admin/invites", s.handleAdminInvites)
 	mux.HandleFunc("POST /api/v1/admin/invites", s.handleAdminCreateInvite)
 	mux.HandleFunc("GET /api/v1/admin/users", s.handleAdminUsers)
@@ -972,6 +997,115 @@ func (s *Server) handleRecordAppUsage(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleActivityHeartbeat(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	if s.activityLimit != nil && !s.activityLimit.Allow(session.UserID) {
+		writeError(w, http.StatusTooManyRequests, "activity heartbeat rate limit reached")
+		return
+	}
+	var input activity.HeartbeatInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := s.activity.Heartbeat(r.Context(), session.UserID, session.ID, r.UserAgent(), session.Premium, input); err != nil {
+		slog.Warn("activity heartbeat failed", "error", err)
+		writeError(w, http.StatusBadRequest, "invalid activity heartbeat")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleAccountActivity(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	result, err := s.activity.Account(r.Context(), session.UserID)
+	if err != nil {
+		slog.Error("account activity failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load activity")
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleAdminActivityOverview(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	if err := s.activity.Sweep(r.Context()); err != nil {
+		slog.Warn("activity sweep failed", "error", err)
+	}
+	result, err := s.activity.AdminOverview(r.Context())
+	if err != nil {
+		slog.Error("admin activity overview failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load activity overview")
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleAdminActivityUsers(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	if err := s.activity.Sweep(r.Context()); err != nil {
+		slog.Warn("activity sweep failed", "error", err)
+	}
+	onlineOnly := r.URL.Query().Get("online") == "1" || r.URL.Query().Get("online") == "true"
+	limit := 100
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			limit = parsed
+		}
+	}
+	result, err := s.activity.AdminUsers(r.Context(), onlineOnly, limit)
+	if err != nil {
+		slog.Error("admin activity users failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load activity users")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"users": result})
+}
+
+func (s *Server) handleAdminActivityUser(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	if err := s.activity.Sweep(r.Context()); err != nil {
+		slog.Warn("activity sweep failed", "error", err)
+	}
+	result, err := s.activity.AdminUserDetail(r.Context(), r.PathValue("id"))
+	if err != nil {
+		slog.Error("admin activity user failed", "error", err)
+		writeError(w, http.StatusNotFound, "activity user not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleAdminActivityAnalytics(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireAdmin(w, r); !ok {
+		return
+	}
+	days := 30
+	if raw := r.URL.Query().Get("days"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			days = parsed
+		}
+	}
+	result, err := s.activity.AdminAnalytics(r.Context(), days)
+	if err != nil {
+		slog.Error("admin activity analytics failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load activity analytics")
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) handleAccountPreferences(w http.ResponseWriter, r *http.Request) {

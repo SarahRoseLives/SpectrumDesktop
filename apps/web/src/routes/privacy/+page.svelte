@@ -22,6 +22,11 @@
 			Stripe, not our servers.
 		</li>
 		<li>Desktop layouts, catalog selections, and app settings tied to your account.</li>
+		<li>
+			Account activity needed for operations and product analytics: app identifiers, workspace
+			numbers, timestamps, session duration, and a coarse device class. We do not record window
+			titles, file contents, frequencies, keystrokes, or app content.
+		</li>
 		<li>Premium-app preview usage, requested plan state, and billing status.</li>
 		<li>Operational logs, request IDs, error information, and rate-limit records.</li>
 	</ul>
@@ -29,7 +34,8 @@
 	<p>
 		We use this information to authenticate you, provide and restore your workspace, enforce free
 		and premium access, track premium-app previews, process billing, prevent abuse, troubleshoot
-		failures, and send account emails such as verification and password reset.
+		failures, send account emails such as verification and password reset, and understand aggregate
+		product usage and reliability.
 	</p>
 	<h2>Service providers</h2>
 	<p>

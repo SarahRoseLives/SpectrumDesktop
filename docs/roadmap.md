@@ -134,6 +134,8 @@ Goal: the desktop exists and feels like the SpectrumDesktop identity.
 - [ ] Add PWA offline shell caching. Manifest, icons, installability, and a no-cache service worker are implemented.
 - [x] Add account-scoped interface text/display scaling with 90-150% presets.
 - [x] Track app launches and show the account's top 10 used apps on the empty desktop.
+- [x] Add Task Manager with account presence, open apps, durations, admin Fleet visibility, and admin analytics for adoption, session length, device cohorts, and premium/free retention.
+- [ ] Audit admin access to individual-user activity detail and validate heartbeat/analytics volume at the 250-500 concurrent desktop gate.
 - [x] Add KissConsole as a dynamic catalog app with a serial/BLE TNC bridge, KISS codec, connected AX.25 sessions, and AX.25 UI send/receive.
 - [x] Add Predict with satellite.js, Leaflet map, TLE proxy, pass planning, Doppler, and footprints.
 - [x] Add MeshCoreTRX as a PlutoSDR/PlutoSDR+ MeshCore transceiver app using MIT MeshCoreTRX PHY/engine work and a WASM core.
@@ -351,7 +353,7 @@ Goal: ready to charge and operate.
 - [x] Throttle session last-seen writes before broad promotion.
 - [ ] Right-size production: 2 vCPU / 4 GB for 500+ concurrent desktops, 4 vCPU / 8 GB for 1,000+.
 - [ ] Run backup restore and disaster-recovery drills.
-- [ ] Add metrics, alerts, uptime checks, and frontend error reporting. Request IDs and shared rate limits are implemented.
+- [ ] Add metrics, alerts, uptime checks, and frontend error reporting. Request IDs, shared rate limits, and Task Manager activity analytics are implemented.
 - [ ] Run a closed beta and record launch blockers.
 
 Exit criteria:

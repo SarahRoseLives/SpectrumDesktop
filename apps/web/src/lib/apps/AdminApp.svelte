@@ -11,6 +11,7 @@
 		getAdminAudit,
 		getCatalog,
 		getAdminInvites,
+		getAdminActivityOverview,
 		getAdminOverview,
 		getAdminUsers,
 		getSystemVersion,
@@ -38,6 +39,7 @@
 		type ChangelogEntry,
 		type FeedbackStatus,
 		type AdminInvite,
+		type AdminActivityOverview,
 		type AdminOverview,
 		type AdminUser,
 		type AuditEvent,
@@ -67,6 +69,7 @@
 
 	let { session, store, onOpen }: Props = $props();
 	let overview = $state<AdminOverview | null>(null);
+	let activityOverview = $state<AdminActivityOverview | null>(null);
 	let users = $state<AdminUser[]>([]);
 	let catalogApps = $state<AdminCatalogApp[]>([]);
 	let connectReports = $state<AdminConnectReport[]>([]);
@@ -442,6 +445,7 @@
 		try {
 			[
 				overview,
+				activityOverview,
 				users,
 				invites,
 				catalogApps,
@@ -452,6 +456,7 @@
 				feedbackReports
 			] = await Promise.all([
 				getAdminOverview(),
+				getAdminActivityOverview(),
 				getAdminUsers(),
 				getAdminInvites(),
 				getAdminApps(),
@@ -683,6 +688,12 @@
 				<div class="stat"><span>customers</span><strong>{customers.length}</strong></div>
 				<div class="stat"><span>premium</span><strong>{premiumCustomers}</strong></div>
 				<div class="stat"><span>free</span><strong>{freeCustomers}</strong></div>
+				<div class="stat">
+					<span>online now</span><strong>{activityOverview?.onlineUsers ?? '-'}</strong>
+				</div>
+				<div class="stat">
+					<span>active today</span><strong>{activityOverview?.activeToday ?? '-'}</strong>
+				</div>
 				<div class="stat"><span>sessions</span><strong>{overview?.sessions ?? '-'}</strong></div>
 				<div class="stat"><span>apps</span><strong>{catalogApps.length}</strong></div>
 			</section>
@@ -715,6 +726,10 @@
 							<dd>{admins.length}</dd>
 						</div>
 						<div>
+							<dt>active 7d</dt>
+							<dd>{activityOverview?.active7d ?? '-'}</dd>
+						</div>
+						<div>
 							<dt>complimentary</dt>
 							<dd>{compCustomers}</dd>
 						</div>
@@ -731,6 +746,9 @@
 							<dd>{release?.version ?? '-'}</dd>
 						</div>
 					</dl>
+					<button class="action" onclick={() => onOpen('taskmanager')}>
+						[ open task manager ]
+					</button>
 				</section>
 			</div>
 		{:else if section === 'customers'}

@@ -113,6 +113,16 @@ App origin:
 - Window opacity is limited to 70-100%. Free accounts resolve to 100 and cannot save advanced values.
 - Applying a saved workspace replaces current windows and may interrupt device sessions; the UI warns before applying.
 
+## Activity and admin presence
+
+- The shell sends a heartbeat containing app identifiers, window IDs, workspace numbers, visibility, and a coarse device class. It does not send window titles, file names, frequencies, IQ, chat content, or keystrokes.
+- `activity_presence` is keyed by auth session and per-tab client ID. `activity_app_sessions` stores open/close timestamps and focused time; daily tables store aggregates.
+- Customer activity routes are account-scoped. Admin activity and analytics routes require the existing admin role.
+- Presence is online when the last heartbeat is within 90 seconds; stale presence and open sessions are swept after two minutes.
+- Raw app sessions are retained for 90 days and daily aggregates for one year. Account deletion cascades all activity rows.
+- There is no opt-out for signed-in desktop activity; the privacy policy contains the notice. Do not expand collection to content, keystrokes, URLs, or file names without a new decision.
+- Admin individual-user detail access should be audited before broad launch.
+
 ## App settings sync
 
 - App settings sync is available only to Premium accounts and is enforced server-side.

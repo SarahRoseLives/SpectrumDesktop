@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"forgedesktop/api/internal/activity"
 	"forgedesktop/api/internal/appsettings"
 	"forgedesktop/api/internal/auth"
 	"forgedesktop/api/internal/billing"
@@ -70,6 +71,7 @@ func main() {
 	appSettingsService := appsettings.New(pool)
 	customizationService := customization.New(pool, cfg.MediaDir)
 	signalLibraryService := signallibrary.New(pool)
+	activityService := activity.New(pool)
 	if cfg.BootstrapAdminEmail != "" {
 		found, err := authService.EnsureAdmin(startupCtx, cfg.BootstrapAdminEmail)
 		switch {
@@ -89,6 +91,7 @@ func main() {
 	apiServer.SetAppSettingsService(appSettingsService)
 	apiServer.SetCustomizationService(customizationService)
 	apiServer.SetSignalLibraryService(signalLibraryService)
+	apiServer.SetActivityService(activityService)
 	apiServer.SetPatreonService(patreonService)
 	apiServer.SetRateLimiters(
 		ratelimit.NewDatabase(pool, "login", 30, time.Minute),
@@ -108,6 +111,7 @@ func main() {
 	defer cleanupCancel()
 	go cleanupSessions(cleanupCtx, authService)
 	go cleanupRateLimits(cleanupCtx, pool)
+	go cleanupActivity(cleanupCtx, activityService)
 	connectService.Start(cleanupCtx)
 
 	errCh := make(chan error, 1)
@@ -147,6 +151,27 @@ func cleanupRateLimits(ctx context.Context, pool *pgxpool.Pool) {
 		case <-ticker.C:
 			if _, err := pool.Exec(ctx, `DELETE FROM rate_limits WHERE window_start < now() - interval '2 days'`); err != nil {
 				slog.Warn("rate limit cleanup failed", "error", err)
+			}
+		}
+	}
+}
+
+func cleanupActivity(ctx context.Context, service *activity.Service) {
+	sweep := time.NewTicker(time.Minute)
+	cleanup := time.NewTicker(6 * time.Hour)
+	defer sweep.Stop()
+	defer cleanup.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-sweep.C:
+			if err := service.Sweep(ctx); err != nil {
+				slog.Warn("activity sweep failed", "error", err)
+			}
+		case <-cleanup.C:
+			if err := service.Cleanup(ctx); err != nil {
+				slog.Warn("activity cleanup failed", "error", err)
 			}
 		}
 	}
