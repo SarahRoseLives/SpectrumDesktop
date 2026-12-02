@@ -140,6 +140,7 @@ Rules:
 ## Security rules
 
 - Never commit secrets, keys, tokens, customer data, or `.env` files.
+- Never rotate `FORGE_SESSION_SECRET` in production as routine maintenance or during a deploy. It encrypts Stripe, Resend, and Patreon credentials at rest and is used for stable session/IP hashing. Keep the existing value across deploys. Rotation is a planned migration that requires re-entering those credentials and may invalidate sessions; do it only with explicit approval and a tested recovery plan.
 - Validate authorization on every account-scoped API request.
 - Use secure, HTTP-only, same-site cookies and CSRF/origin checks.
 - Keep strict CSP, Trusted Types where possible, and COOP/COEP for SharedArrayBuffer.
@@ -254,6 +255,8 @@ pnpm deploy:status
 ```
 
 `pnpm deploy` builds the API and web images locally, streams them to the VPS with `sshm`, and runs the blue/green release there with `FORGE_SKIP_BUILD=1`. It starts the inactive color, waits for health, reloads Caddy, drains the old color, and publishes the release notice. Do not publish a release notice before the assets are live.
+
+Do not change `FORGE_SESSION_SECRET` during a release. Deploys must preserve `/srv/forge/.env`; changing the session secret breaks encrypted Stripe/Resend/Patreon settings and the webhook signing secret.
 
 When deploy scripts, Compose, or the Caddy template change, sync those operational assets first:
 

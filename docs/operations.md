@@ -88,7 +88,7 @@ Auth endpoints:
 
 Guest session creation and renewal have been removed. Those legacy endpoints return `410 Gone`.
 
-Accounts and sessions live in Postgres. Passwords use Argon2id; `FORGE_ARGON2_CONCURRENCY` caps simultaneous hashes (default 2). Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and to encrypt Stripe and Resend credentials at rest; rotating it requires re-entering those credentials. Email verification, self-serve password reset, and signed-in device management are implemented. Account actions use one-time hashed tokens in `account_action_tokens`; password changes and resets revoke sessions.
+Accounts and sessions live in Postgres. Passwords use Argon2id; `FORGE_ARGON2_CONCURRENCY` caps simultaneous hashes (default 2). Cookies contain opaque session tokens; only token hashes are stored. Set `FORGE_SESSION_SECRET` in production for stable IP-hash keying and to encrypt Stripe and Resend credentials at rest; rotating it requires re-entering those credentials. Do not rotate it during routine deploys or maintenance. Email verification, self-serve password reset, and signed-in device management are implemented. Account actions use one-time hashed tokens in `account_action_tokens`; password changes and resets revoke sessions.
 
 ### Stripe billing and premium upgrades
 
