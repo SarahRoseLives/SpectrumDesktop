@@ -2,7 +2,7 @@
 
 ## Status
 
-TX-only V1 is implemented locally as `sitesim@0.1.0` (admin-only, 0%). The app publishes a P25 control-channel C4FM/TSBK stream to a PlutoSDR+ through the shell TX bridge. The WASM core is built from the author-owned MIT SiteSim P25 sources; no dsd-neo/mbelib-neo/libhackrf code is included.
+TX-only V1 is deployed as `sitesim@0.1.0` (admin-only, 0% in production). The app publishes a P25 control-channel C4FM/TSBK stream to a PlutoSDR+ through the shell TX bridge. The WASM core is built from the author-owned MIT SiteSim P25 sources; no dsd-neo/mbelib-neo/libhackrf code is included.
 
 The control-channel app has a guarded arm/start/stop flow, amateur-band validation, a TX watchdog, and a no-hardware worker/core test. It has not been hardware-validated. Uplink RX, site responses/activity, and full-duplex are later phases.
 
