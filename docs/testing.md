@@ -183,7 +183,8 @@ Run the test against staging or a production clone first. Do not stress producti
 - Content draft, preview, publish, and rollback.
 - Cache invalidation and SSE updates.
 - File upload, download, authorization, and quota enforcement.
-- Stripe webhook handling with signed test events.
+- Stripe webhook handling with signed test events, including base64 signatures, timestamp tolerance, and duplicate-event claims.
+- Billing recovery: subscription period-end fallback and email-based/admin reconciliation.
 
 ### End-to-end tests
 
