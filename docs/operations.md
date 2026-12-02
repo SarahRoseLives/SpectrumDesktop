@@ -100,6 +100,14 @@ https://spectrumdesktop.com/api/v1/billing/webhook
 
 Configure Stripe to send `checkout.session.completed` and `customer.subscription.*` events to that endpoint. Use test keys until launch. Free signup does not depend on Stripe configuration. A lapsed subscription falls back to free access; premium apps remain available through the daily trial.
 
+Webhook and recovery runbook:
+
+- Keep the Stripe endpoint enabled for `checkout.session.completed` and `customer.subscription.*`. The API rejects bad signatures with `400`.
+- If webhook deliveries fail, recreate the Stripe webhook endpoint and paste its new signing secret into Admin → Stripe → webhook secret; rotating only the secret in Postgres leaves Stripe signing with the old value.
+- The API reconciles completed Checkout sessions from the last 30 days every 15 minutes. Reactivation sessions carry the account UUID in `client_reference_id`; missed webhooks are linked automatically. Admin customer **sync** also falls back to a Stripe customer lookup by account email when no subscription ID is linked.
+- On a signing-secret mismatch, alert on the API warning `stripe webhook signature mismatch` and check the Stripe endpoint delivery log; do not treat a `400` as an ignorable client error.
+- Stripe's newer API exposes the period end on `subscription.items.data[].current_period_end`; the API accepts either the legacy top-level or item value.
+
 ### Patreon supporter access
 
 The shared **Patreon** app lets account holders link their Patreon identity and lets admins configure supporter access. The admin section is rendered only for admins and all admin endpoints require the admin role.

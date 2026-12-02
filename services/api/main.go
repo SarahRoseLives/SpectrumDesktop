@@ -112,6 +112,7 @@ func main() {
 	go cleanupSessions(cleanupCtx, authService)
 	go cleanupRateLimits(cleanupCtx, pool)
 	go cleanupActivity(cleanupCtx, activityService)
+	go billingService.StartReconciliation(cleanupCtx)
 	connectService.Start(cleanupCtx)
 
 	errCh := make(chan error, 1)

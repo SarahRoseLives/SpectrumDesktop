@@ -44,3 +44,26 @@ func TestEncryptedSettingsRoundTrip(t *testing.T) {
 		t.Fatalf("unexpected plaintext: %q", opened)
 	}
 }
+
+func TestSubscriptionPeriodEndFallsBackToItem(t *testing.T) {
+	var sub subscription
+	sub.Items.Data = append(sub.Items.Data, struct {
+		CurrentPeriodEnd int64 `json:"current_period_end"`
+	}{CurrentPeriodEnd: 1798845162})
+	if got := subscriptionPeriodEnd(sub); got != 1798845162 {
+		t.Fatalf("period end = %d", got)
+	}
+	sub.CurrentPeriodEnd = 1799000000
+	if got := subscriptionPeriodEnd(sub); got != 1799000000 {
+		t.Fatalf("top-level period end = %d", got)
+	}
+}
+
+func TestValidUserID(t *testing.T) {
+	if !validUserID("23d3bc0c-d5a8-41cc-abfe-3462ade91257") {
+		t.Fatal("expected UUID to be accepted")
+	}
+	if validUserID("not-a-user-id") {
+		t.Fatal("expected token to be rejected")
+	}
+}

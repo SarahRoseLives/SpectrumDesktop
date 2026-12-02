@@ -55,7 +55,7 @@ App origin:
 - Admin APIs require `users.role = 'admin'`. Self-demotion and removing the last admin are blocked.
 - Admin actions for role changes, suspension/restoration, complimentary access, grace access, support reset links, session revocation, customer plan sync/cancel/resume, invitation creation, and release notices are audited.
 - Account invitations store only SHA-256 token hashes, expire after seven days, are single-use, and create a billing-exempt account. The raw token is shown to the admin once and removed from the browser URL after it is read.
-- Customer billing is read from Postgres, reconciled from Stripe webhooks, and refreshed by an admin sync action. Stripe Billing Portal handles payment/invoice changes; direct cancel/resume uses the Stripe subscription API.
+- Customer billing is read from Postgres, reconciled from Stripe webhooks, and refreshed by an admin sync action. Stripe Billing Portal handles payment/invoice changes; direct cancel/resume uses the Stripe subscription API. Completed Checkout sessions from the last 30 days are rechecked every 15 minutes so a missed webhook cannot leave a paid account permanently free; admin sync also looks up an unlinked account by email. Webhook signature failures are logged as warnings with no secret material. Stripe period-end fallback reads subscription items for the newer API shape.
 - Free accounts can authenticate and use regular apps. Premium apps require a premium account or a server-tracked daily trial; paid lapses fall back to free access.
 - Administrator accounts are exempt from plans and are excluded from customer-management views.
 - Release notices are admin-only writes; clients read the public version endpoint and must still restart to load deployed assets.

@@ -114,6 +114,23 @@ type subscription struct {
 	Status            string `json:"status"`
 	CurrentPeriodEnd  int64  `json:"current_period_end"`
 	CancelAtPeriodEnd bool   `json:"cancel_at_period_end"`
+	Items             struct {
+		Data []struct {
+			CurrentPeriodEnd int64 `json:"current_period_end"`
+		} `json:"data"`
+	} `json:"items"`
+}
+
+func subscriptionPeriodEnd(sub subscription) int64 {
+	if sub.CurrentPeriodEnd > 0 {
+		return sub.CurrentPeriodEnd
+	}
+	for _, item := range sub.Items.Data {
+		if item.CurrentPeriodEnd > 0 {
+			return item.CurrentPeriodEnd
+		}
+	}
+	return 0
 }
 
 type AccountBilling struct {
@@ -324,9 +341,6 @@ func (s *Service) SyncSubscription(ctx context.Context, actorID, userID, auditAc
 	if user.Role != "member" {
 		return AccountBilling{}, ErrCustomerOnly
 	}
-	if user.StripeSubscriptionID == "" {
-		return AccountBilling{}, ErrNoSubscription
-	}
 	current, err := s.loadSettings(ctx)
 	if err != nil {
 		return AccountBilling{}, err
@@ -335,7 +349,12 @@ func (s *Service) SyncSubscription(ctx context.Context, actorID, userID, auditAc
 		return AccountBilling{}, ErrNotConfigured
 	}
 	var sub subscription
-	if err := s.stripeGet(ctx, string(current.SecretKey), "/v1/subscriptions/"+url.PathEscape(user.StripeSubscriptionID), &sub); err != nil {
+	if user.StripeSubscriptionID == "" {
+		sub, err = s.findSubscriptionForEmail(ctx, string(current.SecretKey), user.Email)
+	} else {
+		err = s.stripeGet(ctx, string(current.SecretKey), "/v1/subscriptions/"+url.PathEscape(user.StripeSubscriptionID), &sub)
+	}
+	if err != nil {
 		return AccountBilling{}, err
 	}
 	if err := s.updateUserSubscription(ctx, userID, sub); err != nil {
@@ -452,7 +471,7 @@ func (s *Service) updateUserSubscription(ctx context.Context, userID string, sub
 		    subscription_updated_at = now(),
 		    updated_at = now()
 		WHERE id = $6::uuid
-	`, status, sub.Customer, sub.ID, sub.CurrentPeriodEnd, sub.CancelAtPeriodEnd, userID)
+	`, status, sub.Customer, sub.ID, subscriptionPeriodEnd(sub), sub.CancelAtPeriodEnd, userID)
 	if err != nil {
 		return fmt.Errorf("update user subscription: %w", err)
 	}
@@ -675,7 +694,7 @@ func (s *Service) updateSubscription(ctx context.Context, sub subscription) erro
 		    subscription_updated_at = now(),
 		    updated_at = now()
 		WHERE stripe_customer_id = $4 OR stripe_subscription_id = $2
-	`, status, sub.ID, sub.CurrentPeriodEnd, sub.Customer, sub.CancelAtPeriodEnd)
+	`, status, sub.ID, subscriptionPeriodEnd(sub), sub.Customer, sub.CancelAtPeriodEnd)
 	if err != nil {
 		return fmt.Errorf("update subscription: %w", err)
 	}
@@ -861,6 +880,118 @@ func (s *Service) doStripe(req *http.Request, out any) error {
 	return nil
 }
 
+func (s *Service) findSubscriptionForEmail(ctx context.Context, secret, email string) (subscription, error) {
+	var customers struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	values := url.Values{}
+	values.Set("email", strings.ToLower(strings.TrimSpace(email)))
+	values.Set("limit", "3")
+	if err := s.stripeGet(ctx, secret, "/v1/customers?"+values.Encode(), &customers); err != nil {
+		return subscription{}, err
+	}
+	for _, customer := range customers.Data {
+		values := url.Values{}
+		values.Set("customer", customer.ID)
+		values.Set("status", "all")
+		values.Set("limit", "10")
+		var subs struct {
+			Data []subscription `json:"data"`
+		}
+		if err := s.stripeGet(ctx, secret, "/v1/subscriptions?"+values.Encode(), &subs); err != nil {
+			return subscription{}, err
+		}
+		for _, sub := range subs.Data {
+			if sub.Status == "active" || sub.Status == "trialing" || sub.Status == "past_due" {
+				return sub, nil
+			}
+		}
+	}
+	return subscription{}, ErrNoSubscription
+}
+
+func (s *Service) StartReconciliation(ctx context.Context) {
+	s.reconcile(ctx)
+	ticker := time.NewTicker(15 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.reconcile(ctx)
+		}
+	}
+}
+
+func (s *Service) reconcile(ctx context.Context) {
+	current, err := s.loadSettings(ctx)
+	if err != nil || len(current.SecretKey) == 0 {
+		return
+	}
+	values := url.Values{}
+	values.Set("limit", "100")
+	values.Set("created[gte]", strconv.FormatInt(s.now().UTC().Add(-30*24*time.Hour).Unix(), 10))
+	var sessions struct {
+		Data []checkoutSession `json:"data"`
+	}
+	if err := s.stripeGet(ctx, string(current.SecretKey), "/v1/checkout/sessions?"+values.Encode(), &sessions); err != nil {
+		slog.Warn("billing reconciliation could not list checkout sessions", "error", err)
+		return
+	}
+	for _, session := range sessions.Data {
+		if session.Status != "complete" || (session.PaymentStatus != "paid" && session.PaymentStatus != "no_payment_required") || session.Subscription == "" {
+			continue
+		}
+		userID := session.Metadata["reactivation_user_id"]
+		if !validUserID(userID) {
+			userID = session.ClientReferenceID
+		}
+		if !validUserID(userID) {
+			continue
+		}
+		var email, currentSubscription, currentStatus string
+		err := s.pool.QueryRow(ctx, `
+			SELECT email, COALESCE(stripe_subscription_id, ''), subscription_status
+			FROM users WHERE id = $1::uuid
+		`, userID).Scan(&email, &currentSubscription, &currentStatus)
+		if err != nil || currentSubscription == session.Subscription && (currentStatus == "active" || currentStatus == "trialing") {
+			continue
+		}
+		var sub subscription
+		if err := s.stripeGet(ctx, string(current.SecretKey), "/v1/subscriptions/"+url.PathEscape(session.Subscription), &sub); err != nil {
+			slog.Warn("billing reconciliation could not refresh subscription", "user_id", userID, "error", err)
+			continue
+		}
+		if err := s.updateUserSubscription(ctx, userID, sub); err != nil {
+			slog.Warn("billing reconciliation could not update user", "user_id", userID, "error", err)
+			continue
+		}
+		s.audit(ctx, userID, "billing.reconcile", email)
+		slog.Info("billing reconciled", "user_id", userID, "subscription", sub.ID, "status", sub.Status)
+	}
+}
+
+func validUserID(value string) bool {
+	if len(value) != 36 {
+		return false
+	}
+	for i, char := range value {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if char != '-' {
+				return false
+			}
+			continue
+		}
+		if !(char >= '0' && char <= '9' || char >= 'a' && char <= 'f' || char >= 'A' && char <= 'F') {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Service) loadSettings(ctx context.Context) (settings, error) {
 	var current settings
 	var secret, webhook []byte
@@ -969,10 +1100,12 @@ func verifyWebhookSignature(payload []byte, header string, secret []byte) error 
 		}
 	}
 	if timestamp == "" || len(signatures) == 0 {
+		slog.Warn("stripe webhook signature parts missing", "has_timestamp", timestamp != "", "signatures", len(signatures))
 		return ErrWebhookSignature
 	}
 	unix, err := strconv.ParseInt(timestamp, 10, 64)
 	if err != nil || absDuration(time.Since(time.Unix(unix, 0))) > webhookTolerance {
+		slog.Warn("stripe webhook timestamp rejected", "timestamp", timestamp, "age", time.Since(time.Unix(unix, 0)).String())
 		return ErrWebhookSignature
 	}
 	mac := hmac.New(sha256.New, secret)
@@ -986,6 +1119,7 @@ func verifyWebhookSignature(payload []byte, header string, secret []byte) error 
 			return nil
 		}
 	}
+	slog.Warn("stripe webhook signature mismatch", "signatures", len(signatures), "secret_bytes", len(secret), "payload_bytes", len(payload))
 	return ErrWebhookSignature
 }
 
