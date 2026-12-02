@@ -71,6 +71,8 @@ test('Predict loads TLEs and renders tracking data', async ({ page }) => {
 	await expect(app.locator('#details')).toContainText('Azimuth');
 
 	const subpoint = issSubpoint();
+	// Wait for the late cloud-settings restore before overriding the observer.
+	await page.waitForTimeout(800);
 	await app.locator('#obs-lat').fill(subpoint.lat.toFixed(4));
 	await app.locator('#obs-lon').fill(subpoint.lon.toFixed(4));
 	await app.locator('#obs-lon').dispatchEvent('change');

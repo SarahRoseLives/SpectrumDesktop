@@ -241,3 +241,7 @@ The app is client-delivered and inspectable even though its source is private.
 Paid access must be enforced server-side; the bundle must not be treated as a
 secret.
 
+
+## SiteSim provenance (TX-only V1, 2026-12-02)
+
+SiteSim source at `~/Projects/sitesim` is MIT (Copyright (c) 2026 SarahRoseLives) and may be relicensed by the copyright owner for the proprietary SpectrumDesktop app. The TX-only port uses the author-owned native `src/p25` C4FM/frame/TSBK sources and a control-channel scheduler derived from `src/tx/ControlChannel`. The later RX phase may use `src/rx/P25Receiver` and (only if approved) `src/rx/VoiceRepeater` after clean-room review. The vendored `third_party/dsd-neo` (GPL-3.0-or-later) and `third_party/mbelib-neo` (GPL-2.0-or-later) are excluded; no source is copied or linked. The native `subscriber_test` helper uses GPL `libhackrf` and is not part of the web app. Any future voice/IMBE path must use the existing RadioFoundry MIT/ISC core or a clean-room implementation.

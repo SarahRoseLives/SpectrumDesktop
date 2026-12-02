@@ -293,6 +293,12 @@ Goal: prove the ecosystem with real apps.
 - [ ] Decide the app priority order from Phase 5/6 findings.
 - [ ] Add internal utility apps: terminal, file manager, text editor, system monitor.
 - [ ] Validate Spectrum SDR on hardware, then promote the DEV catalog release LIVE.
+- [x] Start SiteSim as a TX-only PlutoSDR+ P25 control-channel transmitter; RX is deferred to a clean-room phase.
+- [ ] Hardware-validate SiteSim control-channel TX on PlutoSDR+ with a subscriber/SDR decoder and dummy load/attenuator.
+- [x] Extract the native MIT SiteSim P25 TX core into `apps/sitesim-core`; exclude vendored GPL dsd-neo/mbelib-neo and the GPL libhackrf test helper.
+- [x] Build SiteSim Site Config, Control Channel, broadcast log, arm/start/stop, and TX watchdog with a no-hardware core test; Pluto hardware validation remains.
+- [ ] Add a clean-room uplink/ISP receiver and site responses after TX validation; do not link dsd-neo/mbelib-neo.
+- [ ] Spike safe WebUSB Pluto full-duplex before any composite CC+voice repeat work.
 - [ ] Port IridiumScope core and UI integration.
 - [ ] Port InmarScope DSP/decoders and UI integration.
 - [x] Add the DeDECTive single-channel decoder core and live HackRF probe as the user-facing DECT app.

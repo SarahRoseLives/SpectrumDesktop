@@ -122,4 +122,5 @@ test('IQBus publishes a VFO and POCSAG decodes synthetic IQ', async ({ page }) =
 	await sdr.locator('#iq-play').click();
 	await expect(pocsag.locator('.message').first()).toContainText('12345', { timeout: 20000 });
 	await expect(pocsag.locator('.message').first()).toContainText('123456');
+	await expect(pocsag.locator('#empty')).toBeHidden();
 });

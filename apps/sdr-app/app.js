@@ -147,7 +147,7 @@ const SDR_SOURCES = {
   pluto: {
     kind: "pluto",
     label: "PlutoSDR+",
-    rates: [10000000, 5000000, 2500000],
+    rates: [3840000, 1920000, 960000],
     minHz: 325000000,
     maxHz: 3800000000,
   },
@@ -177,7 +177,7 @@ let mode = 0;
 let bandwidth = 10000;
 let ppm = 0;
 let sdrSource = "rtl";
-let appVersion = "0.6.19";
+let appVersion = "0.6.20";
 let userId = "anonymous";
 let cloudEnabled = false;
 let iqSource = false;

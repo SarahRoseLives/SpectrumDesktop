@@ -42,6 +42,7 @@ The rationale and consequences for each decision are in `docs/decisions.md`.
    - `docs/sdr.md`
    - `docs/dect.md`
    - `docs/trunking.md`
+   - `docs/sitesim.md`
    - `docs/security.md`
    - `docs/licensing.md`
    - `docs/operations.md`

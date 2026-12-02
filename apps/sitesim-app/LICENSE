@@ -1,0 +1,10 @@
+P25 SiteSim for SpectrumDesktop is proprietary software.
+
+Copyright (c) 2026 SarahRoseLives. All rights reserved.
+
+This bundle includes P25 C4FM, frame, NID, and TSBK source adapted from the
+MIT-licensed SiteSim project, relicensed by the copyright owner for this bundle.
+The origin license text is retained for attribution in `apps/sitesim-core/LICENSE-SiteSim.txt`.
+
+No vendored GPL dsd-neo, mbelib-neo, libhackrf, SoapySDR, SDL2, ImGui, or
+OpenGL code is included in this app.

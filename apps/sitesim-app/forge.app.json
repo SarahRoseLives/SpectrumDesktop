@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "sitesim",
+	"name": "SiteSim",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "radio",
+	"accent": "var(--forge-cyan)",
+	"summary": "P25 Phase 1 site simulator control-channel transmitter for PlutoSDR+.",
+	"capabilities": ["sdr.pluto.tx"],
+	"window": {
+		"defaultWidth": 1080,
+		"defaultHeight": 760,
+		"minWidth": 760,
+		"minHeight": 500,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	},
+	"category": "transmit"
+}

@@ -41,7 +41,7 @@ interface IioDevice {
 const PLUTO_VID = 0x0456;
 const PLUTO_PID = 0xb673;
 const PLUTO_FILTERS = [{ vendorId: PLUTO_VID, productId: PLUTO_PID }];
-const SAMPLE_RATES = [10_000_000, 5_000_000, 2_500_000];
+const SAMPLE_RATES = [3_840_000, 1_920_000, 960_000];
 
 function usbManager(): {
 	requestDevice(options: {

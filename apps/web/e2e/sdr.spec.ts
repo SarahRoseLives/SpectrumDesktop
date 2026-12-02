@@ -359,9 +359,9 @@ test('Spectrum SDR exposes an off-by-default bias tee control', async ({ page })
 	await expect(frame.locator('#frequency')).toHaveAttribute('min', '325');
 	await expect(frame.locator('#frequency')).toHaveAttribute('max', '3800');
 	await expect(frame.locator('#sample-rate option')).toHaveText([
-		'10 MS/s',
-		'5 MS/s',
-		'2.500 MS/s'
+		'3.840 MS/s',
+		'1.920 MS/s',
+		'0.960 MS/s'
 	]);
 
 	await frame.locator('#sdr-kind').selectOption('rtl');
