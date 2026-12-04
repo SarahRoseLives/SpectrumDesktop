@@ -33,6 +33,7 @@
 		deleteAdminConnectMessage,
 		deleteAdminChangelog,
 		setAdminChangelogHidden,
+		sendAdminFeedbackMessage,
 		type AdminCatalogApp,
 		type AdminConnectReport,
 		type AdminFeedbackReport,
@@ -58,7 +59,6 @@
 	} from '../desktop/app-catalog';
 
 	type FeedbackEditorReport = AdminFeedbackReport & {
-		adminReply: string;
 		internalNote: string;
 	};
 
@@ -77,6 +77,9 @@
 	let feedbackReports = $state<FeedbackEditorReport[]>([]);
 	let feedbackFilter = $state<'all' | FeedbackStatus>('all');
 	let feedbackKindFilter = $state<'all' | 'bug' | 'suggestion'>('all');
+	let feedbackAwaitingOnly = $state(false);
+	let feedbackMessageBusy = $state('');
+	let feedbackDrafts = $state<Record<string, string>>({});
 	let changelogEntries = $state<ChangelogEntry[]>([]);
 	let events = $state<AuditEvent[]>([]);
 	let invites = $state<AdminInvite[]>([]);
@@ -140,11 +143,13 @@
 
 	let filteredFeedback = $derived(
 		feedbackReports.filter((report) => {
+			if (feedbackAwaitingOnly && !report.awaitingAdmin) return false;
 			if (feedbackFilter !== 'all' && report.status !== feedbackFilter) return false;
 			if (feedbackKindFilter !== 'all' && report.kind !== feedbackKindFilter) return false;
 			return true;
 		})
 	);
+	let feedbackAwaiting = $derived(feedbackReports.filter((report) => report.awaitingAdmin).length);
 
 	function customerState(user: AdminUser): 'premium' | 'free' | 'past_due' {
 		if (user.premium) return 'premium';
@@ -155,6 +160,9 @@
 	function customerLabel(user: AdminUser) {
 		if (user.billingExempt) return 'premium · comp';
 		if (user.patreonActive) return 'premium · patreon';
+		if (user.premiumTrialEndsAt && new Date(user.premiumTrialEndsAt).getTime() > Date.now()) {
+			return 'premium · trial';
+		}
 		if (user.graceUntil && new Date(user.graceUntil).getTime() > Date.now()) {
 			return 'premium · grace';
 		}
@@ -419,6 +427,18 @@
 		}
 	}
 
+	function normalizeFeedback(reports: AdminFeedbackReport[]): FeedbackEditorReport[] {
+		return reports.map((report) => ({
+			...report,
+			messages: report.messages ?? [],
+			internalNote: report.internalNote ?? ''
+		}));
+	}
+
+	async function loadFeedback() {
+		feedbackReports = normalizeFeedback(await getAdminFeedback());
+	}
+
 	async function saveFeedback(report: FeedbackEditorReport) {
 		busy = report.id;
 		error = '';
@@ -427,15 +447,33 @@
 			await updateAdminFeedback(report.id, {
 				status: report.status,
 				priority: report.priority,
-				adminReply: report.adminReply,
 				internalNote: report.internalNote
 			});
 			message = 'feedback updated';
-			await load();
+			await loadFeedback();
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'could not update feedback';
 		} finally {
 			busy = '';
+		}
+	}
+
+	async function sendFeedbackMessage(event: SubmitEvent, report: FeedbackEditorReport) {
+		event.preventDefault();
+		const body = (feedbackDrafts[report.id] ?? '').trim();
+		if (!body) return;
+		feedbackMessageBusy = report.id;
+		error = '';
+		message = '';
+		try {
+			await sendAdminFeedbackMessage(report.id, body);
+			feedbackDrafts[report.id] = '';
+			message = 'reply sent';
+			await loadFeedback();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not send feedback reply';
+		} finally {
+			feedbackMessageBusy = '';
 		}
 	}
 
@@ -465,13 +503,7 @@
 				getSystemVersion(),
 				getAdminConnectReports(),
 				getAdminChangelog(),
-				getAdminFeedback().then((reports) =>
-					reports.map((report) => ({
-						...report,
-						adminReply: report.adminReply ?? '',
-						internalNote: report.internalNote ?? ''
-					}))
-				)
+				getAdminFeedback().then(normalizeFeedback)
 			]);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'could not load admin data';
@@ -672,7 +704,7 @@
 					{#if item.id === 'apps'}<span>{catalogApps.length}</span>{/if}
 					{#if item.id === 'connect'}<span>{connectReports.length}</span>{/if}
 					{#if item.id === 'feedback'}
-						<span>{feedbackReports.filter((report) => report.status === 'new').length}</span>
+						<span>{feedbackAwaiting}</span>
 					{/if}
 					{#if item.id === 'changelog'}<span>{changelogEntries.length}</span>{/if}
 					{#if item.id === 'operations'}<span>{invites.length}</span>{/if}
@@ -1217,6 +1249,14 @@
 				</p>
 				<div class="feedback-controls">
 					<div class="feedback-filter-row" role="group" aria-label="Filter feedback by status">
+						<button
+							class="feedback-filter mono"
+							class:active={feedbackAwaitingOnly}
+							aria-pressed={feedbackAwaitingOnly}
+							onclick={() => (feedbackAwaitingOnly = !feedbackAwaitingOnly)}
+						>
+							needs reply ({feedbackAwaiting})
+						</button>
 						{#each feedbackStatusFilters as status (status)}
 							<button
 								class="feedback-filter mono"
@@ -1248,6 +1288,9 @@
 										{report.status}
 									</span>
 									<span class="status-pill">{report.priority}</span>
+									{#if report.awaitingAdmin}
+										<span class="status-pill feedback-awaiting-pill">needs reply</span>
+									{/if}
 								</div>
 								<span class="app-id mono">
 									{new Date(report.createdAt).toLocaleString()} · {report.reporterName}
@@ -1279,6 +1322,19 @@
 									</span>
 								{/if}
 								<p class="feedback-details">{report.details}</p>
+								{#if report.messages.length}
+									<div class="feedback-thread">
+										{#each report.messages as reply (reply.id)}
+											<div class={`feedback-message ${reply.authorRole}`}>
+												<div class="feedback-message-meta mono">
+													<span>{reply.authorRole === 'admin' ? 'admin' : 'reporter'}</span>
+													<span>{new Date(reply.createdAt).toLocaleString()}</span>
+												</div>
+												<p>{reply.body}</p>
+											</div>
+										{/each}
+									</div>
+								{/if}
 								<div class="feedback-editor">
 									<div class="feedback-inline">
 										<label class="feedback-field mono">
@@ -1302,10 +1358,6 @@
 										internal note
 										<textarea bind:value={report.internalNote} rows="2" maxlength="4000"></textarea>
 									</label>
-									<label class="feedback-field mono">
-										public reply
-										<textarea bind:value={report.adminReply} rows="3" maxlength="2000"></textarea>
-									</label>
 									<div class="feedback-save">
 										<button
 											class="action"
@@ -1316,6 +1368,30 @@
 										</button>
 									</div>
 								</div>
+								{#if report.status === 'closed'}
+									<p class="feedback-closed-note mono">
+										[ closed ] this ticket no longer accepts replies
+									</p>
+								{:else}
+									<form
+										class="feedback-reply-form"
+										onsubmit={(event) => sendFeedbackMessage(event, report)}
+									>
+										<textarea
+											bind:value={feedbackDrafts[report.id]}
+											rows="2"
+											maxlength="4000"
+											placeholder="Reply to the reporter..."></textarea>
+										<button
+											class="action"
+											type="submit"
+											disabled={feedbackMessageBusy === report.id ||
+												!(feedbackDrafts[report.id] ?? '').trim()}
+										>
+											{feedbackMessageBusy === report.id ? '[ sending ]' : '[ send reply ]'}
+										</button>
+									</form>
+								{/if}
 							</div>
 						</article>
 					{:else}
@@ -2019,6 +2095,93 @@
 	.feedback-save {
 		display: flex;
 		justify-content: flex-end;
+	}
+
+	.feedback-awaiting-pill {
+		border-color: rgba(129, 140, 248, 0.55);
+		color: #c7d2fe;
+		background: rgba(129, 140, 248, 0.1);
+	}
+
+	.feedback-thread {
+		display: flex;
+		flex-direction: column;
+		gap: 7px;
+		margin-top: 4px;
+	}
+
+	.feedback-message {
+		padding: 8px 9px;
+		border-left: 2px solid var(--forge-border);
+		background: rgba(255, 255, 255, 0.02);
+	}
+
+	.feedback-message.admin {
+		border-left-color: var(--forge-cyan);
+		background: rgba(34, 211, 238, 0.05);
+	}
+
+	.feedback-message.reporter {
+		border-left-color: var(--forge-violet);
+	}
+
+	.feedback-message-meta {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		color: var(--forge-text-dim);
+		font-size: 8px;
+		text-transform: uppercase;
+	}
+
+	.feedback-message.admin .feedback-message-meta span:first-child {
+		color: var(--forge-cyan);
+	}
+
+	.feedback-message.reporter .feedback-message-meta span:first-child {
+		color: var(--forge-violet);
+	}
+
+	.feedback-message p {
+		margin-top: 4px;
+		color: var(--forge-white);
+		font-size: 11px;
+		line-height: 1.5;
+		white-space: pre-wrap;
+	}
+
+	.feedback-reply-form {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 7px;
+		margin-top: 4px;
+		padding: 9px;
+		border: 1px solid var(--forge-border-soft);
+		background: var(--forge-bg);
+	}
+
+	.feedback-reply-form textarea {
+		width: 100%;
+		resize: vertical;
+		padding: 6px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-bg);
+		color: var(--forge-white);
+		font-family: var(--forge-font-mono);
+		font-size: 10px;
+		line-height: 1.45;
+	}
+
+	.feedback-reply-form textarea:focus {
+		outline: none;
+		border-color: var(--forge-cyan);
+	}
+
+	.feedback-closed-note {
+		margin-top: 4px;
+		color: var(--forge-text-dim);
+		font-size: 9px;
 	}
 
 	.feedback-status-new {

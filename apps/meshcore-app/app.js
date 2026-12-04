@@ -1,4 +1,5 @@
 import { createCloudSettings } from "./cloud-settings.js";
+import { createEventLog } from "./event-log.js";
 
 const PUBLIC_KEY = {
   id: "public",
@@ -102,6 +103,8 @@ const ui = {
 
 let userId = "anonymous";
 let cloudEnabled = false;
+let eventLogWrite = false;
+const eventLog = createEventLog({ onError: (message) => setError(message) });
 let settings = { ...DEFAULTS };
 let keys = [structuredClone(PUBLIC_KEY)];
 let port = null;
@@ -580,6 +583,30 @@ function acceptPacket(packet) {
     });
     if (nodes.size > MAX_NODES) nodes.delete(nodes.keys().next().value);
   }
+  eventLog.emit({
+    eventType: "meshcore.packet",
+    level: "info",
+    observedAt: packet.receivedAt ? new Date(packet.receivedAt).toISOString() : new Date().toISOString(),
+    frequencyHz: packet.frequencyHz,
+    channel: packet.channelLabel || "",
+    protocol: "MeshCore",
+    summary: packetSummary(packet),
+    data: {
+      type: packet.type,
+      typeName: packet.typeName,
+      routeName: packet.routeName,
+      hops: packet.hops,
+      channelHash: packet.channelHash,
+      channelLabel: packet.channelLabel,
+      text: packet.text,
+      advert: packet.advert,
+      filtered: packet.filtered,
+      decrypted: packet.decrypted,
+      macOk: packet.macOk,
+      payload: packet.payload
+    },
+    raw: packet.raw || ""
+  });
   updateCounts();
   scheduleRender();
 }
@@ -1229,6 +1256,8 @@ window.addEventListener("message", (event) => {
   const data = event.data;
   if (data?.type === "forge:init") {
     const nextUser = data.session?.id;
+    eventLogWrite = Boolean(data.features?.eventLogWrite);
+    if (port) eventLog.attach(port, eventLogWrite);
     if (typeof nextUser === "string" && nextUser) {
       userId = nextUser;
       cloudEnabled = Boolean(data.features?.appSettingsSync);
@@ -1240,6 +1269,7 @@ window.addEventListener("message", (event) => {
     port.onmessage = (message) => {
       const payload = message.data;
       cloudSettings.handle(payload);
+      eventLog.handle(payload);
       if (
         payload?.type === "forge:sdr:iq" &&
         payload.data instanceof ArrayBuffer
@@ -1295,6 +1325,7 @@ window.addEventListener("message", (event) => {
       }
     };
     cloudSettings.attach(port, cloudEnabled);
+    eventLog.attach(port, eventLogWrite);
     updateControls();
   }
 });

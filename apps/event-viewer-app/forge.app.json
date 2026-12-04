@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "event-viewer",
+	"name": "Event Viewer",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "history",
+	"accent": "var(--forge-cyan)",
+	"summary": "Persistent radio event history from SpectrumDesktop decoders.",
+	"category": "utilities",
+	"capabilities": ["eventlog", "library"],
+	"window": {
+		"defaultWidth": 1280,
+		"defaultHeight": 760,
+		"minWidth": 900,
+		"minHeight": 560,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

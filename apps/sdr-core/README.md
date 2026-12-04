@@ -18,7 +18,9 @@ The IQBus channelizer tap uses the existing `ddc.h` and exports an interleaved
 `ci16le` VFO slice through the browser API. It is new SpectrumDesktop code.
 
 The FFT, waterfall spectrum calculation, RTL sample conversion, squelch,
-volume control, and browser API are new SpectrumDesktop code. No GPL-derived
+volume control, and browser API are new SpectrumDesktop code. Squelch gates the
+smoothed pre-demod channel power with hysteresis rather than AGC-normalized
+audio RMS. No GPL-derived
 source or `nrsc5`, `libacars`, `acarsdec`, BrowSDR, or other copyleft code is
 included.
 

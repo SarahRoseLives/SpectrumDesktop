@@ -2,14 +2,15 @@
 	"schemaVersion": 1,
 	"id": "acars",
 	"name": "ACARS",
-	"version": "0.2.2",
+	"version": "0.2.3",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-amber)",
 	"summary": "Multi-channel VHF ACARS receiver for RTL-SDR or Airspy.",
 	"capabilities": [
 		"sdr.rtl",
-		"sdr.airspy"
+		"sdr.airspy",
+		"eventlog.write"
 	],
 	"window": {
 		"defaultWidth": 1040,

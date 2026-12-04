@@ -263,3 +263,133 @@ func TestAccountSecurityIntegration(t *testing.T) {
 		t.Fatalf("create support reset token: %q %v", supportToken, err)
 	}
 }
+
+func TestPremiumTrialLifecycle(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not set")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, err := store.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	defer pool.Close()
+	if err := store.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	service := New(pool, []byte("01234567890123456789012345678901"))
+	service.SetPremiumTrialDays(0, nil, nil)
+	email := fmt.Sprintf("trial-%d@example.com", time.Now().UnixNano())
+	password := "forge-demo-password"
+	defer func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM audit_log WHERE subject = $1`, email)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE email = $1`, email)
+	}()
+
+	session, _, err := service.Signup(ctx, SignupInput{Email: email, Name: "Trial Pilot", Password: password}, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("signup: %v", err)
+	}
+	if session.Premium || session.PremiumTrialEndsAt != nil {
+		t.Fatalf("trial should start disabled: %+v", session)
+	}
+
+	service.SetPremiumTrialDays(7, nil, nil)
+	session, _, err = service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	if !session.Premium || session.PremiumTrialEndsAt == nil || session.PremiumTrialNoticeSeen {
+		t.Fatalf("expected an active unseen trial: %+v", session)
+	}
+	firstEnd := session.PremiumTrialEndsAt.UTC().Truncate(time.Second)
+
+	session, _, err = service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("second login: %v", err)
+	}
+	if session.PremiumTrialEndsAt == nil || !session.PremiumTrialEndsAt.UTC().Truncate(time.Second).Equal(firstEnd) {
+		t.Fatalf("trial was extended: first=%v second=%v", firstEnd, session.PremiumTrialEndsAt)
+	}
+
+	if _, err := service.MarkPremiumTrialNoticeSeen(ctx, session.UserID); err != nil {
+		t.Fatalf("mark trial seen: %v", err)
+	}
+	session, _, err = service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("login after seen: %v", err)
+	}
+	if !session.PremiumTrialNoticeSeen {
+		t.Fatalf("notice seen state missing: %+v", session)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE users SET premium_trial_ends_at = now() - interval '1 minute' WHERE email = $1`, email); err != nil {
+		t.Fatalf("expire trial: %v", err)
+	}
+	session, _, err = service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("login after expiry: %v", err)
+	}
+	if session.Premium || session.PremiumTrialEndsAt == nil {
+		t.Fatalf("expired trial should not regrant: %+v", session)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		UPDATE users SET billing_exempt = true, premium_trial_started_at = NULL,
+			premium_trial_ends_at = NULL, premium_trial_notice_seen_at = NULL
+		WHERE email = $1
+	`, email); err != nil {
+		t.Fatalf("prepare exempt user: %v", err)
+	}
+	session, _, err = service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("login exempt: %v", err)
+	}
+	if !session.Premium || session.PremiumTrialEndsAt != nil {
+		t.Fatalf("billing-exempt user should be premium without a trial: %+v", session)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET billing_exempt = false, premium_trial_eligible = false WHERE email = $1`, email); err != nil {
+		t.Fatalf("prepare ineligible user: %v", err)
+	}
+	session, _, err = service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("login ineligible: %v", err)
+	}
+	if session.Premium || session.PremiumTrialEndsAt != nil {
+		t.Fatalf("ineligible user should not receive a trial: %+v", session)
+	}
+
+	service.SetPremiumTrialDays(7, []string{"example.com"}, nil)
+	if _, err := pool.Exec(ctx, `
+		UPDATE users SET premium_trial_eligible = true, premium_trial_started_at = NULL,
+			premium_trial_ends_at = NULL, premium_trial_notice_seen_at = NULL
+		WHERE email = $1
+	`, email); err != nil {
+		t.Fatalf("prepare excluded domain: %v", err)
+	}
+	session, _, err = service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("login excluded domain: %v", err)
+	}
+	if session.Premium || session.PremiumTrialEndsAt != nil {
+		t.Fatalf("excluded domain should not receive a trial: %+v", session)
+	}
+
+	service.SetPremiumTrialDays(7, nil, []string{"trial-"})
+	if _, err := pool.Exec(ctx, `
+		UPDATE users SET premium_trial_eligible = true, premium_trial_started_at = NULL,
+			premium_trial_ends_at = NULL, premium_trial_notice_seen_at = NULL
+		WHERE email = $1
+	`, email); err != nil {
+		t.Fatalf("prepare excluded prefix: %v", err)
+	}
+	session, _, err = service.Login(ctx, email, password, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("login excluded prefix: %v", err)
+	}
+	if session.Premium || session.PremiumTrialEndsAt != nil {
+		t.Fatalf("excluded local-part prefix should not receive a trial: %+v", session)
+	}
+}

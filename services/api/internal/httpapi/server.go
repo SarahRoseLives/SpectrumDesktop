@@ -29,6 +29,7 @@ import (
 	"forgedesktop/api/internal/connect"
 	"forgedesktop/api/internal/customization"
 	"forgedesktop/api/internal/desktop"
+	"forgedesktop/api/internal/eventlog"
 	"forgedesktop/api/internal/feedback"
 	"forgedesktop/api/internal/mailer"
 	"forgedesktop/api/internal/patreon"
@@ -73,6 +74,7 @@ type AuthService interface {
 	ListUserSessions(ctx context.Context, userID, currentSessionID string) ([]auth.AccountSession, error)
 	RevokeUserSession(ctx context.Context, userID, sessionID string) error
 	RevokeOtherUserSessions(ctx context.Context, userID, currentSessionID string) (int64, error)
+	MarkPremiumTrialNoticeSeen(ctx context.Context, userID string) (time.Time, error)
 }
 
 type CatalogService interface {
@@ -151,6 +153,13 @@ type AppSettingsService interface {
 	List(ctx context.Context, userID string) ([]appsettings.Settings, error)
 }
 
+type EventLogService interface {
+	CreateBatch(ctx context.Context, userID string, premium bool, inputs []eventlog.CreateInput) (int, error)
+	Get(ctx context.Context, userID, eventID string, premium bool) (eventlog.Event, error)
+	List(ctx context.Context, userID string, premium bool, query eventlog.Query) (eventlog.ListResult, error)
+	Clear(ctx context.Context, userID string) (int64, error)
+}
+
 type SignalLibraryService interface {
 	Create(ctx context.Context, userID string, premium bool, input signallibrary.CreateInput) (signallibrary.Entry, error)
 	Get(ctx context.Context, userID, entryID string) (signallibrary.Entry, error)
@@ -176,6 +185,8 @@ type FeedbackService interface {
 	ListAdmin(ctx context.Context, status, kind string, limit int) ([]feedback.AdminReport, error)
 	Summary(ctx context.Context) (feedback.Summary, error)
 	UpdateAdmin(ctx context.Context, actorID, reportID string, input feedback.UpdateInput) (feedback.AdminReport, error)
+	AddReporterMessage(ctx context.Context, userID, reportID, body string) (feedback.Message, error)
+	AddAdminMessage(ctx context.Context, actorID, reportID, body string) (feedback.Message, error)
 }
 
 type Server struct {
@@ -192,6 +203,7 @@ type Server struct {
 	appSettings   AppSettingsService
 	customization CustomizationService
 	signalLibrary SignalLibraryService
+	eventLog      EventLogService
 	activity      ActivityService
 	trials        *trials.Service
 	started       time.Time
@@ -200,6 +212,7 @@ type Server struct {
 	signupLimit   Limiter
 	resetLimit    Limiter
 	activityLimit Limiter
+	eventLogLimit Limiter
 	tleMu         sync.Mutex
 	tleBody       string
 	tleAt         time.Time
@@ -213,20 +226,22 @@ type User struct {
 }
 
 type SessionResponse struct {
-	User                User   `json:"user"`
-	Mode                string `json:"mode"`
-	SubscriptionStatus  string `json:"subscriptionStatus"`
-	Premium             bool   `json:"premium"`
-	DesktopMode         string `json:"desktopMode"`
-	DesktopGap          int    `json:"desktopGap"`
-	Accent              string `json:"accent"`
-	UIScale             int    `json:"uiScale"`
-	ClockFormat         string `json:"clockFormat"`
-	OnboardingCompleted bool   `json:"onboardingCompleted"`
-	BillingExempt       bool   `json:"billingExempt"`
-	EmailVerified       bool   `json:"emailVerified"`
-	ExpiresAt           string `json:"expiresAt"`
-	ServerNow           string `json:"serverNow"`
+	User                   User   `json:"user"`
+	Mode                   string `json:"mode"`
+	SubscriptionStatus     string `json:"subscriptionStatus"`
+	Premium                bool   `json:"premium"`
+	DesktopMode            string `json:"desktopMode"`
+	DesktopGap             int    `json:"desktopGap"`
+	Accent                 string `json:"accent"`
+	UIScale                int    `json:"uiScale"`
+	ClockFormat            string `json:"clockFormat"`
+	OnboardingCompleted    bool   `json:"onboardingCompleted"`
+	BillingExempt          bool   `json:"billingExempt"`
+	EmailVerified          bool   `json:"emailVerified"`
+	PremiumTrialEndsAt     string `json:"premiumTrialEndsAt,omitempty"`
+	PremiumTrialNoticeSeen bool   `json:"premiumTrialNoticeSeen"`
+	ExpiresAt              string `json:"expiresAt"`
+	ServerNow              string `json:"serverNow"`
 }
 
 type signupRequest struct {
@@ -255,6 +270,7 @@ func New(cfg config.Config, authService AuthService, catalogService CatalogServi
 		signupLimit:   ratelimit.New(20, time.Hour),
 		resetLimit:    ratelimit.New(10, time.Hour),
 		activityLimit: ratelimit.New(20, time.Minute),
+		eventLogLimit: ratelimit.New(120, time.Minute),
 	}
 }
 
@@ -288,6 +304,10 @@ func (s *Server) SetCustomizationService(service CustomizationService) {
 
 func (s *Server) SetSignalLibraryService(service SignalLibraryService) {
 	s.signalLibrary = service
+}
+
+func (s *Server) SetEventLogService(service EventLogService) {
+	s.eventLog = service
 }
 
 func (s *Server) SetPatreonService(service PatreonService) {
@@ -331,8 +351,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/account/desktop", s.handlePutDesktopLayout)
 	mux.HandleFunc("GET /api/v1/account/preferences", s.handleAccountPreferences)
 	mux.HandleFunc("GET /api/v1/account/app-usage", s.handleGetAppUsage)
+	mux.HandleFunc("POST /api/v1/account/premium-trial/seen", s.handlePremiumTrialSeen)
 	mux.HandleFunc("GET /api/v1/account/feedback", s.handleAccountFeedback)
 	mux.HandleFunc("POST /api/v1/account/feedback", s.handleCreateFeedback)
+	mux.HandleFunc("POST /api/v1/account/feedback/{id}/messages", s.handleAccountFeedbackMessage)
 	mux.HandleFunc("GET /api/v1/account/app-settings", s.handleAppSettingsList)
 	mux.HandleFunc("GET /api/v1/account/app-settings/{appId}", s.handleAppSettingsGet)
 	mux.HandleFunc("PUT /api/v1/account/app-settings/{appId}", s.handleAppSettingsPut)
@@ -342,6 +364,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/account/signal-library/{id}", s.handleSignalLibraryGet)
 	mux.HandleFunc("PATCH /api/v1/account/signal-library/{id}", s.handleSignalLibraryUpdate)
 	mux.HandleFunc("DELETE /api/v1/account/signal-library/{id}", s.handleSignalLibraryDelete)
+	mux.HandleFunc("POST /api/v1/account/event-log", s.handleEventLogCreate)
+	mux.HandleFunc("GET /api/v1/account/event-log", s.handleEventLogList)
+	mux.HandleFunc("GET /api/v1/account/event-log/{id}", s.handleEventLogGet)
+	mux.HandleFunc("DELETE /api/v1/account/event-log", s.handleEventLogClear)
 	mux.HandleFunc("GET /api/v1/account/background", s.handleBackgroundGet)
 	mux.HandleFunc("POST /api/v1/account/background", s.handleBackgroundUpload)
 	mux.HandleFunc("DELETE /api/v1/account/background", s.handleBackgroundDelete)
@@ -392,6 +418,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/admin/feedback", s.handleAdminFeedback)
 	mux.HandleFunc("GET /api/v1/admin/feedback/summary", s.handleAdminFeedbackSummary)
 	mux.HandleFunc("PATCH /api/v1/admin/feedback/{id}", s.handleAdminFeedbackUpdate)
+	mux.HandleFunc("POST /api/v1/admin/feedback/{id}/messages", s.handleAdminFeedbackMessage)
 	mux.HandleFunc("GET /api/v1/admin/billing", s.handleAdminBilling)
 	mux.HandleFunc("PUT /api/v1/admin/billing", s.handleAdminBillingUpdate)
 	mux.HandleFunc("POST /api/v1/admin/billing/test", s.handleAdminBillingTest)
@@ -1925,26 +1952,48 @@ func (s *Server) writeAuthError(w http.ResponseWriter, err error) {
 	}
 }
 
+func formatOptionalTime(value *time.Time) string {
+	if value == nil {
+		return ""
+	}
+	return value.UTC().Format(time.RFC3339)
+}
+
+func (s *Server) handlePremiumTrialSeen(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	seenAt, err := s.auth.MarkPremiumTrialNoticeSeen(r.Context(), session.UserID)
+	if err != nil {
+		s.writeAuthError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"seenAt": seenAt.UTC().Format(time.RFC3339)})
+}
+
 func (s *Server) writeSession(w http.ResponseWriter, status int, session auth.Session) {
 	clockFormat := session.ClockFormat
 	if clockFormat != "24h" {
 		clockFormat = "12h"
 	}
 	writeJSON(w, status, SessionResponse{
-		User:                User{ID: session.UserID, Name: session.Name, Role: session.Role, Email: session.Email},
-		Mode:                session.Mode,
-		SubscriptionStatus:  session.SubscriptionStatus,
-		Premium:             session.Premium,
-		DesktopMode:         session.DesktopMode,
-		DesktopGap:          session.DesktopGap,
-		Accent:              session.Accent,
-		UIScale:             session.UIScale,
-		ClockFormat:         clockFormat,
-		OnboardingCompleted: session.OnboardingCompleted,
-		BillingExempt:       session.BillingExempt,
-		EmailVerified:       session.EmailVerified,
-		ExpiresAt:           session.ExpiresAt.UTC().Format(time.RFC3339),
-		ServerNow:           s.now().UTC().Format(time.RFC3339),
+		User:                   User{ID: session.UserID, Name: session.Name, Role: session.Role, Email: session.Email},
+		Mode:                   session.Mode,
+		SubscriptionStatus:     session.SubscriptionStatus,
+		Premium:                session.Premium,
+		DesktopMode:            session.DesktopMode,
+		DesktopGap:             session.DesktopGap,
+		Accent:                 session.Accent,
+		UIScale:                session.UIScale,
+		ClockFormat:            clockFormat,
+		OnboardingCompleted:    session.OnboardingCompleted,
+		BillingExempt:          session.BillingExempt,
+		EmailVerified:          session.EmailVerified,
+		PremiumTrialEndsAt:     formatOptionalTime(session.PremiumTrialEndsAt),
+		PremiumTrialNoticeSeen: session.PremiumTrialNoticeSeen,
+		ExpiresAt:              session.ExpiresAt.UTC().Format(time.RFC3339),
+		ServerNow:              s.now().UTC().Format(time.RFC3339),
 	})
 }
 

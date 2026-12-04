@@ -13,7 +13,7 @@ Proprietary SDR client for SpectrumDesktop's dynamic app catalog.
 - Waterfall panning shifts the visible FFT immediately and coalesces hardware retunes so the display catches up instead of replaying a drag backlog.
 - RTL IQ is streamed over a MessagePort; the app never opens WebUSB directly.
 - DSP is compiled to WASM in `apps/sdr-core`.
-- AM/NFM/WFM/USB/LSB receiver with a draggable software VFO on the spectrum and drag-to-pan center tuning on the waterfall, spectrum, waterfall, squelch, and AudioWorklet output.
+- AM/NFM/WFM/USB/LSB receiver with a draggable software VFO on the spectrum and drag-to-pan center tuning on the waterfall, spectrum, waterfall, squelch, and AudioWorklet output. Squelch uses pre-demod channel power with hysteresis; it is not driven by AGC-normalized audio RMS.
 - FFT height and dB zoom are mouse-adjustable; the waterfall uses incremental scrolling.
 - A large 12-digit VFO readout in the app header supports scroll-to-tune, click (+ one step), right-click (− one step), Shift for 10 steps, and arrow keys. Leading insignificant digit groups are dimmed; the readout follows spectrum/waterfall tuning and the Radio frequency input.
 - Records device-native IQ to a local RF64 WAV with Spectrum SDR metadata. The shell owns the save picker and writable file handle because a cross-origin app iframe cannot open the File System Access picker; IQ chunks cross the app MessagePort and are written by the shell. Nothing is uploaded to the server.

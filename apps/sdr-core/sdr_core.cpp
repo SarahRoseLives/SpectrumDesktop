@@ -35,6 +35,8 @@ struct Core {
     double bandwidth = 10'000.0;
     double squelchDb = -120.0;
     bool squelchEnabled = false;
+    bool squelchOpen = false;
+    double signalDb = -120.0;
     double volume = 1.0;
     double offsetHz = 0.0;
 
@@ -149,13 +151,27 @@ void updateFft() {
     ++core.fftSeq;
 }
 
+void updateSquelch(const std::vector<double>& iq) {
+    if (iq.empty()) return;
+    double sum = 0.0;
+    for (double sample : iq) sum += sample * sample;
+    const double rms = std::sqrt(sum / static_cast<double>(iq.size()));
+    const double db = 20.0 * std::log10(rms + 1e-12);
+    core.signalDb = core.signalDb * 0.65 + db * 0.35;
+    if (!core.squelchEnabled) {
+        core.squelchOpen = true;
+        return;
+    }
+    if (core.squelchOpen) {
+        if (core.signalDb < core.squelchDb - 1.0) core.squelchOpen = false;
+    } else if (core.signalDb > core.squelchDb + 1.0) {
+        core.squelchOpen = true;
+    }
+}
+
 void pushAudio(const std::vector<float>& input) {
     if (input.empty()) return;
-    double sum = 0.0;
-    for (float sample : input) sum += static_cast<double>(sample) * sample;
-    const double rms = std::sqrt(sum / static_cast<double>(input.size()));
-    const double rmsDb = 20.0 * std::log10(rms + 1e-12);
-    const bool open = !core.squelchEnabled || rmsDb >= core.squelchDb;
+    const bool open = !core.squelchEnabled || core.squelchOpen;
     core.audio.reserve(core.audio.size() + input.size());
     for (float sample : input) {
         float out = open ? static_cast<float>(static_cast<double>(sample) * core.volume) : 0.0f;
@@ -176,6 +192,8 @@ void sdr_init(double sampleRate, double audioRate) {
     core.samplesSinceFft = 0;
     core.fftSeq = 0;
     core.offsetHz = 0.0;
+    core.signalDb = -120.0;
+    core.squelchOpen = !core.squelchEnabled;
     std::fill(core.fftDb.begin(), core.fftDb.end(), -120.0f);
     core.audio.clear();
     core.configureDemod();
@@ -248,6 +266,7 @@ void sdr_iqbus_clear() {
 void sdr_set_squelch(double db, int enabled) {
     core.squelchDb = db;
     core.squelchEnabled = enabled != 0;
+    core.squelchOpen = !core.squelchEnabled || core.signalDb >= core.squelchDb;
 }
 
 void sdr_set_volume(double volume) {
@@ -288,6 +307,7 @@ void sdr_process_rtl(const uint8_t* data, int bytes) {
     core.ddcOutput.clear();
     core.ddc->process(core.ddcInput.data(), count, core.ddcOutput);
     if (core.ddcOutput.size() < 2) return;
+    updateSquelch(core.ddcOutput);
     const int outCount = static_cast<int>(core.ddcOutput.size() / 2);
     std::vector<float> demodulated;
     if (core.mode == Mode::WFM && core.wfm) {

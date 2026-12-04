@@ -3,6 +3,8 @@
  * SpectrumDesktop original code. See decoder.js for the clean-room protocol work.
  */
 
+import { createEventLog } from './event-log.js';
+
 const $ = (id) => document.getElementById(id);
 const ui = {
 	status: $('status'),
@@ -36,6 +38,8 @@ let starting = false;
 let sampleRate = 1_024_000;
 let pulseHistory = [];
 let messageCount = 0;
+let eventLogWrite = false;
+const eventLog = createEventLog({ onError: (message) => showError(message) });
 let pulseTotal = 0;
 const ctx = ui.scope.getContext('2d');
 
@@ -170,6 +174,17 @@ function addMessage(message) {
 	bits.textContent = message.bits;
 	card.append(head, detail, bits);
 	ui.messages.prepend(card);
+	eventLog.emit({
+		eventType: 'ism.frame',
+		level: 'info',
+		frequencyHz: 433_920_000,
+		channel: '433.920 MHz',
+		protocol: message.protocol,
+		summary: message.protocol === 'AlectoV1'
+			? `${message.protocol} · ${message.temperature.toFixed(1)} °C · ${message.humidity} %`
+			: `${message.protocol} · ${message.address}`,
+		data: message
+	});
 	while (ui.messages.childElementCount > 60) ui.messages.lastElementChild?.remove();
 }
 
@@ -280,6 +295,8 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('message', (event) => {
 	const data = event.data || {};
 	if (data.type === 'forge:init') {
+		eventLogWrite = Boolean(data.features?.eventLogWrite);
+		if (port) eventLog.attach(port, eventLogWrite);
 		ui.device.textContent = data.session?.name ? `signed in · ${data.session.name}` : 'signed in';
 		return;
 	}
@@ -288,6 +305,7 @@ window.addEventListener('message', (event) => {
 		if (!port) return;
 		port.onmessage = (message) => {
 			const payload = message.data || {};
+			eventLog.handle(payload);
 			if (payload.type === 'forge:sdr:iq' && payload.data instanceof ArrayBuffer) {
 				worker?.postMessage({ type: 'iq', data: payload.data }, [payload.data]);
 			} else if (payload.type === 'forge:sdr:started') {
@@ -310,6 +328,7 @@ window.addEventListener('message', (event) => {
 				setStatus('failed', 'failed');
 			}
 		};
+		eventLog.attach(port, eventLogWrite);
 		ui.start.disabled = false;
 		drawScope();
 		return;

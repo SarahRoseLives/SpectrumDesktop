@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Event Viewer</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="viewer-app">
+      <header class="viewer-head">
+        <div>
+          <p class="eyebrow mono">[ event viewer ]</p>
+          <h2>Radio event log</h2>
+          <p class="sub">
+            Decoded messages and packet events from first-party SpectrumDesktop decoders.
+          </p>
+        </div>
+        <div class="head-state">
+          <span id="viewer-status" class="state mono">[loading]</span>
+          <span id="retention" class="retention mono">30-day history</span>
+          <button id="retention-upgrade" class="upgrade-hint mono" type="button" hidden>
+            premium · 90 days · 300,000 events
+          </button>
+        </div>
+      </header>
+
+      <div id="viewer-error" class="error mono" role="alert" hidden></div>
+      <div id="viewer-message" class="message mono" hidden></div>
+
+      <form id="filter-form" class="filter-bar mono">
+        <label class="wide">
+          <span>search</span>
+          <input id="filter-text" type="search" placeholder="message, callsign, packet, payload…" autocomplete="off" />
+        </label>
+        <label>
+          <span>level</span>
+          <select id="filter-level">
+            <option value="">all</option>
+            <option value="info">info</option>
+            <option value="warning">warning</option>
+            <option value="error">error</option>
+          </select>
+        </label>
+        <label>
+          <span>time</span>
+          <select id="filter-time">
+            <option value="24h">24 hours</option>
+            <option value="1h">1 hour</option>
+            <option value="7d">7 days</option>
+            <option value="30d">30 days</option>
+            <option value="all" selected>all retained</option>
+          </select>
+        </label>
+        <button class="action primary" type="submit">[ refresh ]</button>
+        <button id="clear-filters" class="action" type="button">[ clear filters ]</button>
+        <label class="live-toggle">
+          <input id="live-toggle" type="checkbox" checked />
+          <span>live</span>
+        </label>
+        <button id="clear-log" class="action danger" type="button">[ clear log ]</button>
+      </form>
+
+      <main class="viewer-main">
+        <aside class="source-panel panel">
+          <div class="panel-head mono">
+            <span>[ sources ]</span>
+            <span id="source-total">0 events</span>
+          </div>
+          <div class="tree">
+            <div class="tree-root mono">Event Viewer (Local)</div>
+            <div class="tree-child mono">SpectrumDesktop</div>
+            <button id="all-sources" class="tree-source selected" type="button">
+              <span>All decoders</span>
+              <strong id="all-count">0</strong>
+            </button>
+            <div id="source-list" class="source-list"></div>
+            <p id="source-empty" class="empty mono" hidden>No decoder events yet.</p>
+          </div>
+          <p class="source-note mono">
+            Events are private to this account. Only decoded metadata is stored; no IQ or audio.
+          </p>
+        </aside>
+
+        <section class="event-panel panel">
+          <div class="panel-head mono">
+            <span>[ events ]</span>
+            <span id="event-count">0 shown</span>
+          </div>
+          <div class="table-wrap">
+            <table class="event-table">
+              <thead>
+                <tr>
+                  <th>time</th>
+                  <th>source</th>
+                  <th>level</th>
+                  <th>type</th>
+                  <th>frequency</th>
+                  <th>summary</th>
+                </tr>
+              </thead>
+              <tbody id="event-list"></tbody>
+            </table>
+            <p id="event-empty" class="empty mono">[ no events match this view ]</p>
+            <button id="load-older" class="action load-older" type="button" hidden>[ load older ]</button>
+          </div>
+        </section>
+
+        <aside id="detail-panel" class="detail-panel panel">
+          <p class="empty mono">Select an event to inspect its fields.</p>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

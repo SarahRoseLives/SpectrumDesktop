@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, TrunkingFollower, formatMHz } from "./follower.js";
 import { createCloudSettings } from "./cloud-settings.js";
+import { createEventLog } from "./event-log.js";
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -71,6 +72,8 @@ const defaultSettings = {
 let settings = { ...defaultSettings };
 let userId = "anonymous";
 let cloudEnabled = false;
+let eventLogWrite = false;
+const eventLog = createEventLog({ onError: (message) => showError(message) });
 let port = null;
 let worker = null;
 let running = false;
@@ -465,6 +468,15 @@ function handleEvent(event, now) {
     case "grant":
       addGrant(event, now);
       touchTalkgroup(Number(event.group), Boolean(event.unit));
+      eventLog.emit({
+        eventType: "trunking.grant",
+        level: event.emergency ? "warning" : "info",
+        frequencyHz: Number(event.freq) || follower.controlHz,
+        channel: event.channel ? `channel ${event.channel}` : "",
+        protocol: "P25 Phase 1",
+        summary: `grant ${event.unit ? "unit" : "group"} ${event.group}${event.emergency ? " emergency" : ""}`,
+        data: event
+      });
       follower.handleGrant(event, now);
       break;
     case "grant-unknown":
@@ -481,12 +493,38 @@ function handleEvent(event, now) {
         `call ${event.unit ? `unit ${event.group}` : `group ${event.group}`} source ${event.source}${event.emergency ? " emergency" : ""}`,
         event.emergency ? "warn" : "ok",
       );
+      eventLog.emit({
+        eventType: "trunking.call",
+        level: event.emergency ? "warning" : "info",
+        frequencyHz: Number(event.freq) || follower.controlHz,
+        channel: event.channel ? `channel ${event.channel}` : "",
+        protocol: "P25 Phase 1",
+        summary: `call ${event.unit ? "unit" : "group"} ${event.group}${event.emergency ? " emergency" : ""}`,
+        data: event
+      });
       follower.handleCall(event, now);
       break;
     case "voice-start":
       log(`P25 voice active (${event.frames} frames, ${event.bad} bad)`, "ok");
+      eventLog.emit({
+        eventType: "trunking.voice",
+        level: "info",
+        frequencyHz: follower.controlHz,
+        protocol: "P25 Phase 1",
+        summary: `voice active · ${event.frames} frames · ${event.bad} bad`,
+        data: event
+      });
       break;
     case "encrypted":
+      eventLog.emit({
+        eventType: "trunking.encrypted",
+        level: "warning",
+        frequencyHz: Number(event.freq) || follower.controlHz,
+        channel: event.channel ? `channel ${event.channel}` : "",
+        protocol: "P25 Phase 1",
+        summary: `encrypted grant${event.group ? ` for ${event.group}` : ""}`,
+        data: event
+      });
       follower.handleEncrypted(event, now);
       break;
     case "call-end":
@@ -954,6 +992,8 @@ window.addEventListener("message", (event) => {
         ? data.session.id
         : userId;
     cloudEnabled = Boolean(data.features?.appSettingsSync);
+    eventLogWrite = Boolean(data.features?.eventLogWrite);
+    if (port) eventLog.attach(port, eventLogWrite);
     loadSettings();
     log(`Spectrum Trunking ${data.app?.version ?? "0.2.0"} mounted`);
   } else if (data?.type === "forge:port") {
@@ -962,6 +1002,7 @@ window.addEventListener("message", (event) => {
     port.onmessage = (message) => {
       const payload = message.data;
       cloudSettings.handle(payload);
+      eventLog.handle(payload);
       if (
         payload?.type === "forge:sdr:iq" &&
         payload.data instanceof ArrayBuffer
@@ -1003,6 +1044,7 @@ window.addEventListener("message", (event) => {
       }
     };
     cloudSettings.attach(port, cloudEnabled);
+    eventLog.attach(port, eventLogWrite);
     updateControls();
     log("device bridge ready", "ok");
   }

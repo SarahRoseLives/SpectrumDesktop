@@ -104,9 +104,13 @@
 	});
 
 	let feedbackNew = $derived(feedbackSummary?.newCount ?? 0);
+	let feedbackAttention = $derived(
+		feedbackSummary?.attentionCount ?? feedbackSummary?.awaitingAdmin ?? feedbackNew
+	);
 
 	let notificationCount = $derived(
-		(updateAvailable || catalogUpdate ? 1 : 0) + (session.user.role === 'admin' ? feedbackNew : 0)
+		(updateAvailable || catalogUpdate ? 1 : 0) +
+			(session.user.role === 'admin' ? feedbackAttention : 0)
 	);
 
 	let changelogUnread = $derived(
@@ -426,7 +430,8 @@
 			aria-expanded={notificationsOpen}
 		>
 			<Icon name="bell" size={14} />
-			{#if updateAvailable || catalogUpdate || feedbackNew > 0}<span class="notify-dot"></span>{/if}
+			{#if updateAvailable || catalogUpdate || feedbackAttention > 0}<span class="notify-dot"
+				></span>{/if}
 		</button>
 
 		<button
@@ -605,12 +610,14 @@
 		<div class="panel-head mono">
 			<span>[ notifications ]</span><span>{notificationCount}</span>
 		</div>
-		{#if session.user.role === 'admin' && feedbackNew > 0}
+		{#if session.user.role === 'admin' && feedbackAttention > 0}
 			<div class="notify-item">
 				<span class="notify-mark pink"></span>
 				<div>
-					<strong>{feedbackNew} new feedback report{feedbackNew === 1 ? '' : 's'}</strong>
-					<p>Bug reports and suggestions are waiting in the admin inbox.</p>
+					<strong>
+						{feedbackAttention} feedback item{feedbackAttention === 1 ? '' : 's'} need attention
+					</strong>
+					<p>New reports or reporter replies are waiting in the admin inbox.</p>
 				</div>
 			</div>
 			<button class="restart-button mono" onclick={openAdminFeedback}>
@@ -638,7 +645,7 @@
 				</div>
 			</div>
 			<button class="restart-button mono" onclick={onRestart}>[ restart now ]</button>
-		{:else if !(session.user.role === 'admin' && feedbackNew > 0)}
+		{:else if !(session.user.role === 'admin' && feedbackAttention > 0)}
 			<div class="notify-item">
 				<span class="notify-mark ok"></span>
 				<div>

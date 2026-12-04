@@ -63,6 +63,24 @@ Local topology:
 - `127.0.0.1:8080` - Go API
 
 Use `127.0.0.1:5173` consistently in local development. The web tier redirects `localhost:5173` to `127.0.0.1:5173` outside production because the default app origin is `http://127.0.0.1:8080` and session cookies are host-scoped. Mixing `localhost` and `127.0.0.1` makes cross-origin catalog apps such as Connect appear signed out.
+
+
+### Development Premium trial
+
+Set `FORGE_PREMIUM_TRIAL_DAYS=7` in the ignored local `.env` and restart `pnpm dev:all`. Eligible free accounts receive a one-time 7-day trial on their next login or session restore; new free signups receive it at signup. The shell shows the account-scoped trial dialog once after onboarding.
+
+Set `FORGE_PREMIUM_TRIAL_EXCLUDE_PREFIXES=playwright-,onboarding-,e2e-,auth-,sdr-e2e-` in local development to keep Playwright/test accounts free. Manual accounts can use any other local part. Production must leave the trial settings unset/0; the production `.env` is not changed by development setup.
+
+To retest a trial locally, clear the account's trial timestamps:
+
+```sql
+UPDATE users
+SET premium_trial_started_at = NULL,
+    premium_trial_ends_at = NULL,
+    premium_trial_notice_seen_at = NULL,
+    premium_trial_eligible = true
+WHERE lower(email) = lower('...');
+```
 - `127.0.0.1:5432` - Postgres
 - `127.0.0.1:5173/capabilities` - browser and device capability probe
 - Vite proxies `/api` and `/app-assets` to the Go API

@@ -91,6 +91,18 @@
 			if (value === '12h' || value === '24h') clockFormat = value;
 		};
 		window.addEventListener('forge:clock-format', onClockFormat);
+		const requested = sessionStorage.getItem('forge.settings.section');
+		if (requested && sections.includes(requested as (typeof sections)[number])) {
+			section = requested as (typeof sections)[number];
+			sessionStorage.removeItem('forge.settings.section');
+		}
+		const onSettingsSection = (event: Event) => {
+			const value = (event as CustomEvent<string>).detail;
+			if (sections.includes(value as (typeof sections)[number])) {
+				section = value as (typeof sections)[number];
+			}
+		};
+		window.addEventListener('forge:settings-section', onSettingsSection);
 		if (session.mode === 'account') {
 			void loadCustomization();
 			void loadSessions();
@@ -99,7 +111,10 @@
 				void loadWorkspacePresets();
 			}
 		}
-		return () => window.removeEventListener('forge:clock-format', onClockFormat);
+		return () => {
+			window.removeEventListener('forge:clock-format', onClockFormat);
+			window.removeEventListener('forge:settings-section', onSettingsSection);
+		};
 	});
 
 	async function loadCustomization() {

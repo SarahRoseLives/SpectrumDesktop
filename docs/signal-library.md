@@ -17,8 +17,10 @@ and catalog app identity.
 - No screenshots, IQ attachments, collections, public sharing, automatic event
   capture, or cloud/local dual storage in V1.
 
-The first source app is Spectrum SDR `0.6.16`; ACARS, Trunking, and other apps
-follow after the contract is validated.
+The first source app is Spectrum SDR `0.6.16`. Event Viewer can save a selected
+decoder event into Signal Library while preserving the original decoder as the
+entry source app; the shell fetches the account-owned event and opens the normal
+save dialog. Other source apps follow after the contract is validated.
 
 ## Architecture
 
@@ -87,6 +89,7 @@ transactionally per account. All reads and writes are account-scoped.
 ## Shell messages
 
 - `forge:library:save` (source app → shell)
+- `forge:eventlog:save` (Event Viewer → shell; shell fetches the event and opens the same save dialog with the original decoder source)
 - `forge:library:saved`, `forge:library:error`, `forge:library:cancelled`
 - `forge:library:list` (library app → shell)
 - `forge:library:state`

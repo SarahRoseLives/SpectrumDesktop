@@ -374,6 +374,7 @@ func (s *Service) ListAdmin(ctx context.Context) ([]AdminApp, error) {
 		existing, ok := byID[app.ID]
 		if !ok {
 			app.Releases = make([]Release, 0)
+			app.Capabilities = make([]string, 0)
 			if len(manifestJSON) > 0 {
 				var manifest Manifest
 				if json.Unmarshal(manifestJSON, &manifest) == nil {

@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "meshcore",
 	"name": "MeshCore",
-	"version": "0.2.3",
+	"version": "0.2.4",
 	"entry": "index.html",
 	"icon": "wave",
 	"accent": "var(--forge-green)",
@@ -10,7 +10,8 @@
 	"category": "decode",
 	"capabilities": [
 		"sdr.rtl",
-		"sdr.airspy"
+		"sdr.airspy",
+		"eventlog.write"
 	],
 	"window": {
 		"defaultWidth": 1180,

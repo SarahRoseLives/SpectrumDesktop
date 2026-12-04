@@ -20,6 +20,7 @@ var (
 	ErrInvalid     = errors.New("invalid feedback request")
 	ErrRateLimited = errors.New("feedback rate limit reached")
 	ErrNotFound    = errors.New("feedback report not found")
+	ErrClosed      = errors.New("feedback report is closed")
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -47,18 +48,29 @@ type Context struct {
 	SecureContext       bool   `json:"secureContext"`
 }
 
+type Message struct {
+	ID         string    `json:"id"`
+	ReportID   string    `json:"reportId"`
+	AuthorRole string    `json:"authorRole"`
+	Body       string    `json:"body"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
 type Report struct {
-	ID           string     `json:"id"`
-	Kind         string     `json:"kind"`
-	Title        string     `json:"title"`
-	Details      string     `json:"details"`
-	Status       string     `json:"status"`
-	Priority     string     `json:"priority"`
-	Context      Context    `json:"context"`
-	AdminReply   string     `json:"adminReply,omitempty"`
-	AdminReplyAt *time.Time `json:"adminReplyAt,omitempty"`
-	CreatedAt    time.Time  `json:"createdAt"`
-	UpdatedAt    time.Time  `json:"updatedAt"`
+	ID              string     `json:"id"`
+	Kind            string     `json:"kind"`
+	Title           string     `json:"title"`
+	Details         string     `json:"details"`
+	Status          string     `json:"status"`
+	Priority        string     `json:"priority"`
+	Context         Context    `json:"context"`
+	AdminReply      string     `json:"adminReply,omitempty"`
+	AdminReplyAt    *time.Time `json:"adminReplyAt,omitempty"`
+	LastMessageAt   *time.Time `json:"lastMessageAt,omitempty"`
+	LastMessageRole string     `json:"lastMessageRole,omitempty"`
+	Messages        []Message  `json:"messages"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	UpdatedAt       time.Time  `json:"updatedAt"`
 }
 
 type AdminReport struct {
@@ -66,6 +78,7 @@ type AdminReport struct {
 	ReporterName  string `json:"reporterName"`
 	ReporterEmail string `json:"reporterEmail"`
 	InternalNote  string `json:"internalNote,omitempty"`
+	AwaitingAdmin bool   `json:"awaitingAdmin"`
 }
 
 type CreateInput struct {
@@ -78,14 +91,15 @@ type CreateInput struct {
 type UpdateInput struct {
 	Status       *string `json:"status"`
 	Priority     *string `json:"priority"`
-	AdminReply   *string `json:"adminReply"`
 	InternalNote *string `json:"internalNote"`
 }
 
 type Summary struct {
-	NewCount  int        `json:"newCount"`
-	OpenCount int        `json:"openCount"`
-	LatestAt  *time.Time `json:"latestAt,omitempty"`
+	NewCount       int        `json:"newCount"`
+	OpenCount      int        `json:"openCount"`
+	AwaitingAdmin  int        `json:"awaitingAdmin"`
+	AttentionCount int        `json:"attentionCount"`
+	LatestAt       *time.Time `json:"latestAt,omitempty"`
 }
 
 type Service struct {
@@ -132,6 +146,7 @@ func (s *Service) Create(ctx context.Context, userID string, input CreateInput) 
 	report.Title = title
 	report.Details = details
 	report.Context = contextBody
+	report.Messages = []Message{}
 	return report, nil
 }
 
@@ -144,7 +159,8 @@ func (s *Service) ListForUser(ctx context.Context, userID string, limit int) ([]
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT id::text, kind, title, details, status, priority, context,
-			admin_reply, admin_reply_at, created_at, updated_at
+			admin_reply, admin_reply_at, last_message_at, last_message_role,
+			created_at, updated_at
 		FROM feedback_reports
 		WHERE reporter_id = $1::uuid
 		ORDER BY created_at DESC, id DESC
@@ -162,7 +178,13 @@ func (s *Service) ListForUser(ctx context.Context, userID string, limit int) ([]
 		}
 		reports = append(reports, report)
 	}
-	return reports, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := s.attachMessages(ctx, reports); err != nil {
+		return nil, err
+	}
+	return reports, nil
 }
 
 func (s *Service) ListAdmin(ctx context.Context, status, kind string, limit int) ([]AdminReport, error) {
@@ -177,8 +199,8 @@ func (s *Service) ListAdmin(ctx context.Context, status, kind string, limit int)
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT f.id::text, f.kind, f.title, f.details, f.status, f.priority, f.context,
-			f.admin_reply, f.admin_reply_at, f.created_at, f.updated_at,
-			u.name, u.email, f.internal_note
+			f.admin_reply, f.admin_reply_at, f.last_message_at, f.last_message_role,
+			f.created_at, f.updated_at, u.name, u.email, f.internal_note
 		FROM feedback_reports f
 		JOIN users u ON u.id = f.reporter_id
 		WHERE ($1 = '' OR f.status = $1)
@@ -196,14 +218,25 @@ func (s *Service) ListAdmin(ctx context.Context, status, kind string, limit int)
 		if err != nil {
 			return nil, err
 		}
+		report.Messages = []Message{}
 		reports = append(reports, AdminReport{
 			Report:        report,
 			ReporterName:  extra.reporterName,
 			ReporterEmail: extra.reporterEmail,
 			InternalNote:  extra.internalNote,
+			AwaitingAdmin: awaitingAdmin(report),
 		})
 	}
-	return reports, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range reports {
+		reports[i].AwaitingAdmin = awaitingAdmin(reports[i].Report)
+	}
+	if err := s.attachAdminMessages(ctx, reports); err != nil {
+		return nil, err
+	}
+	return reports, nil
 }
 
 func (s *Service) Summary(ctx context.Context) (Summary, error) {
@@ -212,9 +245,13 @@ func (s *Service) Summary(ctx context.Context) (Summary, error) {
 		SELECT
 			count(*) FILTER (WHERE status = 'new')::int,
 			count(*) FILTER (WHERE status NOT IN ('resolved', 'closed'))::int,
+			count(*) FILTER (WHERE status NOT IN ('resolved', 'closed')
+				AND (last_message_role = 'reporter' OR (last_message_role IS NULL AND status = 'new')))::int,
+			count(*) FILTER (WHERE status NOT IN ('resolved', 'closed')
+				AND (last_message_role = 'reporter' OR (last_message_role IS NULL AND status = 'new')))::int,
 			max(created_at) FILTER (WHERE status = 'new')
 		FROM feedback_reports
-	`).Scan(&summary.NewCount, &summary.OpenCount, &summary.LatestAt)
+	`).Scan(&summary.NewCount, &summary.OpenCount, &summary.AwaitingAdmin, &summary.AttentionCount, &summary.LatestAt)
 	if err != nil {
 		return Summary{}, fmt.Errorf("summarize feedback: %w", err)
 	}
@@ -241,25 +278,17 @@ func (s *Service) UpdateAdmin(ctx context.Context, actorID, reportID string, inp
 		}
 		report.Priority = *input.Priority
 	}
-	if input.AdminReply != nil {
-		report.AdminReply = cleanText(*input.AdminReply, 2000)
-	}
 	if input.InternalNote != nil {
 		extra.internalNote = cleanText(*input.InternalNote, 4000)
 	}
-	replyChanged := input.AdminReply != nil && report.AdminReply != ""
-	replyCleared := input.AdminReply != nil && report.AdminReply == ""
 	result, err := s.pool.Exec(ctx, `
 		UPDATE feedback_reports SET
-			status = $2,
-			priority = $3,
-			admin_reply = $4,
-			internal_note = $5,
-			admin_reply_at = CASE WHEN $6 THEN now() WHEN $7 THEN NULL ELSE admin_reply_at END,
-			admin_reply_by = CASE WHEN $6 THEN $1::uuid WHEN $7 THEN NULL ELSE admin_reply_by END,
+			status = $1,
+			priority = $2,
+			internal_note = $3,
 			updated_at = now()
-		WHERE id = $8::uuid
-	`, actorID, report.Status, report.Priority, report.AdminReply, extra.internalNote, replyChanged, replyCleared, reportID)
+		WHERE id = $4::uuid
+	`, report.Status, report.Priority, extra.internalNote, reportID)
 	if err != nil {
 		return AdminReport{}, fmt.Errorf("update feedback report: %w", err)
 	}
@@ -279,7 +308,103 @@ func (s *Service) UpdateAdmin(ctx context.Context, actorID, reportID string, inp
 		ReporterName:  extra.reporterName,
 		ReporterEmail: extra.reporterEmail,
 		InternalNote:  extra.internalNote,
+		AwaitingAdmin: awaitingAdmin(updated),
 	}, nil
+}
+
+func (s *Service) AddReporterMessage(ctx context.Context, userID, reportID, body string) (Message, error) {
+	if !uuidPattern.MatchString(userID) || !uuidPattern.MatchString(reportID) {
+		return Message{}, ErrInvalid
+	}
+	var status string
+	err := s.pool.QueryRow(ctx, `
+		SELECT status FROM feedback_reports WHERE id = $1::uuid AND reporter_id = $2::uuid
+	`, reportID, userID).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Message{}, ErrNotFound
+	}
+	if err != nil {
+		return Message{}, fmt.Errorf("load feedback report: %w", err)
+	}
+	if status == "closed" {
+		return Message{}, ErrClosed
+	}
+	if !s.allow(ctx, "feedback.message", userID, 60, time.Hour) {
+		return Message{}, ErrRateLimited
+	}
+	return s.addMessage(ctx, reportID, userID, "reporter", body, false)
+}
+
+func (s *Service) AddAdminMessage(ctx context.Context, actorID, reportID, body string) (Message, error) {
+	if !uuidPattern.MatchString(actorID) || !uuidPattern.MatchString(reportID) {
+		return Message{}, ErrInvalid
+	}
+	var status string
+	err := s.pool.QueryRow(ctx, `SELECT status FROM feedback_reports WHERE id = $1::uuid`, reportID).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Message{}, ErrNotFound
+	}
+	if err != nil {
+		return Message{}, fmt.Errorf("load feedback report: %w", err)
+	}
+	if status == "closed" {
+		return Message{}, ErrClosed
+	}
+	return s.addMessage(ctx, reportID, actorID, "admin", body, true)
+}
+
+func (s *Service) addMessage(ctx context.Context, reportID, authorID, role, body string, audit bool) (Message, error) {
+	body = cleanText(body, 4000)
+	if utf8.RuneCountInString(body) < 1 {
+		return Message{}, ErrInvalid
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Message{}, fmt.Errorf("begin feedback message: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var message Message
+	err = tx.QueryRow(ctx, `
+		INSERT INTO feedback_messages (report_id, author_id, author_role, body)
+		VALUES ($1::uuid, $2::uuid, $3, $4)
+		RETURNING id::text, report_id::text, author_role, body, created_at
+	`, reportID, authorID, role, body).Scan(&message.ID, &message.ReportID, &message.AuthorRole, &message.Body, &message.CreatedAt)
+	if err != nil {
+		return Message{}, fmt.Errorf("insert feedback message: %w", err)
+	}
+	if role == "admin" {
+		_, err = tx.Exec(ctx, `
+			UPDATE feedback_reports
+			SET admin_reply = $2, admin_reply_at = now(), admin_reply_by = $1::uuid,
+				status = CASE WHEN status = 'new' THEN 'triaged' ELSE status END,
+				last_message_at = now(), last_message_role = 'admin', updated_at = now()
+			WHERE id = $3::uuid
+		`, authorID, body, reportID)
+	} else {
+		_, err = tx.Exec(ctx, `
+			UPDATE feedback_reports
+			SET status = CASE WHEN status = 'resolved' THEN 'triaged' ELSE status END,
+				last_message_at = now(), last_message_role = 'reporter', updated_at = now()
+			WHERE id = $1::uuid
+		`, reportID)
+	}
+	if err != nil {
+		return Message{}, fmt.Errorf("update feedback report message state: %w", err)
+	}
+	if audit {
+		_, err = tx.Exec(ctx, `
+			INSERT INTO audit_log (actor_user_id, action, subject)
+			VALUES ($1::uuid, 'admin.feedback.message', $2)
+		`, authorID, reportID)
+		if err != nil {
+			return Message{}, fmt.Errorf("audit feedback message: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Message{}, fmt.Errorf("commit feedback message: %w", err)
+	}
+	return message, nil
 }
 
 type scanExtra struct {
@@ -292,33 +417,38 @@ func scanReport(row pgx.Row, admin bool) (Report, scanExtra, error) {
 	var report Report
 	var contextBody []byte
 	var extra scanExtra
+	var lastMessageRole *string
 	var err error
 	if admin {
 		err = row.Scan(&report.ID, &report.Kind, &report.Title, &report.Details, &report.Status,
 			&report.Priority, &contextBody, &report.AdminReply, &report.AdminReplyAt,
-			&report.CreatedAt, &report.UpdatedAt, &extra.reporterName, &extra.reporterEmail,
-			&extra.internalNote)
+			&report.LastMessageAt, &lastMessageRole, &report.CreatedAt, &report.UpdatedAt,
+			&extra.reporterName, &extra.reporterEmail, &extra.internalNote)
 	} else {
 		err = row.Scan(&report.ID, &report.Kind, &report.Title, &report.Details, &report.Status,
 			&report.Priority, &contextBody, &report.AdminReply, &report.AdminReplyAt,
-			&report.CreatedAt, &report.UpdatedAt)
+			&report.LastMessageAt, &lastMessageRole, &report.CreatedAt, &report.UpdatedAt)
 	}
 	if err != nil {
 		return Report{}, scanExtra{}, fmt.Errorf("scan feedback report: %w", err)
+	}
+	if lastMessageRole != nil {
+		report.LastMessageRole = *lastMessageRole
 	}
 	if len(contextBody) > 0 {
 		if err := json.Unmarshal(contextBody, &report.Context); err != nil {
 			return Report{}, scanExtra{}, fmt.Errorf("decode feedback context: %w", err)
 		}
 	}
+	report.Messages = []Message{}
 	return report, extra, nil
 }
 
 func (s *Service) getAdmin(ctx context.Context, reportID string) (Report, scanExtra, error) {
 	row := s.pool.QueryRow(ctx, `
 		SELECT f.id::text, f.kind, f.title, f.details, f.status, f.priority, f.context,
-			f.admin_reply, f.admin_reply_at, f.created_at, f.updated_at,
-			u.name, u.email, f.internal_note
+			f.admin_reply, f.admin_reply_at, f.last_message_at, f.last_message_role,
+			f.created_at, f.updated_at, u.name, u.email, f.internal_note
 		FROM feedback_reports f
 		JOIN users u ON u.id = f.reporter_id
 		WHERE f.id = $1::uuid
@@ -327,7 +457,93 @@ func (s *Service) getAdmin(ctx context.Context, reportID string) (Report, scanEx
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Report{}, scanExtra{}, ErrNotFound
 	}
-	return report, extra, err
+	if err != nil {
+		return Report{}, extra, err
+	}
+	messages, err := s.messagesForReports(ctx, []string{reportID})
+	if err != nil {
+		return Report{}, extra, err
+	}
+	report.Messages = messages[reportID]
+	if report.Messages == nil {
+		report.Messages = []Message{}
+	}
+	return report, extra, nil
+}
+
+func awaitingAdmin(report Report) bool {
+	if report.Status == "resolved" || report.Status == "closed" {
+		return false
+	}
+	return report.LastMessageRole == "reporter" || (report.LastMessageRole == "" && report.Status == "new")
+}
+
+func (s *Service) attachMessages(ctx context.Context, reports []Report) error {
+	if len(reports) == 0 {
+		return nil
+	}
+	ids := make([]string, len(reports))
+	for i := range reports {
+		ids[i] = reports[i].ID
+	}
+	messages, err := s.messagesForReports(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range reports {
+		reports[i].Messages = messages[reports[i].ID]
+		if reports[i].Messages == nil {
+			reports[i].Messages = []Message{}
+		}
+	}
+	return nil
+}
+
+func (s *Service) attachAdminMessages(ctx context.Context, reports []AdminReport) error {
+	if len(reports) == 0 {
+		return nil
+	}
+	ids := make([]string, len(reports))
+	for i := range reports {
+		ids[i] = reports[i].ID
+	}
+	messages, err := s.messagesForReports(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range reports {
+		reports[i].Messages = messages[reports[i].ID]
+		if reports[i].Messages == nil {
+			reports[i].Messages = []Message{}
+		}
+		reports[i].AwaitingAdmin = awaitingAdmin(reports[i].Report)
+	}
+	return nil
+}
+
+func (s *Service) messagesForReports(ctx context.Context, reportIDs []string) (map[string][]Message, error) {
+	messages := make(map[string][]Message, len(reportIDs))
+	if len(reportIDs) == 0 {
+		return messages, nil
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT id::text, report_id::text, author_role, body, created_at
+		FROM feedback_messages
+		WHERE report_id::text = ANY($1::text[])
+		ORDER BY created_at ASC, id ASC
+	`, reportIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list feedback messages: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var message Message
+		if err := rows.Scan(&message.ID, &message.ReportID, &message.AuthorRole, &message.Body, &message.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan feedback message: %w", err)
+		}
+		messages[message.ReportID] = append(messages[message.ReportID], message)
+	}
+	return messages, rows.Err()
 }
 
 func normalizeContext(input Context) Context {

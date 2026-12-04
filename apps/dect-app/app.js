@@ -10,6 +10,8 @@ const EU_CHANNELS = [
 ];
 const BLOCK_BYTES = 131072;
 
+import { createEventLog } from './event-log.js';
+
 const $ = (id) => document.getElementById(id);
 const ui = {
 	start: $('start'), stop: $('stop'), auto: $('auto'), band: $('band'), channel: $('channel'),
@@ -21,6 +23,8 @@ const ui = {
 
 let core = null;
 let port = null;
+let eventLogWrite = false;
+const eventLog = createEventLog({ onError: (message) => log(message, 'error') });
 let version = '1.0.0';
 let running = false;
 let scanning = false;
@@ -231,6 +235,15 @@ async function runAutoScan(token) {
 			status('voice');
 			scanning = false;
 			log(`voice parts found on ${label}`, 'ok');
+			eventLog.emit({
+				eventType: 'dect.voice',
+				level: 'info',
+				frequencyHz: mhz * 1e6,
+				channel: label,
+				protocol: 'DECT',
+				summary: `voice active on ${label}`,
+				data: stats
+			});
 			return;
 		}
 		if (stats.voiceFrames > 0) log(`${label}: voice frames without a voice part; continuing`, 'warn');
@@ -339,12 +352,15 @@ window.addEventListener('message', (event) => {
 	const data = event.data;
 	if (data?.type === 'forge:init') {
 		version = data.app?.version ?? version;
+		eventLogWrite = Boolean(data.features?.eventLogWrite);
+		if (port) eventLog.attach(port, eventLogWrite);
 		log(`DECT ${version} mounted`);
 	} else if (data?.type === 'forge:port') {
 		port = event.ports[0] ?? null;
 		if (!port) return;
 		port.onmessage = (message) => {
 			const payload = message.data;
+			eventLog.handle(payload);
 			if (payload?.type === 'forge:sdr:iq' && payload.data instanceof ArrayBuffer) {
 				feed(new Uint8Array(payload.data));
 			} else if (payload?.type === 'forge:sdr:error') {

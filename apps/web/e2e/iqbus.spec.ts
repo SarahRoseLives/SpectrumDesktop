@@ -123,4 +123,9 @@ test('IQBus publishes a VFO and POCSAG decodes synthetic IQ', async ({ page }) =
 	await expect(pocsag.locator('.message').first()).toContainText('12345', { timeout: 20000 });
 	await expect(pocsag.locator('.message').first()).toContainText('123456');
 	await expect(pocsag.locator('#empty')).toBeHidden();
+
+	const viewer = await openCatalogApp(page, 'Event Viewer');
+	await expect(viewer.locator('#viewer-status')).toContainText('ready', { timeout: 15000 });
+	await expect(viewer.locator('#event-list')).toContainText('123456', { timeout: 15000 });
+	await expect(viewer.locator('#source-list')).toContainText('POCSAG');
 });

@@ -47,57 +47,69 @@ type SignupInput struct {
 }
 
 type User struct {
-	ID                  string
-	Email               string
-	Name                string
-	Role                string
-	SubscriptionStatus  string
-	DesktopMode         string
-	DesktopGap          int
-	Accent              string
-	UIScale             int
-	ClockFormat         string
-	OnboardingCompleted bool
-	BillingExempt       bool
-	PatreonActive       bool
-	EmailVerified       bool
-	Premium             bool
-	GraceUntil          *time.Time
-	CreatedAt           time.Time
+	ID                       string
+	Email                    string
+	Name                     string
+	Role                     string
+	SubscriptionStatus       string
+	DesktopMode              string
+	DesktopGap               int
+	Accent                   string
+	UIScale                  int
+	ClockFormat              string
+	OnboardingCompleted      bool
+	BillingExempt            bool
+	PatreonActive            bool
+	EmailVerified            bool
+	Premium                  bool
+	GraceUntil               *time.Time
+	PremiumTrialStartedAt    *time.Time
+	PremiumTrialEndsAt       *time.Time
+	PremiumTrialNoticeSeenAt *time.Time
+	PremiumTrialEligible     bool
+	CreatedAt                time.Time
 }
 
 type Session struct {
-	ID                  string
-	UserID              string
-	Email               string
-	Mode                string
-	Name                string
-	Role                string
-	SubscriptionStatus  string
-	DesktopMode         string
-	DesktopGap          int
-	Accent              string
-	UIScale             int
-	ClockFormat         string
-	OnboardingCompleted bool
-	BillingExempt       bool
-	PatreonActive       bool
-	EmailVerified       bool
-	Premium             bool
-	GraceUntil          *time.Time
-	RenewedCount        int
-	CreatedAt           time.Time
-	ExpiresAt           time.Time
+	ID                       string
+	UserID                   string
+	Email                    string
+	Mode                     string
+	Name                     string
+	Role                     string
+	SubscriptionStatus       string
+	DesktopMode              string
+	DesktopGap               int
+	Accent                   string
+	UIScale                  int
+	ClockFormat              string
+	OnboardingCompleted      bool
+	BillingExempt            bool
+	PatreonActive            bool
+	EmailVerified            bool
+	Premium                  bool
+	GraceUntil               *time.Time
+	PremiumTrialStartedAt    *time.Time
+	PremiumTrialEndsAt       *time.Time
+	PremiumTrialNoticeSeenAt *time.Time
+	PremiumTrialEligible     bool
+	PremiumTrialNoticeSeen   bool
+	RenewedCount             int
+	CreatedAt                time.Time
+	ExpiresAt                time.Time
 }
 
 type Service struct {
-	pool             *pgxpool.Pool
-	hasher           *PasswordHasher
-	ipKey            []byte
-	now              func() time.Time
-	guestDailyBypass bool
-	lastSeenMu       sync.Mutex
-	lastSeen         map[string]time.Time
+	pool                        *pgxpool.Pool
+	hasher                      *PasswordHasher
+	ipKey                       []byte
+	now                         func() time.Time
+	guestDailyBypass            bool
+	premiumTrialDays            int
+	premiumTrialExcludeDomains  []string
+	premiumTrialExcludePrefixes []string
+	lastSeenMu                  sync.Mutex
+	lastSeen                    map[string]time.Time
 }
 
 const sessionTouchInterval = 5 * time.Minute
@@ -114,6 +126,38 @@ func New(pool *pgxpool.Pool, sessionSecret []byte) *Service {
 
 func (s *Service) SetGuestDailyBypass(bypass bool) {
 	s.guestDailyBypass = bypass
+}
+
+func (s *Service) SetPremiumTrialDays(days int, excludeDomains, excludePrefixes []string) {
+	if days < 0 {
+		days = 0
+	}
+	if days > 30 {
+		days = 30
+	}
+	s.premiumTrialDays = days
+	s.premiumTrialExcludeDomains = excludeDomains
+	s.premiumTrialExcludePrefixes = excludePrefixes
+}
+
+func (s *Service) premiumTrialEmailExcluded(email string) bool {
+	lowerEmail := strings.ToLower(email)
+	at := strings.LastIndexByte(lowerEmail, '@')
+	if at < 0 {
+		return false
+	}
+	domain := lowerEmail[at+1:]
+	for _, excluded := range s.premiumTrialExcludeDomains {
+		if domain == strings.ToLower(strings.TrimSpace(excluded)) {
+			return true
+		}
+	}
+	for _, prefix := range s.premiumTrialExcludePrefixes {
+		if strings.HasPrefix(lowerEmail[:at], strings.ToLower(strings.TrimSpace(prefix))) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) Ping(ctx context.Context) error {
@@ -164,6 +208,10 @@ func (s *Service) Signup(ctx context.Context, input SignupInput, ip, userAgent s
 	user.Accent = "#22d3ee"
 	user.UIScale = 100
 	user.ClockFormat = "12h"
+	user.PremiumTrialEligible = true
+	if err := s.ensurePremiumTrial(ctx, &user); err != nil {
+		return Session{}, "", err
+	}
 
 	session, token, err := s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
 	if err != nil {
@@ -188,12 +236,15 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 		       COALESCE(p.accent, '#22d3ee'), COALESCE(p.ui_scale, 100),
 		       COALESCE(p.clock_format, '12h'),
 		       COALESCE(p.onboarding_completed, false),
-		       u.billing_exempt, u.patreon_active, u.email_verified_at IS NOT NULL, u.grace_until, u.suspended_at, u.created_at
+		       u.billing_exempt, u.patreon_active, u.email_verified_at IS NOT NULL, u.grace_until,
+		       u.premium_trial_started_at, u.premium_trial_ends_at, u.premium_trial_notice_seen_at,
+		       u.premium_trial_eligible, u.suspended_at, u.created_at
 		FROM users u
 		LEFT JOIN account_preferences p ON p.user_id = u.id
 		WHERE lower(u.email) = $1
 	`, normalized).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &passwordHash, &user.SubscriptionStatus,
-		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.PatreonActive, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
+		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.PatreonActive, &user.EmailVerified, &user.GraceUntil,
+		&user.PremiumTrialStartedAt, &user.PremiumTrialEndsAt, &user.PremiumTrialNoticeSeenAt, &user.PremiumTrialEligible, &suspendedAt, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrInvalidCredentials
@@ -211,6 +262,9 @@ func (s *Service) Login(ctx context.Context, email, password, ip, userAgent stri
 	if suspendedAt != nil {
 		s.recordAudit(ctx, user.ID, "auth.login.suspended", user.Email)
 		return Session{}, "", ErrAccountSuspended
+	}
+	if err := s.ensurePremiumTrial(ctx, &user); err != nil {
+		return Session{}, "", err
 	}
 
 	session, token, err := s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
@@ -235,7 +289,8 @@ func (s *Service) CreateSessionForUser(ctx context.Context, userID, ip, userAgen
 		LEFT JOIN account_preferences p ON p.user_id = u.id
 		WHERE u.id = $1::uuid
 	`, userID).Scan(&user.ID, &user.Email, &user.Name, &user.Role, &user.SubscriptionStatus,
-		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.PatreonActive, &user.EmailVerified, &user.GraceUntil, &suspendedAt, &user.CreatedAt)
+		&user.DesktopMode, &user.DesktopGap, &user.Accent, &user.UIScale, &user.ClockFormat, &user.OnboardingCompleted, &user.BillingExempt, &user.PatreonActive, &user.EmailVerified, &user.GraceUntil,
+		&user.PremiumTrialStartedAt, &user.PremiumTrialEndsAt, &user.PremiumTrialNoticeSeenAt, &user.PremiumTrialEligible, &suspendedAt, &user.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Session{}, "", ErrUserNotFound
@@ -244,6 +299,9 @@ func (s *Service) CreateSessionForUser(ctx context.Context, userID, ip, userAgen
 	}
 	if suspendedAt != nil {
 		return Session{}, "", ErrAccountSuspended
+	}
+	if err := s.ensurePremiumTrial(ctx, &user); err != nil {
+		return Session{}, "", err
 	}
 	return s.createSession(ctx, &user, "account", user.Name, user.Role, ip, userAgent)
 }
@@ -446,7 +504,8 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		       COALESCE(p.onboarding_completed, s.mode = 'guest'),
 		       COALESCE(u.billing_exempt, false), COALESCE(u.patreon_active, false),
 		       COALESCE(u.email_verified_at IS NOT NULL, false), u.grace_until,
-		       s.renewed_count, s.created_at, s.expires_at
+		       u.premium_trial_started_at, u.premium_trial_ends_at, u.premium_trial_notice_seen_at,
+		       u.premium_trial_eligible, s.renewed_count, s.created_at, s.expires_at
 		FROM sessions s
 		LEFT JOIN users u ON u.id = s.user_id
 		LEFT JOIN account_preferences p ON p.user_id = u.id
@@ -470,6 +529,10 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		&session.PatreonActive,
 		&session.EmailVerified,
 		&session.GraceUntil,
+		&session.PremiumTrialStartedAt,
+		&session.PremiumTrialEndsAt,
+		&session.PremiumTrialNoticeSeenAt,
+		&session.PremiumTrialEligible,
 		&session.RenewedCount,
 		&session.CreatedAt,
 		&session.ExpiresAt,
@@ -480,7 +543,25 @@ func (s *Service) LookupSession(ctx context.Context, token string) (Session, err
 		}
 		return Session{}, fmt.Errorf("lookup session: %w", err)
 	}
-	session.Premium = premiumFor(session.Role, session.BillingExempt, session.PatreonActive, session.SubscriptionStatus, session.GraceUntil, s.now().UTC())
+	if session.Mode == "account" {
+		user := User{
+			ID: session.UserID, Email: session.Email, Role: session.Role,
+			SubscriptionStatus: session.SubscriptionStatus, BillingExempt: session.BillingExempt,
+			PatreonActive: session.PatreonActive, GraceUntil: session.GraceUntil,
+			PremiumTrialStartedAt:    session.PremiumTrialStartedAt,
+			PremiumTrialEndsAt:       session.PremiumTrialEndsAt,
+			PremiumTrialNoticeSeenAt: session.PremiumTrialNoticeSeenAt,
+			PremiumTrialEligible:     session.PremiumTrialEligible,
+		}
+		if err := s.ensurePremiumTrial(ctx, &user); err != nil {
+			return Session{}, err
+		}
+		session.PremiumTrialStartedAt = user.PremiumTrialStartedAt
+		session.PremiumTrialEndsAt = user.PremiumTrialEndsAt
+		session.PremiumTrialNoticeSeenAt = user.PremiumTrialNoticeSeenAt
+	}
+	session.Premium = premiumFor(session.Role, session.BillingExempt, session.PatreonActive, session.SubscriptionStatus, session.GraceUntil, session.PremiumTrialEndsAt, s.now().UTC())
+	session.PremiumTrialNoticeSeen = session.PremiumTrialNoticeSeenAt != nil
 	s.touchSession(ctx, session.ID)
 	return session, nil
 }
@@ -566,6 +647,8 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	patreonActive := false
 	emailVerified := false
 	var graceUntil *time.Time
+	var premiumTrialEndsAt *time.Time
+	var premiumTrialNoticeSeenAt *time.Time
 	if user != nil {
 		userID = user.ID
 		email = user.Email
@@ -582,6 +665,8 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 		patreonActive = user.PatreonActive
 		emailVerified = user.EmailVerified
 		graceUntil = user.GraceUntil
+		premiumTrialEndsAt = user.PremiumTrialEndsAt
+		premiumTrialNoticeSeenAt = user.PremiumTrialNoticeSeenAt
 	}
 
 	var session Session
@@ -613,18 +698,76 @@ func (s *Service) insertSession(ctx context.Context, q sessionQuerier, user *Use
 	session.PatreonActive = patreonActive
 	session.EmailVerified = emailVerified
 	session.GraceUntil = graceUntil
-	session.Premium = premiumFor(role, billingExempt, patreonActive, subscriptionStatus, graceUntil, s.now().UTC())
+	session.PremiumTrialEndsAt = premiumTrialEndsAt
+	session.PremiumTrialNoticeSeen = premiumTrialNoticeSeenAt != nil
+	session.Premium = premiumFor(role, billingExempt, patreonActive, subscriptionStatus, graceUntil, premiumTrialEndsAt, s.now().UTC())
 	return session, token, nil
 }
 
-func premiumFor(role string, billingExempt, patreonActive bool, subscriptionStatus string, graceUntil *time.Time, now time.Time) bool {
+func premiumFor(role string, billingExempt, patreonActive bool, subscriptionStatus string, graceUntil, premiumTrialEndsAt *time.Time, now time.Time) bool {
 	if role == "admin" || billingExempt || patreonActive {
 		return true
 	}
 	if subscriptionStatus == "active" || subscriptionStatus == "trialing" {
 		return true
 	}
-	return graceUntil != nil && graceUntil.After(now)
+	if graceUntil != nil && graceUntil.After(now) {
+		return true
+	}
+	return premiumTrialEndsAt != nil && premiumTrialEndsAt.After(now)
+}
+
+func (s *Service) ensurePremiumTrial(ctx context.Context, user *User) error {
+	if s.premiumTrialDays <= 0 || user == nil || !user.PremiumTrialEligible || user.PremiumTrialStartedAt != nil || s.premiumTrialEmailExcluded(user.Email) {
+		return nil
+	}
+	now := s.now().UTC()
+	if user.Role != "member" || user.BillingExempt || user.PatreonActive ||
+		user.SubscriptionStatus == "active" || user.SubscriptionStatus == "trialing" || user.SubscriptionStatus == "past_due" ||
+		(user.GraceUntil != nil && user.GraceUntil.After(now)) {
+		return nil
+	}
+	ends := now.Add(time.Duration(s.premiumTrialDays) * 24 * time.Hour)
+	var startedAt, endsAt time.Time
+	var noticeSeenAt *time.Time
+	err := s.pool.QueryRow(ctx, `
+		UPDATE users
+		SET premium_trial_started_at = $2, premium_trial_ends_at = $3, updated_at = now()
+		WHERE id = $1::uuid
+		  AND premium_trial_eligible = true
+		  AND premium_trial_started_at IS NULL
+		  AND role = 'member'
+		  AND NOT billing_exempt
+		  AND NOT patreon_active
+		  AND subscription_status NOT IN ('active', 'trialing', 'past_due')
+		  AND (grace_until IS NULL OR grace_until <= $2)
+		RETURNING premium_trial_started_at, premium_trial_ends_at, premium_trial_notice_seen_at
+	`, user.ID, now, ends).Scan(&startedAt, &endsAt, &noticeSeenAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("start premium trial: %w", err)
+	}
+	user.PremiumTrialStartedAt = &startedAt
+	user.PremiumTrialEndsAt = &endsAt
+	user.PremiumTrialNoticeSeenAt = noticeSeenAt
+	return nil
+}
+
+func (s *Service) MarkPremiumTrialNoticeSeen(ctx context.Context, userID string) (time.Time, error) {
+	now := s.now().UTC()
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE users SET premium_trial_notice_seen_at = COALESCE(premium_trial_notice_seen_at, $2), updated_at = now()
+		WHERE id = $1::uuid AND premium_trial_started_at IS NOT NULL
+	`, userID, now)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("mark premium trial notice seen: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return time.Time{}, ErrUserNotFound
+	}
+	return now, nil
 }
 
 func (s *Service) ipHash(ip string) []byte {
@@ -699,6 +842,7 @@ type AdminUser struct {
 	SuspendedAt        *time.Time `json:"suspendedAt,omitempty"`
 	SuspendedReason    string     `json:"suspendedReason,omitempty"`
 	GraceUntil         *time.Time `json:"graceUntil,omitempty"`
+	PremiumTrialEndsAt *time.Time `json:"premiumTrialEndsAt,omitempty"`
 	CreatedAt          time.Time  `json:"createdAt"`
 	LastSeenAt         *time.Time `json:"lastSeenAt,omitempty"`
 	SessionCount       int64      `json:"sessionCount"`
@@ -768,7 +912,7 @@ func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 		       EXISTS (SELECT 1 FROM patreon_accounts pa WHERE pa.user_id = u.id),
 		       u.email_verified_at IS NOT NULL,
 		       u.suspended_at, COALESCE(u.suspended_reason, ''), u.grace_until,
-		       u.created_at, max(s.last_seen_at), count(s.id)
+		       u.premium_trial_ends_at, u.created_at, max(s.last_seen_at), count(s.id)
 		FROM users u
 		LEFT JOIN sessions s ON s.user_id = u.id
 		GROUP BY u.id
@@ -787,11 +931,11 @@ func (s *Service) ListUsers(ctx context.Context) ([]AdminUser, error) {
 			&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd, &user.StripeLinked,
 			&user.BillingExempt, &user.PatreonActive, &user.PatreonLinked, &user.EmailVerified,
 			&user.SuspendedAt, &user.SuspendedReason, &user.GraceUntil,
-			&user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
+			&user.PremiumTrialEndsAt, &user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
 		); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
-		user.Premium = premiumFor(user.Role, user.BillingExempt, user.PatreonActive, user.SubscriptionStatus, user.GraceUntil, time.Now().UTC())
+		user.Premium = premiumFor(user.Role, user.BillingExempt, user.PatreonActive, user.SubscriptionStatus, user.GraceUntil, user.PremiumTrialEndsAt, time.Now().UTC())
 		users = append(users, user)
 	}
 	return users, rows.Err()
@@ -895,7 +1039,7 @@ func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, e
 		       EXISTS (SELECT 1 FROM patreon_accounts pa WHERE pa.user_id = u.id),
 		       u.email_verified_at IS NOT NULL,
 		       u.suspended_at, COALESCE(u.suspended_reason, ''), u.grace_until,
-		       u.created_at, max(s.last_seen_at), count(s.id)
+		       u.premium_trial_ends_at, u.created_at, max(s.last_seen_at), count(s.id)
 		FROM users u
 		LEFT JOIN sessions s ON s.user_id = u.id
 		WHERE u.id = $1::uuid
@@ -905,7 +1049,7 @@ func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, e
 		&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd, &user.StripeLinked,
 		&user.BillingExempt, &user.PatreonActive, &user.PatreonLinked, &user.EmailVerified,
 		&user.SuspendedAt, &user.SuspendedReason, &user.GraceUntil,
-		&user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
+		&user.PremiumTrialEndsAt, &user.CreatedAt, &user.LastSeenAt, &user.SessionCount,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -913,7 +1057,7 @@ func (s *Service) getAdminUser(ctx context.Context, userID string) (AdminUser, e
 		}
 		return AdminUser{}, fmt.Errorf("get user: %w", err)
 	}
-	user.Premium = premiumFor(user.Role, user.BillingExempt, user.PatreonActive, user.SubscriptionStatus, user.GraceUntil, time.Now().UTC())
+	user.Premium = premiumFor(user.Role, user.BillingExempt, user.PatreonActive, user.SubscriptionStatus, user.GraceUntil, user.PremiumTrialEndsAt, time.Now().UTC())
 	return user, nil
 }
 

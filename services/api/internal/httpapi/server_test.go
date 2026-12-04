@@ -106,6 +106,11 @@ func (f *fakeAuth) ListUserSessions(context.Context, string, string) ([]auth.Acc
 
 func (f *fakeAuth) RevokeUserSession(context.Context, string, string) error { return f.err }
 
+func (f *fakeAuth) MarkPremiumTrialNoticeSeen(_ context.Context, userID string) (time.Time, error) {
+	f.lastUser = userID
+	return time.Now(), f.err
+}
+
 func (f *fakeAuth) RevokeOtherUserSessions(context.Context, string, string) (int64, error) {
 	return 1, f.err
 }
@@ -276,6 +281,9 @@ type fakeFeedback struct {
 	err          error
 	lastUser     string
 	lastUpdate   feedback.UpdateInput
+	lastMessage  string
+	lastReportID string
+	message      feedback.Message
 }
 
 func (f *fakeFeedback) Create(_ context.Context, userID string, input feedback.CreateInput) (feedback.Report, error) {
@@ -307,6 +315,21 @@ func (f *fakeFeedback) Summary(context.Context) (feedback.Summary, error) {
 func (f *fakeFeedback) UpdateAdmin(_ context.Context, _, _ string, input feedback.UpdateInput) (feedback.AdminReport, error) {
 	f.lastUpdate = input
 	return feedback.AdminReport{Report: f.report}, f.err
+}
+
+func (f *fakeFeedback) AddReporterMessage(_ context.Context, userID, reportID, body string) (feedback.Message, error) {
+	f.lastUser = userID
+	f.lastReportID = reportID
+	f.lastMessage = body
+	f.message = feedback.Message{ID: "22222222-2222-2222-2222-222222222222", ReportID: reportID, AuthorRole: "reporter", Body: body}
+	return f.message, f.err
+}
+
+func (f *fakeFeedback) AddAdminMessage(_ context.Context, _, reportID, body string) (feedback.Message, error) {
+	f.lastReportID = reportID
+	f.lastMessage = body
+	f.message = feedback.Message{ID: "33333333-3333-3333-3333-333333333333", ReportID: reportID, AuthorRole: "admin", Body: body}
+	return f.message, f.err
 }
 
 type fakeAppSettings struct {
@@ -421,6 +444,40 @@ func TestCreateFeedbackAsAccount(t *testing.T) {
 	}
 	if response.Report.Title != "Waterfall freezes" || response.Report.Context.AppName != "Spectrum SDR" {
 		t.Fatalf("unexpected report: %+v", response.Report)
+	}
+}
+
+func TestAccountFeedbackMessage(t *testing.T) {
+	fake := &fakeFeedback{}
+	server := testServer(newFakeAuth())
+	server.SetFeedbackService(fake)
+	body := bytes.NewBufferString(`{"body":"I can reproduce this too."}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/account/feedback/11111111-1111-1111-1111-111111111111/messages", body)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if fake.lastUser != "user-1" || fake.lastMessage != "I can reproduce this too." {
+		t.Fatalf("unexpected message request: user=%q body=%q", fake.lastUser, fake.lastMessage)
+	}
+}
+
+func TestAdminFeedbackMessage(t *testing.T) {
+	fake := &fakeFeedback{}
+	server := testServer(newFakeAuth())
+	server.SetFeedbackService(fake)
+	body := bytes.NewBufferString(`{"body":"Thanks, I will check the worker."}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/feedback/11111111-1111-1111-1111-111111111111/messages", body)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if fake.lastMessage != "Thanks, I will check the worker." {
+		t.Fatalf("unexpected message body: %q", fake.lastMessage)
 	}
 }
 
@@ -579,6 +636,45 @@ func TestSessionWithCookie(t *testing.T) {
 	}
 	if response.User.Name != "sarah" || response.Mode != "account" {
 		t.Fatalf("unexpected response: %+v", response)
+	}
+}
+
+func TestSessionIncludesPremiumTrial(t *testing.T) {
+	fake := newFakeAuth()
+	future := time.Now().Add(7 * 24 * time.Hour)
+	fake.session.Premium = true
+	fake.session.PremiumTrialEndsAt = &future
+	fake.session.PremiumTrialNoticeSeen = false
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/session", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var response SessionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !response.Premium || response.PremiumTrialEndsAt == "" || response.PremiumTrialNoticeSeen {
+		t.Fatalf("unexpected trial session: %+v", response)
+	}
+}
+
+func TestPremiumTrialSeenEndpoint(t *testing.T) {
+	fake := newFakeAuth()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/account/premium-trial/seen", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	testServer(fake).Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if fake.lastUser != "user-1" {
+		t.Fatalf("unexpected user: %q", fake.lastUser)
+	}
+	if !strings.Contains(rec.Body.String(), `"seenAt"`) {
+		t.Fatalf("missing seenAt: %s", rec.Body.String())
 	}
 }
 

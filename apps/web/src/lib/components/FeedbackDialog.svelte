@@ -3,6 +3,7 @@
 	import {
 		createFeedback,
 		getMyFeedback,
+		sendMyFeedbackMessage,
 		type FeedbackContext,
 		type FeedbackKind,
 		type FeedbackReport,
@@ -28,6 +29,8 @@
 	let reports = $state<FeedbackReport[]>([]);
 	let loading = $state(false);
 	let submitting = $state(false);
+	let messageBusy = $state('');
+	let drafts = $state<Record<string, string>>({});
 	let error = $state('');
 	let notice = $state('');
 	let titleInput = $state<HTMLInputElement | null>(null);
@@ -123,6 +126,25 @@
 			error = err instanceof Error ? err.message : 'could not send feedback';
 		} finally {
 			submitting = false;
+		}
+	}
+
+	async function sendMessage(event: SubmitEvent, report: FeedbackReport) {
+		event.preventDefault();
+		const body = (drafts[report.id] ?? '').trim();
+		if (!body) return;
+		messageBusy = report.id;
+		error = '';
+		notice = '';
+		try {
+			await sendMyFeedbackMessage(report.id, body);
+			drafts[report.id] = '';
+			notice = 'reply sent';
+			await loadReports();
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'could not send reply';
+		} finally {
+			messageBusy = '';
 		}
 	}
 
@@ -284,11 +306,36 @@
 							</span>
 						</div>
 						<p class="report-details">{report.details}</p>
-						{#if report.adminReply}
-							<div class="admin-reply">
-								<span class="mono">[ admin reply ]</span>
-								<p>{report.adminReply}</p>
+						{#if report.messages.length}
+							<div class="thread">
+								{#each report.messages as message (message.id)}
+									<div class={`thread-message ${message.authorRole}`}>
+										<div class="thread-meta mono">
+											<span>{message.authorRole === 'admin' ? 'admin' : 'you'}</span>
+											<span>{formatDate(message.createdAt)}</span>
+										</div>
+										<p>{message.body}</p>
+									</div>
+								{/each}
 							</div>
+						{/if}
+						{#if report.status === 'closed'}
+							<p class="closed-note mono">[ closed ] this report no longer accepts replies</p>
+						{:else}
+							<form class="reply-form" onsubmit={(event) => sendMessage(event, report)}>
+								<textarea
+									bind:value={drafts[report.id]}
+									rows="2"
+									maxlength="4000"
+									placeholder="Reply to the admin team..."></textarea>
+								<button
+									class="primary mono"
+									type="submit"
+									disabled={messageBusy === report.id || !(drafts[report.id] ?? '').trim()}
+								>
+									{messageBusy === report.id ? '[ sending ]' : '[ send reply ]'}
+								</button>
+							</form>
 						{/if}
 					</article>
 				{/each}
@@ -628,25 +675,70 @@
 		white-space: pre-wrap;
 	}
 
-	.admin-reply {
+	.thread {
+		display: flex;
+		flex-direction: column;
+		gap: 7px;
 		margin-top: 9px;
+	}
+
+	.thread-message {
 		padding: 8px 9px;
-		border-left: 2px solid var(--forge-cyan);
+		border-left: 2px solid var(--forge-border);
+		background: rgba(255, 255, 255, 0.02);
+	}
+
+	.thread-message.admin {
+		border-left-color: var(--forge-cyan);
 		background: rgba(34, 211, 238, 0.05);
 	}
 
-	.admin-reply span {
-		color: var(--forge-cyan);
+	.thread-message.reporter {
+		border-left-color: var(--forge-violet);
+	}
+
+	.thread-meta {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		color: var(--forge-text-dim);
 		font-size: 8px;
 		text-transform: uppercase;
 	}
 
-	.admin-reply p {
+	.thread-message.admin .thread-meta span:first-child {
+		color: var(--forge-cyan);
+	}
+
+	.thread-message.reporter .thread-meta span:first-child {
+		color: var(--forge-violet);
+	}
+
+	.thread-message p {
 		margin-top: 4px;
 		color: var(--forge-white);
 		font-size: 11px;
 		line-height: 1.5;
 		white-space: pre-wrap;
+	}
+
+	.reply-form {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 7px;
+		margin-top: 10px;
+	}
+
+	.reply-form textarea {
+		min-height: 58px;
+		font-size: 11px;
+	}
+
+	.closed-note {
+		margin-top: 9px;
+		color: var(--forge-text-dim);
+		font-size: 9px;
 	}
 
 	.empty {

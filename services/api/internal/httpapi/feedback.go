@@ -80,6 +80,45 @@ func (s *Server) handleAdminFeedbackSummary(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, map[string]any{"summary": summary})
 }
 
+func (s *Server) handleAccountFeedbackMessage(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	s.feedbackMessage(w, r, func(reportID, body string) (feedback.Message, error) {
+		return s.feedback.AddReporterMessage(r.Context(), session.UserID, reportID, body)
+	})
+}
+
+func (s *Server) handleAdminFeedbackMessage(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	s.feedbackMessage(w, r, func(reportID, body string) (feedback.Message, error) {
+		return s.feedback.AddAdminMessage(r.Context(), session.UserID, reportID, body)
+	})
+}
+
+func (s *Server) feedbackMessage(w http.ResponseWriter, r *http.Request, add func(string, string) (feedback.Message, error)) {
+	if s.feedback == nil {
+		writeError(w, http.StatusServiceUnavailable, "feedback is unavailable")
+		return
+	}
+	var input struct {
+		Body string `json:"body"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	message, err := add(r.PathValue("id"), input.Body)
+	if err != nil {
+		s.writeFeedbackError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"message": message})
+}
+
 func (s *Server) handleAdminFeedbackUpdate(w http.ResponseWriter, r *http.Request) {
 	session, ok := s.requireAdmin(w, r)
 	if !ok {
@@ -109,6 +148,8 @@ func (s *Server) writeFeedbackError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusTooManyRequests, "feedback rate limit reached")
 	case errors.Is(err, feedback.ErrNotFound):
 		writeError(w, http.StatusNotFound, "feedback report not found")
+	case errors.Is(err, feedback.ErrClosed):
+		writeError(w, http.StatusConflict, "feedback report is closed")
 	default:
 		writeError(w, http.StatusInternalServerError, "feedback service error")
 	}

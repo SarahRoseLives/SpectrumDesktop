@@ -107,13 +107,14 @@ App origin:
 ## Feedback
 
 - Feedback submission is available only to authenticated account sessions; signed-out users use the configured support email.
-- Account endpoints filter by `reporter_id`; admin endpoints require the live `admin` role.
-- Report text is trimmed, control characters are stripped, lengths are capped, and rendered as text nodes. No HTML, Markdown, screenshots, or attachments are accepted.
+- Account endpoints filter by `reporter_id`; reporter messages require ownership, and admin endpoints require the live `admin` role.
+- Report and message text is trimmed, control characters are stripped, lengths are capped, and rendered as text nodes. No HTML, Markdown, screenshots, or attachments are accepted.
+- Closed reports reject messages from both reporters and admins. Reporters cannot see internal notes or other reporters' threads.
 - The client may attach the current app, app version, workspace, shell release, browser user agent, viewport, and browser capability flags (`WebUSB`, `WebSerial`, `WebGPU`, `WebAssembly`, `SharedArrayBuffer`, cross-origin isolation, secure context). Users can exclude this context. No IP address or screenshot is captured.
-- Creation uses the shared Postgres rate limiter at 5 reports per account per 24 hours.
-- Admins can see reporter name/email and internal notes. Reporters receive only their own status and public reply.
-- Admin status, priority, reply, and internal-note updates write `admin.feedback.update` audit events; report contents are not copied into the audit subject.
-- Deleting a user cascades their feedback reports so account removal also removes reporter-owned data.
+- Creation uses the shared Postgres rate limiter at 5 reports per account per 24 hours; reporter messages are limited to 60 per account per hour.
+- Admins can see reporter name/email, internal notes, and the full thread. Reporters receive only their own report, thread, status, and priority.
+- Admin status/priority/internal-note updates write `admin.feedback.update`; admin messages write `admin.feedback.message`. Report contents are not copied into audit subjects.
+- Deleting a user cascades their feedback reports and thread messages so account removal also removes reporter-owned data.
 
 ## Advanced customization
 
@@ -146,6 +147,17 @@ App origin:
 - Predict observer location, Trunking labels, and callsigns are account data; document their storage and provide deletion controls before broad promotion.
 - The no-realtime last-write-wins model is a product tradeoff, not an authorization boundary.
 
+## Event Viewer history
+
+- Decoder event history is account-private and stored in `event_log_events`; every read, append, and clear is scoped to the authenticated user ID.
+- Decoder apps receive only `eventlog.write`; Event Viewer receives only `eventlog`. The shell binds source app identity, and the API rejects non-existent source apps.
+- No IQ, audio, screenshots, file bytes, or hardware objects are accepted. Data is a JSON object capped at 8 KiB and raw text at 4 KiB.
+- Free history retains 30 days and 100,000 events; Premium retains 90 days and 300,000 events. Cleanup runs hourly.
+- Retention uses server `received_at`; a downgrade hides older events immediately and cleanup removes them. Upgrades do not restore deleted history.
+- Appends are rate-limited per account. Oldest events are evicted when the safety cap is reached.
+- Event content is not published through Connect and is not exposed to admins; it is rendered as text/JSON, never HTML.
+- Account deletion cascades event history. The privacy policy must describe decoder-message retention before broad promotion.
+
 ## Free-account and premium-trial abuse controls
 
 - Guest creation is removed; every user must create an account.
@@ -153,6 +165,7 @@ App origin:
 - Premium previews are limited to 15 minutes per app per UTC day, tracked server-side in `app_trial_usage` and `app_trial_sessions`.
 - Trial start/stop endpoints are account-only and serialize per user/app with Postgres advisory locks.
 - Premium access is derived from a paid subscription, invitation exemption, grace access, or admin role; clients cannot grant it.
+- Development Premium trials are server-side and one-time per account. Eligibility, start, and expiry are enforced in `users`; clients cannot grant or extend a trial. The dev-only `FORGE_PREMIUM_TRIAL_DAYS` flag defaults to 0, and `FORGE_PREMIUM_TRIAL_EXCLUDE_PREFIXES` can keep automated/test accounts out.
 - App assets are public by design. The trial guard is a shell/server usage control, not a DRM boundary against direct asset access.
 - Coarse device signals and stronger free-signup bot protection remain pending.
 - Auth, recovery, signup, and trial endpoint rate limits are shared in Postgres; broader API and asset limits are pending.

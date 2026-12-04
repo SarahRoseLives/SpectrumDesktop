@@ -4,6 +4,7 @@
  */
 
 import { createCloudSettings } from "./cloud-settings.js";
+import { createEventLog } from "./event-log.js";
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -38,6 +39,8 @@ let centerMHz = 131.675;
 let source = "rtl";
 let requestedRate = SAMPLE_RATE;
 let userId = "anonymous";
+let eventLogWrite = false;
+const eventLog = createEventLog({ onError: (message) => showError(message) });
 let cloudEnabled = false;
 let messageCount = 0;
 let frameCount = 0;
@@ -230,6 +233,26 @@ function addMessage(message) {
   raw.textContent = message.raw || "";
   card.append(head, meta, text, raw);
   ui.messages.prepend(card);
+  const channelHz = Number(message.channel) * 1e6;
+  eventLog.emit({
+    eventType: "acars.message",
+    level: "info",
+    frequencyHz: Number.isFinite(channelHz) ? Math.round(channelHz) : undefined,
+    channel: `${Number(message.channel).toFixed(3)} MHz`,
+    protocol: "ACARS",
+    summary: message.text || message.raw || "ACARS message",
+    data: {
+      channel: message.channel,
+      address: message.address,
+      ack: message.ack,
+      block: message.block,
+      crc: message.crc,
+      mode: message.mode,
+      label: message.label,
+      text: message.text,
+    },
+    raw: message.raw || "",
+  });
   while (ui.messages.childElementCount > 80)
     ui.messages.lastElementChild?.remove();
 }
@@ -347,6 +370,8 @@ window.addEventListener("message", (event) => {
   if (data.type === "forge:init") {
     userId = typeof data.session?.id === "string" ? data.session.id : userId;
     cloudEnabled = Boolean(data.features?.appSettingsSync);
+    eventLogWrite = Boolean(data.features?.eventLogWrite);
+    if (port) eventLog.attach(port, eventLogWrite);
     loadLocalSettings();
     ui.device.textContent = data.session?.name
       ? `signed in · ${data.session.name}`
@@ -359,6 +384,7 @@ window.addEventListener("message", (event) => {
     port.onmessage = (message) => {
       const payload = message.data || {};
       cloudSettings.handle(payload);
+      eventLog.handle(payload);
       if (
         payload.type === "forge:sdr:iq" &&
         payload.data instanceof ArrayBuffer
@@ -387,6 +413,7 @@ window.addEventListener("message", (event) => {
       }
     };
     cloudSettings.attach(port, cloudEnabled);
+    eventLog.attach(port, eventLogWrite);
     updateCodeInfo();
     return;
   }

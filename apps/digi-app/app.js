@@ -1,5 +1,6 @@
 import { decodeBaudotCode } from "./baudot.js";
 import { DigiAudioEngine } from "./audio-engine.js";
+import { createEventLog } from "./event-log.js";
 import {
 	RTTY_DEFAULTS,
 	RttyDecoder,
@@ -99,6 +100,10 @@ const DEFAULT_SETTINGS = {
 let settings = { ...DEFAULT_SETTINGS };
 let port = null;
 let userId = "anonymous";
+let eventLogWrite = false;
+let rxEventLine = "";
+let rxEventTimer = 0;
+const eventLog = createEventLog({ onError: (message) => log(message, "error") });
 let appVersion = "0.1.0";
 let running = false;
 let serialConnected = false;
@@ -316,7 +321,31 @@ function appendRx(text) {
 	lastRx = text === "\n" ? "LF" : text.slice(-1);
 	rxText += text;
 	if (rxText.length > 24000) rxText = rxText.slice(-24000);
+	rxEventLine += text;
+	clearTimeout(rxEventTimer);
+	if (text.includes("\n")) flushRxEvent();
+	else rxEventTimer = setTimeout(flushRxEvent, 900);
 	renderRx();
+}
+
+function flushRxEvent() {
+	clearTimeout(rxEventTimer);
+	const decoded = rxEventLine.replace(/\s+/g, " ").trim();
+	rxEventLine = "";
+	if (!decoded) return;
+	eventLog.emit({
+		eventType: "digi.rx",
+		level: "info",
+		channel: settings.mode.toUpperCase(),
+		protocol: settings.mode === "psk31" ? "PSK31" : "RTTY",
+		summary: decoded.slice(0, 500),
+		data: {
+			mode: settings.mode,
+			centerHz: settings.center,
+			baud: settings.baud,
+			text: decoded
+		}
+	});
 }
 
 function handleCode(code) {
@@ -876,12 +905,18 @@ window.addEventListener("message", (event) => {
 	if (data?.type === "forge:init") {
 		userId = data.session?.id ?? userId;
 		appVersion = data.app?.version ?? appVersion;
+		eventLogWrite = Boolean(data.features?.eventLogWrite);
+		if (port) eventLog.attach(port, eventLogWrite);
 		loadSettings();
 		log(`Spectrum Digi ${appVersion} ready`);
 	} else if (data?.type === "forge:port") {
 		port = event.ports[0] ?? null;
 		if (!port) return;
-		port.onmessage = (message) => handleBridgeMessage(message.data);
+		port.onmessage = (message) => {
+			eventLog.handle(message.data);
+			handleBridgeMessage(message.data);
+		};
+		eventLog.attach(port, eventLogWrite);
 		setStatus(running ? "receiving" : "idle");
 		log("shell bridge ready");
 	}

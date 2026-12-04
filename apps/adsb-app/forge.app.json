@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "adsb",
+	"name": "Spectrum ADSB",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "radio",
+	"accent": "var(--forge-cyan)",
+	"summary": "1090 MHz ADS-B aircraft receiver for RTL-SDR and Airspy.",
+	"category": "decode",
+	"capabilities": ["sdr.rtl", "sdr.airspy", "eventlog.write"],
+	"window": {
+		"defaultWidth": 1280,
+		"defaultHeight": 780,
+		"minWidth": 900,
+		"minHeight": 600,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	}
+}

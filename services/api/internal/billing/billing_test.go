@@ -67,3 +67,19 @@ func TestValidUserID(t *testing.T) {
 		t.Fatal("expected token to be rejected")
 	}
 }
+
+func TestAccountBillingPremiumTrial(t *testing.T) {
+	future := time.Now().Add(24 * time.Hour)
+	user := userBilling{Status: "free", PremiumTrialEndsAt: &future}
+	billing := accountBilling(user)
+	if !billing.Premium || !billing.PremiumTrialActive || billing.PremiumTrialEndsAt == nil {
+		t.Fatalf("active trial should grant premium: %+v", billing)
+	}
+
+	past := time.Now().Add(-24 * time.Hour)
+	user.PremiumTrialEndsAt = &past
+	billing = accountBilling(user)
+	if billing.Premium || billing.PremiumTrialActive {
+		t.Fatalf("expired trial should not grant premium: %+v", billing)
+	}
+}

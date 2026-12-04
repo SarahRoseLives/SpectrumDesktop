@@ -1,4 +1,5 @@
 import { createCloudSettings } from "./cloud-settings.js";
+import { createEventLog } from "./event-log.js";
 
 const CHANNELS = [
   101, 102, 107, 108, 113, 114, 125, 126, 127, 128, 131, 132, 134, 141, 142,
@@ -85,6 +86,7 @@ const state = {
   source: "rtl",
   userId: "anonymous",
   cloudEnabled: false,
+  eventLogWrite: false,
   readyForFeed: false,
   frames: [],
   beacons: new Map(),
@@ -106,6 +108,8 @@ const state = {
   tileSignature: "",
   drag: null,
 };
+
+const eventLog = createEventLog({ onError: (message) => setError(message) });
 
 const mapView = {
   lat: 39.8283,
@@ -417,6 +421,22 @@ function observe(packet, now) {
     state.frames.push(entry);
     if (state.frames.length > LOG_LIMIT)
       state.frames.splice(0, state.frames.length - LOG_LIMIT);
+    eventLog.emit({
+      eventType: "itc.frame",
+      level: entry.errors ? "warning" : "info",
+      observedAt: new Date(now).toISOString(),
+      frequencyHz: CENTER_HZ,
+      channel: `ch ${entry.channel}`,
+      protocol: "PTC/ITC",
+      summary: entry.summary,
+      data: {
+        channel: entry.channel,
+        mode: entry.mode,
+        type: entry.type,
+        errors: entry.errors
+      },
+      raw: hex(entry.payload)
+    });
     scheduleLog();
   }
   state.mapDirty = true;
@@ -886,6 +906,8 @@ function boot() {
     const data = event.data;
     if (data?.type === "forge:init") {
       state.version = data.app?.version ?? state.version;
+      state.eventLogWrite = Boolean(data.features?.eventLogWrite);
+      if (state.port) eventLog.attach(state.port, state.eventLogWrite);
       if (typeof data.session?.id === "string") state.userId = data.session.id;
       state.cloudEnabled = Boolean(data.features?.appSettingsSync);
       loadLocalSettings();
@@ -897,6 +919,7 @@ function boot() {
       state.port.onmessage = (message) => {
         const payload = message.data;
         cloudSettings.handle(payload);
+        eventLog.handle(payload);
         if (
           payload?.type === "forge:sdr:iq" &&
           payload.data instanceof ArrayBuffer
@@ -942,6 +965,7 @@ function boot() {
         }
       };
       cloudSettings.attach(state.port, state.cloudEnabled);
+      eventLog.attach(state.port, state.eventLogWrite);
       updateControls();
       if (state.coreReady) setStatus("device bridge ready");
       return;

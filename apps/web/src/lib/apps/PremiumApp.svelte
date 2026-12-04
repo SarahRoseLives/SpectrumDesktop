@@ -17,6 +17,7 @@
 		'Sync app settings across devices',
 		'Custom desktop backgrounds',
 		'Window transparency controls',
+		'90-day Event Viewer history with 300,000 events',
 		'Saved named workspaces',
 		'Free desktop features and account persistence included',
 		'Cancel anytime from Settings → Plan'

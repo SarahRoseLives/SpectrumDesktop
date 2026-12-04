@@ -25,7 +25,8 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm test:e2e apps/web/e2e/ism.spec.ts` | Pass: synthetic EV1527 and AlectoV1 decode + ISM catalog/app load; RTL hardware test is opt-in |
 | `pnpm test:e2e apps/web/e2e/acars.spec.ts` | Pass: ARINC frame parser and ACARS multi-channel app load |
 | `pnpm test:e2e apps/web/e2e/activity.spec.ts` | Pass: Task Manager session view, admin Fleet, and Analytics adoption/device/premium panels |
-| `pnpm test:e2e apps/web/e2e/feedback.spec.ts` | Pass: account submission, browser capability context, admin notification, deep link, reply/status, and reporter history |
+| `pnpm test:e2e apps/web/e2e/feedback.spec.ts` | Pass: account submission, browser capability context, admin notification, notification-panel feedback inbox deep link, threaded admin/reporter replies, needs-reply state, closing, and reporter history |
+| `pnpm test:e2e apps/web/e2e/premium-trial.spec.ts` | Pass (when dev trial is enabled): lazy trial session, one-time popup, Premium feature list, Settings → Customize, Plan trial state, and no popup after reload |
 | `pnpm test:e2e apps/web/e2e/app-settings.spec.ts` | Pass: Premium Predict settings sync across browser contexts; free local-only notice and Premium open |
 | `pnpm test:e2e apps/web/e2e/customization.spec.ts` | Pass: free advanced lock; Premium background upload, opacity persistence, and workspace save/apply |
 | `node apps/meshcore-trx-core/check_web.mjs` | Pass: MeshCoreTRX WASM init, identity, group TX, and TX buffer clear |
@@ -40,6 +41,7 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm loadtest:dev -users 24 -concurrency 16 -polls 1000` | Pass locally: 24/24 logins and 1,000/1,000 catalog polls; login p95 1.75 s, poll p95 26 ms |
 | `pnpm test:e2e apps/web/e2e/signal-library.spec.ts` | Pass: SDR saves a discovery, library search/edit/open/delete; free account quota; Record and Signal Library are asserted inside the Radio drawer, not Source |
 | `pnpm test:e2e apps/web/e2e/sdr.spec.ts --grep "wheel zooms"` | Pass: Spectrum SDR FFT wheel zoom changes the visible span and restores it |
+| `node apps/sdr-app/check_squelch.mjs` | Pass: low-RF noise is muted, high-RF noise opens the gate, and squelch-off passes audio |
 | `pnpm test:e2e apps/web/e2e/spectrum-sweep.spec.ts` | Pass: catalog app loads with Airspy selected |
 | `FORGE_SWEEP_AIRSPY_HW=1 pnpm test:e2e apps/web/e2e/spectrum-sweep.spec.ts --grep stitches --headed` | Pass: real Airspy 100-110 MHz wideband sweep, stitched waterfall, stop |
 | `FORGE_SWEEP_RTL_HW=1 pnpm test:e2e apps/web/e2e/spectrum-sweep.spec.ts --grep "RTL-SDR sweep" --headed` | Pass: real RTL-SDR 100-110 MHz wideband sweep |
@@ -327,7 +329,7 @@ Planned:
 
 - Go tests cover create/list ownership, admin filtering, status/priority/public reply/internal note updates, audit events, summary counts, browser capability context, validation, and the 5-per-day rate limit.
 - HTTP tests cover account/admin authorization, create responses, and summary data.
-- Playwright covers account-menu submission, browser capability context, the admin notification badge, the Admin feedback deep link, saving a reply/status, and the reporter seeing the result.
+- Playwright covers account-menu submission, browser capability context, the admin notification badge, the notification-panel feedback inbox deep link, threaded admin/reporter replies, the needs-reply state, closing a report, and the reporter seeing the result.
 - The full suite was run at the advanced-customization deploy gate: 70 passed, 14 hardware/environment-gated skipped.
 
 ## Public changelog

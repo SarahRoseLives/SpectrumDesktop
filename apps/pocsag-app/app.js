@@ -1,5 +1,7 @@
 import { PocsagDecoder, POCSAG_BAUDS } from "./pocsag.js";
 
+import { createEventLog } from "./event-log.js";
+
 const $ = (id) => document.getElementById(id);
 const ui = {
   status: $("status"),
@@ -21,6 +23,8 @@ const ui = {
 };
 
 let bridgePort = null;
+let eventLogWrite = false;
+const eventLog = createEventLog({ onError: (message) => showError(message) });
 let channels = [];
 let subscribedChannel = null;
 let dataPort = null;
@@ -271,12 +275,30 @@ function commitMessage(message, baud) {
   ui.messages.prepend(row);
   messageRows += 1;
   ui.messageCount.textContent = String(messageRows);
+  eventLog.emit({
+    eventType: "pocsag.page",
+    level: "info",
+    observedAt: new Date(now).toISOString(),
+    frequencyHz: subscribedChannel?.centerHz,
+    centerHz: subscribedChannel?.centerHz,
+    channel: subscribedChannel?.label ?? "",
+    protocol: "POCSAG",
+    summary: `${message.address} · ${message.text || "[empty]"}`,
+    data: {
+      address: message.address,
+      functionBits: message.functionBits,
+      kind: message.kind,
+      baud,
+      text: message.text,
+    },
+  });
   ui.status.textContent = "message decoded";
   ui.status.classList.remove("error");
 }
 
 function handleBridge(event) {
   const data = event.data ?? {};
+  eventLog.handle(data);
   if (data.type === "forge:iqbus:state") {
     replaceChannels(data.channels);
     ui.status.textContent = channels.length
@@ -383,9 +405,15 @@ function init() {
   });
   window.addEventListener("message", (event) => {
     const data = event.data ?? {};
+    if (data.type === "forge:init") {
+      eventLogWrite = Boolean(data.features?.eventLogWrite);
+      if (bridgePort) eventLog.attach(bridgePort, eventLogWrite);
+      return;
+    }
     if (data.type === "forge:port") {
       bridgePort = event.ports[0];
       bridgePort.onmessage = handleBridge;
+      eventLog.attach(bridgePort, eventLogWrite);
       ui.refresh.disabled = false;
       requestChannels();
     }

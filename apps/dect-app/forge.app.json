@@ -2,13 +2,14 @@
 	"schemaVersion": 1,
 	"id": "dedective",
 	"name": "DECT",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"entry": "index.html",
 	"icon": "radio",
 	"accent": "var(--forge-violet)",
 	"summary": "DECT packet and voice decoder for HackRF.",
 	"capabilities": [
-		"sdr.hackrf"
+		"sdr.hackrf",
+		"eventlog.write"
 	],
 	"window": {
 		"defaultWidth": 980,

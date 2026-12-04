@@ -20,6 +20,7 @@ import (
 	"forgedesktop/api/internal/connect"
 	"forgedesktop/api/internal/customization"
 	"forgedesktop/api/internal/desktop"
+	"forgedesktop/api/internal/eventlog"
 	"forgedesktop/api/internal/feedback"
 	"forgedesktop/api/internal/httpapi"
 	"forgedesktop/api/internal/mailer"
@@ -59,6 +60,10 @@ func main() {
 
 	auth.ConfigureArgonConcurrency(cfg.ArgonConcurrency)
 	authService := auth.New(pool, cfg.SessionSecret)
+	authService.SetPremiumTrialDays(cfg.PremiumTrialDays, cfg.PremiumTrialExcludeDomains, cfg.PremiumTrialExcludePrefixes)
+	if cfg.PremiumTrialDays > 0 {
+		slog.Warn("premium trial enabled", "days", cfg.PremiumTrialDays, "scope", "member accounts without existing premium")
+	}
 	changelogService := changelog.New(pool)
 	catalogService := catalog.New(pool, cfg.AppsDir, cfg.AppOrigin)
 	catalogService.SetChangelog(changelogService)
@@ -71,6 +76,7 @@ func main() {
 	appSettingsService := appsettings.New(pool)
 	customizationService := customization.New(pool, cfg.MediaDir)
 	signalLibraryService := signallibrary.New(pool)
+	eventLogService := eventlog.New(pool)
 	activityService := activity.New(pool)
 	if cfg.BootstrapAdminEmail != "" {
 		found, err := authService.EnsureAdmin(startupCtx, cfg.BootstrapAdminEmail)
@@ -91,6 +97,7 @@ func main() {
 	apiServer.SetAppSettingsService(appSettingsService)
 	apiServer.SetCustomizationService(customizationService)
 	apiServer.SetSignalLibraryService(signalLibraryService)
+	apiServer.SetEventLogService(eventLogService)
 	apiServer.SetActivityService(activityService)
 	apiServer.SetPatreonService(patreonService)
 	apiServer.SetRateLimiters(
@@ -112,6 +119,7 @@ func main() {
 	go cleanupSessions(cleanupCtx, authService)
 	go cleanupRateLimits(cleanupCtx, pool)
 	go cleanupActivity(cleanupCtx, activityService)
+	go cleanupEventLog(cleanupCtx, eventLogService)
 	go billingService.StartReconciliation(cleanupCtx)
 	connectService.Start(cleanupCtx)
 
@@ -173,6 +181,21 @@ func cleanupActivity(ctx context.Context, service *activity.Service) {
 		case <-cleanup.C:
 			if err := service.Cleanup(ctx); err != nil {
 				slog.Warn("activity cleanup failed", "error", err)
+			}
+		}
+	}
+}
+
+func cleanupEventLog(ctx context.Context, service *eventlog.Service) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := service.Cleanup(ctx); err != nil {
+				slog.Warn("event log cleanup failed", "error", err)
 			}
 		}
 	}

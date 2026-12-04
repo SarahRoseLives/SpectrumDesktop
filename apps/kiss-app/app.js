@@ -15,6 +15,7 @@ import {
 	parseAddress,
 	toHex
 } from './kiss.js';
+import { createEventLog } from './event-log.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -60,6 +61,8 @@ const ui = {
 };
 
 let port = null;
+let eventLogWrite = false;
+const eventLog = createEventLog({ onError: (message) => setError(message) });
 let bridgeReady = false;
 let connected = false;
 let transport = 'serial';
@@ -162,13 +165,30 @@ function onKissFrame(frame) {
 	const ax25 = parseAx25(frame.data);
 	if (!ax25) {
 		append('rx', `KISS data / port ${frame.port} / ${frame.data.length} bytes`, toHex(frame.data));
+		eventLog.emit({
+			eventType: 'kiss.rx',
+			level: 'info',
+			protocol: 'AX.25/KISS',
+			channel: `port ${frame.port}`,
+			summary: `${frame.data.length} byte KISS data frame`,
+			raw: toHex(frame.data)
+		});
 		return;
 	}
 	const type = addressControlType(ax25.control);
+	const route = `${formatAddress(ax25.source)} → ${formatAddress(ax25.destination)}`;
+	const via = formatAx25Path(ax25);
+	const info = decodeAx25Info(ax25);
+	eventLog.emit({
+		eventType: 'kiss.rx',
+		level: 'info',
+		protocol: 'AX.25/KISS',
+		channel: `port ${frame.port}`,
+		summary: `${type} ${route}${info ? `: ${info}` : ''}`.slice(0, 500),
+		data: { type, route, via, info },
+		raw: toHex(frame.data)
+	});
 	if (type === 'UI') {
-		const route = `${formatAddress(ax25.source)} → ${formatAddress(ax25.destination)}`;
-		const via = formatAx25Path(ax25);
-		const info = decodeAx25Info(ax25);
 		append('rx', `${route}${via ? ` via ${via}` : ''}${info ? `: ${info}` : ''}`, toHex(frame.data));
 		return;
 	}
@@ -524,12 +544,15 @@ window.addEventListener('message', (event) => {
 	const data = event.data;
 	if (data?.type === 'forge:init') {
 		bridgeReady = true;
+		eventLogWrite = Boolean(data.features?.eventLogWrite);
+		if (port) eventLog.attach(port, eventLogWrite);
 		append('system', `KissConsole ${data.app?.version ?? ''} mounted`);
 	} else if (data?.type === 'forge:port') {
 		port = event.ports[0] ?? null;
 		if (!port) return;
 		port.onmessage = (message) => {
 			const payload = message.data;
+			eventLog.handle(payload);
 			if (payload?.type === 'forge:tnc:opened') {
 				connected = true;
 				setStatus('connected');
@@ -555,6 +578,7 @@ window.addEventListener('message', (event) => {
 				setStatus('idle');
 			}
 		};
+		eventLog.attach(port, eventLogWrite);
 		bridgeReady = true;
 		append('system', 'device bridge ready');
 	}

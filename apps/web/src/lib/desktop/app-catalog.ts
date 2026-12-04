@@ -56,7 +56,7 @@ function titleCase(value: string): string {
 
 export function hardwareForCapabilities(capabilities: string[]): HardwareSupport[] {
 	const hardware: HardwareSupport[] = [];
-	for (const capability of capabilities) {
+	for (const capability of capabilities ?? []) {
 		const known = KNOWN_HARDWARE[capability];
 		if (known) {
 			if (!hardware.some((item) => item.id === known.id)) hardware.push(known);

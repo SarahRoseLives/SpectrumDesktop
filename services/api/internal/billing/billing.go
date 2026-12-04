@@ -134,18 +134,20 @@ func subscriptionPeriodEnd(sub subscription) int64 {
 }
 
 type AccountBilling struct {
-	PlanName          string     `json:"planName"`
-	PriceCents        int        `json:"priceCents"`
-	Currency          string     `json:"currency"`
-	Status            string     `json:"status"`
-	CurrentPeriodEnd  *time.Time `json:"currentPeriodEnd,omitempty"`
-	CancelAtPeriodEnd bool       `json:"cancelAtPeriodEnd"`
-	CanManage         bool       `json:"canManage"`
-	BillingExempt     bool       `json:"billingExempt"`
-	PatreonLinked     bool       `json:"patreonLinked"`
-	PatreonActive     bool       `json:"patreonActive"`
-	PatreonTierNames  []string   `json:"patreonTierNames"`
-	Premium           bool       `json:"premium"`
+	PlanName           string     `json:"planName"`
+	PriceCents         int        `json:"priceCents"`
+	Currency           string     `json:"currency"`
+	Status             string     `json:"status"`
+	CurrentPeriodEnd   *time.Time `json:"currentPeriodEnd,omitempty"`
+	CancelAtPeriodEnd  bool       `json:"cancelAtPeriodEnd"`
+	CanManage          bool       `json:"canManage"`
+	BillingExempt      bool       `json:"billingExempt"`
+	PatreonLinked      bool       `json:"patreonLinked"`
+	PatreonActive      bool       `json:"patreonActive"`
+	PatreonTierNames   []string   `json:"patreonTierNames"`
+	Premium            bool       `json:"premium"`
+	PremiumTrialEndsAt *time.Time `json:"premiumTrialEndsAt,omitempty"`
+	PremiumTrialActive bool       `json:"premiumTrialActive"`
 }
 
 type PortalResult struct {
@@ -166,6 +168,7 @@ type userBilling struct {
 	PatreonActive        bool
 	PatreonTierNames     []string
 	GraceUntil           *time.Time
+	PremiumTrialEndsAt   *time.Time
 }
 
 type stripeEvent struct {
@@ -410,22 +413,26 @@ func (s *Service) StartReactivation(ctx context.Context, userID string) (Checkou
 }
 
 func accountBilling(user userBilling) AccountBilling {
+	now := time.Now()
+	trialActive := user.PremiumTrialEndsAt != nil && user.PremiumTrialEndsAt.After(now)
 	premium := user.Role == "admin" || user.BillingExempt || user.PatreonActive ||
 		user.Status == "active" || user.Status == "trialing" ||
-		(user.GraceUntil != nil && user.GraceUntil.After(time.Now()))
+		(user.GraceUntil != nil && user.GraceUntil.After(now)) || trialActive
 	return AccountBilling{
-		PlanName:          PlanName,
-		PriceCents:        PriceCents,
-		Currency:          Currency,
-		Status:            user.Status,
-		CurrentPeriodEnd:  user.CurrentPeriodEnd,
-		CancelAtPeriodEnd: user.CancelAtPeriodEnd,
-		CanManage:         user.StripeCustomerID != "",
-		BillingExempt:     user.BillingExempt,
-		PatreonLinked:     user.PatreonLinked,
-		PatreonActive:     user.PatreonActive,
-		PatreonTierNames:  user.PatreonTierNames,
-		Premium:           premium,
+		PlanName:           PlanName,
+		PriceCents:         PriceCents,
+		Currency:           Currency,
+		Status:             user.Status,
+		CurrentPeriodEnd:   user.CurrentPeriodEnd,
+		CancelAtPeriodEnd:  user.CancelAtPeriodEnd,
+		CanManage:          user.StripeCustomerID != "",
+		BillingExempt:      user.BillingExempt,
+		PatreonLinked:      user.PatreonLinked,
+		PatreonActive:      user.PatreonActive,
+		PatreonTierNames:   user.PatreonTierNames,
+		Premium:            premium,
+		PremiumTrialEndsAt: user.PremiumTrialEndsAt,
+		PremiumTrialActive: trialActive,
 	}
 }
 
@@ -437,7 +444,7 @@ func (s *Service) loadUserBilling(ctx context.Context, userID string) (userBilli
 		       COALESCE(u.stripe_customer_id, ''), COALESCE(u.stripe_subscription_id, ''), u.billing_exempt,
 		       (pa.user_id IS NOT NULL), u.patreon_active,
 		       COALESCE(pa.tier_names, '[]'::jsonb),
-		       u.grace_until
+		       u.grace_until, u.premium_trial_ends_at
 		FROM users u
 		LEFT JOIN patreon_accounts pa ON pa.user_id = u.id
 		WHERE u.id = $1::uuid
@@ -445,7 +452,7 @@ func (s *Service) loadUserBilling(ctx context.Context, userID string) (userBilli
 		&user.ID, &user.Email, &user.Role, &user.Status,
 		&user.CurrentPeriodEnd, &user.CancelAtPeriodEnd,
 		&user.StripeCustomerID, &user.StripeSubscriptionID, &user.BillingExempt,
-		&user.PatreonLinked, &user.PatreonActive, &user.PatreonTierNames, &user.GraceUntil,
+		&user.PatreonLinked, &user.PatreonActive, &user.PatreonTierNames, &user.GraceUntil, &user.PremiumTrialEndsAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

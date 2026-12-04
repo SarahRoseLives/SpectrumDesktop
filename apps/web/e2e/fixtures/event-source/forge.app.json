@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "event-log-test",
+	"name": "Event Test Source",
+	"version": "0.1.0",
+	"entry": "index.html",
+	"icon": "radio",
+	"accent": "var(--forge-cyan)",
+	"summary": "E2E-only event source for Event Viewer tests.",
+	"category": "utilities",
+	"capabilities": ["eventlog.write"],
+	"window": {
+		"defaultWidth": 420,
+		"defaultHeight": 240,
+		"minWidth": 320,
+		"minHeight": 180,
+		"resizable": true,
+		"preferredMode": "float",
+		"singleInstance": true
+	}
+}

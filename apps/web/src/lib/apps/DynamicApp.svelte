@@ -3,14 +3,20 @@
 	import { AirspyIqConverter } from '../sdr/airspy-iq';
 	import { rememberLibraryRecord, takeLibraryRecord } from './library-record';
 	import {
+		appendEventLog,
+		clearEventLog,
 		createSignalLibraryEntry,
 		deleteAppSettings,
 		deleteSignalLibraryEntry,
 		getAppSettings,
+		getEventLogEvent,
+		listEventLog,
 		listSignalLibrary,
 		saveAppSettings,
 		updateSignalLibraryEntry,
 		type CatalogApp,
+		type EventLogAppendInput,
+		type EventLogQuery,
 		type Session,
 		type SignalLibraryCreateInput,
 		type SignalLibraryEntry,
@@ -88,6 +94,8 @@
 		'sourceAppId' | 'sourceAppVersion'
 	> {
 		requestId?: string;
+		sourceAppId?: string;
+		sourceAppVersion?: string;
 	}
 
 	interface SaveRequest {
@@ -148,6 +156,7 @@
 	let frame = $state<HTMLIFrameElement | null>(null);
 	let ready = $state(false);
 	let appPort: MessagePort | null = null;
+	let appPortFrame: Window | null = null;
 	let lease: RtlLease | HackrfLease | AirspyLease | PlutoLease | null = null;
 	let streaming = false;
 	let transmitting = false;
@@ -349,6 +358,127 @@
 		}
 	}
 
+	function eventLogError(requestId: string | undefined, message: string) {
+		appPort?.postMessage({ type: 'forge:eventlog:error', requestId, message });
+	}
+
+	function requireEventLogCapability(
+		capability: 'eventlog' | 'eventlog.write',
+		requestId: string | undefined
+	) {
+		if (!app.capabilities.includes(capability)) {
+			eventLogError(requestId, `app is not granted the ${capability} capability`);
+			return false;
+		}
+		return true;
+	}
+
+	async function eventLogAppend(requestId: string | undefined, entries: EventLogAppendInput[]) {
+		if (!requireEventLogCapability('eventlog.write', requestId)) return;
+		try {
+			const events = entries.slice(0, 50).map((entry) => ({
+				...entry,
+				sourceAppId: app.id,
+				sourceAppVersion: app.version,
+				observedAt: entry.observedAt ?? new Date().toISOString()
+			}));
+			const result = await appendEventLog(events);
+			appPort?.postMessage({
+				type: 'forge:eventlog:appended',
+				requestId,
+				accepted: result.accepted
+			});
+		} catch (error) {
+			eventLogError(
+				requestId,
+				error instanceof Error ? error.message : 'could not append event log entries'
+			);
+		}
+	}
+
+	async function eventLogList(requestId: string | undefined, query: EventLogQuery) {
+		if (!requireEventLogCapability('eventlog', requestId)) return;
+		try {
+			const result = await listEventLog(query);
+			appPort?.postMessage({ type: 'forge:eventlog:state', requestId, ...result });
+		} catch (error) {
+			eventLogError(requestId, error instanceof Error ? error.message : 'could not load event log');
+		}
+	}
+
+	async function eventLogGet(requestId: string | undefined, eventId: string) {
+		if (!requireEventLogCapability('eventlog', requestId)) return;
+		try {
+			const event = await getEventLogEvent(eventId);
+			appPort?.postMessage({ type: 'forge:eventlog:detail', requestId, event });
+		} catch (error) {
+			eventLogError(
+				requestId,
+				error instanceof Error ? error.message : 'could not load event log entry'
+			);
+		}
+	}
+
+	async function eventLogClear(requestId: string | undefined) {
+		if (!requireEventLogCapability('eventlog', requestId)) return;
+		try {
+			const deleted = await clearEventLog();
+			appPort?.postMessage({ type: 'forge:eventlog:cleared', requestId, deleted });
+		} catch (error) {
+			eventLogError(
+				requestId,
+				error instanceof Error ? error.message : 'could not clear event log'
+			);
+		}
+	}
+
+	async function eventLogSave(
+		requestId: string | undefined,
+		eventId: string,
+		input: { title: string; notes: string; tags: string[] }
+	) {
+		if (!requireEventLogCapability('eventlog', requestId)) return;
+		if (!requireLibrary(requestId)) return;
+		try {
+			const event = await getEventLogEvent(eventId);
+			const frequencyHz = event.frequencyHz ?? event.centerHz;
+			if (!frequencyHz) {
+				libraryError(requestId, 'event has no frequency to save in Signal Library');
+				return;
+			}
+			openLibrarySave(
+				{
+					title: input.title || event.summary || event.eventType,
+					notes: input.notes,
+					tags: input.tags,
+					observedAt: event.observedAt,
+					frequencyHz,
+					centerHz: event.centerHz,
+					signalType: event.eventType,
+					modulation: event.protocol,
+					metadata: {
+						eventId: event.id,
+						eventType: event.eventType,
+						sourceAppId: event.sourceAppId,
+						sourceAppName: event.sourceAppName,
+						sourceAppVersion: event.sourceAppVersion,
+						channel: event.channel,
+						protocol: event.protocol,
+						raw: event.raw,
+						data: event.data
+					}
+				},
+				requestId,
+				{ id: event.sourceAppId, version: event.sourceAppVersion }
+			);
+		} catch (error) {
+			eventLogError(
+				requestId,
+				error instanceof Error ? error.message : 'could not prepare event for Signal Library'
+			);
+		}
+	}
+
 	function sendError(message: string) {
 		appPort?.postMessage({ type: 'forge:sdr:error', message });
 	}
@@ -370,7 +500,9 @@
 						? 'publish'
 						: app.capabilities.includes('iqbus')
 							? 'consume'
-							: null
+							: null,
+					eventLog: app.capabilities.includes('eventlog'),
+					eventLogWrite: app.capabilities.includes('eventlog.write')
 				},
 				libraryRecord,
 				session: {
@@ -479,9 +611,12 @@
 	}
 
 	function attachPort() {
-		if (!frame?.contentWindow) return;
+		const target = frame?.contentWindow;
+		if (!target) return;
+		if (appPort && appPortFrame === target) return;
 		iqBus.releaseOwner(iqBusOwnerId);
 		appPort?.close();
+		appPortFrame = target;
 		const channel = new MessageChannel();
 		appPort = channel.port1;
 		appPort.onmessage = (event: MessageEvent) => {
@@ -507,6 +642,9 @@
 				candidate?: LibraryCandidate;
 				query?: SignalLibraryQuery;
 				entry?: SignalLibraryEntry;
+				events?: EventLogAppendInput[];
+				eventLogQuery?: EventLogQuery;
+				eventLogId?: string;
 				title?: string;
 				notes?: string;
 				tags?: string[];
@@ -603,6 +741,20 @@
 				void libraryDelete(data.requestId, data.id);
 			} else if (data?.type === 'forge:library:open' && data.entry) {
 				openLibraryEntry(data.entry);
+			} else if (data?.type === 'forge:eventlog:append' && Array.isArray(data.events)) {
+				void eventLogAppend(data.requestId, data.events);
+			} else if (data?.type === 'forge:eventlog:list') {
+				void eventLogList(data.requestId, data.eventLogQuery ?? {});
+			} else if (data?.type === 'forge:eventlog:get' && typeof data.eventLogId === 'string') {
+				void eventLogGet(data.requestId, data.eventLogId);
+			} else if (data?.type === 'forge:eventlog:clear') {
+				void eventLogClear(data.requestId);
+			} else if (data?.type === 'forge:eventlog:save' && typeof data.eventLogId === 'string') {
+				void eventLogSave(data.requestId, data.eventLogId, {
+					title: String(data.title ?? ''),
+					notes: String(data.notes ?? ''),
+					tags: Array.isArray(data.tags) ? data.tags.map(String) : []
+				});
 			} else if (
 				data?.type === 'forge:file:save' &&
 				typeof data.id === 'string' &&
@@ -692,7 +844,7 @@
 			}
 		};
 		registerIqBus();
-		frame.contentWindow.postMessage({ type: 'forge:port' }, postTarget(), [channel.port2]);
+		target.postMessage({ type: 'forge:port' }, postTarget(), [channel.port2]);
 	}
 
 	function handshake() {
@@ -777,9 +929,18 @@
 		return true;
 	}
 
-	function openLibrarySave(candidate: LibraryCandidate, requestId: string | undefined) {
+	function openLibrarySave(
+		candidate: LibraryCandidate,
+		requestId: string | undefined,
+		source?: { id: string; version: string }
+	) {
 		if (!requireLibrary(requestId)) return;
-		libraryCandidate = { ...candidate, requestId };
+		libraryCandidate = {
+			...candidate,
+			requestId,
+			sourceAppId: source?.id,
+			sourceAppVersion: source?.version
+		};
 		libraryTitle = candidate.title ?? '';
 		libraryNotes = candidate.notes ?? '';
 		libraryTags = (candidate.tags ?? []).join(', ');
@@ -795,8 +956,8 @@
 		try {
 			const entry = await createSignalLibraryEntry({
 				...candidate,
-				sourceAppId: app.id,
-				sourceAppVersion: app.version,
+				sourceAppId: candidate.sourceAppId ?? app.id,
+				sourceAppVersion: candidate.sourceAppVersion ?? app.version,
 				observedAt: candidate.observedAt ?? new Date().toISOString(),
 				title: libraryTitle,
 				notes: libraryNotes,

@@ -11,18 +11,21 @@ import (
 )
 
 type Config struct {
-	Addr                string
-	DatabaseURL         string
-	SessionSecret       []byte
-	SecureCookies       bool
-	TrustProxy          bool
-	BootstrapAdminEmail string
-	AllowedOrigins      []string
-	AppsDir             string
-	MediaDir            string
-	AppOrigin           string
-	PublicOrigin        string
-	ArgonConcurrency    int
+	Addr                        string
+	DatabaseURL                 string
+	SessionSecret               []byte
+	SecureCookies               bool
+	TrustProxy                  bool
+	BootstrapAdminEmail         string
+	AllowedOrigins              []string
+	AppsDir                     string
+	MediaDir                    string
+	AppOrigin                   string
+	PublicOrigin                string
+	ArgonConcurrency            int
+	PremiumTrialDays            int
+	PremiumTrialExcludeDomains  []string
+	PremiumTrialExcludePrefixes []string
 }
 
 func Load() (Config, error) {
@@ -36,17 +39,20 @@ func Load() (Config, error) {
 	}
 
 	return Config{
-		Addr:                addr,
-		DatabaseURL:         getenv("FORGE_DATABASE_URL", "postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable"),
-		SessionSecret:       secret,
-		SecureCookies:       getenv("FORGE_SECURE_COOKIES", "0") == "1",
-		ArgonConcurrency:    getenvInt("FORGE_ARGON2_CONCURRENCY", 2, 1, 8),
-		TrustProxy:          getenv("FORGE_TRUST_PROXY", "0") == "1",
-		BootstrapAdminEmail: getenv("FORGE_BOOTSTRAP_ADMIN_EMAIL", ""),
-		AppsDir:             getenv("FORGE_APPS_DIR", "./data/apps"),
-		MediaDir:            getenv("FORGE_MEDIA_DIR", "./data/media"),
-		AppOrigin:           strings.TrimRight(getenv("FORGE_APP_ORIGIN", "http://127.0.0.1:8080"), "/"),
-		PublicOrigin:        strings.TrimRight(getenv("FORGE_PUBLIC_ORIGIN", "http://127.0.0.1:5173"), "/"),
+		Addr:                        addr,
+		DatabaseURL:                 getenv("FORGE_DATABASE_URL", "postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable"),
+		SessionSecret:               secret,
+		SecureCookies:               getenv("FORGE_SECURE_COOKIES", "0") == "1",
+		ArgonConcurrency:            getenvInt("FORGE_ARGON2_CONCURRENCY", 2, 1, 8),
+		PremiumTrialDays:            getenvInt("FORGE_PREMIUM_TRIAL_DAYS", 0, 0, 30),
+		PremiumTrialExcludeDomains:  splitCSV(getenv("FORGE_PREMIUM_TRIAL_EXCLUDE_DOMAINS", "")),
+		PremiumTrialExcludePrefixes: splitCSV(getenv("FORGE_PREMIUM_TRIAL_EXCLUDE_PREFIXES", "")),
+		TrustProxy:                  getenv("FORGE_TRUST_PROXY", "0") == "1",
+		BootstrapAdminEmail:         getenv("FORGE_BOOTSTRAP_ADMIN_EMAIL", ""),
+		AppsDir:                     getenv("FORGE_APPS_DIR", "./data/apps"),
+		MediaDir:                    getenv("FORGE_MEDIA_DIR", "./data/media"),
+		AppOrigin:                   strings.TrimRight(getenv("FORGE_APP_ORIGIN", "http://127.0.0.1:8080"), "/"),
+		PublicOrigin:                strings.TrimRight(getenv("FORGE_PUBLIC_ORIGIN", "http://127.0.0.1:5173"), "/"),
 		AllowedOrigins: splitCSV(getenv(
 			"FORGE_ALLOWED_ORIGINS",
 			"http://localhost:5173,http://127.0.0.1:5173,http://localhost:8088,http://127.0.0.1:8088",

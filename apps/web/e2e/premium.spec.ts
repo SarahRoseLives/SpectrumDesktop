@@ -66,6 +66,7 @@ test('free accounts see premium badges, trials, and the paywall', async ({ page 
 		await expect(premium).toContainText(/sync app settings across devices/i);
 		await expect(premium).toContainText(/custom desktop backgrounds/i);
 		await expect(premium).toContainText(/window transparency controls/i);
+		await expect(premium).toContainText(/90-day event viewer history/i);
 		await expect(premium).toContainText(/saved named workspaces/i);
 		await expect(premium.getByRole('button', { name: /upgrade to premium/i })).toBeVisible();
 		await premium.locator('.window-action.close').click();

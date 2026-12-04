@@ -353,6 +353,75 @@ export default function globalSetup() {
 			'run',
 			'./services/api/cmd/forge-app',
 			'publish',
+			'apps/event-viewer-app',
+			'--visibility',
+			'all',
+			'--rollout',
+			'100'
+		],
+		{
+			stdio: 'inherit',
+			env: {
+				...process.env,
+				FORGE_DATABASE_URL:
+					process.env.FORGE_DATABASE_URL ??
+					'postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable',
+				FORGE_APPS_DIR: process.env.FORGE_APPS_DIR ?? './data/apps'
+			}
+		}
+	);
+	execFileSync(
+		'go',
+		[
+			'run',
+			'./services/api/cmd/forge-app',
+			'publish',
+			'apps/adsb-app',
+			'--visibility',
+			'all',
+			'--rollout',
+			'100'
+		],
+		{
+			stdio: 'inherit',
+			env: {
+				...process.env,
+				FORGE_DATABASE_URL:
+					process.env.FORGE_DATABASE_URL ??
+					'postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable',
+				FORGE_APPS_DIR: process.env.FORGE_APPS_DIR ?? './data/apps'
+			}
+		}
+	);
+	execFileSync(
+		'go',
+		[
+			'run',
+			'./services/api/cmd/forge-app',
+			'publish',
+			'apps/web/e2e/fixtures/event-source',
+			'--visibility',
+			'all',
+			'--rollout',
+			'100'
+		],
+		{
+			stdio: 'inherit',
+			env: {
+				...process.env,
+				FORGE_DATABASE_URL:
+					process.env.FORGE_DATABASE_URL ??
+					'postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable',
+				FORGE_APPS_DIR: process.env.FORGE_APPS_DIR ?? './data/apps'
+			}
+		}
+	);
+	execFileSync(
+		'go',
+		[
+			'run',
+			'./services/api/cmd/forge-app',
+			'publish',
 			'apps/spectrum-sweep-app',
 			'--visibility',
 			'all',

@@ -9,6 +9,7 @@
 		getCatalog,
 		getDesktopLayout,
 		getSystemVersion,
+		markPremiumTrialNoticeSeen,
 		recordAppUsage,
 		saveDesktopLayout,
 		type AppUsage,
@@ -35,6 +36,7 @@
 	import WindowFrame from './WindowFrame.svelte';
 	import AppSurface from '../apps/AppSurface.svelte';
 	import OnboardingWizard from './OnboardingWizard.svelte';
+	import PremiumTrialDialog from './PremiumTrialDialog.svelte';
 	import RestartScreen from './RestartScreen.svelte';
 	import LockScreen from './LockScreen.svelte';
 	import Icon from './Icon.svelte';
@@ -78,6 +80,9 @@
 	let appUsage = $state<AppUsage[]>([]);
 	let onboarding = $state(false);
 	let locked = $state(false);
+	let premiumTrialEndsAt = $state('');
+	let premiumTrialNoticeSeen = $state(false);
+	let premiumTrialOpen = $state(false);
 	let standaloneUsageTracked = false;
 	const initialParams = new URLSearchParams(
 		typeof window === 'undefined' ? '' : window.location.search
@@ -90,6 +95,19 @@
 	);
 	let standalone = $derived(standaloneAppId !== null);
 	let standaloneApp = $derived(standaloneAppId ? store.getApp(standaloneAppId) : null);
+
+	$effect(() => {
+		if (
+			!standalone &&
+			!onboarding &&
+			session.mode === 'account' &&
+			premiumTrialEndsAt &&
+			!premiumTrialNoticeSeen &&
+			new Date(premiumTrialEndsAt).getTime() > Date.now()
+		) {
+			premiumTrialOpen = true;
+		}
+	});
 
 	type DragState =
 		| {
@@ -219,6 +237,24 @@
 		return apps;
 	}
 
+	async function closePremiumTrial() {
+		premiumTrialOpen = false;
+		premiumTrialNoticeSeen = true;
+		session.premiumTrialNoticeSeen = true;
+		try {
+			await markPremiumTrialNoticeSeen();
+		} catch {
+			// Keep the local dismissal; the next session can retry.
+		}
+	}
+
+	function customizeFromTrial() {
+		void closePremiumTrial();
+		sessionStorage.setItem('forge.settings.section', 'customize');
+		openApp('settings');
+		window.dispatchEvent(new CustomEvent('forge:settings-section', { detail: 'customize' }));
+	}
+
 	async function initializeLayout() {
 		if (session.mode === 'guest') {
 			store.openInitialApps(initialApps());
@@ -325,6 +361,8 @@
 	}
 
 	onMount(() => {
+		premiumTrialEndsAt = session.premiumTrialEndsAt ?? '';
+		premiumTrialNoticeSeen = session.premiumTrialNoticeSeen;
 		onboarding = !standalone && session.mode === 'account' && !session.onboardingCompleted;
 		deviceBroker.start();
 		applyAppearance();
@@ -884,6 +922,14 @@
 						<span>toggle tiling = restore tree</span>
 					{/if}
 				</div>
+			{/if}
+
+			{#if premiumTrialOpen}
+				<PremiumTrialDialog
+					endsAt={premiumTrialEndsAt}
+					onClose={closePremiumTrial}
+					onCustomize={customizeFromTrial}
+				/>
 			{/if}
 
 			{#if onboarding}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Spectrum ADSB</title>
+    <link rel="stylesheet" href="./leaflet.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="adsb-app">
+      <header class="adsb-head">
+        <div>
+          <p class="eyebrow mono">[ spectrum adsb ]</p>
+          <h1>1090 MHz aircraft</h1>
+          <p class="sub">Mode S / ADS-B positions, identities, and velocity from local IQ.</p>
+        </div>
+        <span id="status" class="status mono">[idle]</span>
+      </header>
+
+      <section class="controls mono">
+        <label><span>source</span><select id="source"><option value="rtl">RTL-SDR</option><option value="airspy">Airspy</option></select></label>
+        <label><span>bias tee</span><input id="bias" type="checkbox" /></label>
+        <button id="start" class="action primary" type="button">[ start 1090 ]</button>
+        <button id="stop" class="action" type="button" disabled>[ stop ]</button>
+        <button id="reset" class="action" type="button">[ reset ]</button>
+        <span id="device" class="device">signed in</span>
+      </section>
+
+      <div id="error" class="error mono" hidden></div>
+
+      <section class="stats mono">
+        <div><span>messages</span><strong id="stat-messages">0</strong></div>
+        <div><span>aircraft</span><strong id="stat-aircraft">0</strong></div>
+        <div><span>positioned</span><strong id="stat-positioned">0</strong></div>
+        <div><span>rate</span><strong id="stat-rate">0 / s</strong></div>
+        <div><span>tuned</span><strong>1090.000 MHz</strong></div>
+      </section>
+
+      <main class="adsb-main">
+        <section class="panel aircraft-panel">
+          <div class="panel-head mono"><span>[ aircraft ]</span><span id="aircraft-count">0 contacts</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>contact</th><th>alt</th><th>speed</th><th>track</th><th>v/s</th><th>seen</th></tr></thead>
+              <tbody id="aircraft-list"></tbody>
+            </table>
+            <p id="empty" class="empty mono">[ no aircraft yet · start 1090 MHz reception ]</p>
+          </div>
+        </section>
+        <section class="panel map-panel">
+          <div class="panel-head mono"><span>[ map ]</span><span id="map-state">local aircraft</span></div>
+          <div id="map"></div>
+        </section>
+      </main>
+    </div>
+    <script src="./leaflet.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

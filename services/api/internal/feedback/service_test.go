@@ -110,44 +110,74 @@ func TestFeedbackLifecycle(t *testing.T) {
 	updated, err := service.UpdateAdmin(ctx, userID, report.ID, UpdateInput{
 		Status:       stringPtr("triaged"),
 		Priority:     stringPtr("high"),
-		AdminReply:   stringPtr("Thanks, this is reproducible."),
 		InternalNote: stringPtr("Check the FFT worker teardown."),
 	})
 	if err != nil {
 		t.Fatalf("update feedback: %v", err)
 	}
-	if updated.Status != "triaged" || updated.Priority != "high" || updated.AdminReply == "" {
+	if updated.Status != "triaged" || updated.Priority != "high" {
 		t.Fatalf("unexpected updated report: %+v", updated)
 	}
 	if updated.InternalNote != "Check the FFT worker teardown." {
 		t.Fatalf("internal note not saved: %+v", updated)
 	}
 
+	adminMessage, err := service.AddAdminMessage(ctx, userID, report.ID, "Thanks, this is reproducible.")
+	if err != nil {
+		t.Fatalf("add admin message: %v", err)
+	}
+	if adminMessage.AuthorRole != "admin" || adminMessage.Body == "" {
+		t.Fatalf("unexpected admin message: %+v", adminMessage)
+	}
+	reporterMessage, err := service.AddReporterMessage(ctx, userID, report.ID, "It still happens after a restart.")
+	if err != nil {
+		t.Fatalf("add reporter message: %v", err)
+	}
+	if reporterMessage.AuthorRole != "reporter" {
+		t.Fatalf("unexpected reporter message: %+v", reporterMessage)
+	}
+
 	mine, err = service.ListForUser(ctx, userID, 10)
 	if err != nil {
 		t.Fatalf("reload my feedback: %v", err)
 	}
-	if mine[0].Status != "triaged" || mine[0].AdminReply == "" {
-		t.Fatalf("user response not visible: %+v", mine[0])
+	if mine[0].Status != "triaged" || len(mine[0].Messages) != 2 {
+		t.Fatalf("thread not visible: %+v", mine[0])
+	}
+	if mine[0].LastMessageRole != "reporter" {
+		t.Fatalf("last message role not saved: %+v", mine[0])
 	}
 
-	var audited int
+	var audited, messaged int
 	if err := pool.QueryRow(ctx, `
-		SELECT count(*) FROM audit_log
-		WHERE action = 'admin.feedback.update' AND subject = $1
-	`, report.ID).Scan(&audited); err != nil {
+		SELECT count(*) FILTER (WHERE action = 'admin.feedback.update'),
+		       count(*) FILTER (WHERE action = 'admin.feedback.message')
+		FROM audit_log WHERE subject = $1
+	`, report.ID).Scan(&audited, &messaged); err != nil {
 		t.Fatalf("count audit: %v", err)
 	}
-	if audited != 1 {
-		t.Fatalf("expected one feedback audit event, got %d", audited)
+	if audited != 1 || messaged != 1 {
+		t.Fatalf("unexpected feedback audit events: update=%d message=%d", audited, messaged)
 	}
 
 	summary, err := service.Summary(ctx)
 	if err != nil {
 		t.Fatalf("summary: %v", err)
 	}
-	if summary.NewCount != 0 || summary.OpenCount != 1 {
+	if summary.NewCount != 0 || summary.OpenCount != 1 || summary.AwaitingAdmin != 1 {
 		t.Fatalf("unexpected summary: %+v", summary)
+	}
+
+	if _, err := service.UpdateAdmin(ctx, userID, report.ID, UpdateInput{
+		Status: stringPtr("closed"),
+	}); err != nil {
+		t.Fatalf("close feedback: %v", err)
+	}
+	if _, err := service.AddReporterMessage(ctx, userID, report.ID, "One more note."); !errors.Is(err, ErrClosed) {
+		t.Fatalf("expected closed report to reject messages, got %v", err)
+	}
+	if _, err := service.AddAdminMessage(ctx, userID, report.ID, "One more admin note."); !errors.Is(err, ErrClosed) {
+		t.Fatalf("expected closed report to reject admin messages, got %v", err)
 	}
 
 	for i := 0; i < 4; i++ {

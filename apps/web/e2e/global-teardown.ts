@@ -17,7 +17,7 @@ export default function globalTeardown() {
 				'-c',
 				[
 					"DELETE FROM audit_log WHERE action LIKE 'admin.feedback.%' AND subject IN (SELECT r.id::text FROM feedback_reports r JOIN users u ON u.id = r.reporter_id WHERE u.email LIKE 'playwright-%@forge.local' OR u.email LIKE 'e2e-admin-%@forge.local' OR u.email LIKE 'auth-%@forge.local')",
-					"DELETE FROM users WHERE email LIKE 'playwright-%@forge.local' OR email LIKE 'e2e-admin-%@forge.local' OR email LIKE 'auth-%@forge.local'",
+					"DELETE FROM users WHERE email LIKE 'playwright-%@forge.local' OR email LIKE 'e2e-admin-%@forge.local' OR email LIKE 'auth-%@forge.local' OR email LIKE 'trial-flow-%@example.com'",
 					"DELETE FROM sessions WHERE mode = 'guest'",
 					"DELETE FROM audit_log WHERE subject LIKE 'playwright-%@forge.local' OR subject LIKE 'e2e-admin-%@forge.local' OR subject LIKE 'auth-%@forge.local' OR (action = 'admin.release' AND subject LIKE 'e2e-%')",
 					"UPDATE system_settings SET value = 'dev', updated_at = now() WHERE key = 'release_version'",
@@ -35,7 +35,9 @@ export default function globalTeardown() {
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'digi'",
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'pocsag'",
 					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'sitesim'",
-					"DELETE FROM changelog_entries WHERE source_key LIKE 'app:test.catalog.%' OR source_key LIKE 'app:connect:%' OR source_key LIKE 'app:openitc:%' OR source_key LIKE 'app:kissconsole:%' OR source_key LIKE 'app:predict:%' OR source_key LIKE 'app:spectrum-sdr:%' OR source_key LIKE 'app:forge.notes:%' OR source_key LIKE 'app:spectrum-tv:%' OR source_key LIKE 'app:ism:%' OR source_key LIKE 'app:digi:%' OR source_key LIKE 'app:pocsag:%' OR source_key LIKE 'app:sitesim:%' OR source_key LIKE 'app:acars:%' OR source_key LIKE 'shell:e2e-%' OR source_key LIKE 'test.changelog.%'",
+					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'event-log-test'",
+					"UPDATE app_releases SET visibility = 'admin', rollout_percent = 0 WHERE app_id = 'adsb'",
+					"DELETE FROM changelog_entries WHERE source_key LIKE 'app:test.catalog.%' OR source_key LIKE 'app:connect:%' OR source_key LIKE 'app:openitc:%' OR source_key LIKE 'app:kissconsole:%' OR source_key LIKE 'app:predict:%' OR source_key LIKE 'app:spectrum-sdr:%' OR source_key LIKE 'app:forge.notes:%' OR source_key LIKE 'app:spectrum-tv:%' OR source_key LIKE 'app:ism:%' OR source_key LIKE 'app:digi:%' OR source_key LIKE 'app:pocsag:%' OR source_key LIKE 'app:sitesim:%' OR source_key LIKE 'app:event-viewer:%' OR source_key LIKE 'app:event-log-test:%' OR source_key LIKE 'app:adsb:%' OR source_key LIKE 'app:acars:%' OR source_key LIKE 'shell:e2e-%' OR source_key LIKE 'test.changelog.%'",
 					"DELETE FROM apps WHERE id LIKE 'test.catalog.%'",
 					"DELETE FROM audit_log WHERE subject LIKE 'test.catalog.%'"
 				].join('; ')

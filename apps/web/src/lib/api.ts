@@ -23,6 +23,8 @@ export interface Session {
 	onboardingCompleted: boolean;
 	billingExempt: boolean;
 	emailVerified: boolean;
+	premiumTrialEndsAt?: string;
+	premiumTrialNoticeSeen: boolean;
 	expiresAt: string;
 	serverNow: string;
 }
@@ -72,6 +74,15 @@ export async function getSession(): Promise<Session | null> {
 	if (response.status === 401) return null;
 	if (!response.ok) throw new Error(`session request failed with ${response.status}`);
 	return readJSON<Session>(response);
+}
+
+export async function markPremiumTrialNoticeSeen(): Promise<string> {
+	const response = await fetch('/api/v1/account/premium-trial/seen', {
+		method: 'POST',
+		credentials: 'include'
+	});
+	const body = await readJSON<{ seenAt: string }>(response);
+	return body.seenAt;
 }
 
 export async function authenticate(input: AuthInput): Promise<AuthResult> {
@@ -220,6 +231,7 @@ export interface AdminUser {
 	suspendedAt?: string;
 	suspendedReason?: string;
 	graceUntil?: string;
+	premiumTrialEndsAt?: string;
 	createdAt: string;
 	lastSeenAt?: string;
 	sessionCount: number;
@@ -480,6 +492,8 @@ export interface AccountBilling {
 	patreonActive: boolean;
 	patreonTierNames: string[];
 	premium: boolean;
+	premiumTrialEndsAt?: string;
+	premiumTrialActive: boolean;
 }
 
 export interface BillingPortal {
@@ -1237,6 +1251,14 @@ export interface FeedbackContext {
 	secureContext?: boolean;
 }
 
+export interface FeedbackMessage {
+	id: string;
+	reportId: string;
+	authorRole: 'reporter' | 'admin';
+	body: string;
+	createdAt: string;
+}
+
 export interface FeedbackReport {
 	id: string;
 	kind: FeedbackKind;
@@ -1247,6 +1269,9 @@ export interface FeedbackReport {
 	context: FeedbackContext;
 	adminReply?: string;
 	adminReplyAt?: string;
+	lastMessageAt?: string;
+	lastMessageRole?: 'reporter' | 'admin';
+	messages: FeedbackMessage[];
 	createdAt: string;
 	updatedAt: string;
 }
@@ -1255,11 +1280,14 @@ export interface AdminFeedbackReport extends FeedbackReport {
 	reporterName: string;
 	reporterEmail: string;
 	internalNote?: string;
+	awaitingAdmin: boolean;
 }
 
 export interface FeedbackSummary {
 	newCount: number;
 	openCount: number;
+	awaitingAdmin: number;
+	attentionCount: number;
 	latestAt?: string;
 }
 
@@ -1273,7 +1301,6 @@ export interface CreateFeedbackInput {
 export interface UpdateFeedbackInput {
 	status?: FeedbackStatus;
 	priority?: FeedbackPriority;
-	adminReply?: string;
 	internalNote?: string;
 }
 
@@ -1292,6 +1319,23 @@ export async function getMyFeedback(): Promise<FeedbackReport[]> {
 	const response = await fetch('/api/v1/account/feedback?limit=20', { credentials: 'include' });
 	const body = await readJSON<{ reports: FeedbackReport[] }>(response);
 	return body.reports;
+}
+
+export async function sendMyFeedbackMessage(
+	reportId: string,
+	body: string
+): Promise<FeedbackMessage> {
+	const response = await fetch(
+		`/api/v1/account/feedback/${encodeURIComponent(reportId)}/messages`,
+		{
+			method: 'POST',
+			credentials: 'include',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ body })
+		}
+	);
+	const payload = await readJSON<{ message: FeedbackMessage }>(response);
+	return payload.message;
 }
 
 export async function getAdminFeedback(): Promise<AdminFeedbackReport[]> {
@@ -1318,6 +1362,20 @@ export async function updateAdminFeedback(
 	});
 	const body = await readJSON<{ report: AdminFeedbackReport }>(response);
 	return body.report;
+}
+
+export async function sendAdminFeedbackMessage(
+	reportId: string,
+	body: string
+): Promise<FeedbackMessage> {
+	const response = await fetch(`/api/v1/admin/feedback/${encodeURIComponent(reportId)}/messages`, {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ body })
+	});
+	const payload = await readJSON<{ message: FeedbackMessage }>(response);
+	return payload.message;
 }
 
 export interface AppSettings {
@@ -1463,6 +1521,110 @@ export async function deleteSignalLibraryEntry(id: string): Promise<void> {
 		credentials: 'include'
 	});
 	await readJSON<{ ok: boolean }>(response);
+}
+
+export type EventLogLevel = 'info' | 'warning' | 'error';
+
+export interface EventLogEvent {
+	id: string;
+	schemaVersion: number;
+	sourceAppId: string;
+	sourceAppName: string;
+	sourceAppVersion: string;
+	eventType: string;
+	level: EventLogLevel;
+	observedAt: string;
+	receivedAt: string;
+	frequencyHz?: number;
+	centerHz?: number;
+	channel: string;
+	protocol: string;
+	summary: string;
+	data: Record<string, unknown>;
+	raw: string;
+}
+
+export interface EventLogSource {
+	appId: string;
+	name: string;
+	count: number;
+	lastAt: string;
+}
+
+export interface EventLogList {
+	events: EventLogEvent[];
+	sources: EventLogSource[];
+	total: number;
+	retentionDays: number;
+	cap: number;
+}
+
+export interface EventLogQuery {
+	text?: string;
+	appId?: string;
+	level?: EventLogLevel | '';
+	from?: string;
+	to?: string;
+	before?: string;
+	limit?: number;
+}
+
+export interface EventLogAppendInput {
+	schemaVersion?: number;
+	sourceAppId?: string;
+	sourceAppVersion?: string;
+	eventType: string;
+	level?: EventLogLevel;
+	observedAt?: string;
+	frequencyHz?: number;
+	centerHz?: number;
+	channel?: string;
+	protocol?: string;
+	summary?: string;
+	data?: Record<string, unknown>;
+	raw?: string;
+}
+
+export async function listEventLog(query: EventLogQuery = {}): Promise<EventLogList> {
+	const params = new URLSearchParams();
+	if (query.text) params.set('q', query.text);
+	if (query.appId) params.set('appId', query.appId);
+	if (query.level) params.set('level', query.level);
+	if (query.from) params.set('from', query.from);
+	if (query.to) params.set('to', query.to);
+	if (query.before) params.set('before', query.before);
+	if (query.limit !== undefined) params.set('limit', String(query.limit));
+	const response = await fetch(`/api/v1/account/event-log?${params.toString()}`, {
+		credentials: 'include'
+	});
+	return readJSON<EventLogList>(response);
+}
+
+export async function appendEventLog(events: EventLogAppendInput[]): Promise<{ accepted: number }> {
+	const response = await fetch('/api/v1/account/event-log', {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ events })
+	});
+	return readJSON<{ accepted: number }>(response);
+}
+
+export async function getEventLogEvent(id: string): Promise<EventLogEvent> {
+	const response = await fetch(`/api/v1/account/event-log/${encodeURIComponent(id)}`, {
+		credentials: 'include'
+	});
+	const body = await readJSON<{ event: EventLogEvent }>(response);
+	return body.event;
+}
+
+export async function clearEventLog(): Promise<number> {
+	const response = await fetch('/api/v1/account/event-log', {
+		method: 'DELETE',
+		credentials: 'include'
+	});
+	const body = await readJSON<{ ok: boolean; deleted: number }>(response);
+	return body.deleted;
 }
 
 export type ChangelogKind = 'shell_release' | 'new_app' | 'app_update';

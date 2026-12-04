@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Event Test Source</title>
+		<style>
+			body {
+				font: 13px monospace;
+				background: #071018;
+				color: #d9e4ec;
+				padding: 16px;
+			}
+			button {
+				font: inherit;
+				padding: 6px 8px;
+			}
+		</style>
+	</head>
+	<body>
+		<p>[ event test source ]</p>
+		<button id="emit" type="button">[ emit test event ]</button>
+		<p id="state">waiting</p>
+		<script>
+			let port = null;
+			let ready = false;
+			document.getElementById('emit').addEventListener('click', () => {
+				if (!port || !ready) return;
+				port.postMessage({
+					type: 'forge:eventlog:append',
+					requestId: 'fixture-1',
+					events: [
+						{
+							eventType: 'test.message',
+							level: 'info',
+							observedAt: new Date().toISOString(),
+							frequencyHz: 145500000,
+							channel: 'test channel',
+							protocol: 'TEST',
+							summary: 'Fixture event alpha',
+							data: { source: 'fixture', count: 1 },
+							raw: 'fixture raw'
+						}
+					]
+				});
+				document.getElementById('state').textContent = 'sent';
+			});
+			window.addEventListener('message', (event) => {
+				if (event.data?.type === 'forge:init') {
+					ready = Boolean(event.data.features?.eventLogWrite);
+					return;
+				}
+				if (event.data?.type === 'forge:port') {
+					port = event.ports[0] ?? null;
+					if (port)
+						port.onmessage = (message) => {
+							if (message.data?.type === 'forge:eventlog:appended') {
+								document.getElementById('state').textContent = 'accepted';
+							}
+							if (message.data?.type === 'forge:eventlog:error') {
+								document.getElementById('state').textContent = message.data.message;
+							}
+						};
+				}
+			});
+			window.parent.postMessage({ type: 'forge:ready' }, '*');
+		</script>
+	</body>
+</html>

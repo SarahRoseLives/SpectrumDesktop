@@ -48,6 +48,8 @@ Single modular monolith with internal packages:
 - `appsettings` for Premium shell-brokered per-app settings with local fallback
 - `customization` for Premium background images, window appearance, and saved workspace snapshots
 - `activity` for account presence, open-app sessions, fleet visibility, and aggregated usage analytics
+- `eventlog` for account-private decoder event history, retention, caps, and the shell event bridge
+- `adsb` browser decoder code inside the app bundle; no server-side decoder or IQ upload
 - `feedback` for account bug reports, suggestions, admin triage, and notification counts
 - `realtime` for catalog/content SSE
 - `jobs` for cleanup, webhooks, and usage rollups
@@ -93,8 +95,10 @@ The live desktop contains only real apps:
 - POCSAG, a dynamic decoder that consumes shell-brokered IQBus VFO slices without hardware capabilities
 - Predict, a dynamic satellite tracker using satellite.js and a cached server TLE proxy
 - Connect, a dynamic group community app with profiles, invitations, activity, and durable SSE delivery
+- Event Viewer, a dynamic account-private decoder history browser with a server-backed event log
+- Spectrum ADSB, a dynamic 1090 MHz Mode S/ADS-B receiver with a clean-room worker decoder
 
-Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ, TNC bytes, or raw serial bytes over the MessagePort bridge; Spectrum VNA uses the generic serial lease. Spectrum Digi keeps audio inside the app origin and uses the serial lease only for RTS/DTR PTT signals. IQBus V1: Spectrum SDR publishes one channelized VFO slice through the shell `IqBusBroker` over a per-subscriber MessagePort; POCSAG consumes it with `iqbus`, never `sdr.*`. The bus is local-only and account/shell scoped. Capability RPC beyond the current device and file bridges remains pending. Do not reintroduce mock versions.
+Files is intentionally absent until a real VFS exists. RTL Test and HackRF Test use real WebUSB drivers through DeviceBroker. Dynamic apps receive IQ, TNC bytes, or raw serial bytes over the MessagePort bridge; Spectrum VNA uses the generic serial lease. Spectrum Digi keeps audio inside the app origin and uses the serial lease only for RTS/DTR PTT signals. IQBus V1: Spectrum SDR publishes one channelized VFO slice through the shell `IqBusBroker` over a per-subscriber MessagePort; POCSAG consumes it with `iqbus`, never `sdr.*`. The bus is local-only and account/shell scoped. Capability RPC beyond the current device and file bridges remains pending. The shell also brokers the `eventlog`/`eventlog.write` capability for decoder event history; source apps never receive direct API access. Do not reintroduce mock versions.
 
 ### Caddy
 
@@ -210,6 +214,7 @@ Core tables:
 - `app_settings` for per-account, per-app JSON settings with schema/revision metadata
 - `account_backgrounds` and `desktop_workspace_presets` for Premium appearance and desktop snapshots
 - `activity_presence`, `activity_app_sessions`, `activity_user_daily`, and `activity_app_daily` for Task Manager presence and usage
+- `event_log_events` for account-private decoder event history with plan-based retention and caps
 - `publish_tokens`, `audit_log`, `feature_flags`
 - `usage_counters`
 

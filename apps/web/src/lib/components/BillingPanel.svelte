@@ -134,6 +134,27 @@
 				<span>This account has billing-free access. No plan or payment is required.</span>
 			</div>
 		</div>
+	{:else if billing && billing.premiumTrialActive}
+		<div class="plan-head">
+			<div>
+				<p class="eyebrow mono">[ plan ]</p>
+				<h3>Premium trial</h3>
+			</div>
+			<span class="status mono ok">trial</span>
+		</div>
+		<p class="free-copy">
+			Every premium app and advanced desktop feature is unlocked. Your 7-day trial ends
+			{date(billing.premiumTrialEndsAt)}; no card is required and the account returns to free
+			automatically.
+		</p>
+		<div class="actions">
+			<button class="action primary mono" onclick={reactivate} disabled={busy !== ''}>
+				{busy === 'reactivate' ? '[ opening checkout ]' : '[ keep premium — $15/month ]'}
+			</button>
+			<button class="action mono" onclick={load} disabled={loading || busy !== ''}>
+				[ refresh ]
+			</button>
+		</div>
 	{:else if billing && billing.status === 'free' && billing.patreonActive}
 		<div class="plan-head">
 			<div>

@@ -129,6 +129,7 @@ Goal: the desktop exists and feels like the SpectrumDesktop identity.
 - [x] Add 1-9 workspaces with independent state.
 - [x] Add window chrome, launcher/start menu, and notifications.
 - [x] Add shell feedback submission, admin triage, and new-report notifications.
+- [x] Add threaded feedback conversations, closed-report reply blocking, a needs-reply filter, and notification-panel admin feedback inbox access.
 - [x] Remove mock apps and inert settings; ship only real console, admin, settings, and update notifications.
 - [x] Add settings shell, themes, wallpaper, and lock/logout.
 - [ ] Add PWA offline shell caching. Manifest, icons, installability, and a no-cache service worker are implemented.
@@ -272,6 +273,7 @@ Goal: real browser-based radio with browser WebUSB drivers.
 - [ ] Implement SharedArrayBuffer ring buffers with COOP/COEP.
 - [ ] Implement WebGPU spectrum/waterfall with WebGL2/WASM fallback.
 - [x] Implement WebAudio/AudioWorklet demod audio in Spectrum SDR (local DEV).
+- [x] Fix Spectrum SDR squelch to gate on smoothed pre-demod channel power with hysteresis; add the WASM squelch check.
 - [x] Implement local IQ recording and playback in Spectrum SDR. Recording uses a shell-owned RF64 WAV sink; playback supports WAV, raw IQ, and complex-float files. OPFS projects remain deferred.
 - [ ] Add bundled demo IQ recordings and a synthetic signal generator for free accounts.
 - [ ] Validate local IQ recording/playback across RTL/HackRF/Airspy/Pluto and long recordings >4 GiB; add recording from file playback if requested.
@@ -335,6 +337,14 @@ Goal: prove the ecosystem with real apps.
 - [x] Add IQ BUS capability badges and catalog filter for bus-consuming and bus-publishing apps.
 - [ ] Build the `pocsag` POCSAG decoder as an `iqbus` consumer with numeric/alpha messages, address filtering, and no direct SDR access. Decoder, address-prefix filtering, and synthetic E2E are implemented; real-RF validation remains.
 - [x] Add no-hardware IQBus E2E using Spectrum SDR IQ-file playback and synthetic POCSAG vectors.
+- [x] Add Spectrum ADSB `0.1.0` with a clean-room Mode S/ADS-B worker decoder, callsign/position/velocity display, map, and `adsb.aircraft` Event Viewer events.
+- [ ] Capture 1090 MHz IQ at 2.4 MS/s or higher and hardware-validate Spectrum ADSB on RTL-SDR/Airspy before promotion.
+- [ ] Add ADS-B surface position, Comm-B, and richer aircraft status after hardware validation.
+- [x] Add Event Viewer V1 with a Postgres event log, 30/90-day free/Premium retention, 100k/300k caps, shell event bridge, source/level/time/text filters, detail JSON/raw, live refresh, clear, and decoder adapters.
+- [x] Save selected Event Viewer events into Signal Library while preserving the original decoder source app and event metadata.
+- [ ] Validate Event Viewer with real decoder traffic, confirm retention/cap eviction under local load, and review the privacy notice before promotion.
+- [ ] Add CSV/JSON event export and per-app capture controls after V1 validation.
+- [ ] Extend the DeDECTive core to expose per-packet metadata; DECT V1 logs call/voice events only.
 - [ ] Implement clean-room CHIRP-like radio programming.
 - [ ] Implement clean-room gpredict-like satellite tracking.
 - [x] Add a HackRF WebUSB diagnostic from the MIT `hackrf.js` baseline and verify RX on a HackRF One.
@@ -358,6 +368,7 @@ Goal: ready to charge and operate.
 - [x] Add admin customer search, plan status, Stripe resync, cancel/resume, and session revocation.
 - [x] Add one-time billing-free invitation links for customers.
 - [x] Add SEO/AEO metadata, structured data, sitemap, robots, and an Open Graph image.
+- [x] Add a development-only one-time 7-day Premium trial with lazy login activation, a one-time welcome dialog, and test-account domain exclusion. This is not a production plan.
 - [ ] Add a full plans/entitlements matrix. Free accounts and the single premium plan are implemented.
 - [ ] Add automatic dunning/payment-failure handling and related emails. Admin grace access is implemented.
 - [x] Add the email provider and verification/password reset flows.
