@@ -80,7 +80,7 @@ Last updated: 2026-12-05
 
 ## What was completed
 
-- Prepared the repository for GPLv3 publication: root/app licenses, licensing matrix, README, contribution policy, security policy, code of conduct, and a publication audit.
+- Prepared the repository for GPLv3 publication: root/app licenses, licensing matrix, README, contribution policy, security policy, and a publication audit.
 - Sanitized current docs and legal pages of personal production contact details and the VPS address; the legal pages now use `support@spectrumdesktop.com`.
 - Audited all reachable history for credentials and production data. No live credentials or tracked customer/database/runtime data were found; old commits still need history filtering or a fresh public repository.
 - Added built-in Premium themes, broader trial visibility, premium app discovery, Event Viewer history entry points and quick-save, email-verification prompt, and Spectrum SDR decoder presets.
@@ -375,7 +375,7 @@ Web       http://127.0.0.1:5173
 ### 2026-12-05 - GPLv3 publication preparation
 
 - Relicensed original project and app code under GPL-3.0-only; upstream MIT/ISC/Apache/BSD/zlib components retain their notices.
-- Replaced proprietary app license files, added the root GPLv3 license, `LICENSING.md`, README, CONTRIBUTING, SECURITY, and code of conduct.
+- Replaced proprietary app license files, added the root GPLv3 license, `LICENSING.md`, README, CONTRIBUTING, and SECURITY.
 - Audited all reachable history: no private keys, live API tokens, webhook secrets, `.env`, deploy runtime, database dumps, or customer files were found. Old commits contain previous personal contact details and a VPS address, so public history must be filtered or rebuilt.
 - Removed personal production contact details and the VPS address from the current documentation; legal pages now use `support@spectrumdesktop.com` and the alias must be created before deployment.
 - No CI added by decision. Repository visibility was not changed.

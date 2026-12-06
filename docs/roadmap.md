@@ -407,7 +407,7 @@ Goal: make the repository safe to publish without changing production behavior.
 - [x] Replace proprietary app license text; add root license and licensing matrix.
 - [x] Audit all reachable history for credentials, `.env` files, runtime state, database dumps, and customer data.
 - [x] Sanitize current documentation of personal production contact details and the VPS address.
-- [x] Add README, CONTRIBUTING, SECURITY, and code of conduct.
+- [x] Add README, CONTRIBUTING, and SECURITY.
 - [x] Record that external contributions are app-only; shell and backend remain owner-maintained.
 - [ ] Filter history or publish a fresh sanitized repository. Old commits still contain the removed contact details and VPS address.
 - [ ] Create and monitor `support@spectrumdesktop.com`; the legal pages use it.
