@@ -306,7 +306,7 @@ Goal: prove the ecosystem with real apps.
 - [x] Benchmark InmarScope 4/8-channel load and Chromium Worker execution: one/four pass, eight is at real time; 2.4 MS/s performance-only passes for one/four. Cap the first release at four decoders and one monitored voice channel.
 - [ ] Validate 2.4 MS/s decode with a signal-preserving capture or resampler before relying on that path.
 - [x] Add per-app credit metadata, notice validation, `/api/v1/credits`, and the shell Credits & licenses app.
-- [x] Add the Inmarsat catalog app (`inmarsat@0.2.4`, local admin-only) with real-time WAV IQ playback, SDR-style zoom/pan, click-to-place decoder tuning, Aero 8400 decode, and AMBE voice playback.
+- [x] Add the Inmarsat catalog app (`inmarsat@0.2.4`, production admin-only candidate) with real-time WAV IQ playback, SDR-style zoom/pan, click-to-place decoder tuning, Aero 8400 decode, and AMBE voice playback.
 - [x] Add the InmarScope Aero 8400 decoder core to Inmarsat, with AMBE voice playback and `inmarsat.voice` event output.
 - [ ] Add Inmarsat-C/EGC decoding to Inmarsat before live SDR sources.
 - [ ] Port InmarScope DSP/decoders and UI integration.
