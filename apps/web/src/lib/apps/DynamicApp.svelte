@@ -432,6 +432,48 @@
 		}
 	}
 
+	async function eventLogQuickSave(requestId: string | undefined, eventId: string) {
+		if (!requireEventLogCapability('eventlog', requestId)) return;
+		if (!requireLibrary(requestId)) return;
+		try {
+			const event = await getEventLogEvent(eventId);
+			const frequencyHz = event.frequencyHz ?? event.centerHz;
+			if (!frequencyHz) {
+				libraryError(requestId, 'event has no frequency to save in Signal Library');
+				return;
+			}
+			const entry = await createSignalLibraryEntry({
+				sourceAppId: event.sourceAppId,
+				sourceAppVersion: event.sourceAppVersion,
+				observedAt: event.observedAt,
+				frequencyHz,
+				centerHz: event.centerHz,
+				signalType: event.eventType,
+				modulation: event.protocol,
+				title: event.summary || event.eventType,
+				notes: `${event.eventType} from ${event.sourceAppName || event.sourceAppId}`,
+				tags: event.protocol ? [event.protocol] : [],
+				metadata: {
+					eventId: event.id,
+					eventType: event.eventType,
+					sourceAppId: event.sourceAppId,
+					sourceAppName: event.sourceAppName,
+					sourceAppVersion: event.sourceAppVersion,
+					channel: event.channel,
+					protocol: event.protocol,
+					raw: event.raw,
+					data: event.data
+				}
+			});
+			appPort?.postMessage({ type: 'forge:eventlog:quick-saved', requestId, entry });
+		} catch (error) {
+			libraryError(
+				requestId,
+				error instanceof Error ? error.message : 'could not save event to Signal Library'
+			);
+		}
+	}
+
 	async function eventLogSave(
 		requestId: string | undefined,
 		eventId: string,
@@ -622,6 +664,8 @@
 		appPort.onmessage = (event: MessageEvent) => {
 			const data = event.data as {
 				type?: string;
+				appId?: string;
+				launch?: Record<string, unknown>;
 				options?: StreamOptions | TncOptions;
 				frequencyHz?: number;
 				kind?: string;
@@ -755,6 +799,13 @@
 					notes: String(data.notes ?? ''),
 					tags: Array.isArray(data.tags) ? data.tags.map(String) : []
 				});
+			} else if (
+				data?.type === 'forge:eventlog:quick-save' &&
+				typeof data.eventLogId === 'string'
+			) {
+				void eventLogQuickSave(data.requestId, data.eventLogId);
+			} else if (data?.type === 'forge:open-app' && typeof data.appId === 'string') {
+				window.dispatchEvent(new CustomEvent('forge:open-app', { detail: { appId: data.appId } }));
 			} else if (
 				data?.type === 'forge:file:save' &&
 				typeof data.id === 'string' &&

@@ -169,6 +169,7 @@ Initial scope:
 - waterfall panning previews the FFT shift immediately and coalesces hardware retunes to the newest requested center frequency
 - temporally smoothed FFT/waterfall rendering with incremental waterfall scrolling
 - squelch, volume, PPM, and sample-rate controls; squelch gates on smoothed pre-demod channel power with 1 dB hysteresis, so demodulator AGC cannot make noise look like a signal; RTL AGC is used for the first release
+- Decode presets in the Radio drawer open ADS-B, ACARS, DECT, SpectrumITC, and Spectrum Sweep through the shell's validated app-open bridge; each app starts with its own default frequency/mode.
 - RTL bias tee control through the DeviceBroker; off by default, live-toggleable while receiving, and disabled when the lease closes
 - Dear ImGui-style collapsible Source and Radio drawers; mode is selected with radio buttons for AM, NFM, WFM, USB, and LSB
 - AudioWorklet output

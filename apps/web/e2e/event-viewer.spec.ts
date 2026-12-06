@@ -35,7 +35,14 @@ test('Event Viewer records, filters, inspects, and clears decoder events', async
 	await source.locator('#emit').click();
 	await expect(source.locator('#state')).toHaveText('accepted', { timeout: 15000 });
 
-	const viewer = await openCatalogApp(page, 'Event Viewer');
+	const sourceWindow = page
+		.locator('.window:visible')
+		.filter({ has: page.locator('.title', { hasText: 'Event Test Source' }) });
+	await sourceWindow.locator('.window-action.history').click();
+	const viewer = page
+		.locator('.window:visible')
+		.filter({ has: page.locator('.title', { hasText: 'Event Viewer' }) })
+		.frameLocator('iframe');
 	await expect(viewer.locator('#viewer-status')).toContainText('ready', { timeout: 15000 });
 	await expect(viewer.locator('#event-list tr')).toHaveCount(1);
 	await expect(viewer.locator('#event-list')).toContainText('Fixture event alpha');
@@ -52,16 +59,12 @@ test('Event Viewer records, filters, inspects, and clears decoder events', async
 	await expect(viewer.locator('#detail-panel')).toContainText('fixture raw');
 	await expect(viewer.locator('#detail-panel')).toContainText('145.5000 MHz');
 
-	await viewer.locator('#save-event').click();
-	await expect(page.locator('.library-prompt')).toBeVisible();
-	await page.locator('#library-title').fill('Saved from Event Viewer');
-	await page.locator('#library-tags').fill('event-viewer, test');
-	await page.locator('.library-prompt button', { hasText: /^\[ save \]$/ }).click();
-	await expect(viewer.locator('#viewer-message')).toContainText('Saved to Signal Library.');
+	await viewer.locator('#quick-save-event').click();
+	await expect(viewer.locator('#viewer-message')).toContainText('Quick-saved to Signal Library.');
 
 	const library = await openCatalogApp(page, 'Signal Library');
 	await expect(library.locator('#library-status')).toContainText('ready', { timeout: 15000 });
-	await expect(library.locator('.record').first()).toContainText('Saved from Event Viewer');
+	await expect(library.locator('.record').first()).toContainText('Fixture event alpha');
 
 	await viewer.locator('#clear-log').click();
 	await expect(viewer.locator('#clear-log')).toHaveText('[ confirm clear ]');

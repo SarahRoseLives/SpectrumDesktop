@@ -26,7 +26,7 @@ Run on 2026-11-29 with RTL-SDR and HackRF attached for the hardware checks:
 | `pnpm test:e2e apps/web/e2e/acars.spec.ts` | Pass: ARINC frame parser and ACARS multi-channel app load |
 | `pnpm test:e2e apps/web/e2e/activity.spec.ts` | Pass: Task Manager session view, admin Fleet, and Analytics adoption/device/premium panels |
 | `pnpm test:e2e apps/web/e2e/feedback.spec.ts` | Pass: account submission, browser capability context, admin notification, notification-panel feedback inbox deep link, threaded admin/reporter replies, needs-reply state, closing, and reporter history |
-| `pnpm test:e2e apps/web/e2e/premium-trial.spec.ts` | Pass (when dev trial is enabled): lazy trial session, one-time popup, Premium feature list, Settings → Customize, Plan trial state, and no popup after reload |
+| `pnpm test:e2e apps/web/e2e/premium-trial.spec.ts` | Pass: lazy trial session, one-time popup, theme quick-apply, Settings → Customize/Plan, verification prompt, premium filter, and no popup after reload when seen |
 | `pnpm test:e2e apps/web/e2e/app-settings.spec.ts` | Pass: Premium Predict settings sync across browser contexts; free local-only notice and Premium open |
 | `pnpm test:e2e apps/web/e2e/customization.spec.ts` | Pass: free advanced lock; Premium background upload, opacity persistence, and workspace save/apply |
 | `node apps/meshcore-trx-core/check_web.mjs` | Pass: MeshCoreTRX WASM init, identity, group TX, and TX buffer clear |
@@ -336,3 +336,6 @@ Planned:
 
 - Go tests cover idempotent shell entries, hide/list behavior, and automatic new-app/app-update generation from catalog promotion.
 - Playwright verifies the top-bar changelog button, unread dot, public entry rendering, hidden-entry exclusion, and local seen-state persistence.
+
+| `pnpm test:e2e apps/web/e2e/event-viewer.spec.ts` | Pass: decoder-history titlebar entry, filters, detail, quick save to Signal Library, premium retention |
+| `pnpm test:e2e apps/web/e2e/sdr.spec.ts --grep "decode presets"` | Pass: Spectrum SDR opens the matching decoder app through the validated launch bridge |

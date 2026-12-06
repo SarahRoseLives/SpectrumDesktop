@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "event-viewer",
 	"name": "Event Viewer",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"entry": "index.html",
 	"icon": "history",
 	"accent": "var(--forge-cyan)",

@@ -69,7 +69,7 @@ Use `127.0.0.1:5173` consistently in local development. The web tier redirects `
 
 Set `FORGE_PREMIUM_TRIAL_DAYS=7` in the ignored local `.env` and restart `pnpm dev:all`. Eligible free accounts receive a one-time 7-day trial on their next login or session restore; new free signups receive it at signup. The shell shows the account-scoped trial dialog once after onboarding.
 
-Set `FORGE_PREMIUM_TRIAL_EXCLUDE_PREFIXES=playwright-,onboarding-,e2e-,auth-,sdr-e2e-` in local development to keep Playwright/test accounts free. Manual accounts can use any other local part. Production must leave the trial settings unset/0; the production `.env` is not changed by development setup.
+Set `FORGE_PREMIUM_TRIAL_EXCLUDE_PREFIXES=playwright-,onboarding-,e2e-,auth-,sdr-e2e-` in local development to keep Playwright/test accounts free. Manual accounts can use any other local part. Production currently runs with `FORGE_PREMIUM_TRIAL_DAYS=7` and no exclusions. Set it to 0 and recreate the active API container to disable production trials.
 
 To retest a trial locally, clear the account's trial timestamps:
 
@@ -110,7 +110,7 @@ Accounts and sessions live in Postgres. Passwords use Argon2id; `FORGE_ARGON2_CO
 
 ### Stripe billing and premium upgrades
 
-Registration is free. Premium access is an optional `$15/month` Stripe subscription, started from Settings → Plan or a premium-app paywall. The admin-only Stripe app stores the secret key, publishable key, and webhook secret; secrets are encrypted in Postgres and never returned by the API. The webhook endpoint is:
+Registration is free. Premium access is an optional `$4.99/month` Stripe subscription, started from Settings → Plan or a premium-app paywall. The admin-only Stripe app stores the secret key, publishable key, and webhook secret; secrets are encrypted in Postgres and never returned by the API. The webhook endpoint is:
 
 ```text
 https://spectrumdesktop.com/api/v1/billing/webhook

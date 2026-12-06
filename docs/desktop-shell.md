@@ -194,6 +194,14 @@ The right rail shows the active workspace, layout, and whether the layout is sav
 
 The Admin app is an operator console with sections for overview, customers, apps, connect, feedback, changelog, and operations. Customer plan badges distinguish premium sources: complimentary, Patreon, grace access, and Stripe-linked monthly premium. Feedback provides status/kind filters, reporter context, priority, internal notes, and one public reply. Overview shows compact account/access/session/app metrics plus recent audit activity and system state. Customers use two-line rows with plan badges and a details panel for billing and account actions. Apps use aligned release tables with candidate/LIVE/PREVIOUS channels and collapsed previous releases. Changelog lists automatically generated public entries and allows hide/delete corrections. Operations holds release notices, invitations, and the audit log. The layout increases body/button text, preserves visible focus and keyboard form behavior, and collapses to stacked rows on narrow windows.
 
+## Premium trial and desktop themes
+
+- The trial dialog opens after onboarding, or in a standalone app tab when the trial notice is unseen. It lists Premium benefits, three one-click themes, and quick links to DECT, SpectrumITC, and ACARS.
+- The account menu always exposes an active trial and its end date; the notification panel shows an unseen-trial item.
+- Settings → Customize includes a six-theme built-in gallery: Spectrum, Amber Bench, Ion Violet, Field Green, Cold Mono, and Signal Red. Themes are stored in `account_preferences.desktop_theme`; uploaded backgrounds override the wallpaper layer.
+- Apps with `eventlog.write` get a history button in their titlebar that opens Event Viewer. The account menu also exposes Event history.
+- Unverified accounts get a Verify email account-menu action; trial users also get a notification prompt.
+
 ## First-login onboarding
 
 New account sessions without a completed preference record get a three-step setup overlay before using the desktop:

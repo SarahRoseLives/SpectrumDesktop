@@ -243,7 +243,7 @@
 							? recovering
 								? 'Enter your account email and we will send a password reset link.'
 								: 'Use your SpectrumDesktop account, or recover it with an email link.'
-							: 'Create your free account. Premium apps unlock with an optional $15/month plan.'}
+							: 'Create your free account. Premium apps unlock with an optional $4.99/month plan.'}
 					</p>
 				</div>
 

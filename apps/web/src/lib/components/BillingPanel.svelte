@@ -149,7 +149,7 @@
 		</p>
 		<div class="actions">
 			<button class="action primary mono" onclick={reactivate} disabled={busy !== ''}>
-				{busy === 'reactivate' ? '[ opening checkout ]' : '[ keep premium — $15/month ]'}
+				{busy === 'reactivate' ? '[ opening checkout ]' : '[ keep premium — $4.99/month ]'}
 			</button>
 			<button class="action mono" onclick={load} disabled={loading || busy !== ''}>
 				[ refresh ]
@@ -196,7 +196,7 @@
 		{#if message}<p class="notice ok mono">{message}</p>{/if}
 		<div class="actions">
 			<button class="action primary mono" onclick={reactivate} disabled={busy !== ''}>
-				{busy === 'reactivate' ? '[ opening checkout ]' : '[ go premium — $15/month ]'}
+				{busy === 'reactivate' ? '[ opening checkout ]' : '[ go premium — $4.99/month ]'}
 			</button>
 			<button class="action mono" onclick={load} disabled={loading || busy !== ''}>
 				[ refresh ]

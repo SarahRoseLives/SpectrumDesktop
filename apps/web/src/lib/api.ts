@@ -350,6 +350,7 @@ export interface DesktopPreferences {
 	accent: string;
 	uiScale: number;
 	clockFormat: '12h' | '24h';
+	desktopTheme?: string;
 	windowOpacity?: number;
 	backgroundUrl?: string;
 	onboardingCompleted: boolean;

@@ -23,6 +23,7 @@
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import Icon from '../components/Icon.svelte';
 	import { applyUiScale, UI_SCALE_OPTIONS } from '../accessibility';
+	import { DESKTOP_THEMES, applyThemeVars, themeById } from '../desktop/themes';
 	import BillingPanel from '../components/BillingPanel.svelte';
 
 	interface Props {
@@ -49,6 +50,7 @@
 	let customizeMode = $state<'tiling' | 'windowed'>('tiling');
 	let customizeGap = $state(20);
 	let customizeAccent = $state('#22d3ee');
+	let customizeTheme = $state('spectrum');
 	let customizeWindowOpacity = $state(100);
 	let customizeBackgroundUrl = $state('');
 	let backgroundBusy = $state(false);
@@ -84,6 +86,7 @@
 		customizeMode = session.desktopMode === 'windowed' ? 'windowed' : 'tiling';
 		customizeGap = session.desktopGap ?? 10;
 		customizeAccent = session.accent || '#22d3ee';
+		customizeTheme = 'spectrum';
 		accessibilityScale = session.uiScale ?? 100;
 		clockFormat = session.clockFormat === '24h' ? '24h' : '12h';
 		const onClockFormat = (event: Event) => {
@@ -103,6 +106,10 @@
 			}
 		};
 		window.addEventListener('forge:settings-section', onSettingsSection);
+		const onAppearance = () => {
+			void loadCustomization();
+		};
+		window.addEventListener('forge:appearance-changed', onAppearance);
 		if (session.mode === 'account') {
 			void loadCustomization();
 			void loadSessions();
@@ -114,6 +121,7 @@
 		return () => {
 			window.removeEventListener('forge:clock-format', onClockFormat);
 			window.removeEventListener('forge:settings-section', onSettingsSection);
+			window.removeEventListener('forge:appearance-changed', onAppearance);
 		};
 	});
 
@@ -123,6 +131,7 @@
 			customizeMode = preferences.desktopMode;
 			customizeGap = preferences.desktopGap;
 			customizeAccent = preferences.accent;
+			customizeTheme = preferences.desktopTheme ?? 'spectrum';
 			customizeWindowOpacity = preferences.windowOpacity ?? 100;
 			customizeBackgroundUrl = preferences.backgroundUrl ?? '';
 			accessibilityScale = preferences.uiScale ?? session.uiScale ?? 100;
@@ -163,6 +172,7 @@
 				desktopMode: customizeMode,
 				desktopGap: customizeGap,
 				accent: customizeAccent,
+				desktopTheme: customizeTheme,
 				uiScale: accessibilityScale,
 				clockFormat: session.clockFormat ?? clockFormat,
 				windowOpacity: session.premium ? customizeWindowOpacity : 100,
@@ -170,6 +180,8 @@
 			});
 			store.setAllModes(customizeMode);
 			store.setGap(customizeGap);
+			document.documentElement.style.setProperty('--forge-cyan', customizeAccent);
+			applyThemeVars(themeById(customizeTheme));
 			document.documentElement.style.setProperty('--forge-cyan', customizeAccent);
 			window.dispatchEvent(new CustomEvent('forge:appearance-changed'));
 			customizeMessage = 'customization saved';
@@ -598,6 +610,35 @@
 						<span class="premium-chip">premium</span>
 					</div>
 					{#if session.premium}
+						<div class="theme-gallery">
+							<div class="setting-row advanced-row">
+								<div>
+									<strong>Desktop themes</strong>
+									<span>
+										One-click ready-made backgrounds; your uploaded image overrides a theme
+									</span>
+								</div>
+							</div>
+							<div class="theme-grid">
+								{#each DESKTOP_THEMES as theme (theme.id)}
+									<button
+										class="theme-card"
+										class:selected={customizeTheme === theme.id}
+										style:--theme-wallpaper={theme.wallpaper}
+										onclick={() => {
+											customizeTheme = theme.id;
+											customizeAccent = theme.accent;
+											applyThemeVars(theme);
+											document.documentElement.style.setProperty('--forge-cyan', theme.accent);
+										}}
+									>
+										<span class="theme-preview"></span>
+										<strong>{theme.label}</strong>
+										<span class="mono">{theme.accent}</span>
+									</button>
+								{/each}
+							</div>
+						</div>
 						<div class="setting-row advanced-row">
 							<div>
 								<strong>Custom background</strong>
@@ -1249,6 +1290,56 @@
 		max-width: 430px;
 	}
 
+	.theme-gallery {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 10px;
+		border: 1px solid var(--forge-border-soft);
+		background: var(--forge-header);
+	}
+	.theme-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 7px;
+	}
+	.theme-card {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 5px;
+		padding: 6px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-bg);
+		color: var(--forge-text-dim);
+		text-align: left;
+		font-size: 9px;
+	}
+	.theme-card.selected,
+	.theme-card:hover {
+		border-color: var(--forge-cyan);
+		color: var(--forge-white);
+	}
+	.theme-preview {
+		display: block;
+		width: 100%;
+		height: 42px;
+		background: var(--theme-wallpaper);
+		border: 1px solid var(--forge-border-soft);
+	}
+	.theme-card strong {
+		color: var(--forge-white);
+		font-size: 10px;
+		font-weight: 500;
+	}
+	.theme-card .mono {
+		font-size: 8px;
+	}
+	@media (max-width: 560px) {
+		.theme-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
 	.customize-block {
 		border-top: 1px solid var(--forge-border-soft);
 	}

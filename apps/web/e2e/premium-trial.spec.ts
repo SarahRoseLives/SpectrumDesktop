@@ -33,6 +33,7 @@ test('free accounts get a 7-day premium trial popup and can open customization',
 	page
 }) => {
 	const email = `trial-flow-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+	sql(`UPDATE apps SET premium = true WHERE id IN ('dedective', 'openitc')`);
 	try {
 		await signup(page, email);
 		const session = await page.evaluate(async (): Promise<TrialSession> => {
@@ -49,6 +50,14 @@ test('free accounts get a 7-day premium trial popup and can open customization',
 		await expect(trial).toContainText(/7-day trial active/i);
 		await expect(trial).toContainText(/Custom desktop background/i);
 		await expect(trial).toContainText(/Window transparency controls/i);
+		await trial.getByRole('button', { name: /Amber Bench/i }).click();
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					document.documentElement.style.getPropertyValue('--forge-theme-wallpaper')
+				)
+			)
+			.toContain('rgba(251, 191, 36, 0.12)');
 		await trial.getByRole('button', { name: /customize my desktop/i }).click();
 
 		const settings = page
@@ -56,6 +65,7 @@ test('free accounts get a 7-day premium trial popup and can open customization',
 			.filter({ has: page.locator('.title', { hasText: 'Settings' }) });
 		await expect(settings).toBeVisible();
 		await expect(settings.locator('.nav-item', { hasText: 'customize' })).toHaveClass(/active/);
+		await expect(settings.locator('.theme-card.selected')).toContainText('Amber Bench');
 		await expect(page.locator('.trial-window')).toHaveCount(0);
 
 		await settings.locator('.nav-item', { hasText: 'plan' }).click();
@@ -65,7 +75,15 @@ test('free accounts get a 7-day premium trial popup and can open customization',
 		await page.reload();
 		await expect(page.locator('.topbar')).toBeVisible();
 		await expect(page.locator('.trial-window')).toHaveCount(0);
+		await page.locator('.user-button').click();
+		await expect(page.getByRole('button', { name: /verify email/i })).toBeVisible();
+		await page.locator('.menu-backdrop').click();
+		await page.locator('.forge-button').click();
+		await page.getByRole('button', { name: 'premium', exact: true }).click();
+		await expect(page.locator('.app-tile', { hasText: 'DECT' })).toBeVisible();
+		await expect(page.locator('.app-tile', { hasText: 'SpectrumITC' })).toBeVisible();
 	} finally {
 		sql(`DELETE FROM users WHERE email = '${email}'`);
+		sql(`UPDATE apps SET premium = false WHERE id IN ('dedective', 'openitc')`);
 	}
 });

@@ -38,14 +38,14 @@ The product is not a Windows or macOS clone. It extends the `sarahsforge.dev` de
 ## Account and access model
 
 - **Free accounts** are created without payment. They get a persistent desktop, regular apps, layout, settings, and account recovery.
-- **Premium accounts** cost `$15/month` through Stripe and unlock every premium app without limits.
+- **Premium accounts** cost `$4.99/month` through Stripe and unlock every premium app without limits.
 - Admin accounts and billing-free invitation accounts are premium.
 - Cancelled or lapsed paid accounts fall back to free accounts; they keep regular apps and premium-app previews.
 - Free accounts get a **15-minute preview per premium app per UTC day**. Preview time is server-tracked and counts while the app window is open, including when it is on an inactive workspace.
 - Active Patreon supporters at an administrator-selected Patreon tier receive premium for free while the membership remains active. Patreon linking is available from the Patreon app and the welcome wizard; the admin selects qualifying tiers, excluding any free Patreon tier.
-- Premium adds custom desktop backgrounds, adjustable window transparency, saved named workspaces, per-app settings sync across browsers and devices, and extended Event Viewer history: 90 days and 300,000 events instead of 30 days and 100,000. Free accounts keep local-only app settings and see an upgrade prompt when they open a synced app elsewhere.
-- Premium apps are visible to everyone and marked with a premium badge. When the daily preview is exhausted, the app paywall opens a floating Spectrum Premium explanation window with the $15/month price and benefits; its upgrade button starts the Stripe Checkout flow. The same window opens from the active-preview `go premium` control.
-- The development API can grant a one-time 7-day Premium trial to eligible free members through `FORGE_PREMIUM_TRIAL_DAYS`. The trial starts on the next login/session restore, grants full Premium access without a card, and shows a one-time account-scoped welcome dialog. Production leaves the flag unset. See `docs/operations.md` and `docs/decisions.md` D-105.
+- Premium adds six built-in desktop themes, custom desktop backgrounds, adjustable window transparency, saved named workspaces, per-app settings sync across browsers and devices, and extended Event Viewer history: 90 days and 300,000 events instead of 30 days and 100,000. Free accounts keep local-only app settings and see an upgrade prompt when they open a synced app elsewhere.
+- Premium apps are visible to everyone, marked with a premium badge, and grouped behind a launcher premium filter. During trial, the trial dialog offers direct DECT, SpectrumITC, and ACARS launch links. When the daily preview is exhausted, the app paywall opens a floating Spectrum Premium explanation window with the $4.99/month price and benefits; its upgrade button starts the Stripe Checkout flow. The same window opens from the active-preview `go premium` control.
+- The API can grant a one-time 7-day Premium trial to eligible free members through `FORGE_PREMIUM_TRIAL_DAYS`; production is currently enabled. The trial starts on the next login/session restore, grants full Premium access without a card, and shows a one-time account-scoped welcome dialog. The dialog offers three built-in themes, premium app launches, a Customize action, and is also reachable from the account menu, notifications, and standalone app bar. See `docs/operations.md` and `docs/decisions.md` D-105/D-106.
 - Admins choose which catalog apps are premium from the Admin app.
 - New accounts get a first-login customization wizard for layout, a 10px gap around and between tiled windows, and accent color.
 - Admins can issue one-time, billing-free invitation accounts with premium access.
@@ -71,7 +71,7 @@ Phase 7 ordering is deferred until Phase 5 and Phase 6 are complete and measured
 ## Business model
 
 - Free accounts are the entry tier.
-- Premium access is `$15/month`; additional tiers remain open.
+- Premium access is `$4.99/month`; additional tiers remain open.
 - Premium trials are a conversion path, not a separate free tier.
 - Stripe is the intended payment provider.
 - Entitlements are enforced server-side; app code is not treated as a secret.

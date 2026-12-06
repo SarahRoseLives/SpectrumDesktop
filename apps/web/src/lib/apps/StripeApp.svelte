@@ -103,7 +103,7 @@
 		<div class="plan-card">
 			<div>
 				<p class="mono label">account registration</p>
-				<strong>$15<span>/month</span></strong>
+				<strong>$4.99<span>/month</span></strong>
 			</div>
 			<p class="mono plan-copy">
 				New accounts are created after Stripe Checkout completes. Subscriptions renew monthly;

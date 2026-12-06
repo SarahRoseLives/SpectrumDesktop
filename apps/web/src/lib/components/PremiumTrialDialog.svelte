@@ -1,13 +1,18 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
+	import { TRIAL_THEMES, themeById } from '../desktop/themes';
 
 	interface Props {
 		endsAt: string;
 		onClose: () => void;
 		onCustomize: () => void;
+		onTheme?: (themeId: string) => Promise<void> | void;
+		onOpenApp?: (appId: string) => void;
 	}
 
-	let { endsAt, onClose, onCustomize }: Props = $props();
+	let { endsAt, onClose, onCustomize, onTheme, onOpenApp }: Props = $props();
+	let selectedTheme = $state('spectrum');
+	let themeSaving = $state(false);
 
 	const benefits = [
 		'Every premium app with no daily preview limits',
@@ -61,8 +66,47 @@
 				<li><span class="check mono">✓</span><span>{benefit}</span></li>
 			{/each}
 		</ul>
+		{#if onTheme}
+			<div class="trial-themes">
+				<span class="section-label mono">[ try a desktop theme ]</span>
+				<div class="trial-theme-grid">
+					{#each TRIAL_THEMES as themeId (themeId)}
+						{@const theme = themeById(themeId)}
+						<button
+							class="trial-theme"
+							class:selected={selectedTheme === themeId}
+							style:--theme-wallpaper={theme.wallpaper}
+							onclick={async () => {
+								selectedTheme = themeId;
+								themeSaving = true;
+								try {
+									await onTheme?.(themeId);
+								} finally {
+									themeSaving = false;
+								}
+							}}
+						>
+							<span></span>
+							<strong>{theme.label}</strong>
+						</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
+		{#if onOpenApp}
+			<div class="trial-apps">
+				<span class="section-label mono">[ try a premium app ]</span>
+				<div class="trial-app-grid">
+					<button class="trial-app mono" onclick={() => onOpenApp?.('dedective')}>DECT</button>
+					<button class="trial-app mono" onclick={() => onOpenApp?.('openitc')}>SpectrumITC</button>
+					<button class="trial-app mono" onclick={() => onOpenApp?.('acars')}>ACARS</button>
+				</div>
+			</div>
+		{/if}
 		<div class="trial-actions">
-			<button class="trial-primary mono" onclick={onCustomize}>[ customize my desktop ]</button>
+			<button class="trial-primary mono" onclick={onCustomize} disabled={themeSaving}>
+				{themeSaving ? '[ applying theme ]' : '[ customize my desktop ]'}
+			</button>
 			<button class="trial-secondary mono" onclick={onClose}>[ got it ]</button>
 		</div>
 	</div>
@@ -191,6 +235,72 @@
 		font-size: 12px;
 	}
 
+	.trial-themes {
+		display: flex;
+		flex-direction: column;
+		gap: 7px;
+		margin-top: 17px;
+	}
+	.section-label {
+		color: var(--forge-text-dim);
+		font-size: 8px;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+	}
+	.trial-theme-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 7px;
+	}
+	.trial-theme {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 5px;
+		border: 1px solid var(--forge-border);
+		background: var(--forge-header);
+		color: var(--forge-text-dim);
+		font-size: 9px;
+		text-align: left;
+	}
+	.trial-theme:hover,
+	.trial-theme.selected {
+		border-color: var(--forge-violet);
+		color: var(--forge-white);
+	}
+	.trial-theme > span {
+		display: block;
+		width: 35px;
+		height: 26px;
+		flex: 0 0 auto;
+		background: var(--theme-wallpaper);
+		border: 1px solid var(--forge-border-soft);
+	}
+	.trial-theme strong {
+		font-weight: 500;
+	}
+	.trial-apps {
+		display: flex;
+		flex-direction: column;
+		gap: 7px;
+		margin-top: 13px;
+	}
+	.trial-app-grid {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.trial-app {
+		padding: 5px 7px;
+		border: 1px solid rgba(129, 140, 248, 0.45);
+		background: rgba(129, 140, 248, 0.08);
+		color: #c7d2fe;
+		font-size: 9px;
+	}
+	.trial-app:hover {
+		border-color: var(--forge-violet);
+		color: var(--forge-white);
+	}
 	.trial-actions {
 		display: flex;
 		flex-wrap: wrap;

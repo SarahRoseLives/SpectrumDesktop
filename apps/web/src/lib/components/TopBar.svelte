@@ -72,10 +72,13 @@
 	let lastSeenChangelogId = $state('');
 	let catalogQuery = $state('');
 	let hardwareFilter = $state<HardwareFilter>('all');
+	let premiumOnly = $state(false);
+	let trialNoticeSeen = $state(false);
 	let searchInput = $state<HTMLInputElement | null>(null);
 	let appMenu = $state<{ app: AppDefinition; x: number; y: number } | null>(null);
 
 	onMount(() => {
+		trialNoticeSeen = session.premiumTrialNoticeSeen;
 		clockFormat = session.clockFormat === '24h' ? '24h' : '12h';
 		lastSeenChangelogId = localStorage.getItem('forge.changelog.seen.v1') ?? '';
 		void loadChangelog();
@@ -89,6 +92,10 @@
 			session.user.role === 'admin'
 				? startJitteredPolling(loadFeedbackSummary, 30_000, { hiddenPause: true })
 				: undefined;
+		const onTrialSeen = () => {
+			trialNoticeSeen = true;
+		};
+		window.addEventListener('forge:trial-seen', onTrialSeen);
 		const onClockFormat = (event: Event) => {
 			const value = (event as CustomEvent<string>).detail;
 			if (value === '12h' || value === '24h') clockFormat = value;
@@ -100,6 +107,7 @@
 			stopChangelogPolling();
 			stopFeedbackPolling?.();
 			window.removeEventListener('forge:clock-format', onClockFormat);
+			window.removeEventListener('forge:trial-seen', onTrialSeen);
 		};
 	});
 
@@ -108,9 +116,18 @@
 		feedbackSummary?.attentionCount ?? feedbackSummary?.awaitingAdmin ?? feedbackNew
 	);
 
+	let trialEndsAt = $derived(session.premiumTrialEndsAt ?? '');
+	let trialActive = $derived(Boolean(trialEndsAt && new Date(trialEndsAt).getTime() > Date.now()));
+	let trialUnseen = $derived(trialActive && !trialNoticeSeen);
+	let verificationAttention = $derived(
+		session.mode === 'account' && !session.emailVerified && trialActive
+	);
+
 	let notificationCount = $derived(
 		(updateAvailable || catalogUpdate ? 1 : 0) +
-			(session.user.role === 'admin' ? feedbackAttention : 0)
+			(session.user.role === 'admin' ? feedbackAttention : 0) +
+			(trialUnseen ? 1 : 0) +
+			(verificationAttention ? 1 : 0)
 	);
 
 	let changelogUnread = $derived(
@@ -159,6 +176,7 @@
 	let filteredApps = $derived.by(() => {
 		const query = catalogQuery.trim().toLowerCase();
 		return visibleApps.filter((app) => {
+			if (premiumOnly && !app.premium) return false;
 			if (!matchesHardwareFilter(app.capabilities, hardwareFilter)) return false;
 			if (!query) return true;
 			const hardware = hardwareForCapabilities(app.capabilities)
@@ -313,6 +331,18 @@
 	function openFeedback() {
 		closeMenus();
 		feedbackOpen = true;
+	}
+
+	function openPremiumTrial() {
+		closeMenus();
+		window.dispatchEvent(new CustomEvent('forge:open-premium-trial'));
+	}
+
+	function openSettingsSection(section: string) {
+		closeMenus();
+		sessionStorage.setItem('forge.settings.section', section);
+		openApp('settings');
+		window.dispatchEvent(new CustomEvent('forge:settings-section', { detail: section }));
 	}
 
 	function openAdminFeedback() {
@@ -484,6 +514,14 @@
 						{option.label}
 					</button>
 				{/each}
+				<button
+					class="filter-chip mono premium-filter"
+					class:active={premiumOnly}
+					aria-pressed={premiumOnly}
+					onclick={() => (premiumOnly = !premiumOnly)}
+				>
+					premium
+				</button>
 			</div>
 		</div>
 		<div class="catalog-scroll">
@@ -579,6 +617,21 @@
 			<button class="menu-item mono" onclick={openFeedback}>
 				<Icon name="mail" size={13} /> feedback / report a bug
 			</button>
+			<button class="menu-item mono" onclick={() => openApp('event-viewer')}>
+				<Icon name="history" size={13} /> event history
+			</button>
+			{#if trialActive}
+				<button class="menu-item mono" onclick={openPremiumTrial}>
+					<Icon name="shield" size={13} /> premium trial
+					<span class="menu-item-meta mono">ends {new Date(trialEndsAt).toLocaleDateString()}</span>
+				</button>
+			{/if}
+			{#if session.mode === 'account' && !session.emailVerified}
+				<button class="menu-item mono" onclick={() => openSettingsSection('account')}>
+					<Icon name="mail" size={13} /> verify email
+					<span class="menu-item-meta warn mono">not verified</span>
+				</button>
+			{/if}
 			<button
 				class="menu-item mono"
 				onclick={() => {
@@ -624,6 +677,28 @@
 				[ open feedback inbox ]
 			</button>
 		{/if}
+		{#if trialUnseen}
+			<div class="notify-item">
+				<span class="notify-mark violet"></span>
+				<div>
+					<strong>Your 7-day Premium trial is active</strong>
+					<p>See what is unlocked and make the desktop yours.</p>
+				</div>
+			</div>
+			<button class="restart-button mono" onclick={openPremiumTrial}>[ view trial ]</button>
+		{/if}
+		{#if verificationAttention}
+			<div class="notify-item">
+				<span class="notify-mark amber"></span>
+				<div>
+					<strong>Verify your email</strong>
+					<p>Add a recovery address before your trial ends.</p>
+				</div>
+			</div>
+			<button class="restart-button mono" onclick={() => openSettingsSection('account')}>
+				[ verify email ]
+			</button>
+		{/if}
 		{#if updateAvailable}
 			<div class="notify-item">
 				<span class="notify-mark pink"></span>
@@ -645,7 +720,7 @@
 				</div>
 			</div>
 			<button class="restart-button mono" onclick={onRestart}>[ restart now ]</button>
-		{:else if !(session.user.role === 'admin' && feedbackAttention > 0)}
+		{:else if !(session.user.role === 'admin' && feedbackAttention > 0) && !trialUnseen && !verificationAttention}
 			<div class="notify-item">
 				<span class="notify-mark ok"></span>
 				<div>

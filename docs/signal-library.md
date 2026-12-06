@@ -119,3 +119,8 @@ TEST_DATABASE_URL='postgres://forge:forge@127.0.0.1:5432/forge?sslmode=disable' 
 The Playwright test saves a Spectrum SDR discovery, searches it, edits it, opens
 the source app, and deletes it. The Go test covers ownership isolation, search,
 update/delete, validation, and source-app checks.
+
+
+## Quick save
+
+Event Viewer exposes a one-click quick save that creates a Signal Library entry from a decoded event with default title, frequency, protocol, source app, and event metadata.

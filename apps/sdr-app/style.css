@@ -528,3 +528,28 @@ input[type="checkbox"], input[type="radio"] { width: auto; height: auto; accent-
 
 #airspy-gain-field[hidden],
 #airspy-free-controls[hidden] { display: none; }
+
+.decode-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  background: rgba(34, 211, 238, 0.03);
+}
+.decode-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--dim);
+  font-size: 8px;
+  text-transform: uppercase;
+}
+.decode-head span:first-child {
+  color: var(--cyan);
+}
+.decode-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}

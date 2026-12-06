@@ -86,6 +86,12 @@ Indexes cover account/time ordering, account/source queries, and account/level
 queries. The event log is private; there is no public, Connect, or admin content
 surface.
 
+## Entry points and quick save
+
+- Decoder windows with `eventlog.write` expose a titlebar history button that opens Event Viewer. The account menu also has an Event history item.
+- Event Viewer detail has `[ quick save ]` for a one-click Signal Library entry with prefilled summary, frequency, protocol, source app, and event metadata. The full `[ save to signal library ]` dialog remains available for editing title, notes, and tags.
+- Quick save uses the same free/Premium library quota and preserves the original decoder source.
+
 ## Retention and caps
 
 - Retention uses `received_at`, not client `observed_at`.

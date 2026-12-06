@@ -71,7 +71,7 @@ func TestDesktopLayoutIntegration(t *testing.T) {
 		t.Fatal("expected invalid layout to be rejected")
 	}
 
-	prefs := Preferences{DesktopMode: "windowed", DesktopGap: 12, Accent: "#34d399", UIScale: 125, ClockFormat: "24h", OnboardingCompleted: true}
+	prefs := Preferences{DesktopMode: "windowed", DesktopGap: 12, Accent: "#34d399", DesktopTheme: "amber", UIScale: 125, ClockFormat: "24h", OnboardingCompleted: true}
 	if err := service.SavePreferences(ctx, userID, prefs); err != nil {
 		t.Fatalf("save preferences: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestDesktopLayoutIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get preferences: %v", err)
 	}
-	if storedPrefs.UIScale != 125 || storedPrefs.DesktopGap != 12 || storedPrefs.ClockFormat != "24h" {
+	if storedPrefs.UIScale != 125 || storedPrefs.DesktopGap != 12 || storedPrefs.ClockFormat != "24h" || storedPrefs.DesktopTheme != "amber" {
 		t.Fatalf("unexpected preferences: %+v", storedPrefs)
 	}
 	prefs.UIScale = 10
@@ -90,5 +90,10 @@ func TestDesktopLayoutIntegration(t *testing.T) {
 	prefs.ClockFormat = "13h"
 	if err := service.SavePreferences(ctx, userID, prefs); err == nil {
 		t.Fatal("expected invalid clock format to be rejected")
+	}
+	prefs.ClockFormat = "24h"
+	prefs.DesktopTheme = "not-a-theme"
+	if err := service.SavePreferences(ctx, userID, prefs); err == nil {
+		t.Fatal("expected invalid theme to be rejected")
 	}
 }

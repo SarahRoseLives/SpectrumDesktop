@@ -20,8 +20,8 @@
 	<h2>Accounts and premium access</h2>
 	<p>
 		Free accounts are available without payment and include regular apps, persistent workspaces, and
-		a limited daily preview of premium apps. Premium access is optional at $15 USD per month through
-		Stripe and unlocks premium apps without daily limits. Premium subscriptions renew until
+		a limited daily preview of premium apps. Premium access is optional at $4.99 USD per month
+		through Stripe and unlocks premium apps without daily limits. Premium subscriptions renew until
 		canceled. Canceling stops future renewals but does not refund the current billing period except
 		where required by law or for a billing error.
 	</p>

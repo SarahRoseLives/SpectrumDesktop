@@ -11,6 +11,7 @@
 		getSystemVersion,
 		markPremiumTrialNoticeSeen,
 		recordAppUsage,
+		saveAccountPreferences,
 		saveDesktopLayout,
 		type AppUsage,
 		type CatalogApp
@@ -37,6 +38,7 @@
 	import AppSurface from '../apps/AppSurface.svelte';
 	import OnboardingWizard from './OnboardingWizard.svelte';
 	import PremiumTrialDialog from './PremiumTrialDialog.svelte';
+	import { applyThemeVars, themeById } from '../desktop/themes';
 	import RestartScreen from './RestartScreen.svelte';
 	import LockScreen from './LockScreen.svelte';
 	import Icon from './Icon.svelte';
@@ -98,7 +100,6 @@
 
 	$effect(() => {
 		if (
-			!standalone &&
 			!onboarding &&
 			session.mode === 'account' &&
 			premiumTrialEndsAt &&
@@ -241,6 +242,7 @@
 		premiumTrialOpen = false;
 		premiumTrialNoticeSeen = true;
 		session.premiumTrialNoticeSeen = true;
+		window.dispatchEvent(new CustomEvent('forge:trial-seen'));
 		try {
 			await markPremiumTrialNoticeSeen();
 		} catch {
@@ -253,6 +255,24 @@
 		sessionStorage.setItem('forge.settings.section', 'customize');
 		openApp('settings');
 		window.dispatchEvent(new CustomEvent('forge:settings-section', { detail: 'customize' }));
+	}
+
+	async function applyTrialTheme(themeId: string) {
+		const theme = themeById(themeId);
+		try {
+			const preferences = await getAccountPreferences();
+			await saveAccountPreferences({
+				...preferences,
+				accent: theme.accent,
+				desktopTheme: theme.id
+			});
+			applyThemeVars(theme);
+			document.documentElement.style.setProperty('--forge-cyan', theme.accent);
+			window.dispatchEvent(new CustomEvent('forge:appearance-changed'));
+		} catch {
+			applyThemeVars(theme);
+			document.documentElement.style.setProperty('--forge-cyan', theme.accent);
+		}
 	}
 
 	async function initializeLayout() {
@@ -294,9 +314,14 @@
 			const preferences = await getAccountPreferences();
 			wallpaperUrl = session.premium ? (preferences.backgroundUrl ?? '') : '';
 			applyWindowOpacity(session.premium ? (preferences.windowOpacity ?? 100) : 100);
+			applyThemeVars(themeById(session.premium ? preferences.desktopTheme : 'spectrum'));
+			if (preferences.accent) {
+				document.documentElement.style.setProperty('--forge-cyan', preferences.accent);
+			}
 		} catch {
 			wallpaperUrl = '';
 			applyWindowOpacity(100);
+			applyThemeVars(themeById('spectrum'));
 		}
 	}
 
@@ -364,6 +389,17 @@
 		premiumTrialEndsAt = session.premiumTrialEndsAt ?? '';
 		premiumTrialNoticeSeen = session.premiumTrialNoticeSeen;
 		onboarding = !standalone && session.mode === 'account' && !session.onboardingCompleted;
+		const openTrial = () => {
+			if (premiumTrialEndsAt && new Date(premiumTrialEndsAt).getTime() > Date.now()) {
+				premiumTrialOpen = true;
+			}
+		};
+		const openAppFromApp = (event: Event) => {
+			const appId = (event as CustomEvent<{ appId?: string }>).detail?.appId;
+			if (appId) openApp(appId);
+		};
+		window.addEventListener('forge:open-premium-trial', openTrial);
+		window.addEventListener('forge:open-app', openAppFromApp);
 		deviceBroker.start();
 		applyAppearance();
 		if (!standalone) void loadAdvancedAppearance();
@@ -782,6 +818,15 @@
 					<div class="standalone-loading mono">[ loading app ]</div>
 				{/if}
 			</div>
+			{#if premiumTrialOpen}
+				<PremiumTrialDialog
+					endsAt={premiumTrialEndsAt}
+					onClose={closePremiumTrial}
+					onCustomize={customizeFromTrial}
+					onTheme={applyTrialTheme}
+					onOpenApp={navigateStandalone}
+				/>
+			{/if}
 		</div>
 	{:else}
 		<TopBar
@@ -863,6 +908,9 @@
 							onFocus={(id: string) => store.focusWindow(id)}
 							onContextMenu={openWindowMenu}
 							onClose={(id: string) => store.closeWindow(id)}
+							onHistory={store.getApp(item.win.appId)?.capabilities.includes('eventlog.write')
+								? () => openApp('event-viewer')
+								: undefined}
 							onMaximize={(id: string) => store.toggleMaximize(id)}
 							onFloat={(id: string) => store.toggleFloat(id)}
 							onTitlePointerDown={startTitleDrag}
@@ -929,6 +977,8 @@
 					endsAt={premiumTrialEndsAt}
 					onClose={closePremiumTrial}
 					onCustomize={customizeFromTrial}
+					onTheme={applyTrialTheme}
+					onOpenApp={openApp}
 				/>
 			{/if}
 
@@ -1076,10 +1126,12 @@
 		inset: 0;
 		overflow: hidden;
 		pointer-events: none;
-		background:
+		background: var(
+			--forge-theme-wallpaper,
 			radial-gradient(circle at 18% 12%, rgba(34, 211, 238, 0.08), transparent 29%),
 			radial-gradient(circle at 82% 80%, rgba(52, 211, 153, 0.055), transparent 33%),
-			linear-gradient(145deg, #060c11, var(--forge-bg) 48%, #071018);
+			linear-gradient(145deg, #060c11, var(--forge-bg) 48%, #071018)
+		);
 	}
 
 	.wallpaper.custom .wallpaper-grid,
@@ -1119,7 +1171,7 @@
 		width: 260px;
 		height: 260px;
 		border-radius: 50%;
-		background: rgba(34, 211, 238, 0.05);
+		background: var(--forge-theme-glow, rgba(34, 211, 238, 0.05));
 		filter: blur(80px);
 		animation: forge-flicker 8s ease-in-out infinite;
 	}
@@ -1132,7 +1184,7 @@
 		font-size: clamp(56px, 10vw, 164px);
 		font-weight: 700;
 		letter-spacing: 0.04em;
-		color: rgba(103, 232, 249, 0.03);
+		color: var(--forge-theme-word, rgba(103, 232, 249, 0.03));
 		user-select: none;
 	}
 

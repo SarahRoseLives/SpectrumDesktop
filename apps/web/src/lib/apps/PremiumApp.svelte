@@ -52,7 +52,7 @@
 	<section class="price-card">
 		<div>
 			<span class="price-label mono">premium access</span>
-			<strong>$15</strong><span class="price-period">/ month</span>
+			<strong>$4.99</strong><span class="price-period">/ month</span>
 		</div>
 		<span class="price-note mono">billed securely through Stripe</span>
 	</section>
@@ -72,7 +72,7 @@
 			<p class="fine-print">Premium is already active on this account.</p>
 		{:else}
 			<button class="upgrade mono" onclick={upgrade} disabled={busy}>
-				{busy ? '[ opening checkout ]' : '[ upgrade to premium — $15/month ]'}
+				{busy ? '[ opening checkout ]' : '[ upgrade to premium — $4.99/month ]'}
 			</button>
 			<p class="fine-print">
 				Free accounts can still preview premium apps for 15 minutes per day. Open Settings → Plan

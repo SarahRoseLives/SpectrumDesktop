@@ -165,7 +165,8 @@ App origin:
 - Premium previews are limited to 15 minutes per app per UTC day, tracked server-side in `app_trial_usage` and `app_trial_sessions`.
 - Trial start/stop endpoints are account-only and serialize per user/app with Postgres advisory locks.
 - Premium access is derived from a paid subscription, invitation exemption, grace access, or admin role; clients cannot grant it.
-- Development Premium trials are server-side and one-time per account. Eligibility, start, and expiry are enforced in `users`; clients cannot grant or extend a trial. The dev-only `FORGE_PREMIUM_TRIAL_DAYS` flag defaults to 0, and `FORGE_PREMIUM_TRIAL_EXCLUDE_PREFIXES` can keep automated/test accounts out.
+- Built-in desktop themes use a server-validated theme allowlist; free accounts cannot save advanced themes or customization. App launch requests from SDR resolve through the catalog app-open path; app visibility and Premium entitlement checks still apply in the shell.
+- Premium trials are server-side and one-time per account. Eligibility, start, and expiry are enforced in `users`; clients cannot grant or extend a trial. The `FORGE_PREMIUM_TRIAL_DAYS` flag defaults to 0, and `FORGE_PREMIUM_TRIAL_EXCLUDE_PREFIXES` can keep automated/test accounts out; production is currently enabled at 7 days with no exclusions.
 - App assets are public by design. The trial guard is a shell/server usage control, not a DRM boundary against direct asset access.
 - Coarse device signals and stronger free-signup bot protection remain pending.
 - Auth, recovery, signup, and trial endpoint rate limits are shared in Postgres; broader API and asset limits are pending.

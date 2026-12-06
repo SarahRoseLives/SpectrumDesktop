@@ -111,7 +111,7 @@
 			limits.
 		</p>
 		<button class="premium-action primary mono" onclick={openPremium}>
-			[ go premium — $15/month ]
+			[ go premium — $4.99/month ]
 		</button>
 		{#if error}<p class="premium-sub-error mono">{error}</p>{/if}
 	</div>

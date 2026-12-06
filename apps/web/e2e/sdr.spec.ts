@@ -263,6 +263,23 @@ test('Spectrum SDR WAV IQ containers write and parse metadata', async ({ page })
 	expect(result.rawBytes).toBe(8000);
 });
 
+test('Spectrum SDR decode presets open the matching decoder app', async ({ page }) => {
+	await enterAsFree(page, 'Decode Preset Pilot');
+	await page.locator('.forge-button').click();
+	await page.locator('.app-tile', { hasText: 'Spectrum SDR' }).click();
+	const frame = page
+		.locator('.window')
+		.filter({ has: page.locator('.title', { hasText: 'Spectrum SDR' }) })
+		.frameLocator('iframe');
+	await expect(frame.locator('[data-decode-app="adsb"]')).toBeVisible({ timeout: 15000 });
+	await frame.locator('[data-decode-app="adsb"]').click();
+	await expect(
+		page
+			.locator('.window:visible')
+			.filter({ has: page.locator('.title', { hasText: 'Spectrum ADSB' }) })
+	).toBeVisible({ timeout: 15000 });
+});
+
 test('Spectrum SDR wheel zooms the spectrum span', async ({ page }) => {
 	await enterAsFree(page);
 	await page.locator('.forge-button').click();

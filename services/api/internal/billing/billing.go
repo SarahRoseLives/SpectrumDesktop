@@ -29,7 +29,7 @@ import (
 )
 
 const (
-	PriceCents         = 1500
+	PriceCents         = 499
 	Currency           = "usd"
 	PlanName           = "SpectrumDesktop Monthly"
 	registrationTTL    = time.Hour

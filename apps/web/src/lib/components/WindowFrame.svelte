@@ -16,6 +16,7 @@
 		onFocus: (id: string) => void;
 		onContextMenu: (event: MouseEvent, window: WindowModel) => void;
 		onClose: (id: string) => void;
+		onHistory?: () => void;
 		onMaximize: (id: string) => void;
 		onFloat: (id: string) => void;
 		onTitlePointerDown: (event: PointerEvent, id: string) => void;
@@ -33,6 +34,7 @@
 		onFocus,
 		onContextMenu,
 		onClose,
+		onHistory,
 		onMaximize,
 		onFloat,
 		onTitlePointerDown,
@@ -86,6 +88,19 @@
 			</span>
 		</div>
 		<div class="window-actions">
+			{#if onHistory}
+				<button
+					class="window-action history"
+					title="Open decoder history"
+					onpointerdown={(event) => event.stopPropagation()}
+					onclick={(event) => {
+						event.stopPropagation();
+						onHistory?.();
+					}}
+				>
+					<Icon name="history" size={12} />
+				</button>
+			{/if}
 			{#if mode === 'tiling' && !window.maximized}
 				<button
 					class="window-action"

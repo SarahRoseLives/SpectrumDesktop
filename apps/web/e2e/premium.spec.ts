@@ -61,7 +61,7 @@ test('free accounts see premium badges, trials, and the paywall', async ({ page 
 		await dect.locator('.trial-bar button', { hasText: /go premium/i }).click();
 		const premium = windowByTitle(page, 'Spectrum Premium');
 		await expect(premium).toBeVisible();
-		await expect(premium.locator('.price-card')).toContainText('$15');
+		await expect(premium.locator('.price-card')).toContainText('$4.99');
 		await expect(premium).toContainText(/no 15-minute daily preview limits/i);
 		await expect(premium).toContainText(/sync app settings across devices/i);
 		await expect(premium).toContainText(/custom desktop backgrounds/i);
@@ -85,7 +85,7 @@ test('free accounts see premium badges, trials, and the paywall', async ({ page 
 		await paywall.getByRole('button', { name: /go premium/i }).click();
 		const exhaustedPremium = windowByTitle(page, 'Spectrum Premium');
 		await expect(exhaustedPremium).toBeVisible();
-		await expect(exhaustedPremium.locator('.price-card')).toContainText('$15');
+		await expect(exhaustedPremium.locator('.price-card')).toContainText('$4.99');
 		await expect(
 			exhaustedPremium.getByRole('button', { name: /upgrade to premium/i })
 		).toBeVisible();

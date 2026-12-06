@@ -177,7 +177,7 @@ let mode = 0;
 let bandwidth = 10000;
 let ppm = 0;
 let sdrSource = "rtl";
-let appVersion = "0.6.21";
+let appVersion = "0.6.22";
 let userId = "anonymous";
 let cloudEnabled = false;
 let iqSource = false;
@@ -2544,6 +2544,12 @@ function wireControls() {
       ui.notice.textContent = "Stop and restart to apply PPM/gain changes.";
     saveSettings();
   });
+  for (const button of document.querySelectorAll("[data-decode-app]")) {
+    button.addEventListener("click", () => {
+      const appId = button.getAttribute("data-decode-app");
+      if (appId) send("forge:open-app", { appId });
+    });
+  }
   ui.squelch.addEventListener("input", () => {
     squelchOn = Number(ui.squelch.value) > -119;
     applyDspConfig();

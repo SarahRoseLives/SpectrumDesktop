@@ -291,8 +291,15 @@ function renderDetail() {
   save.textContent = "[ save to signal library ]";
   save.disabled = !Number.isFinite(entry.frequencyHz) && !Number.isFinite(entry.centerHz);
   if (save.disabled) save.title = "This event has no frequency to save.";
-  save.addEventListener("click", () => void saveEvent(entry));
-  actions.append(save);
+  save.addEventListener("click", () => void saveEvent(entry, false));
+  const quickSave = document.createElement("button");
+  quickSave.type = "button";
+  quickSave.id = "quick-save-event";
+  quickSave.className = "action";
+  quickSave.textContent = "[ quick save ]";
+  quickSave.disabled = save.disabled;
+  quickSave.addEventListener("click", () => void saveEvent(entry, true));
+  actions.append(save, quickSave);
   head.append(titleWrap, actions);
   ui.detail.append(head);
 
@@ -320,9 +327,14 @@ function renderDetail() {
   if (entry.raw) ui.detail.append(codeBlock("raw", entry.raw));
 }
 
-async function saveEvent(entry) {
+async function saveEvent(entry, quick = false) {
   try {
     setError("");
+    if (quick) {
+      await send({ type: "forge:eventlog:quick-save", eventLogId: entry.id });
+      setMessage("Quick-saved to Signal Library.");
+      return;
+    }
     const result = await send({
       type: "forge:eventlog:save",
       eventLogId: entry.id,

@@ -20,6 +20,15 @@ var (
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
+var validThemes = map[string]bool{
+	"spectrum": true,
+	"amber":    true,
+	"violet":   true,
+	"green":    true,
+	"mono":     true,
+	"red":      true,
+}
+
 type Preferences struct {
 	DesktopMode         string `json:"desktopMode"`
 	DesktopGap          int    `json:"desktopGap"`
@@ -27,22 +36,23 @@ type Preferences struct {
 	UIScale             int    `json:"uiScale"`
 	ClockFormat         string `json:"clockFormat"`
 	WindowOpacity       int    `json:"windowOpacity"`
+	DesktopTheme        string `json:"desktopTheme"`
 	BackgroundURL       string `json:"backgroundUrl,omitempty"`
 	OnboardingCompleted bool   `json:"onboardingCompleted"`
 }
 
 func (s *Service) GetPreferences(ctx context.Context, userID string) (Preferences, error) {
-	preferences := Preferences{DesktopMode: "tiling", DesktopGap: 10, Accent: "#22d3ee", UIScale: 100, ClockFormat: "12h", WindowOpacity: 100}
+	preferences := Preferences{DesktopMode: "tiling", DesktopGap: 10, Accent: "#22d3ee", DesktopTheme: "spectrum", UIScale: 100, ClockFormat: "12h", WindowOpacity: 100}
 	var backgroundHash string
 	err := s.pool.QueryRow(ctx, `
-		SELECT p.desktop_mode, p.desktop_gap, p.accent, p.ui_scale, p.clock_format,
+		SELECT p.desktop_mode, p.desktop_gap, p.accent, p.desktop_theme, p.ui_scale, p.clock_format,
 		       p.window_opacity, p.onboarding_completed, COALESCE(b.content_hash, '')
 		FROM account_preferences p
 		LEFT JOIN account_backgrounds b ON b.user_id = p.user_id
 		WHERE p.user_id = $1::uuid
 	`, userID).Scan(
 		&preferences.DesktopMode, &preferences.DesktopGap, &preferences.Accent,
-		&preferences.UIScale, &preferences.ClockFormat, &preferences.WindowOpacity,
+		&preferences.DesktopTheme, &preferences.UIScale, &preferences.ClockFormat, &preferences.WindowOpacity,
 		&preferences.OnboardingCompleted, &backgroundHash,
 	)
 	if err != nil {
@@ -67,6 +77,12 @@ func (s *Service) SavePreferences(ctx context.Context, userID string, preference
 	if !colorPattern.MatchString(preferences.Accent) {
 		return ErrInvalidPreferences
 	}
+	if preferences.DesktopTheme == "" {
+		preferences.DesktopTheme = "spectrum"
+	}
+	if !validThemes[preferences.DesktopTheme] {
+		return ErrInvalidPreferences
+	}
 	if preferences.UIScale == 0 {
 		preferences.UIScale = 100
 	}
@@ -87,18 +103,19 @@ func (s *Service) SavePreferences(ctx context.Context, userID string, preference
 	}
 	if _, err := s.pool.Exec(ctx, `
 		INSERT INTO account_preferences
-			(user_id, desktop_mode, desktop_gap, accent, ui_scale, clock_format, window_opacity, onboarding_completed, updated_at)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, now())
+			(user_id, desktop_mode, desktop_gap, accent, desktop_theme, ui_scale, clock_format, window_opacity, onboarding_completed, updated_at)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, now())
 		ON CONFLICT (user_id) DO UPDATE
 		SET desktop_mode = EXCLUDED.desktop_mode,
 		    desktop_gap = EXCLUDED.desktop_gap,
 		    accent = EXCLUDED.accent,
+		    desktop_theme = EXCLUDED.desktop_theme,
 		    ui_scale = EXCLUDED.ui_scale,
 		    clock_format = EXCLUDED.clock_format,
 		    window_opacity = EXCLUDED.window_opacity,
 		    onboarding_completed = EXCLUDED.onboarding_completed,
 		    updated_at = now()
-	`, userID, preferences.DesktopMode, preferences.DesktopGap, preferences.Accent, preferences.UIScale, preferences.ClockFormat, preferences.WindowOpacity, preferences.OnboardingCompleted); err != nil {
+	`, userID, preferences.DesktopMode, preferences.DesktopGap, preferences.Accent, preferences.DesktopTheme, preferences.UIScale, preferences.ClockFormat, preferences.WindowOpacity, preferences.OnboardingCompleted); err != nil {
 		return fmt.Errorf("save account preferences: %w", err)
 	}
 	return nil
