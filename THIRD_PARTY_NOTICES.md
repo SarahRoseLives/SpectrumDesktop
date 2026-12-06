@@ -55,7 +55,7 @@ the driver.
 - Project: OpenITC
 - Source: https://github.com/SarahRoseLives/OpenITC
 - Original license: GPL-2.0-or-later
-- Shipped: proprietary SpectrumDesktop WebAssembly core and dashboard
+- Shipped: GPLv3 SpectrumDesktop WebAssembly core and dashboard
 - Location: `apps/openitc-core/`, `apps/openitc-app/`
 - Notes: Copyright owner relicensed the original channelizer/decoder for this
   bundle. Native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, and ImPlot
@@ -65,10 +65,10 @@ the driver.
 
 - Component: DVB-S scrambling, RS(204,188), interleave, convolutional coding, QPSK mapping, RRC filter, and lookup tables
 - Source: https://github.com/SarahRoseLives/HackDVBS
-- License: no license file in the source repository; adapted with the copyright owner's permission
+- License: GPL-3.0-only in this repository; upstream has no license file. Adapted and relicensed by the copyright owner.
 - Shipped: browser JavaScript in the Spectrum TV dynamic app
 - Location: `apps/tv-app/dvb-s-encoder.js`, `apps/tv-app/dvbs-tables.js`
-- Notes: Ported to a Web Worker/ES modules. The 30-second DVB-S test transport was generated locally with FFmpeg from synthetic SMPTE bars and a sine tone; it is not copied from another project. Provenance review is required before public promotion.
+- Notes: Ported to a Web Worker/ES modules. The 30-second DVB-S test transport was generated locally with FFmpeg from synthetic SMPTE bars and a sine tone; it is not copied from another project. The copyright owner permission and GPLv3 relicensing are recorded here.
 
 ## Esri World Imagery tiles
 

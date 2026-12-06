@@ -91,7 +91,7 @@ Dynamic apps must never receive raw USB control transfers by default.
 
 ## Browser drivers
 
-The selected path avoids shipping GPL driver code in the proprietary platform. Spectrum TV is the first transmit-capable app; its RF path is local-only and shell-mediated.
+The selected path uses permissive browser drivers with retained notices. Future GPL driver code is compatible with the project license but still requires a provenance review. Spectrum TV is the first transmit-capable app; its RF path is local-only and shell-mediated.
 
 ### RTL-SDR first (implemented diagnostic)
 
@@ -112,10 +112,10 @@ The selected path avoids shipping GPL driver code in the proprietary platform. S
 
 ### Licensing rules
 
-- Do not copy GPL driver source into the proprietary shell.
+- Review provenance before adding GPL driver code; the current drivers are Apache-2.0, MIT, and BSD-3-Clause.
 - Retain Apache-2.0 copyright, license, and notices for the RTL driver.
 - Keep the provenance log in `licensing.md` and `THIRD_PARTY_NOTICES.md`.
-- A GPL source-download section is a possible future model, but it requires a separate explicit decision and legal review. It is not part of the current RTL path.
+- The repository is the corresponding source. A binary-only distribution must still provide the complete corresponding source required by GPLv3.
 - Obtain legal review before launch and before adding any new driver license.
 
 ## Spectrum TV transmit app
@@ -204,7 +204,7 @@ capabilities. See `iqbus.md` for the contract.
 
 ## SpectrumITC dynamic app
 
-The `openitc` dynamic app is a proprietary SpectrumDesktop port of SarahRose's
+The `openitc` dynamic app is a GPLv3 SpectrumDesktop port of SarahRose's
 SpectrumITC 220 MHz PTC/ITC monitor. It uses `sdr.rtl`/`sdr.airspy` and receives IQ from the
 shell DeviceBroker over a MessagePort; it never opens WebUSB directly. Airspy
 12-bit u16 IQ is converted and resampled from 3.0/2.5 MS/s to the core's

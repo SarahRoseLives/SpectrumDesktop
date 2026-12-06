@@ -1,6 +1,6 @@
 # OpenITC Web Core
 
-Proprietary SpectrumDesktop WebAssembly build of the original OpenITC ITC
+GPLv3 SpectrumDesktop WebAssembly build of the original OpenITC ITC
 channelizer and PHY/FEC decoder.
 
 ## Included
@@ -30,6 +30,8 @@ Requires Docker and the `emscripten/emsdk` image. Output is copied to
 
 ## License and provenance
 
-Copyright (c) 2026 SarahRose. All rights reserved. SpectrumDesktop proprietary
-bundle, relicensed by the copyright owner from the original GPL-2.0-or-later
-OpenITC project. Original source: https://github.com/SarahRoseLives/OpenITC
+Copyright (c) 2026 Sarah Rose.
+SPDX-License-Identifier: GPL-3.0-only
+
+SpectrumDesktop GPLv3 bundle, relicensed by the copyright owner from the
+original GPL-2.0-or-later OpenITC project. Original source: https://github.com/SarahRoseLives/OpenITC

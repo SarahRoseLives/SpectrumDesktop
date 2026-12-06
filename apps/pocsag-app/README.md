@@ -1,6 +1,6 @@
 # POCSAG dynamic app
 
-Proprietary POCSAG pager decoder for SpectrumDesktop.
+GPLv3 POCSAG pager decoder for SpectrumDesktop.
 
 - Declares only the `iqbus` capability and never opens WebUSB or requests `sdr.*`.
 - Lists published IQ Bus VFO channels, subscribes over a dedicated MessagePort, and acknowledges each `ci16le` frame.

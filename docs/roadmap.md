@@ -16,7 +16,7 @@ Do not mark a phase `done` based on partial implementation. Update the status an
 | Phase                               | Status        | Effort  | Depends on       | Exit summary                                                               |
 | ----------------------------------- | ------------- | ------- | ---------------- | -------------------------------------------------------------------------- |
 | 0 - Spikes and decisions            | `in progress` | S       | Planning         | Browser, driver, iframe, content, and restore feasibility recorded         |
-| 1 - Foundation and release plumbing | `in progress` | M       | Phase 0          | Local stack, CI, atomic static deploy, API blue/green, backups             |
+| 1 - Foundation and release plumbing | `in progress` | M       | Phase 0          | Local stack, local checks, atomic static deploy, API blue/green, backups             |
 | 2 - Identity, plans, entitlements   | `in progress` | M       | Phase 1          | Free accounts, premium plan, trials, account UI, audit                    |
 | 3a - Desktop shell                  | `in progress` | L       | Phase 2          | Boot, login, top bar, workspaces, notifications, settings, PWA             |
 | 3b - Tiling window manager          | `in progress` | L       | Phase 3a         | Split tree, master preset, mouse gestures, floating mode, persistence      |
@@ -70,7 +70,7 @@ Goal: a working local and staging platform with zero-downtime release mechanics.
 - [ ] Implement atomic static release publishing with a `current` symlink. Superseded for now by blue/green web containers.
 - [x] Implement Go API blue/green release behind Caddy health checks.
 - [x] Add blue/green web deploys and rollback scripts.
-- [ ] Add CI for Go tests, frontend checks, builds, and migrations.
+- [ ] Add CI for Go tests, frontend checks, builds, and migrations. Deferred by D-109: hosted CI is not affordable; local checks are the gate.
 - [ ] Add staging configuration and secret handling.
 - [x] Add backup and restore scripts; document the provider-backed restore process.
 - [ ] Run the restore drill on a clean staging host.
@@ -81,7 +81,7 @@ Exit criteria:
 - One command starts the local stack.
 - A staging deploy completes without dropping requests.
 - Static and API rollback are documented and tested.
-- CI is green.
+- Local checks pass; hosted CI is deferred by D-109.
 - `docs/operations.md` and `AGENTS.md` contain the real commands.
 
 ## Phase 2 - Identity, plans, and entitlements
@@ -398,6 +398,23 @@ Goal: stable paid operation.
 - [ ] Expand the catalog based on demand.
 - [ ] Revisit marketplace, third-party apps, and remote SDR only with explicit decisions.
 
+## GPLv3 publication readiness
+
+Goal: make the repository safe to publish without changing production behavior.
+
+- [x] License original project and app code under `GPL-3.0-only`.
+- [x] Preserve upstream MIT, ISC, Apache-2.0, BSD, and zlib notices.
+- [x] Replace proprietary app license text; add root license and licensing matrix.
+- [x] Audit all reachable history for credentials, `.env` files, runtime state, database dumps, and customer data.
+- [x] Sanitize current documentation of personal production contact details and the VPS address.
+- [x] Add README, CONTRIBUTING, SECURITY, and code of conduct.
+- [x] Record that external contributions are app-only; shell and backend remain owner-maintained.
+- [ ] Filter history or publish a fresh sanitized repository. Old commits still contain the removed contact details and VPS address.
+- [ ] Create and monitor `support@spectrumdesktop.com`; the legal pages use it.
+- [ ] Complete legal, trademark, and fork-naming review.
+- [ ] Re-run the local release checks after publication-specific changes.
+- [ ] Change GitHub visibility only after the gates above; no hosted CI is planned because of cost.
+
 ## Cross-phase workstreams
 
 These are never "finished" in a single phase:
@@ -405,5 +422,5 @@ These are never "finished" in a single phase:
 - Documentation: every behavior change updates the relevant doc and `status.md`.
 - Security: review headers, auth, isolation, uploads, free-account abuse, and trial controls each phase.
 - Licensing: record dependencies, provenance, and notices as they are introduced.
-- Testing: add tests with each feature; keep the CI gates current.
+- Testing: add tests with each feature; keep the local check gates current.
 - Operations: keep deployment, backup, and restore instructions current.

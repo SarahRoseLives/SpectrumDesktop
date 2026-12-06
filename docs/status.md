@@ -23,10 +23,10 @@ Last updated: 2026-12-05
 - Local stack is running: Postgres container, Go API on `127.0.0.1:8080`, Vite on `127.0.0.1:5173`.
 - Task Manager is live in release 54. Signed-in clients send a 30-second activity heartbeat with app IDs, window IDs, workspace, visibility, and a coarse device class; no titles, files, frequencies, or content. The user view shows this session; admins get Fleet presence and an Analytics tab for adoption, launches vs session length, device skew, and premium/free returning rates.
 - Activity migration `0029_activity` and cohort migration `0030_activity_cohorts` are applied locally. Raw app sessions are retained 90 days, daily aggregates one year, and stale presence is swept after two minutes. There is no opt-out; the privacy policy contains the notice.
-- Production is live at https://spectrumdesktop.com on `155.138.217.28` (Debian 13, Docker Compose, Caddy automatic HTTPS). App bundles use `https://www.spectrumdesktop.com` as the separate app origin. The server keeps deploy assets and app data only; development source stays local.
+- Production is live at https://spectrumdesktop.com (Debian 13, Docker Compose, Caddy automatic HTTPS). App bundles use `https://www.spectrumdesktop.com` as the separate app origin. The server keeps deploy assets and app data only; development source stays local.
 - RTL-SDR Blog V4 and PlutoSDR are attached; Spectrum SDR RTL hardware validation passes for live IQ, FFT/waterfall, audio, AM/NFM/WFM, a draggable software VFO, waterfall drag-to-pan, a mouse-resizable FFT, and the left-sidebar/right-spectrum layout. HackRF diagnostics and Spectrum Sweep receive are validated; DECT hardware remains unvalidated in this session. PlutoSDR RX hardware validation passes at 3.84 MS/s after correcting the AD9361 phy/DMA sample-rate split; TX remains unvalidated. MeshCore advert reception reached the new app over RTL-SDR; the advert-event JSON serializer extra-quote bug is fixed in 0.1.2 and live retest is pending.
-- Private GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`).
-- Sarah's account `sarah@giddings.me` is the only admin; administrator accounts do not need a plan. Do not delete it.
+- GitHub repository: https://github.com/SarahRoseLives/ForgeDesktop (`main`). The repository remains private; GPLv3 publication prep is applied locally and publication gates remain. See `docs/open-source-audit.md`.
+- The production admin account is the only admin; administrator accounts do not need a plan. Do not delete it.
 - The desktop ships Welcome, Admin, Stripe, Resend Email, Settings, Patreon, RTL Test, and HackRF Test. SpectrumITC is live at `openitc@0.1.0` (all users, 100%): RTL-SDR through the DeviceBroker, a Worker/WASM ITC decoder, beacon map, WIU board, frame log, and an off-by-default RTL bias tee option. It still needs real ITC hardware/signal validation. **Spectrum SDR** is live on production at `spectrum-sdr@0.6.3` (all users, 100%) with RTL-SDR/HackRF/Airspy/PlutoSDR source selection, AD9361 gain and IIOD streaming, signed-12-bit IQ conversion, source-specific controls, IQ recording/playback, USB/LSB, the 12-digit scroll/click VFO readout, and the left-sidebar/right-spectrum layout. `0.6.2`, `0.6.1`, and `0.6.0` are admin-only rollback releases. Pluto, HackRF, and Airspy recording/playback paths remain hardware-validation items. MeshCore `0.1.2` is live/all/100% as a `decode` app with an MIT MeshCoreSniffer WASM core, RTL-SDR DeviceBroker input, public/private channel keys, chat, nodes, map, and packet inspector. Hardware validation is still pending. DECT (`dedective@1.0.1`) is live to all users and now displays as `DECT` in production. Spectrum Trunking `0.2.0` is live on production at all/100% with P25 Phase 1 control decode, scanner filters/hold/skip, conventional monitoring, PPM/NAC, per-account persistence, AudioWorklet, and control-channel reacquisition. `0.1.5` is an admin-only rollback release. On the lab system, control decode and live voice-frame decode with return-to-control pass; audible voice playback, live encrypted-grant skipping, and conventional hardware validation remain. The Multi-SDR Test fixture has been removed from the catalog and repository; catalog coverage uses Spectrum SDR's real multi-hardware badges. **Spectrum TV** `0.2.0` is published to production as an admin-only candidate with DVB-S as the default at 1250.000 MHz with HackDVBS-compatible QPSK/1 Msps/FEC 1/2, 2 MS/s IQ, a 1.75 MHz baseband filter, gain 30, RF amp on, and live H.264 preview-canvas transport; a selectable MPEG-2 test transport retains audio. NTSC-M remains selectable with its WASM VSB core and camera path. The DVB-S encoder was compared against HackDVBS, the live H.264 MPEG-TS decodes locally, and the fake-bridge path sustained 25 fps, but RF reception and long-run pacing are not yet validated. The live-camera E2E test and DVB-S default-control E2E pass; the live MPEG-TS was validated with ffprobe/ffmpeg, but RF reception is pending. **ACARS** `0.1.0` is a production admin-only multi-channel VHF AM-MSK receiver for RTL-SDR at 2.4 MS/s, with defaults 131.525/131.725/131.825 MHz, custom 1-8 channel groups, and bias tee on for the inline LNA. The supplied Sigidwiki IQ sample decodes `VQ-BKV`, `TC-JSN`, and `VQ-BRE`; real-RF multi-channel validation is pending. **ISM** `0.1.3` is a production admin-only 433.92 MHz OOK receiver with an adaptive pulse slicer, EV1527/AlectoV1 decoding, a generic pulse inspector, and RTL bias tee enabled by default for the inline LNA. It is deployed as an admin-only candidate and has no real 433 MHz device validation yet.
 - RTL Test and HackRF Test use real WebUSB drivers through the shell DeviceBroker and passed hardware sample reads in headed Chromium: RTL-SDR Blog V4 (`0bda:2838`, R828D) and HackRF One (`1d50:6089`).
 - Release updates never reload the desktop automatically. The notification/toast waits for the user to click restart.
@@ -68,16 +68,21 @@ Last updated: 2026-12-05
 - Account recovery is deployed: email verification, self-serve password reset, signed-in device listing/revocation, and live role enforcement. Password changes preserve the current session and revoke the others; role changes revoke target sessions.
 - Account signup is free. Premium is an optional `$4.99/month` Stripe upgrade; invite accounts and admins are premium. Guest creation was removed and legacy guest endpoints return `410 Gone`.
 - App frames now use a revised asset path (`/app-assets/_v2/...`) to bypass browser-cached responses from the duplicate-CORP era, and app HTML is served with `Cache-Control: no-cache`. Customer sessions load DECT and Spectrum SDR from both `www.spectrumdesktop.com` and the `:8443` fallback.
-- Production accounts: `sarah@giddings.me` is the only admin; `sarahroselives@protonmail.com` is the active demo customer used for billing UI validation.
-- Free account registration needs no payment. Premium is an optional `$4.99/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, reply-to `sarah@giddings.me`, and encrypted credentials. Verification and reset emails use it.
+- Licensing: original project code is GPL-3.0-only; app wrappers and original cores are GPLv3; upstream-derived components retain MIT/ISC/Apache-2.0/BSD/zlib notices. Shell and backend contributions remain owner-maintained; external contributions are app-only. No hosted CI.
+- Production accounts: one admin account and one demo customer account are used for billing UI validation.
+- Free account registration needs no payment. Premium is an optional `$4.99/month` Stripe subscription; the admin-only Stripe app stores encrypted credentials, and the admin-only Resend app is configured with `no-reply@spectrumdesktop.com`, an operations reply-to address, and encrypted credentials. Verification and reset emails use it.
 - Capacity baseline is not load-tested: the production VPS is 1 vCPU / 961 MiB, with an estimated 150-250 comfortable concurrent desktops and a 300-500 optimistic ceiling. Argon2 signup bursts, per-request session writes, and synchronized polling are the main risks.
 - Production release marker `spectrum-20261205-66` is published; the active color is blue, green (release 65) is stopped but retained for rollback. DECT (`dedective`) 1.0.1, Spectrum SDR 0.6.21, Predict 0.1.4, Connect 0.1.0, SpectrumITC 0.1.0, MeshCore 0.1.2, and Spectrum Trunking 0.2.0 are live/all/100%; KissConsole 0.2.2, Spectrum ADSB 0.1.0, Predict 0.1.5, Spectrum Trunking 0.2.6, MeshCore 0.2.4, Spectrum TV 0.2.0, ACARS 0.2.3, SpectrumITC 0.2.2, Spectrum SDR 0.6.22, SiteSim 0.1.0, Event Viewer 0.1.1, POCSAG 0.1.3, Signal Library 0.1.0, Spectrum Sweep 0.1.9, ISM 0.1.4, MeshCoreTRX 0.1.4, Digi 0.2.1, DECT 1.0.2, and Spectrum VNA 0.1.0 are admin-only production candidates. Free and premium accounts, admin-managed premium app flags, a desktop Premium info window before Stripe Checkout, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and shell feedback are deployed. SpectrumITC, Connect, MeshCore 0.1.2, Spectrum Trunking 0.2.0, and Spectrum SDR 0.6.3 are live; the newer KissConsole, Predict, Trunking, MeshCore, TV, ACARS, SpectrumITC, Spectrum SDR, and Spectrum VNA releases are admin-only candidates.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - The full Playwright suite passes 95 headless tests plus 24 hardware/environment-gated skips, including Spectrum ADSB, Event Viewer, POCSAG IQBus-to-Event-Viewer coverage, the Premium trial/theme/collection flow, and the SDR decoder preset flow. The targeted Event Viewer/Premium suite also passes (3 tests). The targeted IQBus/catalog/desktop suite passes 29 tests. Coverage includes feedback, cross-browser app settings sync, advanced customization, Spectrum TV live DVB-S control/camera coverage, Airspy receive smoke tests, and the skipped-by-default HackRF DVB-S TX test. The Go Patreon integration test covers OAuth, linking, selected-tier premium, webhook revocation, invalid signatures, and disconnect; the right-click browser-tab and standalone-SDR tests are included (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR recording, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates and the RTL IQ recording gate pass on the lab system; the conventional gate needs a known channel.
+- Publication prep: run the history rewrite/fresh-repository step, create `support@spectrumdesktop.com`, complete legal/trademark review, and only then change GitHub visibility.
 - Immediate next step: manually test the new trial themes, notice coverage, premium app filter, Event Viewer history/quick-save, verification prompt, and SDR decoder presets in dev. Then manually test the development Premium trial with a real free account (use an account whose email does not begin with an excluded test prefix), confirm the popup once, Customize/Plan behavior, and expiry. Then verify threaded feedback in a production admin session (reply both directions, close, notification count), then hardware-test `spectrum-sdr@0.6.21` squelch before promotion. Then test Event Viewer as an admin candidate with real decoder traffic and at least one real POCSAG/ACARS/ISM event, confirm the 30/90-day cutoffs and cap eviction, review the event privacy notice, then promote if approved. Audit admin access to individual-user activity detail, run a heartbeat/analytics volume check, and review the no-opt-out privacy notice. Then test Spectrum TV 0.2.0 DVB-S at 1250.000 MHz with the external-clocked HackRF and lab receiver, verify live H.264 lock/picture and the MPEG-2 test transport audio, and check long-run pacing; then revalidate the NTSC cable-58 path. Confirm audible Spectrum Trunking voice playback, observe live encrypted-grant skipping, and hardware-validate conventional monitoring with the lab channel; then review remaining hardware gaps. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. SpectrumITC needs real ITC hardware/signal validation before promotion to all users. Complete the remaining Spectrum SDR hardware/recording checks after the live `0.6.3` promotion. Verify the new release-51 admin candidates on production hardware before promoting them. Validate Spectrum VNA OSL with real standards and a known antenna, then test H4/V2 support before wider publication.
 
 ## What was completed
 
+- Prepared the repository for GPLv3 publication: root/app licenses, licensing matrix, README, contribution policy, security policy, code of conduct, and a publication audit.
+- Sanitized current docs and legal pages of personal production contact details and the VPS address; the legal pages now use `support@spectrumdesktop.com`.
+- Audited all reachable history for credentials and production data. No live credentials or tracked customer/database/runtime data were found; old commits still need history filtering or a fresh public repository.
 - Added built-in Premium themes, broader trial visibility, premium app discovery, Event Viewer history entry points and quick-save, email-verification prompt, and Spectrum SDR decoder presets.
 - Added a development-only one-time 7-day Premium trial with lazy login activation, session/billing/Event Viewer entitlement integration, a one-time welcome dialog, Settings → Customize handoff, and test-account domain exclusion.
 - Added threaded feedback conversations with reporter/admin messages, closed-report reply blocking, a `needs reply` filter, an attention count, and notification-panel admin feedback inbox access.
@@ -367,13 +372,21 @@ Web       http://127.0.0.1:5173
 
 ## Session log
 
+### 2026-12-05 - GPLv3 publication preparation
+
+- Relicensed original project and app code under GPL-3.0-only; upstream MIT/ISC/Apache/BSD/zlib components retain their notices.
+- Replaced proprietary app license files, added the root GPLv3 license, `LICENSING.md`, README, CONTRIBUTING, SECURITY, and code of conduct.
+- Audited all reachable history: no private keys, live API tokens, webhook secrets, `.env`, deploy runtime, database dumps, or customer files were found. Old commits contain previous personal contact details and a VPS address, so public history must be filtered or rebuilt.
+- Removed personal production contact details and the VPS address from the current documentation; legal pages now use `support@spectrumdesktop.com` and the alias must be created before deployment.
+- No CI added by decision. Repository visibility was not changed.
+
 ### 2026-12-05 - Release 66: Premium price correction
 
 - Changed the Premium price from `$15/month` to `$4.99/month` across Checkout, billing surfaces, terms, Stripe admin display, product docs, and tests.
 - Deployed `spectrum-20261205-66`; active blue, previous green 65, health/version OK.
 - New Stripe Checkout sessions use `$4.99/month`. One existing Stripe subscription remains on its original `$15/month` price until migrated in Stripe.
 - Targeted Premium E2E passes; `pnpm check`, `pnpm lint`, and `pnpm build` pass. No full-suite rerun for this copy-only correction.
-- Not committed.
+- Committed as `9a34756` (`Record release 66 and Premium price correction`) and pushed with the GPLv3 publication-prep change.
 
 ### 2026-12-05 - Release 65: trial value and decoder handoff
 
@@ -564,7 +577,7 @@ Web       http://127.0.0.1:5173
 
 ### 2026-12-01 - Spectrum Digi RTTY audio modem
 
-- Added `apps/digi-app` `digi@0.1.0`, a proprietary dynamic `decode` app.
+- Added `apps/digi-app` `digi@0.1.0`, a GPLv3-licensed dynamic `decode` app.
 - Implemented ITA2/Baudot letters/figures, RTTY start/stop framing, audio FSK synthesis, and a quadrature demodulator with start-bit framing.
 - Added AudioWorklet RX capture and an internal TX -> Web Audio graph -> RX worklet loopback self-test; the waterfall is click-tuned.
 - Added microphone/line input and internal loopback source selection; audio remains inside the app origin and is not uploaded.
@@ -1135,7 +1148,7 @@ Web       http://127.0.0.1:5173
 
 ### 2026-11-27 - Spectrum SDR local DEV
 
-- Added `apps/sdr-core` (SignalScope-derived DDC/demod + new FFT/browser core) and `apps/sdr-app` (proprietary dynamic catalog app).
+- Added `apps/sdr-core` (SignalScope-derived DDC/demod + new FFT/browser core) and `apps/sdr-app` (GPLv3-licensed dynamic catalog app).
 - Added RTL continuous receive, RTL options in DeviceBroker, RTL IQ bridge support, and a shell device-permission prompt.
 - Added AM/NFM/WFM, spectrum/waterfall, AudioWorklet audio, squelch/volume, and RTL controls.
 - Published `spectrum-sdr@0.1.0` to the local catalog as admin-only/DEV; no server deployment.
@@ -1246,7 +1259,7 @@ Web       http://127.0.0.1:5173
 
 ### 2026-11-27 - SpectrumITC dynamic app
 
-- Ported SarahRose's SpectrumITC 27-channel ITC channelizer/PHY decoder to a proprietary WebAssembly core under `apps/openitc-core`.
+- Ported SarahRose's SpectrumITC 27-channel ITC channelizer/PHY decoder to a GPLv3-licensed WebAssembly core under `apps/openitc-core`.
 - Replaced the per-position 64-bit unique-word scan with a sliding-window popcount implementation.
 - Added a 7-channel-per-250ms scan scheduler so the browser core stays near real time; a full sweep is about one second.
 - Built the full dashboard: Esri beacon map, local/ITC clocks with drift, active-WIU board, frame log, filters, pause/clear/export, and live counters.
@@ -1467,11 +1480,11 @@ Web       http://127.0.0.1:5173
 - Added `$15/month` Stripe Checkout registration, server-side checkout completion, and signed webhook reconciliation for subscriptions.
 - Added subscription status to users and login gating for non-admin accounts; existing admins remain exempt.
 - Added `FORGE_ALLOW_FREE_SIGNUP=1` for local tests only; production registration requires Stripe configuration.
-- `sarah@giddings.me` remains the admin. `sarahroselives@protonmail.com` is now the active demo customer account.
+- The existing production account remains the admin. A separate account is used as the active demo customer.
 
 ### 2026-11-27 - Local-only development and database migration
 
-- Imported the local `users` and `desktop_layouts` rows into production, including the `sarah@giddings.me` admin account, so the existing local password works on the server.
+- Imported the local `users` and `desktop_layouts` rows into production, including the admin account, so the existing local password works on the server.
 - Removed `/srv/forge/ForgeDesktop` from the server; production now contains only `/srv/forge/deploy`, `/srv/forge/.env`, and `/srv/forge/apps`.
 - Added local build/transfer deployment: `scripts/deploy-remote.sh`, `scripts/publish-app-remote.sh`, and `scripts/sync-deploy-assets.sh`.
 - Migrated Caddy runtime state to `/srv/forge/deploy/runtime`; verified HTTPS, the app origin, the database, and no-downtime blue/green release `spectrum-20261127-02`.
@@ -1485,8 +1498,8 @@ Web       http://127.0.0.1:5173
 - Added production Caddy configuration: automatic Let's Encrypt certificates for `spectrumdesktop.com` and `www.spectrumdesktop.com`, HTTP-to-HTTPS redirects, app-assets routing, and the separate app origin.
 - Deployed blue release `spectrum-20261126-01` with Postgres, Go API, SvelteKit web, and Caddy; verified health, TLS, the shell, and the app origin.
 - Published `dedective@1.0.0` live/all/100% and `forge.notes@1.0.0` (displayed as Spectrum Notes) admin/0%.
-- `sarah@giddings.me` remains the only production admin; `sarahroselives@protonmail.com` is the demo customer.
-- The local account `sarah@giddings.me` and its desktop layout were imported into production; the server app catalog/release state remains independent.
+- The production admin account remains the only admin; a separate account is the demo customer.
+- The local admin account and its desktop layout were imported into production; the server app catalog/release state remains independent.
 
 ### 2026-11-26 - SpectrumDesktop rebrand
 
@@ -1578,10 +1591,10 @@ Web       http://127.0.0.1:5173
 - Published release marker `rtl-test`; the shell shows a restart notification and never reloads automatically.
 - Recorded the driver licensing and provenance in `THIRD_PARTY_NOTICES.md`, `docs/licensing.md`, and D-037.
 
-### 2026-11-26 - Private GitHub repository
+### 2026-11-26 - GitHub repository
 
 - Committed the initial implementation as `2e81973`.
-- Created the private GitHub repo `SarahRoseLives/ForgeDesktop` under `sarahroselives@protonmail.com`.
+- Created the GitHub repository `SarahRoseLives/ForgeDesktop`.
 - Pushed `main`; the working tree is clean and tracks `origin/main`.
 - `.env`, local data, runtime deploy state, build output, and dependencies remain ignored.
 

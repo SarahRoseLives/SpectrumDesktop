@@ -1,6 +1,6 @@
 # Spectrum SDR DSP core
 
-Proprietary SpectrumDesktop DSP compiled to WebAssembly.
+GPLv3 SpectrumDesktop DSP compiled to WebAssembly.
 
 ## Provenance
 
@@ -24,8 +24,8 @@ audio RMS. No GPL-derived
 source or `nrsc5`, `libacars`, `acarsdec`, BrowSDR, or other copyleft code is
 included.
 
-The DSP is closed-source for SpectrumDesktop, but client-delivered WASM is
-technically inspectable. Paid access must be enforced server-side.
+The DSP is GPL-3.0-only SpectrumDesktop source. Client-delivered WASM is
+inspectable, and paid access is enforced server-side.
 
 ## Build
 

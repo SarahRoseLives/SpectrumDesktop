@@ -44,5 +44,9 @@
 		in the three months before the claim.
 	</p>
 	<h2>Contact</h2>
-	<p>Questions about these terms: <a href="mailto:sarah@giddings.me">sarah@giddings.me</a>.</p>
+	<p>
+		Questions about these terms: <a href="mailto:support@spectrumdesktop.com">
+			support@spectrumdesktop.com
+		</a>.
+	</p>
 </LegalLayout>

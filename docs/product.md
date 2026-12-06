@@ -83,7 +83,7 @@ Phase 7 ordering is deferred until Phase 5 and Phase 6 are complete and measured
 - Mobile-first or touch-first design.
 - Remote SDR streaming.
 - A third-party app marketplace.
-- Shipping GPL code in the proprietary platform without a recorded decision.
+- Shipping GPL-incompatible code into the project without a recorded decision.
 - Committing to the full Phase 7 software catalog before the platform gates.
 
 ## Open product questions

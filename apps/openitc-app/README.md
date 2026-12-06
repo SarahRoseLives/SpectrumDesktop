@@ -1,6 +1,6 @@
 # SpectrumITC dynamic app
 
-Proprietary SpectrumDesktop port of SarahRose's SpectrumITC 220 MHz PTC/ITC monitor.
+GPLv3 SpectrumDesktop port of SarahRose's SpectrumITC 220 MHz PTC/ITC monitor.
 
 ## Features
 
@@ -36,5 +36,5 @@ displayed in the map. No tile data is bundled.
 Original OpenITC source: https://github.com/SarahRoseLives/OpenITC
 
 The original project is GPL-2.0-or-later and is SarahRose's work. The copyright
-owner relicensed the channelizer/decoder for this proprietary SpectrumDesktop
+owner relicensed the channelizer/decoder for this GPLv3 SpectrumDesktop
 bundle. See `docs/licensing.md` and `THIRD_PARTY_NOTICES.md`.

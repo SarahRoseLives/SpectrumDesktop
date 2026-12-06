@@ -39,6 +39,6 @@
 	<p>
 		We may suspend or terminate accounts that violate this policy and may preserve relevant audit
 		records. Report abuse or security issues to
-		<a href="mailto:sarah@giddings.me">sarah@giddings.me</a>.
+		<a href="mailto:support@spectrumdesktop.com">support@spectrumdesktop.com</a>.
 	</p>
 </LegalLayout>

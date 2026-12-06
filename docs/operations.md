@@ -144,7 +144,7 @@ Local OAuth testing requires an HTTPS tunnel and that tunnel URL as both `FORGE_
 
 ### Resend email
 
-The admin-only Resend app stores the Resend API key encrypted in Postgres, plus the from email, from name, and reply-to. Secrets are never returned by the API. The app can send a real test email to the signed-in admin; the from address must be on a domain verified in Resend. Verification and password-reset emails use the same Resend configuration. Production currently uses `no-reply@spectrumdesktop.com` with reply-to `sarah@giddings.me`.
+The admin-only Resend app stores the Resend API key encrypted in Postgres, plus the from email, from name, and reply-to. Secrets are never returned by the API. The app can send a real test email to the signed-in admin; the from address must be on a domain verified in Resend. Verification and password-reset emails use the same Resend configuration. Production uses the configured `no-reply@spectrumdesktop.com` sender and operations reply-to address.
 
 ### Admin, passwords, and releases
 
@@ -199,7 +199,7 @@ The API serves app frames under `/app-assets/_v2/...`; `_v2` is the cache-breaki
 
 ### Legal and support pages
 
-Public policies are served at `/terms`, `/privacy`, `/acceptable-use`, and `/refunds`. They use the reply-to address `sarah@giddings.me` as the public contact until a dedicated support address exists. Review the copy with counsel and confirm the business entity and jurisdiction before relying on it.
+Public policies are served at `/terms`, `/privacy`, `/acceptable-use`, and `/refunds`. They use `support@spectrumdesktop.com`; create and monitor that inbound alias before deploying the public legal pages. Review the copy with counsel and confirm the business entity and jurisdiction before relying on it.
 
 ### Customer invitations and onboarding
 
@@ -240,13 +240,13 @@ This environment can build both Docker images but cannot launch bridge networks.
 
 - Public URL: `https://spectrumdesktop.com`
 - App origin: `https://www.spectrumdesktop.com` until a dedicated app hostname has DNS
-- Provider/VPS: `155.138.217.28`, Debian 13
+- Provider/VPS: production VPS, Debian 13 (network details kept in the private operations record)
 - Source: kept locally only; the server has deployment assets in `/srv/forge/deploy` and no application source checkout
 - Runtime: Docker Compose in `/srv/forge/deploy/compose.yml`, current release `spectrum-20261127-37`
-- TLS: Caddy automatic Let's Encrypt certificates, account email `sarahroselives@protonmail.com`
+- TLS: Caddy automatic Let's Encrypt certificates using the configured operations mailbox
 - Host firewall: UFW allows 22/tcp, 80/tcp, 443/tcp, 443/udp, and 8443/tcp
 - App data: `/srv/forge/apps`, owned by the API container UID `10001`
-- Initial admin: `sarah@giddings.me`
+- Initial admin: the configured production admin account
 
 Useful operator commands from the local checkout:
 

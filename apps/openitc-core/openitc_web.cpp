@@ -1,6 +1,7 @@
 /*
  * OpenITC web core for SpectrumDesktop.
- * Copyright (c) 2026 SarahRose. All rights reserved.
+ * Copyright (c) 2026 Sarah Rose
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Browser adapter around SarahRose's original ITC channelizer and PHY/FEC
  * decoder. RTL capture, USB, GUI, SQLite, and ZeroMQ from the native project

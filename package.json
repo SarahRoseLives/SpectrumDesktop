@@ -43,5 +43,6 @@
 	"dependencies": {
 		"leaflet": "1.9.4",
 		"satellite.js": "7.2.0"
-	}
+	},
+	"license": "GPL-3.0-only"
 }

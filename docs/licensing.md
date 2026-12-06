@@ -1,6 +1,8 @@
 # SpectrumDesktop Licensing and Provenance
 
-This document records licensing constraints and clean-room provenance. It is not legal advice; obtain counsel before launch.
+This document records licensing constraints and clean-room provenance. It is not legal advice; obtain counsel before publication or launch.
+
+Original SpectrumDesktop code is licensed under **GPL-3.0-only**. Third-party components remain under their original licenses. See `LICENSE`, `LICENSING.md`, and `THIRD_PARTY_NOTICES.md`.
 
 ## Current assets
 
@@ -15,16 +17,16 @@ This document records licensing constraints and clean-room provenance. It is not
 | hackrf.js (adapted) | MIT | Browser WebUSB driver in `apps/web/src/lib/sdr/hackrf.ts`; retain license and notices. |
 | libairspy protocol reference | BSD-3-Clause | Airspy R2/Mini WebUSB driver in `apps/web/src/lib/sdr/airspy.ts`; protocol and gain tables derived from airspyone_host with retained notice. |
 | libiio protocol reference | LGPL-2.1-or-later | PlutoSDR IIOD-over-USB driver in `apps/web/src/lib/sdr/pluto.ts`; protocol behavior implemented independently, with no libiio source or library bundled. |
-| librtlsdr | GPLv2+ | Do not copy into the proprietary platform without a decision. Not used by the current browser driver. |
+| librtlsdr | GPLv2+ | Not used by the current browser driver. Do not copy it into the browser driver without a compatibility review. |
 | libhackrf | GPLv2 | Not used by the current browser driver. Verify the exact version before any future use. |
 | FFTW | GPLv2+ | GPL or commercial license. Replace with a permissive FFT or comply before shipping. |
 | DECT (upstream DeDECTive) | MIT | Sarah's original clean-room DECT implementation. Web core in `apps/dect-core/`; no GPL driver or decoder code. The SpectrumDesktop app name is `DECT`; the catalog id remains `dedective`. |
 | Spectrum Trunking (RadioFoundry) | MIT | P25 Phase 1 physical layer, FEC, trunking signaling, and IMBE front end adapted in `apps/trunking-core/`. Original notices retained; dsd-neo is a behavior/protocol reference only with no code copied. |
 | mbelib (via RadioFoundry) | ISC | IMBE dequantizer and tables in the P25 decoder. Notice and license text shipped with the trunking core/app. |
-| Spectrum Trunking app (SpectrumDesktop) | Proprietary | Scanner follower, conventional monitor, control supervision, AudioWorklet, and UI are original SpectrumDesktop code. |
+| Spectrum Trunking app (SpectrumDesktop) | GPL-3.0-only | Scanner follower, conventional monitor, control supervision, AudioWorklet, and UI are original SpectrumDesktop code. |
 | MeshCoreSniffer | MIT | LoRa PHY/FEC, MeshCore parser, crypto, and advert verification in `apps/meshcore-core/`; compiled to WASM for the MeshCore app. Native librtlsdr/ImGui/SQLite GUI is excluded. |
 | Ed25519 (Orson Peters) | zlib | Vendored in `apps/meshcore-core/src/ed25519/`; notice retained in the MeshCore bundle. |
-| OpenITC | GPL-2.0-or-later original; proprietary SpectrumDesktop app | Sarah's original ITC channelizer/decoder, relicensed by the copyright owner for this app. Web core in `apps/openitc-core/`; no native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, or ImPlot code is shipped. |
+| OpenITC | GPL-3.0-only | Sarah's original GPL-2.0-or-later ITC channelizer/decoder, relicensed by the copyright owner under GPLv3. Web core in `apps/openitc-core/`; no native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, or ImPlot code is shipped. |
 | gr-dect2 | GPLv3 | Pavel Yazev. Protocol reference only; no source incorporated into DeDECTive or DECT. |
 | satellite.js | MIT | SGP4/SDP4 and transforms in the Predict app; browser bundle in `apps/predict-app/vendor/`. |
 | Leaflet | BSD-2-Clause | Map renderer in Predict and MeshCore; vendored browser bundles. |
@@ -54,7 +56,7 @@ This means InmarScope's GPLv3 is largely Sarah's own licensing choice, not force
 ## iridium-sniffer
 
 - The main project is GPLv3.
-- FFTW is GPLv2+ or commercially licensed. A permissive FFT replacement is required for a closed proprietary build, unless the product complies with GPL.
+- FFTW is GPLv2+ or commercially licensed. A permissive FFT replacement is required for a non-GPL build; the current project is GPLv3-compatible.
 - Optional libacars is MIT.
 - Optional OpenCL/Vulkan paths are not required for the browser build.
 - Audit contributor history before porting or relicensing.
@@ -152,15 +154,15 @@ Before relicensing or porting Sarah's GPL projects:
 ## Open licensing questions
 
 - Exact contributor status for InmarScope and IridiumScope.
-- Whether FFTW will be replaced or GPL-complied.
+- Whether FFTW will be added; the project is GPLv3-compatible but no FFTW is currently shipped.
 - RTL driver coverage across tuner variants and long-run hardware behavior.
-- Whether a GPL source-download section will be offered for future GPL components.
-- Whether any app bundles will include third-party GPL components.
+- How binary-only distributions will provide corresponding source; the repository itself is the source.
+- Whether future app bundles will include additional third-party GPL components.
 - Marketplace licensing model if third-party apps are added later.
 
 ## Spectrum Digi provenance
 
-Spectrum Digi is proprietary SpectrumDesktop software. The ITA2/Baudot code
+Spectrum Digi is GPL-3.0-only SpectrumDesktop software. The ITA2/Baudot code
 tables, RTTY start/stop framing, audio FSK synthesizer, quadrature demodulator,
 PSK31 differential-BPSK modem, Varicode packing/parsing, phase-lock search,
 AudioWorklet capture path, waterfall, and RTS/DTR PTT bridge are original
@@ -175,7 +177,7 @@ loopback tests synthesize their own audio.
 
 ## Predict provenance
 
-Predict is a proprietary SpectrumDesktop app. Orbital calculations use
+Predict is a GPL-3.0-only SpectrumDesktop app. Orbital calculations use
 `satellite.js` 7.2.0 (MIT) as a vendored browser bundle. Map rendering uses
 Leaflet 1.9.4 (BSD-2-Clause). The world map is the Wikimedia Commons
 `Whole world - land and oceans 12000` image (CC BY-SA 4.0), loaded remotely
@@ -184,7 +186,7 @@ SpectrumDesktop server proxy from Celestrak and cached for 24 hours.
 
 ## Spectrum VNA provenance
 
-Spectrum VNA is a proprietary SpectrumDesktop app. Its serial command queue,
+Spectrum VNA is a GPL-3.0-only SpectrumDesktop app. Its serial command queue,
 scan parser, S11 math, OSL correction, charts, and Touchstone writer are original
 implementations written for this bundle.
 
@@ -200,12 +202,12 @@ data/write lease. No third-party dependency is added by this app.
 
 ## OpenITC provenance
 
-The OpenITC dynamic app is proprietary SpectrumDesktop software assembled from
+The OpenITC dynamic app is GPL-3.0-only SpectrumDesktop software assembled from
 SarahRose's original OpenITC project:
 
 - Original source: https://github.com/SarahRoseLives/OpenITC
 - Original license: GPL-2.0-or-later
-- Relicensed for this bundle by the copyright owner
+- Relicensed under GPL-3.0-only by the copyright owner
 - Web core: `apps/openitc-core/`
 - App and dashboard: `apps/openitc-app/`
 
@@ -221,7 +223,7 @@ no tile data is bundled.
 
 ## Spectrum SDR provenance
 
-The proprietary Spectrum SDR dynamic app reuses user-authored DSP from Sarah
+The GPL-3.0-only Spectrum SDR dynamic app reuses user-authored DSP from Sarah
 Rose's SignalScope project:
 
 - `SignalScope/src/dsp/ddc.h`
@@ -232,16 +234,16 @@ The USB/LSB demodulator in `apps/sdr-core/ssb_demod.h` is new SpectrumDesktop
 code with no third-party source.
 
 The reuse is limited to Sarah Rose's original code. The new SDR app and
-WASM adapter are proprietary SpectrumDesktop code. No `nrsc5`, `libacars`,
+WASM adapter are GPL-3.0-only SpectrumDesktop code. No `nrsc5`, `libacars`,
 `acarsdec`, BrowSDR, GPL-derived SignalScope SDR source, or other copyleft
 source is included. The FFT in `apps/sdr-core/sdr_core.cpp` is new
 SpectrumDesktop code; no third-party FFT is bundled.
 
-The app is client-delivered and inspectable even though its source is private.
+The app is client-delivered and inspectable; its source is licensed under GPL-3.0-only.
 Paid access must be enforced server-side; the bundle must not be treated as a
 secret.
 
 
 ## SiteSim provenance (TX-only V1, 2026-12-02)
 
-SiteSim source at `~/Projects/sitesim` is MIT (Copyright (c) 2026 SarahRoseLives) and may be relicensed by the copyright owner for the proprietary SpectrumDesktop app. The TX-only port uses the author-owned native `src/p25` C4FM/frame/TSBK sources and a control-channel scheduler derived from `src/tx/ControlChannel`. The later RX phase may use `src/rx/P25Receiver` and (only if approved) `src/rx/VoiceRepeater` after clean-room review. The vendored `third_party/dsd-neo` (GPL-3.0-or-later) and `third_party/mbelib-neo` (GPL-2.0-or-later) are excluded; no source is copied or linked. The native `subscriber_test` helper uses GPL `libhackrf` and is not part of the web app. Any future voice/IMBE path must use the existing RadioFoundry MIT/ISC core or a clean-room implementation.
+SiteSim source at `~/Projects/sitesim` is MIT (Copyright (c) 2026 SarahRoseLives) and is relicensed by the copyright owner under GPL-3.0-only for the SpectrumDesktop app. The TX-only port uses the author-owned native `src/p25` C4FM/frame/TSBK sources and a control-channel scheduler derived from `src/tx/ControlChannel`. The later RX phase may use `src/rx/P25Receiver` and (only if approved) `src/rx/VoiceRepeater` after clean-room review. The vendored `third_party/dsd-neo` (GPL-3.0-or-later) and `third_party/mbelib-neo` (GPL-2.0-or-later) are excluded; no source is copied or linked. The native `subscriber_test` helper uses GPL `libhackrf` and is not part of the web app. Any future voice/IMBE path must use the existing RadioFoundry MIT/ISC core or a clean-room implementation.

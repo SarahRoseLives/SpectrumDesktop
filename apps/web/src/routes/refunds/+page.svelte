@@ -25,7 +25,7 @@
 	</p>
 	<h2>Contact</h2>
 	<p>
-		Billing questions: <a href="mailto:sarah@giddings.me">sarah@giddings.me</a>. Stripe receipts and
-		invoice history are available from the Billing Portal in Settings.
+		Billing questions: <a href="mailto:support@spectrumdesktop.com">support@spectrumdesktop.com</a>.
+		Stripe receipts and invoice history are available from the Billing Portal in Settings.
 	</p>
 </LegalLayout>

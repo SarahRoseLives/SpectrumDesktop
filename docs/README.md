@@ -8,7 +8,8 @@ This directory is the source of truth for SpectrumDesktop (repository/internal n
 2. `status.md` - current phase, completed work, next actions, blockers, session log.
 3. `roadmap.md` - phase scope, task checklists, and exit criteria.
 4. `decisions.md` - accepted and open decisions.
-5. The domain document for the area being changed.
+5. `open-source-audit.md` - GPLv3 publication readiness, history audit, and remaining blockers.
+6. The domain document for the area being changed.
 
 ## Document map
 
@@ -40,6 +41,7 @@ This directory is the source of truth for SpectrumDesktop (repository/internal n
 | `sitesim.md`       | Changing the SiteSim P25 site simulator, Pluto full-duplex, or TX safety |
 | `security.md`      | Changing auth, sessions, headers, sandboxing, uploads, or guest limits    |
 | `licensing.md`     | Adding dependencies or touching GPL, clean-room, or contributor code      |
+| `open-source-audit.md` | Preparing a public release or reviewing publication blockers          |
 | `operations.md`    | Changing local development, deployment, backups, or runbooks              |
 | `testing.md`       | Adding tests or changing CI gates                                         |
 

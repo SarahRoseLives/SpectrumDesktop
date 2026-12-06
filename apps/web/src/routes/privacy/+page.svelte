@@ -52,7 +52,9 @@
 	<h2>Your choices</h2>
 	<p>
 		You can update your password and revoke sessions in Settings. To request account export,
-		correction, or deletion, contact <a href="mailto:sarah@giddings.me">sarah@giddings.me</a>.
+		correction, or deletion, contact <a href="mailto:support@spectrumdesktop.com">
+			support@spectrumdesktop.com
+		</a>.
 	</p>
 	<h2>Cookies</h2>
 	<p>

@@ -29,7 +29,7 @@ SiteSim is a bench/lab tool. It is not a production radio site and does not repl
 
 ## Licensing and provenance
 
-SiteSim's own source is MIT (`Copyright (c) 2026 SarahRoseLives`) and may be relicensed by the copyright owner for the proprietary SpectrumDesktop bundle. The TX V1 uses the native P25 transmit implementation in:
+SiteSim's own source is MIT (`Copyright (c) 2026 SarahRoseLives`) and may be relicensed by the copyright owner under GPL-3.0-only for the SpectrumDesktop bundle. The TX V1 uses the native P25 transmit implementation in:
 
 - `src/p25/` — C4FM, frame, NID, TSBK construction
 - control-channel broadcast scheduling derived from `src/tx/ControlChannel.*`

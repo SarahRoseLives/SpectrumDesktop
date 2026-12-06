@@ -1,6 +1,6 @@
 # Spectrum SDR dynamic app
 
-Proprietary SDR client for SpectrumDesktop's dynamic app catalog.
+GPLv3 SDR client for SpectrumDesktop's dynamic app catalog.
 
 - RTL-SDR (`sdr.rtl`), HackRF (`sdr.hackrf`), Airspy R2/Mini (`sdr.airspy`), and PlutoSDR/PlutoSDR+ (`sdr.pluto`) through the shell DeviceBroker
 - Source dropdown for RTL-SDR, HackRF, Airspy R2, Airspy Mini, or PlutoSDR+, with source-specific controls.
@@ -22,7 +22,7 @@ Proprietary SDR client for SpectrumDesktop's dynamic app catalog.
 - DEV releases are admin-only; promote through Admin → App Catalog when tested.
 
 The visible app and WASM are client-delivered and technically inspectable even
-though the source is private. Paid access must eventually be gated server-side.
+though the source is public. Paid access is gated server-side.
 
 Build the DSP and app:
 

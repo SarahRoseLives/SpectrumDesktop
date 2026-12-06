@@ -1,5 +1,5 @@
 // Reused from Sarah Rose's SignalScope DSP (user-authored code),
-// relicensed for the proprietary SpectrumDesktop SDR client.
+// relicensed under GPL-3.0-only for the SpectrumDesktop SDR client.
 // No GPL-derived or third-party GPL source is included in this file.
 // Digital downconverter: NCO mix to baseband + cascaded FIR decimation.
 // Extracts one narrow channel from a wideband IQ stream and produces
