@@ -12,6 +12,7 @@
 	import type { DesktopStore } from '../desktop/desktop.svelte';
 	import type { AppDefinition } from '../desktop/apps';
 	import { openAppWindow } from '../desktop/app-window';
+	import { creditsTarget } from '../desktop/credits.svelte';
 	import AppContextMenu from './AppContextMenu.svelte';
 	import FeedbackDialog from './FeedbackDialog.svelte';
 	import Icon from './Icon.svelte';
@@ -269,9 +270,15 @@
 	}
 
 	function openApp(appId: string) {
+		if (appId === 'credits') creditsTarget.set(null);
 		const opened = store.openApp(appId);
 		if (opened) onAppUsed(appId);
 		closeMenus();
+	}
+
+	function openCredits(appId?: string) {
+		openApp('credits');
+		creditsTarget.set(appId ?? null);
 	}
 
 	function openAppMenu(event: MouseEvent, app: AppDefinition) {
@@ -620,6 +627,9 @@
 			<button class="menu-item mono" onclick={() => openApp('event-viewer')}>
 				<Icon name="history" size={13} /> event history
 			</button>
+			<button class="menu-item mono" onclick={() => openCredits()}>
+				<Icon name="shield" size={13} /> credits &amp; licenses
+			</button>
 			{#if trialActive}
 				<button class="menu-item mono" onclick={openPremiumTrial}>
 					<Icon name="shield" size={13} /> premium trial
@@ -789,6 +799,7 @@
 		y={appMenu.y}
 		onOpen={() => openCurrentMenu(false)}
 		onOpenNew={() => openCurrentMenu(true)}
+		onCredits={() => openCredits(appMenu?.app.id)}
 		onClose={() => (appMenu = null)}
 	/>
 {/if}

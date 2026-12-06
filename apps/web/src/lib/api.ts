@@ -910,6 +910,31 @@ export async function getCatalog(): Promise<CatalogApp[]> {
 	return body.apps;
 }
 
+export interface AppCredit {
+	name: string;
+	license?: string;
+	url?: string;
+}
+
+export interface AppCredits {
+	id: string;
+	name: string;
+	version: string;
+	license: string;
+	copyright?: string;
+	sourceUrl?: string;
+	licenseUrl?: string;
+	noticeUrl?: string;
+	notice?: string;
+	credits: AppCredit[];
+}
+
+export async function getCredits(): Promise<AppCredits[]> {
+	const response = await fetch('/api/v1/credits', { credentials: 'include' });
+	const body = await readJSON<{ apps: AppCredits[] }>(response);
+	return body.apps;
+}
+
 export async function getAppUsage(limit = 10): Promise<AppUsage[]> {
 	const response = await fetch(`/api/v1/account/app-usage?limit=${limit}`, {
 		credentials: 'include'

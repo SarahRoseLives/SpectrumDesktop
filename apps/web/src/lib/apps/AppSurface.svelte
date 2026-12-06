@@ -6,6 +6,7 @@
 	import StripeApp from './StripeApp.svelte';
 	import EmailApp from './EmailApp.svelte';
 	import SettingsApp from './SettingsApp.svelte';
+	import CreditsApp from './CreditsApp.svelte';
 	import TaskManagerApp from './TaskManagerApp.svelte';
 	import RtlTestApp from './RtlTestApp.svelte';
 	import HackrfTestApp from './HackrfTestApp.svelte';
@@ -43,6 +44,8 @@
 		<EmailApp {session} />
 	{:else if appId === 'settings'}
 		<SettingsApp {store} {session} {onOpen} />
+	{:else if appId === 'credits'}
+		<CreditsApp />
 	{:else if appId === 'taskmanager'}
 		<TaskManagerApp {store} {session} />
 	{:else if appId === 'rtltest'}

@@ -60,7 +60,7 @@ Planned and candidate software:
 - Spectrum VNA, a NanoVNA-H/H4 antenna analyzer with guided OSL calibration and local Touchstone export.
 - SpectrumITC, a 220 MHz PTC/ITC monitor with beacon map, wayside status, frame log, and RTL bias tee support.
 - IridiumScope, the browser evolution of the Iridium decoder.
-- InmarScope, with its DSP and decoder cores brought into the browser.
+- InmarScope, with its DSP and decoder cores brought into the browser. The catalog app is `Inmarsat`, starting with local WAV IQ intake, Aero 8400 voice decoding, and live SDR sources next.
 - A clean-room CHIRP-like radio programmer using WebSerial.
 - A clean-room gpredict-like satellite tracker with TLE updates, passes, Doppler correction, and rotator support.
 - Internal desktop utilities: terminal, file manager, text editor, system monitor, settings.

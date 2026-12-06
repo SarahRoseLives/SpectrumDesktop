@@ -6,6 +6,7 @@ export type AppId =
 	| 'stripe'
 	| 'email'
 	| 'settings'
+	| 'credits'
 	| 'taskmanager'
 	| 'rtltest'
 	| 'hackrftest'
@@ -137,6 +138,21 @@ export const APPS: Record<AppId, AppDefinition> = {
 		singleInstance: true,
 		preferredMode: 'float',
 		category: 'utilities',
+		capabilities: []
+	},
+	credits: {
+		id: 'credits',
+		name: 'Credits & licenses',
+		shortName: 'Credits',
+		icon: 'shield',
+		accent: 'var(--forge-amber)',
+		defaultWidth: 980,
+		defaultHeight: 680,
+		minWidth: 680,
+		minHeight: 460,
+		singleInstance: true,
+		preferredMode: 'tile',
+		category: 'system',
 		capabilities: []
 	},
 	rtltest: {

@@ -32,6 +32,7 @@ The first real app-catalog slice is live:
 - Spectrum VNA (`nanovna@0.1.0`) is a dynamic `diagnostics` app for NanoVNA-H/H4. It uses a generic shell serial lease and the shell file-save bridge for `.s1p` export. It detects the board/firmware, disables device-stored calibration while connected, captures Open/Short/Load standards, applies one-port OSL correction, and renders SWR/Smith views. It is receive-only and does not flash firmware. V2 protocol support, S21, and TDR are deferred.
 - IQBus V1 is implemented: Spectrum SDR publishes one channelized VFO slice as `ci16le` complex IQ and `iqbus` consumer apps subscribe through a shell-owned MessagePort broker. POCSAG is the first consumer. See `iqbus.md`.
 - Spectrum ADSB (`adsb@0.1.0`) is a local clean-room 1090 MHz Mode S/ADS-B receiver for RTL-SDR and Airspy. It uses `sdr.rtl`/`sdr.airspy`, runs PPM demodulation and DF17/18 decoding in a Web Worker, displays callsign/position/velocity contacts on a Leaflet map, and emits `adsb.aircraft` events through `eventlog.write`. No 1090 MHz capture is available yet; see `adsb.md`.
+- Inmarsat (`inmarsat@0.2.4`) is a local admin-only dynamic `decode` app. It ingests local 8-bit or 16-bit stereo WAV IQ, parses the filename center frequency, and plays it in real time with an SDR-style FFT/waterfall view. Wheel zooms around the pointer, drag pans, double-click fits, and click/place tunes the decoder. It optionally decodes one Aero 8400 carrier through the vendored InmarScope/JAERO core. AMBE voice frames are decoded to 8 kHz PCM and played locally; `inmarsat.voice` summaries go to Event Viewer. Live DeviceBroker sources and Inmarsat-C/EGC are next; see `docs/inmarscope-benchmark.md`.
 - Event Viewer (`event-viewer@0.1.0`) is a server-backed account-private decoder history app. It has the `eventlog` and `library` capabilities for list/get/clear and saving a selected event into Signal Library; decoder apps use `eventlog.write` to append. Events retain for 30 days free / 90 days Premium with 100k/300k caps. The shell binds source identity and preserves the original decoder as the library source when saving. See `event-viewer.md`.
 - Spectrum Digi (`digi@0.2.0`) is a local dynamic multi-mode `decode` audio modem. It currently provides RTTY (ITA2/Baudot, configurable baud/shift/center, reverse mark/space) and BPSK31 (Varicode, differential BPSK, preamble/postamble, polarity inversion, automatic symbol-phase locking). It has a click-tuned waterfall, microphone/line or internal audio input, and local TX synthesis. A built-in loopback self-test routes TX through the Web Audio graph into the RX worklet and verifies decoded text, and serial PTT uses the shell serial lease to toggle RTS or DTR. Audio is never uploaded. QPSK, FEC, and other digital modes are deferred.
 - Spectrum Trunking `0.2.2` is a local candidate with `sdr.rtl`/`sdr.airspy`; `0.2.0` remains the production live baseline. The app is a dynamic `decode` catalog app for P25 Phase 1 trunked systems and conventional voice channels. It uses the DeviceBroker, resamples Airspy input to the core's 2.4 MS/s rate, decodes the control channel, follows clear voice grants using learned identifier updates, plays IMBE PCM through an AudioWorklet, filters and holds talkgroups, and supervises/reacquires the control channel from learned primary and SCCB channels. Per-account scanner settings and talkgroup labels persist in app-origin localStorage and mirror to Premium app settings sync. It is live in production at all/100%; `0.1.5` remains available as an admin-only rollback release.
@@ -42,6 +43,26 @@ The first real app-catalog slice is live:
 - Premium app settings sync is implemented for Predict, Trunking, MeshCore settings, and TV through the shell bridge and `app_settings`; free accounts stay local and see an upgrade notice. See `docs/settings-sync.md`.
 
 Not yet implemented: signed manifests, install records, channels, full entitlement enforcement, compatibility filtering, and catalog SSE. Capability bridges currently cover device IQ/TNC and generic serial streams, shell-mediated HackRF TX, local file recording, and Premium per-app settings sync; notifications, clipboard, and general network RPC remain pending.
+
+## Credits and notices
+
+Every app bundle carries its own `LICENSE` and, when needed, `NOTICE.md` or
+`THIRD_PARTY_NOTICES.md`. These files are the canonical legal copy distributed
+with the app.
+
+Manifests may declare:
+
+- `license`
+- `copyright`
+- `sourceUrl`
+- `credits[]` with `name`, `license`, and `url`
+
+The publisher requires a notice file when `credits` is non-empty. The account API
+exposes visible app credit metadata and readable notices at
+`/api/v1/credits`. The built-in **Credits & licenses** app shows platform,
+catalog-app, and third-party sections, readable notice text, license/notice
+links, and source links. It opens from the account menu and from an app window
+context menu filtered to that app.
 
 ## App bundle format
 

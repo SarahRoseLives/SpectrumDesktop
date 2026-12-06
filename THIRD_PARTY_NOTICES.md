@@ -115,6 +115,14 @@ the driver.
 - IMBE dequantizer/tables: mbelib, ISC, `apps/trunking-app/LICENSE-ISC.txt`
 - Notes: P25 receive/FEC/trunking and IMBE code adapted from RadioFoundry. dsd-neo is a protocol/behavior reference only; no code is incorporated.
 
+## InmarScope / JAERO / mbelib / libcorrect
+
+- InmarScope: https://github.com/SarahRoseLives/InmarScope, GPL-3.0. The Inmarsat browser app uses its DDC, JAERO OQPSK/AeroL path, and AMBE wrapper.
+- JAERO DSP: MIT, Copyright (c) 2015-2019 Jonathan Olds. Vendored under `apps/inmarsat-core/vendor/jaero_dsp/`.
+- libcorrect: BSD-3-Clause, Copyright (c) 2016 Brian Armstrong.
+- mbelib: ISC-style permissive grant, Copyright (C) 2010 mbelib Author. Used for AMBE 4800x3600 voice decoding.
+- AMBE voice coding may be covered by patents; review commercial-use requirements before promoting voice beyond development.
+
 ## Go x/image
 
 - Component: background image scaling (`golang.org/x/image/draw`)

@@ -161,6 +161,7 @@ entry metadata. The Event Viewer does not receive library credentials.
 | Spectrum Digi | `digi.rx` |
 | KissConsole | `kiss.rx` |
 | DECT | `dect.voice` (call/voice-level events from existing counters) |
+| Inmarsat | `inmarsat.voice` (8400 Aero voice call summary) |
 
 DECT's WASM core currently exposes aggregate packet/voice counters, not
 individual packet details. Per-packet DECT events require an upstream DeDECTive

@@ -73,6 +73,12 @@ type WindowHints struct {
 	SingleInstance bool   `json:"singleInstance"`
 }
 
+type Credit struct {
+	Name    string `json:"name"`
+	License string `json:"license,omitempty"`
+	URL     string `json:"url,omitempty"`
+}
+
 type Manifest struct {
 	SchemaVersion int         `json:"schemaVersion"`
 	ID            string      `json:"id"`
@@ -83,6 +89,10 @@ type Manifest struct {
 	Accent        string      `json:"accent"`
 	Summary       string      `json:"summary"`
 	Category      string      `json:"category"`
+	License       string      `json:"license,omitempty"`
+	Copyright     string      `json:"copyright,omitempty"`
+	SourceURL     string      `json:"sourceUrl,omitempty"`
+	Credits       []Credit    `json:"credits,omitempty"`
 	Capabilities  []string    `json:"capabilities"`
 	Window        WindowHints `json:"window"`
 }
@@ -101,7 +111,12 @@ type CatalogApp struct {
 	Premium        bool        `json:"premium"`
 	Visibility     string      `json:"visibility"`
 	RolloutPercent int         `json:"rolloutPercent"`
+	License        string      `json:"license,omitempty"`
+	Copyright      string      `json:"copyright,omitempty"`
+	SourceURL      string      `json:"sourceUrl,omitempty"`
+	Credits        []Credit    `json:"credits,omitempty"`
 	Window         WindowHints `json:"window"`
+	BundlePath     string      `json:"-"`
 }
 
 type Release struct {
@@ -339,8 +354,13 @@ func (s *Service) ListCatalog(ctx context.Context, session auth.Session) ([]Cata
 		}
 		app.Entry = manifest.Entry
 		app.Capabilities = manifest.Capabilities
+		app.License = manifest.License
+		app.Copyright = manifest.Copyright
+		app.SourceURL = manifest.SourceURL
+		app.Credits = manifest.Credits
 		app.Window = manifest.Window
 		app.AssetBase = s.assetBase(bundlePath)
+		app.BundlePath = bundlePath
 		seen[app.ID] = true
 		apps = append(apps, app)
 	}
@@ -584,6 +604,18 @@ func validateManifest(sourceDir string, manifest Manifest) error {
 	}
 	if _, err := os.Stat(filepath.Join(sourceDir, entry)); err != nil {
 		return fmt.Errorf("%w: entry file is missing", ErrInvalidApp)
+	}
+	if len(manifest.Credits) > 0 {
+		noticeFound := false
+		for _, name := range []string{"NOTICE.md", "THIRD_PARTY_NOTICES.md", "NOTICE"} {
+			if _, err := os.Stat(filepath.Join(sourceDir, name)); err == nil {
+				noticeFound = true
+				break
+			}
+		}
+		if !noticeFound {
+			return fmt.Errorf("%w: credits require a NOTICE.md, THIRD_PARTY_NOTICES.md, or NOTICE file", ErrInvalidApp)
+		}
 	}
 	return nil
 }

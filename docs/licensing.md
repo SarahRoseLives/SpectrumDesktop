@@ -24,6 +24,7 @@ Original SpectrumDesktop code is licensed under **GPL-3.0-only**. Third-party co
 | Spectrum Trunking (RadioFoundry) | MIT | P25 Phase 1 physical layer, FEC, trunking signaling, and IMBE front end adapted in `apps/trunking-core/`. Original notices retained; dsd-neo is a behavior/protocol reference only with no code copied. |
 | mbelib (via RadioFoundry) | ISC | IMBE dequantizer and tables in the P25 decoder. Notice and license text shipped with the trunking core/app. |
 | Spectrum Trunking app (SpectrumDesktop) | GPL-3.0-only | Scanner follower, conventional monitor, control supervision, AudioWorklet, and UI are original SpectrumDesktop code. |
+| Inmarsat / InmarScope decoder core | GPL-3.0-only | InmarScope DDC, JAERO OQPSK/AeroL, AMBE wrapper, and mbelib are vendored/adapted under GPLv3-compatible notices. AMBE patent review remains required. |
 | MeshCoreSniffer | MIT | LoRa PHY/FEC, MeshCore parser, crypto, and advert verification in `apps/meshcore-core/`; compiled to WASM for the MeshCore app. Native librtlsdr/ImGui/SQLite GUI is excluded. |
 | Ed25519 (Orson Peters) | zlib | Vendored in `apps/meshcore-core/src/ed25519/`; notice retained in the MeshCore bundle. |
 | OpenITC | GPL-3.0-only | Sarah's original GPL-2.0-or-later ITC channelizer/decoder, relicensed by the copyright owner under GPLv3. Web core in `apps/openitc-core/`; no native GUI, librtlsdr, libusb, ZeroMQ, SQLite, GLFW, ImGui, or ImPlot code is shipped. |
@@ -127,6 +128,21 @@ Serving a compiled WASM or JavaScript bundle to users is distribution. If a GPL 
 - Keep the GPL component's source available for the life of the distributed version.
 
 Do not assume that running code on a server avoids distribution. Browser-delivered code is distributed to the user's machine.
+
+## Credits in the product
+
+The product uses a hybrid credit model:
+
+- Per-app `LICENSE` and `NOTICE.md`/`THIRD_PARTY_NOTICES.md` files remain in the
+  app bundle and are the canonical legal notices.
+- The shell-owned **Credits & licenses** app aggregates platform, app, and
+  third-party credit metadata from `/api/v1/credits` and can display the readable
+  notice text.
+- An app-window context action opens the same view filtered to that app.
+- Runtime attribution requirements still stay in the place where the content is
+  used; the global page does not replace map/tile/service attribution.
+
+Do not rely on the shell index as the only notice for a distributed app bundle.
 
 ## Third-party notices
 

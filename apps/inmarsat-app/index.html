@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Inmarsat</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<div class="inmarsat">
+			<header class="head">
+				<div>
+					<p class="eyebrow mono">[ spectrumdesktop / inmarsat ]</p>
+					<h1>Inmarsat</h1>
+					<p class="sub mono">Local L-band IQ source · spectrum and waterfall</p>
+				</div>
+				<div class="head-status">
+					<span id="status" class="state mono">idle</span>
+					<span id="device" class="device mono">no source</span>
+				</div>
+			</header>
+
+			<div class="layout">
+				<aside class="sidebar mono">
+					<section class="panel">
+						<div class="panel-head"><span>[ source ]</span><span>IQ recording</span></div>
+						<label class="file-drop" id="drop">
+							<input id="file" type="file" accept=".wav" />
+							<strong id="file-name">choose IQ recording</strong>
+							<small>WAV PCM · 8-bit or 16-bit stereo IQ</small>
+						</label>
+						<div id="file-meta" class="meta">No recording loaded.</div>
+						<div class="two">
+							<label class="field">
+								<span>center (MHz)</span>
+								<input id="center-mhz" type="number" min="0" step="0.000001" value="1545" />
+							</label>
+							<label class="field">
+								<span>start (s)</span>
+								<input id="start-sec" type="number" min="0" step="0.1" value="0" />
+							</label>
+						</div>
+						<div class="two">
+							<label class="field">
+								<span>duration (s, 0=all)</span>
+								<input id="duration-sec" type="number" min="0" step="1" value="30" />
+							</label>
+							<label class="field">
+								<span>spectrum</span>
+								<button id="auto-scale" class="toggle active" type="button">auto dB</button>
+							</label>
+						</div>
+						<div class="actions">
+							<button id="start" class="action primary" type="button" disabled>play IQ</button>
+							<button id="stop" class="action danger" type="button" disabled>stop</button>
+						</div>
+						<div class="progress"><span id="progress"></span></div>
+					</section>
+
+					<section class="panel">
+						<div class="panel-head"><span>[ decoder ]</span><span>8400 voice</span></div>
+						<label class="field">
+							<span>channel (MHz)</span>
+							<input id="channel-mhz" type="number" min="0" step="0.000001" value="1545" />
+						</label>
+						<div class="two">
+							<label class="check">
+								<input id="decode" type="checkbox" checked />
+								<span>decode voice</span>
+							</label>
+							<label class="field">
+								<span>volume</span>
+								<input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" />
+							</label>
+						</div>
+						<div id="decoder-meta" class="meta">Click the spectrum to tune the 8400 carrier.</div>
+						<button id="place-decoder" class="action" type="button">place decoder</button>
+					</section>
+
+					<section class="stats">
+						<div><span>sample rate</span><strong id="stat-rate">—</strong></div>
+						<div><span>duration</span><strong id="stat-duration">—</strong></div>
+						<div><span>position</span><strong id="stat-time">0.0 s</strong></div>
+						<div><span>FFT rows</span><strong id="stat-frames">0</strong></div>
+					</section>
+
+					<section class="stats decoder-stats">
+						<div><span>lock</span><strong id="stat-lock">—</strong></div>
+						<div><span>Eb/N0</span><strong id="stat-ebno">—</strong></div>
+						<div><span>voice</span><strong id="stat-voice">0</strong></div>
+						<div><span>audio</span><strong id="stat-audio">0.0 s</strong></div>
+					</section>
+
+					<section class="panel">
+						<div class="panel-head"><span>[ source notes ]</span><span>local only</span></div>
+						<p class="help">
+							IQ stays on this device. WAV files are read in slices and never uploaded. The
+							filename center is parsed from a value such as <code>1543382094Hz</code>; edit
+							the center field to override it.
+						</p>
+					</section>
+				</aside>
+
+				<main class="monitor">
+					<div class="monitor-head mono">
+						<span>[ spectrum ]</span>
+						<span id="spectrum-meta">waiting for source</span>
+					</div>
+					<canvas id="spectrum" width="1200" height="330"></canvas>
+					<div class="monitor-head mono">
+						<span>[ waterfall ]</span>
+						<span>FFT history</span>
+					</div>
+					<canvas id="waterfall" width="1200" height="320"></canvas>
+					<div id="error" class="notice error mono" role="alert" hidden></div>
+				</main>
+			</div>
+		</div>
+		<script type="module" src="./app.js"></script>
+	</body>
+</html>

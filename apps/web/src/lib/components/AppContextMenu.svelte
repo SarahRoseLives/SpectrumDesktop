@@ -9,10 +9,11 @@
 		y: number;
 		onOpen: () => void;
 		onOpenNew: () => void;
+		onCredits: () => void;
 		onClose: () => void;
 	}
 
-	let { app, x, y, onOpen, onOpenNew, onClose }: Props = $props();
+	let { app, x, y, onOpen, onOpenNew, onCredits, onClose }: Props = $props();
 	let menuEl = $state<HTMLDivElement | null>(null);
 	let openButton = $state<HTMLButtonElement | null>(null);
 	let left = $state(0);
@@ -74,6 +75,10 @@
 	<button type="button" role="menuitem" onclick={onOpenNew}>
 		<span>open in new window</span>
 		<kbd>new</kbd>
+	</button>
+	<button type="button" role="menuitem" onclick={onCredits}>
+		<span>credits &amp; licenses</span>
+		<kbd>info</kbd>
 	</button>
 </div>
 

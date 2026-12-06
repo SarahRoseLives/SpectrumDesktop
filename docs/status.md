@@ -75,11 +75,18 @@ Last updated: 2026-12-05
 - Production release marker `spectrum-20261205-66` is published; the active color is blue, green (release 65) is stopped but retained for rollback. DECT (`dedective`) 1.0.1, Spectrum SDR 0.6.21, Predict 0.1.4, Connect 0.1.0, SpectrumITC 0.1.0, MeshCore 0.1.2, and Spectrum Trunking 0.2.0 are live/all/100%; KissConsole 0.2.2, Spectrum ADSB 0.1.0, Predict 0.1.5, Spectrum Trunking 0.2.6, MeshCore 0.2.4, Spectrum TV 0.2.0, ACARS 0.2.3, SpectrumITC 0.2.2, Spectrum SDR 0.6.22, SiteSim 0.1.0, Event Viewer 0.1.1, POCSAG 0.1.3, Signal Library 0.1.0, Spectrum Sweep 0.1.9, ISM 0.1.4, MeshCoreTRX 0.1.4, Digi 0.2.1, DECT 1.0.2, and Spectrum VNA 0.1.0 are admin-only production candidates. Free and premium accounts, admin-managed premium app flags, a desktop Premium info window before Stripe Checkout, server-tracked 15-minute per-app previews, a redesigned tabbed Admin console, account recovery, admin support controls, legal pages, shared rate limits, webhook dedupe, app candidate workflow, admin-only DEV badges, lock screen, drag-to-workspace, per-app error boundaries, PWA installability, catalog categories/search, accessibility scaling, top-used app tracking, and shell feedback are deployed. SpectrumITC, Connect, MeshCore 0.1.2, Spectrum Trunking 0.2.0, and Spectrum SDR 0.6.3 are live; the newer KissConsole, Predict, Trunking, MeshCore, TV, ACARS, SpectrumITC, Spectrum SDR, and Spectrum VNA releases are admin-only candidates.
 - Blue/green deployment is validated on the production VPS; release `spectrum-20261127-09` switched from blue to green with healthy containers and Caddy traffic.
 - The full Playwright suite passes 95 headless tests plus 24 hardware/environment-gated skips, including Spectrum ADSB, Event Viewer, POCSAG IQBus-to-Event-Viewer coverage, the Premium trial/theme/collection flow, and the SDR decoder preset flow. The targeted Event Viewer/Premium suite also passes (3 tests). The targeted IQBus/catalog/desktop suite passes 29 tests. Coverage includes feedback, cross-browser app settings sync, advanced customization, Spectrum TV live DVB-S control/camera coverage, Airspy receive smoke tests, and the skipped-by-default HackRF DVB-S TX test. The Go Patreon integration test covers OAuth, linking, selected-tier premium, webhook revocation, invalid signatures, and disconnect; the right-click browser-tab and standalone-SDR tests are included (RTL Test, HackRF Test, DECT decode, DECT permission, Spectrum SDR RTL, Spectrum SDR recording, Spectrum SDR HackRF, Spectrum SDR Airspy, Spectrum SDR Pluto, Spectrum Trunking control/voice, and Spectrum Trunking conventional); Go auth, security, billing, admin, catalog, trials, desktop-layout, and Connect tests pass against Postgres. The trunking control and voice hardware gates and the RTL IQ recording gate pass on the lab system; the conventional gate needs a known channel.
+- Inmarsat `0.2.4` is published to the local dev catalog as an admin-only `decode` app. It has real-time 8/16-bit WAV IQ playback, SDR-style wheel zoom/drag pan/double-click fit, click-to-place decoder tuning, an Aero 8400 OQPSK/AeroL decoder, AMBE voice to 8 kHz PCM with Web Audio playback, and `inmarsat.voice` Event Viewer summaries. Live SDR and Inmarsat-C/EGC are next.
+- InmarScope WASM gate: one Aero 8400 channel at 2.048 MS/s measured at 0.375 real-time factor (2.7x headroom) with 5,550 voice frames and 382 decoded frames; Chromium one-channel RTF 0.296, four-channel 0.598, eight-channel 1.03. First release should cap at four decoders and one monitored voice channel. See `docs/inmarscope-benchmark.md`.
+- Credits & licenses is live in the shell as a built-in app with platform, app, third-party, and readable-notice views; app manifests now support license/copyright/source/credits metadata and `/api/v1/credits`.
+- Inmarsat next: open `inmarsat@0.2.4` from the local dev catalog, verify 8-bit/16-bit IQ decode and audio playback, then add live DeviceBroker plus Inmarsat-C/EGC.
 - Publication prep: run the history rewrite/fresh-repository step, create `support@spectrumdesktop.com`, complete legal/trademark review, and only then change GitHub visibility.
 - Immediate next step: manually test the new trial themes, notice coverage, premium app filter, Event Viewer history/quick-save, verification prompt, and SDR decoder presets in dev. Then manually test the development Premium trial with a real free account (use an account whose email does not begin with an excluded test prefix), confirm the popup once, Customize/Plan behavior, and expiry. Then verify threaded feedback in a production admin session (reply both directions, close, notification count), then hardware-test `spectrum-sdr@0.6.21` squelch before promotion. Then test Event Viewer as an admin candidate with real decoder traffic and at least one real POCSAG/ACARS/ISM event, confirm the 30/90-day cutoffs and cap eviction, review the event privacy notice, then promote if approved. Audit admin access to individual-user activity detail, run a heartbeat/analytics volume check, and review the no-opt-out privacy notice. Then test Spectrum TV 0.2.0 DVB-S at 1250.000 MHz with the external-clocked HackRF and lab receiver, verify live H.264 lock/picture and the MPEG-2 test transport audio, and check long-run pacing; then revalidate the NTSC cable-58 path. Confirm audible Spectrum Trunking voice playback, observe live encrypted-grant skipping, and hardware-validate conventional monitoring with the lab channel; then review remaining hardware gaps. Also retest the live MeshCore 0.1.2 app with a real advert and group text, fix any remaining packet-event/decoder edge case, and complete its hardware validation. Test the released 10px outer/inter-tile gap in customer sessions. Also finish PlutoSDR hardware validation after a clean replug and diagnose the pipe-reset timeout if it persists. Then run the logical backup restore drill on a clean staging host and add uptime/error monitoring. Capacity is a launch gate: bound Argon2 concurrency, throttle session writes, and load test before broad promotion. SpectrumITC needs real ITC hardware/signal validation before promotion to all users. Complete the remaining Spectrum SDR hardware/recording checks after the live `0.6.3` promotion. Verify the new release-51 admin candidates on production hardware before promoting them. Validate Spectrum VNA OSL with real standards and a known antenna, then test H4/V2 support before wider publication.
 
 ## What was completed
 
+- Added hybrid credit handling: per-app license/notice files, manifest credit metadata, a `GET /api/v1/credits` API, and a built-in Credits & licenses app reachable from the account menu and app context menu.
+- Added and published local `inmarsat@0.2.4` as an admin-only `decode` app with real-time WAV IQ playback, SDR-style zoom/pan, click-to-place decoder tuning, Aero 8400 decode, AMBE voice playback, and `inmarsat.voice` Event Viewer summaries.
+- Benchmarked the InmarScope Aero 8400 WASM path at 2.048 MS/s: native RTF 0.312, WASM RTF 0.375 for one channel, with 5,550 voice frames and 382 decoded frames. Chromium one/four/eight-channel RTFs are 0.296/0.598/1.03; 2.4 MS/s performance-only RTFs are 0.345/0.576 for one/four channels. First-release decoder cap required.
 - Prepared the repository for GPLv3 publication: root/app licenses, licensing matrix, README, contribution policy, security policy, and a publication audit.
 - Sanitized current docs and legal pages of personal production contact details and the VPS address; the legal pages now use `support@spectrumdesktop.com`.
 - Audited all reachable history for credentials and production data. No live credentials or tracked customer/database/runtime data were found; old commits still need history filtering or a fresh public repository.
@@ -371,6 +378,38 @@ Web       http://127.0.0.1:5173
 ```
 
 ## Session log
+
+### 2026-12-05 - Credits and licenses
+
+- Added `license`, `copyright`, `sourceUrl`, and `credits` manifest fields; publishing validates a notice file when credits are declared.
+- Added `GET /api/v1/credits` with account-visible app metadata, license/notice links, and readable notices.
+- Added the built-in `credits` app with platform, catalog-app, and third-party sections, search, readable notice expansion, and app filtering.
+- Wired the account menu and app window context menu to open credits.
+- Verified the endpoint and shell UI in Chromium; Inmarsat appears with InmarScope/JAERO/libcorrect/mbelib credits.
+
+### 2026-12-05 - Inmarsat Aero 8400 voice decoder
+
+- Added `apps/inmarsat-core`, vendoring InmarScope GPLv3 DDC/JAERO/AeroL and mbelib ISC AMBE code into a WASM core.
+- Added Aero 8400 decoding, AMBE voice to 8 kHz PCM, Web Audio playback, volume, lock/Eb/N0/voice/audio stats, and `inmarsat.voice` Event Viewer summaries.
+- Added real-time IQ pacing, wheel zoom anchored at the pointer, drag pan, double-click fit, and click-to-place/retune decoder selection.
+- Verified real-time 5 s playback (~5.3 s wall), 200 voice frames / 2.8 s scheduled audio, live retune while playing, and the Event Viewer bridge append path with a synthetic shell port.
+- Verified 8-bit and 16-bit local captures: 175 voice frames / 2.5 s audio from the 5 s 8-bit fixture, 75 voice frames from the 3 s 16-bit fixture, with no page errors.
+- Published `inmarsat@0.2.4` to the local dev catalog as admin/0%. Live SDR and Inmarsat-C/EGC remain next.
+
+### 2026-12-05 - Inmarsat IQ source app
+
+- Added `apps/inmarsat-app` as `inmarsat@0.1.1`, name `Inmarsat`, category `receive`.
+- Implemented local WAV PCM IQ intake for 8-bit and 16-bit stereo, WAVE_FORMAT_EXTENSIBLE support, filename center-frequency parsing, and a manual center override.
+- Added a Web Worker FFT path with progress, cancellation, spectrum, and scrolling waterfall; IQ stays local.
+- Verified in Chromium with a real Inmarsat IQ capture: file inspection, processing, FFT rows, spectrum, and waterfall render without page errors.
+- Published to the local dev catalog as admin/0%. Live SDR sources and the decoder are not part of this slice.
+
+### 2026-12-05 - InmarScope Aero 8400 WASM benchmark
+
+- Built a throwaway Emscripten harness from InmarScope DDC, JAERO OQPSK, and AeroL code; excluded native UI, SDR libraries, SQLite, WebView2, audio, and recording.
+- Measured 164.72 s of known-good 2.048 MS/s IQ at -432.875 kHz: native 51.41 s (RTF 0.312), WASM 61.75 s (RTF 0.375). WASM produced 5,550 voice frames and 382 decoded frames.
+- Gate passes for one and four channels; eight channels hit real time. Chromium RTFs are 0.296/0.598/1.03 for one/four/eight channels; 2.4 MS/s performance-only run is 0.345/0.576 for one/four. Cap the first release at four decoders and one monitored voice channel.
+- See `docs/inmarscope-benchmark.md`.
 
 ### 2026-12-05 - GPLv3 publication preparation
 

@@ -969,3 +969,26 @@ func TestNonAdminCannotSyncCustomerBilling(t *testing.T) {
 		t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestCreditsListsVisibleAppsWithFallbackLicense(t *testing.T) {
+	server := testServer(newFakeAuth())
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/credits", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "session-token"})
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Apps []struct {
+			ID      string `json:"id"`
+			License string `json:"license"`
+		} `json:"apps"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode credits: %v", err)
+	}
+	if len(body.Apps) != 1 || body.Apps[0].ID != "forge.notes" || body.Apps[0].License != "GPL-3.0-only" {
+		t.Fatalf("unexpected credits response: %+v", body.Apps)
+	}
+}

@@ -433,6 +433,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/category", s.handleAdminAppCategory)
 	mux.HandleFunc("PATCH /api/v1/admin/apps/{id}/releases/{version}", s.handleAdminAppRelease)
 	mux.HandleFunc("GET /api/v1/catalog", s.handleCatalog)
+	mux.HandleFunc("GET /api/v1/credits", s.handleCredits)
 	mux.HandleFunc("GET /api/v1/system/version", s.handleSystemVersion)
 	mux.HandleFunc("GET /api/v1/changelog", s.handleChangelog)
 	mux.HandleFunc("GET /api/v1/admin/changelog", s.handleAdminChangelog)
@@ -1240,6 +1241,80 @@ func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"apps": apps})
+}
+
+type creditResponse struct {
+	ID         string           `json:"id"`
+	Name       string           `json:"name"`
+	Version    string           `json:"version"`
+	License    string           `json:"license"`
+	Copyright  string           `json:"copyright,omitempty"`
+	SourceURL  string           `json:"sourceUrl,omitempty"`
+	LicenseURL string           `json:"licenseUrl,omitempty"`
+	NoticeURL  string           `json:"noticeUrl,omitempty"`
+	Notice     string           `json:"notice,omitempty"`
+	Credits    []catalog.Credit `json:"credits"`
+}
+
+func (s *Server) handleCredits(w http.ResponseWriter, r *http.Request) {
+	session, ok := s.requireSession(w, r)
+	if !ok {
+		return
+	}
+	apps, err := s.catalog.ListCatalog(r.Context(), session)
+	if err != nil {
+		slog.Error("credits catalog failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "could not load credits")
+		return
+	}
+	out := make([]creditResponse, 0, len(apps))
+	for _, app := range apps {
+		license := strings.TrimSpace(app.License)
+		if license == "" {
+			license = "GPL-3.0-only"
+		}
+		copyright := strings.TrimSpace(app.Copyright)
+		if copyright == "" {
+			copyright = "Copyright (C) 2026 Sarah Rose"
+		}
+		notice, noticeName := s.readAppNotice(app.BundlePath)
+		licenseURL := ""
+		noticeURL := ""
+		if app.AssetBase != "" {
+			licenseURL = app.AssetBase + "LICENSE"
+			if noticeName != "" {
+				noticeURL = app.AssetBase + noticeName
+			}
+		}
+		credits := app.Credits
+		if credits == nil {
+			credits = []catalog.Credit{}
+		}
+		out = append(out, creditResponse{
+			ID: app.ID, Name: app.Name, Version: app.Version,
+			License: license, Copyright: copyright, SourceURL: app.SourceURL,
+			LicenseURL: licenseURL, NoticeURL: noticeURL, Notice: notice,
+			Credits: credits,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"apps": out})
+}
+
+func (s *Server) readAppNotice(bundlePath string) (string, string) {
+	clean := filepath.Clean(bundlePath)
+	if clean == "." || strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
+		return "", ""
+	}
+	for _, name := range []string{"NOTICE.md", "THIRD_PARTY_NOTICES.md", "NOTICE"} {
+		data, err := os.ReadFile(filepath.Join(s.cfg.AppsDir, clean, name))
+		if err == nil {
+			if len(data) > 128*1024 {
+				data = data[:128*1024]
+			}
+			return string(data), name
+		}
+	}
+	return "", ""
 }
 
 func (s *Server) handleAccountBilling(w http.ResponseWriter, r *http.Request) {

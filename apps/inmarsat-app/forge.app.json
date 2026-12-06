@@ -1,0 +1,48 @@
+{
+	"schemaVersion": 1,
+	"id": "inmarsat",
+	"name": "Inmarsat",
+	"version": "0.2.4",
+	"entry": "index.html",
+	"icon": "satellite",
+	"accent": "var(--forge-cyan)",
+	"summary": "Local Inmarsat L-band IQ with spectrum, waterfall, Aero 8400 decode, and AMBE voice playback.",
+	"category": "decode",
+	"capabilities": [
+		"eventlog.write"
+	],
+	"window": {
+		"defaultWidth": 1280,
+		"defaultHeight": 800,
+		"minWidth": 900,
+		"minHeight": 600,
+		"resizable": true,
+		"preferredMode": "tile",
+		"singleInstance": true
+	},
+	"license": "GPL-3.0-only",
+	"copyright": "Copyright (C) 2026 Sarah Rose",
+	"sourceUrl": "https://github.com/SarahRoseLives/ForgeDesktop",
+	"credits": [
+		{
+			"name": "InmarScope",
+			"license": "GPL-3.0",
+			"url": "https://github.com/SarahRoseLives/InmarScope"
+		},
+		{
+			"name": "JAERO DSP",
+			"license": "MIT",
+			"url": "https://github.com/jonti/jaero"
+		},
+		{
+			"name": "libcorrect",
+			"license": "BSD-3-Clause",
+			"url": "https://github.com/quiet/libcorrect"
+		},
+		{
+			"name": "mbelib",
+			"license": "ISC",
+			"url": "https://github.com/szechyjs/mbelib"
+		}
+	]
+}

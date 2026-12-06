@@ -302,6 +302,13 @@ Goal: prove the ecosystem with real apps.
 - [ ] Add a clean-room uplink/ISP receiver and site responses after TX validation; do not link dsd-neo/mbelib-neo.
 - [ ] Spike safe WebUSB Pluto full-duplex before any composite CC+voice repeat work.
 - [ ] Port IridiumScope core and UI integration.
+- [x] Benchmark the InmarScope Aero 8400 WASM DSP path at 2.048 MS/s. One channel at -432.875 kHz: native RTF 0.312, WASM RTF 0.375, 5,550 voice frames and 382 decoded frames; gate passed.
+- [x] Benchmark InmarScope 4/8-channel load and Chromium Worker execution: one/four pass, eight is at real time; 2.4 MS/s performance-only passes for one/four. Cap the first release at four decoders and one monitored voice channel.
+- [ ] Validate 2.4 MS/s decode with a signal-preserving capture or resampler before relying on that path.
+- [x] Add per-app credit metadata, notice validation, `/api/v1/credits`, and the shell Credits & licenses app.
+- [x] Add the Inmarsat catalog app (`inmarsat@0.2.4`, local admin-only) with real-time WAV IQ playback, SDR-style zoom/pan, click-to-place decoder tuning, Aero 8400 decode, and AMBE voice playback.
+- [x] Add the InmarScope Aero 8400 decoder core to Inmarsat, with AMBE voice playback and `inmarsat.voice` event output.
+- [ ] Add Inmarsat-C/EGC decoding to Inmarsat before live SDR sources.
 - [ ] Port InmarScope DSP/decoders and UI integration.
 - [x] Add the DeDECTive single-channel decoder core and live HackRF probe as the user-facing DECT app.
 - [x] Add Signal Library V1: account-scoped saved discoveries, shell-owned save dialog, PSDR integration, list/search/edit/delete, and source-app open.

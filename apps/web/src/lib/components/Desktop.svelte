@@ -19,6 +19,7 @@
 	import { DesktopStore } from '../desktop/desktop.svelte';
 	import type { AppDefinition } from '../desktop/apps';
 	import { openAppWindow } from '../desktop/app-window';
+	import { creditsTarget } from '../desktop/credits.svelte';
 	import { DeviceBroker, DEVICE_BROKER_CONTEXT } from '../devices/device-broker';
 	import { IqBusBroker, IQ_BUS_CONTEXT } from '../devices/iq-bus-broker';
 	import { startJitteredPolling } from '../polling';
@@ -748,6 +749,7 @@
 	});
 
 	function openApp(appId: string) {
+		if (appId === 'credits') creditsTarget.set(null);
 		const opened = store.openApp(appId);
 		if (opened) trackAppUsage(appId);
 		appMenu = null;
@@ -763,6 +765,11 @@
 		const app = store.getApp(window.appId);
 		if (!app) return;
 		openAppMenu(event, app);
+	}
+
+	function openCredits(appId?: string) {
+		openApp('credits');
+		creditsTarget.set(appId ?? null);
 	}
 
 	function openFromMenu(app: AppDefinition, newWindow: boolean) {
@@ -1016,6 +1023,7 @@
 			y={appMenu.y}
 			onOpen={() => openCurrentMenu(false)}
 			onOpenNew={() => openCurrentMenu(true)}
+			onCredits={() => openCredits(appMenu?.app.id)}
 			onClose={() => (appMenu = null)}
 		/>
 	{/if}

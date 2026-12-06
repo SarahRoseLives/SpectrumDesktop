@@ -42,6 +42,7 @@ This directory is the source of truth for SpectrumDesktop (repository/internal n
 | `security.md`      | Changing auth, sessions, headers, sandboxing, uploads, or guest limits    |
 | `licensing.md`     | Adding dependencies or touching GPL, clean-room, or contributor code      |
 | `open-source-audit.md` | Preparing a public release or reviewing publication blockers          |
+| `inmarscope-benchmark.md` | InmarScope Aero 8400 WASM performance gate                          |
 | `operations.md`    | Changing local development, deployment, backups, or runbooks              |
 | `testing.md`       | Adding tests or changing CI gates                                         |
 
